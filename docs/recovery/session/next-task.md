@@ -1,3 +1,9 @@
+# Session 60 active — 2026-11-29
+
+**IN_PROGRESS: T-596/T-586/T-613 presentation continuation** per the owner's Dashboard + Payment refinement directive. Discovery/inventory/acceptance in session-60-report.md; preserve all calculations, workflows and saved layouts. T-637/ARCH-054 resume after this bounded owner priority. Historical queue follows unchanged.
+
+---
+
 # Session 59 closeout — 2026-11-29
 
 **T-638 delivered — RESOLVED-TESTED (FIN-115 / AUDIT-511 / UI-346 / ADR-038).** The payment conflict & similarity detection mandate: the canonical pure engine (ten attributes, missing information REDUCES certainty, nine explainable classes) + the auditor's near-miss lanes + the workbook-import preview with the review-gated, audited commit + the persisted review lifecycle (migration 0009, evidence fingerprints, suppression-with-re-evaluation). NEVER automatic — no path merges, deletes or modifies an uncertain record (pinned by tests). Five pushed legs: b10b1c7, ee17c34, 835756f, 2ac6505 + the docs closeout. 106 new tests; the payment/financials neighborhood 26 files / 387 passed; t-511/t-528/t-529 byte-stable; census 57; tsc 0; lint 0 errors; build green. **Incident:** a mid-session sandbox recycle destroyed the un-pushed tree — legs 1–4 recovered from origin, leg 5 rebuilt + re-verified; every leg is now pushed immediately. **Final battery:** 382 files (381 passed / 1 skipped), **6,130 passed / 0 failed / 5 skipped**; baseline moved 6,040→6,130 (+90) and 379→382 files (+3); full lint 0 errors / 1,390 warnings; the addendum 7f3d2ef repaired the three source-scan pins the battery caught. **Verification gaps:** migration 0009's live apply (joins 0006/0007/0008 in the OPS-015 window) and the packaged Electron pass. [Session report](../../../Investigation%20Archive/Session%20Reports/session-59-report.md) · [Handoff 59 → 60](../../../Investigation%20Archive/Handoffs/handoff-session-59.md).
