@@ -274,3 +274,36 @@ describe("T-503 (UI-336) — the pointer-listener repair (source pins)", () => {
     expect(src).not.toContain("}, [editing, items]);");
   });
 });
+
+describe("Session 60 — predictable layout interaction", () => {
+  it("supports moving and resizing with the keyboard while keeping view geometry", () => {
+    const { rerender } = render(<DashboardLayoutEditor storageKey={VIEW_KEY} items={ITEMS} editing />);
+    fireEvent.keyDown(screen.getByRole("button", { name: "Déplacer Carte haute" }), { key: "ArrowRight" });
+    expect(rectOf("top").gridColumn).toBe("2 / span 6");
+    fireEvent.keyDown(screen.getByRole("button", { name: "Redimensionner Carte haute" }), { key: "ArrowDown" });
+    expect(rectOf("top").gridRow).toBe("1 / span 7");
+    rerender(<DashboardLayoutEditor storageKey={VIEW_KEY} items={ITEMS} />);
+    expect(rectOf("top").gridColumn).toBe("2 / span 6");
+    expect(rectOf("top").gridRow).toBe("1 / span 7");
+  });
+
+  it("Escape cancels a drag and restores displaced siblings", () => {
+    render(<DashboardLayoutEditor storageKey={VIEW_KEY} items={ITEMS} editing />);
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Déplacer Carte haute" }), { clientX: 100, clientY: 100, pointerId: 1 });
+    fireEvent.pointerMove(window, { clientX: 100, clientY: 408, pointerId: 1 });
+    expect(rectOf("top").gridRow).toBe("8 / span 6");
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(rectOf("top").gridRow).toBe("1 / span 6");
+    expect(rectOf("below").gridRow).toBe("8 / span 6");
+    expect(document.body.style.cursor).toBe("");
+  });
+
+  it("a cancelled pointer restores the pre-drag layout", () => {
+    render(<DashboardLayoutEditor storageKey={VIEW_KEY} items={ITEMS} editing />);
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Déplacer Carte haute" }), { clientX: 100, clientY: 100, pointerId: 1 });
+    fireEvent.pointerMove(window, { clientX: 100, clientY: 408, pointerId: 1 });
+    fireEvent.pointerCancel(window, { pointerId: 1 });
+    expect(rectOf("top").gridRow).toBe("1 / span 6");
+    expect(rectOf("below").gridRow).toBe("8 / span 6");
+  });
+});

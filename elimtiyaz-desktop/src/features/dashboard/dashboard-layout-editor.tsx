@@ -55,6 +55,7 @@ type LayoutRect = {
 type StoredLayout = Record<string, LayoutRect>;
 
 type DragState = {
+  startGridTop: number;
   id: string;
   startPointerX: number;
   startPointerY: number;
@@ -66,6 +67,7 @@ type DragState = {
 };
 
 type ResizeState = {
+  startGridTop: number;
   id: string;
   startPointerX: number;
   startPointerY: number;
@@ -217,14 +219,16 @@ function resolveCollisions(
 
     for (let i = 0; i < ordered.length; i += 1) {
       const [idA, a] = ordered[i];
+      if (a.hidden) continue;
       for (let j = i + 1; j < ordered.length; j += 1) {
         const [idB, b] = ordered[j];
-        if (!overlaps(a, b)) continue;
+        if (b.hidden || !overlaps(a, b)) continue;
 
         const pushId = idA === movedId ? idB : idB === movedId ? idA : idB;
         if (pushId === movedId) continue;
         const pushed = result[pushId];
-        const nextY = Math.max(pushed.y, a.y + a.h);
+        const anchor = pushId === idA ? b : a;
+        const nextY = Math.max(pushed.y, anchor.y + anchor.h);
         if (pushed.y !== nextY) {
           result[pushId] = { ...pushed, y: nextY };
           mutated = true;
@@ -308,6 +312,7 @@ const LayoutCell = memo(function LayoutCell({
   onDragStart,
   onResizeStart,
   onHide,
+  onKeyboardChange,
 }: {
   item: DashboardLayoutItem;
   rect: LayoutRect;
@@ -322,11 +327,12 @@ const LayoutCell = memo(function LayoutCell({
     event: ReactPointerEvent<HTMLButtonElement>,
   ) => void;
   onHide: (id: string) => void;
+  onKeyboardChange: (item: DashboardLayoutItem, mode: "move" | "resize", key: string) => void;
 }) {
   return (
     <div
       className={cn(
-        "relative min-w-0 transition-all",
+        "relative min-w-0 transition-colors",
         editing
           ? "min-h-0 overflow-hidden rounded-xl ring-1 ring-primary/20 bg-surface-background/80"
           : "h-auto overflow-visible",
@@ -352,6 +358,7 @@ const LayoutCell = memo(function LayoutCell({
             type="button"
             aria-label={`Déplacer ${item.label}`}
             onPointerDown={(event) => onDragStart(item, event)}
+            onKeyDown={(event) => { if (event.key.startsWith("Arrow")) { event.preventDefault(); onKeyboardChange(item, "move", event.key); } }}
             className="absolute left-2 top-2 z-50 inline-flex h-8 w-8 cursor-grab touch-none items-center justify-center rounded-md border border-primary/40 bg-surface-panel/95 text-primary shadow-sm active:cursor-grabbing"
           >
             <GripVertical className="h-4 w-4" />
@@ -360,6 +367,7 @@ const LayoutCell = memo(function LayoutCell({
             type="button"
             aria-label={`Redimensionner ${item.label}`}
             onPointerDown={(event) => onResizeStart(item, event)}
+            onKeyDown={(event) => { if (event.key.startsWith("Arrow")) { event.preventDefault(); onKeyboardChange(item, "resize", event.key); } }}
             className="absolute bottom-2 right-2 z-50 inline-flex h-8 w-8 cursor-nwse-resize touch-none items-center justify-center rounded-md border border-primary/40 bg-surface-panel/95 text-primary shadow-sm active:cursor-nwse-resize"
           >
             <Maximize2 className="h-3.5 w-3.5" />
@@ -411,11 +419,13 @@ function DashboardLayoutSession({
   const gridRef = useRef<HTMLDivElement | null>(null);
   const dragState = useRef<DragState | null>(null);
   const resizeState = useRef<ResizeState | null>(null);
-  const interactionRef = useRef<{ id: string; snapshot: StoredLayout } | null>(
+  const interactionRef = useRef<{ id: string; snapshot: StoredLayout; wasDirty: boolean } | null>(
     null,
   );
   const [activeId, setActiveId] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
+  const dirtyRef = useRef(dirty);
+  dirtyRef.current = dirty;
   const [saveState, setSaveState] = useState<"saved" | "save-failed" | "reset-failed" | null>(
     null,
   );
@@ -506,7 +516,7 @@ function DashboardLayoutSession({
       const drag = dragState.current;
       if (drag && event.pointerId === drag.pointerId) {
         const dx = event.clientX - drag.startPointerX;
-        const dy = event.clientY - drag.startPointerY;
+        const dy = event.clientY - drag.startPointerY + drag.startGridTop - (gridRef.current?.getBoundingClientRect().top ?? drag.startGridTop);
         const item = itemsRef.current.find(
           (candidate) => candidate.id === drag.id,
         );
@@ -531,7 +541,7 @@ function DashboardLayoutSession({
       const resize = resizeState.current;
       if (resize && event.pointerId === resize.pointerId) {
         const dx = event.clientX - resize.startPointerX;
-        const dy = event.clientY - resize.startPointerY;
+        const dy = event.clientY - resize.startPointerY + resize.startGridTop - (gridRef.current?.getBoundingClientRect().top ?? resize.startGridTop);
         const item = itemsRef.current.find(
           (candidate) => candidate.id === resize.id,
         );
@@ -572,13 +582,36 @@ function DashboardLayoutSession({
       }
     };
 
+    const cancelInteraction = () => {
+      const interaction = interactionRef.current;
+      if (!interaction) return;
+      setLayout(interaction.snapshot);
+      setDirty(interaction.wasDirty);
+      interactionRef.current = null;
+      dragState.current = null;
+      resizeState.current = null;
+      setActiveId(null);
+      document.body.style.userSelect = "";
+      document.body.style.cursor = "";
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") cancelInteraction();
+    };
+    const onPointerCancel = (event: PointerEvent) => {
+      if (event.pointerId === dragState.current?.pointerId || event.pointerId === resizeState.current?.pointerId) cancelInteraction();
+    };
+
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onPointerUp);
-    window.addEventListener("pointercancel", onPointerUp);
+    window.addEventListener("pointercancel", onPointerCancel);
+    window.addEventListener("keydown", onKeyDown);
     return () => {
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
-      window.removeEventListener("pointercancel", onPointerUp);
+      window.removeEventListener("pointercancel", onPointerCancel);
+      window.removeEventListener("keydown", onKeyDown);
+      document.body.style.userSelect = "";
+      document.body.style.cursor = "";
     };
   }, [editing]);
 
@@ -598,16 +631,18 @@ function DashboardLayoutSession({
       item: DashboardLayoutItem,
       event: ReactPointerEvent<HTMLButtonElement>,
     ) => {
-      if (!editing) return;
+      if (!editing || event.button > 0) return;
       const steps = measureSteps();
       if (!steps) return;
       const current = layoutRef.current[item.id];
       if (!current) return;
       event.preventDefault();
       event.stopPropagation();
-      interactionRef.current = { id: item.id, snapshot: layoutRef.current };
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+      interactionRef.current = { id: item.id, snapshot: layoutRef.current, wasDirty: dirtyRef.current };
       dragState.current = {
         id: item.id,
+        startGridTop: gridRef.current?.getBoundingClientRect().top ?? 0,
         startPointerX: event.clientX,
         startPointerY: event.clientY,
         startX: current.x,
@@ -629,16 +664,18 @@ function DashboardLayoutSession({
       item: DashboardLayoutItem,
       event: ReactPointerEvent<HTMLButtonElement>,
     ) => {
-      if (!editing) return;
+      if (!editing || event.button > 0) return;
       const steps = measureSteps();
       if (!steps) return;
       const current = layoutRef.current[item.id];
       if (!current) return;
       event.preventDefault();
       event.stopPropagation();
-      interactionRef.current = { id: item.id, snapshot: layoutRef.current };
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+      interactionRef.current = { id: item.id, snapshot: layoutRef.current, wasDirty: dirtyRef.current };
       resizeState.current = {
         id: item.id,
+        startGridTop: gridRef.current?.getBoundingClientRect().top ?? 0,
         startPointerX: event.clientX,
         startPointerY: event.clientY,
         startW: current.w,
@@ -654,6 +691,18 @@ function DashboardLayoutSession({
     },
     [editing],
   );
+
+  const changeWithKeyboard = useCallback((item: DashboardLayoutItem, mode: "move" | "resize", key: string) => {
+    const dx = key === "ArrowRight" ? 1 : key === "ArrowLeft" ? -1 : 0;
+    const dy = key === "ArrowDown" ? 1 : key === "ArrowUp" ? -1 : 0;
+    if (!dx && !dy) return;
+    const current = layoutRef.current[item.id];
+    if (!current) return;
+    const next = sanitizeRect(mode === "move" ? { ...current, x: current.x + dx, y: current.y + dy } : { ...current, w: current.w + dx, h: current.h + dy }, item);
+    if (rectsEqual(current, next)) return;
+    setLayout((previous) => resolveCollisions({ ...previous, [item.id]: next }, item.id));
+    setDirty(true);
+  }, []);
 
   function persistNow(next: StoredLayout = layout) {
     const revision = ++persistenceRevision.current;
@@ -758,8 +807,7 @@ function DashboardLayoutSession({
       {editing && (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-xs text-muted-foreground">
           <span>
-            Mode personnalisation actif — déplacez les cartes avec la poignée et
-            redimensionnez-les avec le coin.
+            Déplacez par la poignée, redimensionnez par le coin. Au clavier : flèches. Échap annule le geste.
             {saveState === "saved" && (
               <span className="ml-2 rounded bg-emerald-500/10 px-1.5 py-0.5 text-emerald-600 dark:text-emerald-400">
                 Disposition enregistrée
@@ -877,6 +925,7 @@ function DashboardLayoutSession({
               onDragStart={startDrag}
               onResizeStart={startResize}
               onHide={hideItem}
+              onKeyboardChange={changeWithKeyboard}
             />
           );
         })}
