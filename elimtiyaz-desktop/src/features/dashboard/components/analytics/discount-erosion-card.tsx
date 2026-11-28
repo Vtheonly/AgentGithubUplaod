@@ -67,12 +67,12 @@ export function DiscountErosionCard({
     <ExecutiveCard
       testId="discount-erosion-card"
       icon={<Percent className="h-4 w-4 text-status-warning" />}
-      title="Taux d'Érosion des Remises"
+      title="Remises accordées"
       infoTip="erosion.card"
       description={
         erosion.remiseCount > 0
           ? `${erosion.remiseCount} remises accordées à ${erosion.remiseFamilyCount} familles`
-          : "Impact des concessions tarifaires sur les revenus"
+          : "Part du prix accordée en remise"
       }
       headerActions={headerActions}
       contentClassName="p-4 space-y-3.5 flex-1 flex flex-col justify-center"
@@ -92,7 +92,7 @@ export function DiscountErosionCard({
                 {erosion.erosionPct}%
               </span>
               <span className="text-xs text-muted-foreground block mt-0.5">
-                du tarif catalogue brut concédé en réductions
+                du prix avant remise
               </span>
             </div>
             <div className="text-right font-mono">

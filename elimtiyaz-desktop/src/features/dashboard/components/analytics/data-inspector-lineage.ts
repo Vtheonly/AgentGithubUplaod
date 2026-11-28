@@ -408,6 +408,7 @@ export function buildResolution(
   request: InspectRequest,
   input: LineageInput,
 ): ResolvedInspection {
+  const installmentMap = new Map(input.installments.map((row) => [row.id, row]));
   const parentMap = new Map(input.parents.map((p) => [p.id, p]));
   const studentMap = new Map(input.students.map((s) => [s.id, s]));
   const classMap = new Map(input.classes.map((c) => [c.id, c]));
@@ -451,7 +452,7 @@ export function buildResolution(
       const parent = parentMap.get(payment.parentId);
       const student = payment.studentId ? studentMap.get(payment.studentId) : undefined;
       const installment = payment.installmentId
-        ? input.installments.find((i) => i.id === payment.installmentId)
+        ? installmentMap.get(payment.installmentId)
         : undefined;
       rows.push({
         id: payment.id,

@@ -211,7 +211,7 @@ describe("T-511 UI scenario 19 — the findings display, evidence, severity and 
     const fx = scenarioFixture();
     renderCard(fx);
     expect(screen.getByTestId("webhook-diagnostics-card")).toBeTruthy();
-    expect(screen.getByText(/Diagnostic Webhooks/i)).toBeTruthy();
+    expect(screen.getByText(/Contrôle des paiements/i)).toBeTruthy();
     expect(screen.getByText(/Lecture seule/i)).toBeTruthy();
     expect(screen.getByTestId("webhook-diagnostics-actionable-count").textContent).toMatch(
       /constat\(s\) à examiner/i,
@@ -271,7 +271,7 @@ describe("T-511 UI scenario 19 — the findings display, evidence, severity and 
     // The date-conflict finding implicates pay-fut → its receipt button opens it.
     const receiptBtn = screen.getByTestId("webhook-finding-evidence-date_semantic_conflict:pay-future:pay-fut")
       .closest("tr")
-      ?.querySelector("button[title='Ouvrir le paiement']");
+      ?.querySelector("button[aria-label='Ouvrir le paiement']");
     expect(receiptBtn).toBeTruthy();
     fireEvent.click(receiptBtn!);
     expect(onOpenPayment).toHaveBeenCalledWith("pay-fut");

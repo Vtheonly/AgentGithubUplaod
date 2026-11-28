@@ -65,7 +65,7 @@ export function TransportYieldCard({
     <ExecutiveCard
       testId="transport-yield-card"
       icon={<Bus className="h-4 w-4 text-brand-cyan" />}
-      title="Rendement des Tournées Transport"
+      title="Transport : montants à recouvrer"
       infoTip="transport.card"
       description={`${transport.riders} élèves transportés · ${transport.routes.length} circuits`}
       headerActions={headerActions}

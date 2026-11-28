@@ -110,6 +110,7 @@ import { ParentActionsMenu } from "../../shared/ui/parent-actions-menu";
 import { buildWhatsAppShareUrl } from "../../shared/utils/contact-actions";
 import { StudentActionsMenu } from "../../shared/ui/student-actions-menu";
 import { TooltipHint } from "../../shared/ui/tooltip";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../shared/ui/select";
 
 type FinanceTab =
   | "payments"
@@ -409,7 +410,7 @@ export function FinancialsPage() {
   const descriptionFor = (active: FinanceTab): string => {
     switch (active) {
       case "payments":
-        return "Journal des paiements encaissés — cliquez sur un émetteur ou un élève pour ouvrir son profil.";
+        return "Paiements, échéances et situation des familles";
       case "installments":
         return "Échéancier des tranches par famille — encaissement en un clic.";
       case "debt":
@@ -421,7 +422,7 @@ export function FinancialsPage() {
       case "receipts":
         return "Reçus générés — téléchargement PDF et régénération à la demande.";
       case "diagnostic":
-        return "Diagnostic financier des familles — requêtes stratégiques, fuite inter-services et santé de trésorerie.";
+        return "Contrôles financiers et dossiers à examiner";
     }
   };
 
@@ -429,6 +430,7 @@ export function FinancialsPage() {
     <div className="flex flex-col h-full">
       <PageHeader
         title={t("nav.financials")}
+        className="flex-wrap"
         description={descriptionFor(tab)}
         actions={
           <TabActions
@@ -469,7 +471,7 @@ export function FinancialsPage() {
 
       <div className="px-6 pb-3">
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <TooltipHint content="Voir le journal des paiements"><button
+          <TooltipHint content={`Total du registre, toutes dates : ${formatDzd(totalToday)}. Distinct du Payé à ce jour.`}><button
             type="button"
             onClick={() => setTab("payments")}
             className="text-left rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer transition-transform hover:-translate-y-0.5"
@@ -479,7 +481,7 @@ export function FinancialsPage() {
               value={paymentsKnown ? formatDzd(totalToday, { compact: true }) : "—"}
               icon={<Wallet className="h-5 w-5" />}
               tone="success"
-              hint="Total registre toutes dates — distinct du Payé à ce jour"
+              hint="Toutes dates"
             />
           </button></TooltipHint>
           <TooltipHint content="Voir le journal des paiements"><button
@@ -500,11 +502,11 @@ export function FinancialsPage() {
             className="text-left rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer transition-transform hover:-translate-y-0.5"
           >
             <KpiCard
-              label="Encours total créances"
+              label="Créances à recouvrer"
               value={debtSummaryKnown ? formatDzd(overdueDebt, { compact: true }) : "—"}
               hint={
                 debtSummaryKnown
-                  ? `base échéancier · dont ${formatDzd(pastDueDebt, { compact: true })} échues`
+                  ? `dont ${formatDzd(pastDueDebt, { compact: true })} échues`
                   : undefined
               }
               icon={<AlertTriangle className="h-5 w-5" />}
@@ -531,7 +533,7 @@ export function FinancialsPage() {
         onValueChange={(v) => setTab(v as FinanceTab)}
         className="flex-1 flex flex-col px-6 pb-6 min-h-0"
       >
-        <PageTabList>
+        <PageTabList scrollable>
           <PageTab value="payments" label="Paiements" icon={CreditCard} />
           <PageTab value="installments" label="Tranches" icon={CalendarClock} />
           <PageTab
@@ -679,6 +681,9 @@ function TabActions({
   switch (tab) {
     case "installments":
     case "diagnostic":
+    case "payments":
+    case "debt":
+    case "debt-aging":
       return canCollect ? (
         <Button size="sm" onClick={onCollect}>
           <Plus className="h-4 w-4" /> Encaissement
@@ -690,9 +695,6 @@ function TabActions({
           <FileText className="h-4 w-4" /> Nouvelle dépense
         </Button>
       ) : null;
-    case "payments":
-    case "debt":
-    case "debt-aging":
     case "receipts":
       return null;
     default:
@@ -732,6 +734,8 @@ function PaymentsTab({
   const repos = useRepositories();
   const parents = useObservable(() => repos.parents.observe(), []);
   const students = useObservable(() => repos.students.observe(), []);
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [methodFilter, setMethodFilter] = useState("all");
 
   const rows: readonly EnrichedPaymentRow[] = useMemo(() => {
     const parentMap = new Map(parents.map((p) => [p.id, p]));
@@ -880,6 +884,7 @@ function PaymentsTab({
     },
     {
       header: "Montant",
+      className: "text-right whitespace-nowrap",
       accessor: "amount",
       cell: (p) => <span className="font-mono font-semibold">{formatDzd(p.amount)}</span>,
     },
@@ -897,12 +902,33 @@ function PaymentsTab({
 
   return (
     <DataTable<EnrichedPaymentRow>
-      data={rows}
+      data={rows.filter((row) =>
+        (statusFilter === "all" || row.status === statusFilter) &&
+        (methodFilter === "all" || row.method === methodFilter),
+      )}
       columns={columns}
       onRowClick={(p) => onOpenPayment(p.id)}
       getRowId={(p) => p.id}
       searchFields={["parentName", "studentName", "parentCode", "receiptNumber", "method", "category"]}
-      searchPlaceholder="Rechercher par payeur, élève, code famille, reçu, méthode, catégorie…"
+      searchPlaceholder="Famille, élève, reçu…"
+      toolbar={
+        <>
+          <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <SelectTrigger aria-label="Filtrer les paiements par statut" className="h-8 w-40 text-xs"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Tous les statuts</SelectItem>
+              {Object.entries(PAYMENT_STATUS_LABELS_FR).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Select value={methodFilter} onValueChange={setMethodFilter}>
+            <SelectTrigger aria-label="Filtrer les paiements par méthode" className="h-8 w-36 text-xs"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Tous les modes</SelectItem>
+              {Object.entries(PAYMENT_METHOD_LABELS_FR).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </>
+      }
       pageSize={15}
     />
   );

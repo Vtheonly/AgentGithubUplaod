@@ -65,7 +65,7 @@ export function ServiceYieldCard({
     <ExecutiveCard
       testId="service-yield-card"
       icon={<Stethoscope className="h-4 w-4 text-brand-violet" />}
-      title="Revenus Services Spécialisés"
+      title="Encaissements par service"
       infoTip="services.card"
       description="Orthophonie, Psychologie et Activités Annexes"
       headerActions={headerActions}

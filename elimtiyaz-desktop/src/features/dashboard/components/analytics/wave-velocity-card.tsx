@@ -96,10 +96,10 @@ export function WaveVelocityCard({
   return (
     <ExecutiveCard
       testId="wave-velocity-card"
-      shellClassName="shadow-sm justify-start"
+      shellClassName="justify-start"
       headerClassName="gap-3"
       icon={<Waves className="h-4 w-4 text-primary" />}
-      title="Vélocité de Recouvrement par Vague Saisonnière"
+      title="Recouvrement des tranches"
       infoTip="waveVelocity.card"
       description="Progression des versements trimestriels (Scolarité, Transport et Services)"
       headerExtra={
@@ -165,7 +165,7 @@ export function WaveVelocityCard({
               return (
                 <div
                   key={`pooled-${w.wave}`}
-                  className="rounded-xl border border-border/80 bg-surface-elevated/30 p-3.5 space-y-3 transition-all hover:border-border hover:bg-surface-elevated/60"
+                  className="min-w-0 rounded-md border border-border/60 p-3.5 space-y-3"
                   data-testid={`wave-meter-${w.wave}`}
                 >
                   <div>
@@ -261,8 +261,8 @@ export function WaveVelocityCard({
                   </div>
 
                   <div className="grid grid-cols-2 gap-2 pt-1 border-t border-border/40 text-[11px]">
-                    <div className="rounded-lg bg-surface-panel/60 p-2 border border-border/40">
-                      <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">
+                    <div className="min-w-0 py-1">
+                      <span className="text-xs text-muted-foreground block">
                         Facturé
                         <InfoTip
                           tip="waveVelocity.due"
@@ -270,12 +270,12 @@ export function WaveVelocityCard({
                           className="ml-0.5 inline-flex align-middle"
                         />
                       </span>
-                      <span className="font-mono font-semibold text-foreground">
+                      <span className="font-mono font-semibold text-foreground break-words [overflow-wrap:anywhere]">
                         {formatDzdPlain(w.dueTotal)}
                       </span>
                     </div>
-                    <div className="rounded-lg bg-surface-panel/60 p-2 border border-border/40">
-                      <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">
+                    <div className="min-w-0 py-1">
+                      <span className="text-xs text-muted-foreground block">
                         Encaissé
                         <InfoTip
                           tip="waveVelocity.paid"
@@ -287,8 +287,8 @@ export function WaveVelocityCard({
                         {formatDzdPlain(w.paidTotal)}
                       </span>
                     </div>
-                    <div className="rounded-lg bg-surface-panel/60 p-2 border border-border/40">
-                      <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">
+                    <div className="min-w-0 py-1">
+                      <span className="text-xs text-muted-foreground block">
                         En cours
                         <InfoTip
                           tip="waveVelocity.pending"
@@ -306,8 +306,8 @@ export function WaveVelocityCard({
                         {formatDzdPlain(w.pendingTotal)}
                       </span>
                     </div>
-                    <div className="rounded-lg bg-surface-panel/60 p-2 border border-border/40">
-                      <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">
+                    <div className="min-w-0 py-1">
+                      <span className="text-xs text-muted-foreground block">
                         Reste dû
                         <InfoTip
                           tip="waveVelocity.remaining"
@@ -329,8 +329,8 @@ export function WaveVelocityCard({
                           PHASE-DRIVEN — an overdue wave counts its
                           actually-late families; a future wave's owing
                           families are "à échoir" / "non soldées". */}
-                    <div className="rounded-lg bg-surface-panel/60 p-2 border border-border/40">
-                      <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">
+                    <div className="min-w-0 py-1">
+                      <span className="text-xs text-muted-foreground block">
                         {isOverdue
                           ? "Familles en retard"
                           : w.anyUnsettledFuture
@@ -359,8 +359,8 @@ export function WaveVelocityCard({
                         / {w.familyCount}
                       </span>
                     </div>
-                    <div className="rounded-lg bg-surface-panel/60 p-2 border border-border/40">
-                      <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">
+                    <div className="min-w-0 py-1">
+                      <span className="text-xs text-muted-foreground block">
                         Catégories
                         <InfoTip
                           tip="waveVelocity.categories"
@@ -368,7 +368,7 @@ export function WaveVelocityCard({
                           className="ml-0.5 inline-flex align-middle"
                         />
                       </span>
-                      <span className="font-mono font-semibold text-foreground">
+                      <span className="font-mono font-semibold text-foreground break-words [overflow-wrap:anywhere]">
                         {w.perCategory.length}
                       </span>
                     </div>
@@ -380,10 +380,10 @@ export function WaveVelocityCard({
                         over-coverage leg appears only when funds exceed the
                         due (parent credit ON the rows) so the identity is
                         exact. */}
-                  <p
-                    className="text-[10px] font-mono text-muted-foreground leading-relaxed pt-1"
-                    data-testid={`wave-identity-${w.wave}`}
-                  >
+                  <details className="text-xs text-muted-foreground pt-1">
+                    <summary className="cursor-pointer w-fit">Vérifier les montants</summary>
+                  <p className="mt-2 leading-relaxed break-words" data-testid={`wave-identity-${w.wave}`}>
+
                     <InfoTip
                       tip="waveVelocity.identity"
                       size={10}
@@ -397,6 +397,7 @@ export function WaveVelocityCard({
                       ? ` (+ ${formatDzdPlain(w.overCoverageTotal)} couverts au-delà)`
                       : ""}
                   </p>
+                  </details>
 
                   {w.perCategory.length > 0 && (
                     <div
@@ -404,7 +405,7 @@ export function WaveVelocityCard({
                       data-testid={`wave-categories-${w.wave}`}
                     >
                       {w.perCategory.map((c) => (
-                        <TooltipHint content={`${PAYMENT_CATEGORY_LABELS_FR[c.category] ?? c.category} — facturé ${formatDzdPlain(
+                        <TooltipHint key={c.category} content={`${PAYMENT_CATEGORY_LABELS_FR[c.category] ?? c.category} — facturé ${formatDzdPlain(
                             c.dueTotal,
                           )}, encaissé ${formatDzdPlain(c.paidTotal)}, reste dû ${formatDzdPlain(
                             c.remainingTotal,

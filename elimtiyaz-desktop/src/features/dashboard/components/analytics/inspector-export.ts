@@ -1,3 +1,4 @@
+import { clerkDetail, humanReference } from "./inspector-presentation";
 import { generateReportPdf, type ReportSpec } from "../../../../infrastructure/receipt-pdf/report-document";
 import { dzdPdf } from "../../../../infrastructure/receipt-pdf/shared";
 import { buildXlsxBuffer, type SheetSpec } from "../../../../infrastructure/excel/export-engine";
@@ -34,21 +35,6 @@ export function inspectorExportSheets(resolved: ResolvedInspection, records: rea
       { header: "Description brute", key: "description", width: 50 }, { header: "Détail brut", key: "detail", width: 50 },
     ], rows: records.map((row, i) => ({ line: i + 1, code: row.contributorCode, table: row.sourceTable, id: row.sourceId, reference: row.reference, description: row.description, detail: row.detail })),
   }];
-}
-
-function clerkDetail(value: string): string {
-  // Keep the full source text in the support sheet. Import-run/UUID tokens
-  // do not help a clerk understand a prestation or a tranche.
-  return value
-    .replace(/\bimport Excel run\s+run_[a-z0-9_-]+/gi, "Import Excel")
-    .replace(/\brun_[a-z0-9_-]+/gi, "")
-    .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, "")
-    .replace(/[ \t]{2,}/g, " ").trim();
-}
-
-function humanReference(value: string): string {
-  // Raw UUIDs are support details, not a clerk-facing receipt number.
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value) ? "" : value;
 }
 
 export async function inspectorXlsx(resolved: ResolvedInspection, records: readonly LineageRecord[], search: string): Promise<Uint8Array> {

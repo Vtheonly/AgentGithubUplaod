@@ -8902,3 +8902,7 @@ Keyboard movement/resize and true Escape/pointer-cancel rollback added; pointer 
 ### Session 60 — UI-325 / UI-329 / UI-354 explanation continuation (T-447/T-468/T-546)
 
 Owner clarification supersedes formula-first presentation: short interpretation on focus/hover, a pinned standard help dialog on activation, optional calculation/LaTeX inside it. The original definitions, variables, formulas and locale parity remain. Existing 37 tooltip/theme/math checks pass with the explicit new disclosure contract; actual Chromium reads plain guidance first and reveals real KaTeX only on request. Status TESTED pending packaged-app pass.
+
+### Session 60 — owner-requested immediate push checkpoint
+
+T-596/T-389/T-613 presentation continuation and the Payment workflow refinement are committed as an IN_PROGRESS checkpoint at the owner's explicit request. Exact current evidence, intermediate failures, subsequent targeted passes and outstanding final gates are in session-60-report.md and handoff-session-60.md. Do not advance overall status to VERIFIED: a frozen-source full battery/build pass, last dossier-label repair rerun and full rendered script completion remain. Existing whole-engine T-612/T-587/T-613 work is still OPEN.

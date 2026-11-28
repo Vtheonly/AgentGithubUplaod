@@ -22,7 +22,7 @@
  *     percentages, the stacked bar, and per-record dots in the drawer.
  */
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import {
   ArrowDownUp,
   ArrowUpRight,
@@ -69,6 +69,7 @@ import {
   type InspectRequest,
   type LineageContributor,
   type InspectorDomain,
+  type LineageInput,
 } from "./data-inspector-lineage";
 
 export {
@@ -93,7 +94,25 @@ interface InspectorContextValue {
 }
 
 import { createContext, useContext } from "react";
+import { clerkDetail, humanReference } from "./inspector-presentation";
 import { TooltipHint } from "../../../../shared/ui/tooltip";
+
+// Share the page snapshot when provided. Standalone consumers keep their live
+// repository fallback; supplied arrays never open a duplicate subscription.
+function useInspectionSource<T>(provided: T | undefined, factory: () => import("../../../../domain/repository/repository").Observable<T>, deps: unknown[] = []): T {
+  const observed = useObservable(() => provided === undefined ? factory() : {
+    get: () => provided,
+    subscribe: () => () => {},
+  }, [provided, ...deps]);
+  return provided ?? observed;
+}
+
+export type InspectorSourceData = Partial<Omit<LineageInput, "academicYear" | "range" | "riskProfiles">> & {
+  subjects?: readonly import("../../../../domain/model/academic").Subject[];
+  subjectConfigurations?: readonly import("../../../../domain/model/academic").SubjectConfiguration[];
+};
+
+const RECORDS_PER_PAGE = 40;
 
 const DataInspectorContext = createContext<InspectorContextValue | null>(null);
 
@@ -177,6 +196,7 @@ export function DataInspectorProvider({
   academicYear,
   range,
   riskProfiles: riskProfilesProp,
+  sourceData,
 }: {
   children: ReactNode;
   academicYear: string;
@@ -184,34 +204,36 @@ export function DataInspectorProvider({
   /** T-389: the tab's canonical profiles (evaluateStudentRiskProfiles) —
    *  computed once, shared with the inspection (no second GPA algorithm). */
   riskProfiles?: readonly StudentRiskProfile[];
+  sourceData?: InspectorSourceData;
 }) {
   const repos = useRepositories();
   const toast = useToast();
   const [exporting, setExporting] = useState(false);
-  const students = useObservable(() => repos.students.observe(), []);
-  const parents = useObservable(() => repos.parents.observe(), []);
-  const classes = useObservable(() => repos.classes.observe(), []);
-  const subjects = useObservable(() => repos.subjects.observe(), []);
-  const subjectConfigurations = useObservable(
-    () => repos.subjects.observeConfigurations(),
+  const students = useInspectionSource(sourceData?.students, () => repos.students.observe(), [repos.students]);
+  const parents = useInspectionSource(sourceData?.parents, () => repos.parents.observe(), [repos.parents]);
+  const classes = useInspectionSource(sourceData?.classes, () => repos.classes.observe(), [repos.classes]);
+  const subjects = useInspectionSource(sourceData?.subjects, () => repos.subjects.observe(), [repos.subjects]);
+  const subjectConfigurations = useInspectionSource(
+    sourceData?.subjectConfigurations, () => repos.subjects.observeConfigurations(),
     [],
   );
-  const assessments = useObservable(() => repos.grades.observeAll(), []);
-  const attendance = useObservable(
-    () =>
+  const assessments = useInspectionSource(sourceData?.assessments, () => repos.grades.observeAll(), [repos.grades]);
+  const attendance = useInspectionSource(
+    sourceData?.attendance, () =>
       repos.attendance.observeAll(
         range?.from ?? "2020-01-01",
         range?.to ?? "2035-12-31",
       ),
     [range?.from, range?.to],
   );
-  const payments = useObservable(() => repos.payments.observe(), []);
-  const installments = useObservable(() => repos.installments.observe(), []);
-  const debts = useObservable(() => repos.debt.observeSummary(), []);
-  const ledger = useObservable(() => repos.ledger.observe(), []);
+  const payments = useInspectionSource(sourceData?.payments, () => repos.payments.observe(), [repos.payments]);
+  const installments = useInspectionSource(sourceData?.installments, () => repos.installments.observe(), [repos.installments]);
+  const debts = useInspectionSource(sourceData?.debts, () => repos.debt.observeSummary(), [repos.debt]);
+  const ledger = useInspectionSource(sourceData?.ledger, () => repos.ledger.observe(), [repos.ledger]);
   const [request, setRequest] = useState<InspectRequest | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [search, setSearch] = useState("");
+  const [recordsPage, setRecordsPage] = useState(0);
   const [sortDescending, setSortDescending] = useState(true);
   // T-467 (DASH-411): the user-selected reference population — a PURE
   // RENDERING state (the resolution is never re-run on a switch: the
@@ -226,7 +248,7 @@ export function DataInspectorProvider({
   // compute them with the SAME engine the analytics tab uses (identical
   // inputs → identical output; still no second GPA algorithm).
   const computedRiskProfiles = useMemo<StudentRiskProfile[]>(() => {
-    if (riskProfilesProp) return [];
+    if (riskProfilesProp || !request) return [];
     return evaluateStudentRiskProfiles({
       students,
       parents,
@@ -238,6 +260,7 @@ export function DataInspectorProvider({
       debtSummaries: debts,
     });
   }, [
+    request,
     riskProfilesProp,
     students,
     parents,
@@ -311,7 +334,8 @@ export function DataInspectorProvider({
       );
   }, [resolved, search, sortDescending]);
 
-  function inspectData(next: InspectRequest) {
+  const inspectData = useCallback((next: InspectRequest) => {
+    setRecordsPage(0);
     setSearch("");
     setSortDescending(true);
     setExpanded(false);
@@ -319,7 +343,11 @@ export function DataInspectorProvider({
     // across inspections (never reset per request; the selector stays
     // visible in every popup).
     setRequest(next);
-  }
+  }, []);
+  const inspectorContext = useMemo(() => ({ inspectData }), [inspectData]);
+  const recordPageCount = Math.max(1, Math.ceil(visibleRecords.length / RECORDS_PER_PAGE));
+  const safeRecordPage = Math.min(recordsPage, recordPageCount - 1);
+  const pagedRecords = visibleRecords.slice(safeRecordPage * RECORDS_PER_PAGE, (safeRecordPage + 1) * RECORDS_PER_PAGE);
 
   // One failure boundary for both export formats. The button awaits the
   // generation and download; a failed export is visible and retryable.
@@ -345,7 +373,7 @@ export function DataInspectorProvider({
   }
 
   return (
-    <DataInspectorContext.Provider value={{ inspectData }}>
+    <DataInspectorContext.Provider value={inspectorContext}>
       {children}
       <UnifiedModal
         open={Boolean(request && expanded)}
@@ -357,7 +385,7 @@ export function DataInspectorProvider({
         icon={Search}
         iconTone="primary"
         title={resolved?.request.title ?? "Inspection de données"}
-        description="Vue forensique — définition, formule, contributeurs, enregistrements sources et rapprochement mathématique"
+        description="Retrouvez les dossiers et les opérations qui expliquent ce chiffre"
         hideFooter
       >
         {resolved && (
@@ -383,11 +411,7 @@ export function DataInspectorProvider({
                         Fenêtre {resolved.windowLabel}
                       </Badge>
                     )}
-                    {resolved.request.metric && (
-                      <Badge variant="outline">
-                        métrique: {resolved.request.metric}
-                      </Badge>
-                    )}
+
                   </div>
                 </div>
               </div>
@@ -428,10 +452,8 @@ export function DataInspectorProvider({
             </div>
 
             {/* HOW: formula steps + intermediates + source counts */}
-            <div
-              className="rounded-xl border border-primary/20 bg-primary/5 p-3"
-              data-testid="inspector-formula"
-            >
+            <details className="rounded-md border border-border/60 p-3" data-testid="inspector-formula">
+              <summary className="cursor-pointer text-xs font-medium">Comment ce chiffre est calculé</summary>
               <div className="flex items-start gap-2">
                 <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                 <div className="min-w-0 flex-1">
@@ -473,7 +495,7 @@ export function DataInspectorProvider({
                   </div>
                 </div>
               </div>
-            </div>
+            </details>
 
             {/* WHO: top-10 contributors, color coded — T-467 (DASH-411):
                 the user-selectable reference population + the full context
@@ -593,7 +615,8 @@ export function DataInspectorProvider({
                 <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
                 <Input
                   value={search}
-                  onChange={(e) => setSearch(e.target.value)}
+                  aria-label="Rechercher dans les opérations inspectées"
+                  onChange={(e) => { setSearch(e.target.value); setRecordsPage(0); }}
                   className="pl-8 text-xs"
                   placeholder="Rechercher famille, élève, référence, catégorie…"
                 />
@@ -602,7 +625,7 @@ export function DataInspectorProvider({
                 size="sm"
                 variant="outline"
                 className="text-xs"
-                onClick={() => setSortDescending((v) => !v)}
+                onClick={() => { setSortDescending((v) => !v); setRecordsPage(0); }}
               >
                 <ArrowDownUp className="h-3.5 w-3.5" />
                 Montant {sortDescending ? "↓" : "↑"}
@@ -649,7 +672,7 @@ export function DataInspectorProvider({
                   </tr>
                 </thead>
                 <tbody>
-                  {visibleRecords.map((row) => {
+                  {pagedRecords.map((row) => {
                     const color = contributorColorByKey(
                       resolved.contributors,
                       row.contributorKey,
@@ -695,7 +718,7 @@ export function DataInspectorProvider({
                             {row.categoryLabel}
                           </Badge>
                           <div className="mt-0.5 text-[10px] text-muted-foreground">
-                            {row.detail}
+                            {clerkDetail(row.detail)}
                           </div>
                         </td>
                         <td
@@ -714,10 +737,14 @@ export function DataInspectorProvider({
                           {dateLabel(row.date)}
                         </td>
                         <td className="px-3 py-2 font-mono text-[10px]">
-                          {row.reference}
+                          {humanReference(row.reference) || "—"}
+                          <details className="mt-1 text-xs text-muted-foreground">
+                            <summary className="cursor-pointer">Support</summary>
+                            <div className="mt-1 max-w-xs break-all">{row.sourceTable} · {row.sourceId}<br />{row.reference}<br />{row.description}<br />{row.detail}</div>
+                          </details>
                         </td>
                         <td className="px-3 py-2 font-mono text-[10px] text-muted-foreground">
-                          {row.sourceTable}
+                          {{ payments: "Paiements", installments: "Échéances", ledger_entries: "Écritures", students: "Élèves", attendance_records: "Présences", assessments: "Notes", user_profiles: "Comptes" }[row.sourceTable]}
                         </td>
                         <td className="px-3 py-2">{row.status}</td>
                       </tr>
@@ -726,6 +753,13 @@ export function DataInspectorProvider({
                 </tbody>
               </table>
             </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs" data-testid="inspector-records-pagination">
+              <span role="status">{visibleRecords.length === 0 ? 0 : safeRecordPage * RECORDS_PER_PAGE + 1}–{Math.min((safeRecordPage + 1) * RECORDS_PER_PAGE, visibleRecords.length)} sur {visibleRecords.length} opérations</span>
+              <div className="flex items-center gap-2">
+                <Button size="sm" variant="outline" disabled={safeRecordPage === 0} onClick={() => setRecordsPage(safeRecordPage - 1)}>Opérations précédentes</Button>
+                <Button size="sm" variant="outline" disabled={safeRecordPage >= recordPageCount - 1} onClick={() => setRecordsPage(safeRecordPage + 1)}>Opérations suivantes</Button>
+              </div>
+            </div>
           </div>
         )}
       </UnifiedModal>
@@ -733,7 +767,7 @@ export function DataInspectorProvider({
       {/* The compact provenance popup — top-10 color coded at a glance */}
       {request && resolved && !expanded && (
         <div
-          className="fixed right-5 top-24 z-tooltip w-[340px] overflow-hidden rounded-2xl border border-border/80 bg-surface-panel/95 shadow-2xl backdrop-blur-md"
+          className="fixed right-5 top-24 z-tooltip w-[340px] max-h-[calc(100vh-7rem)] overflow-y-auto rounded-lg border border-border/80 bg-surface-panel/95 shadow-2xl backdrop-blur-md"
           data-testid="inspector-compact"
         >
           <div className="border-b border-border/60 px-4 py-3">
@@ -828,11 +862,12 @@ export function DataInspectorProvider({
               className="rounded-lg border border-border/60 bg-muted/20 p-2.5 text-[10px] leading-relaxed text-muted-foreground"
               data-testid="inspector-compact-formula"
             >
-              {resolved.formulaSteps[resolved.formulaSteps.length - 1] ??
-                resolved.formula}
-              <br />
+              <details>
+                <summary className="cursor-pointer text-xs font-medium">Vérifier le calcul</summary>
+                <p className="mt-2">{resolved.formulaSteps[resolved.formulaSteps.length - 1] ?? resolved.formula}</p>
+              </details>
               {Math.abs(resolved.difference) < 0.5
-                ? "Rapprochement 100%"
+                ? "Le total correspond aux opérations retrouvées"
                 : `Écart détecté: ${formatDzdPlain(resolved.difference)}`}
             </div>
             <div className="flex gap-2">

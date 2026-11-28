@@ -128,40 +128,36 @@ export function SparklineKpiCard({
 
   return (
     <Card
-      onClick={onClick}
       className={cn(
-        "group relative overflow-hidden rounded-xl border border-border/70 bg-surface-panel p-0 transition-all duration-200",
+        "group relative h-full min-w-0 rounded-lg border border-border/70 bg-surface-panel p-0 transition-colors",
         onClick &&
-          "cursor-pointer hover:border-primary/40 hover:bg-surface-elevated/50 hover:shadow-lg hover:shadow-black/20",
+          "hover:border-primary/40 hover:bg-surface-elevated/30",
       )}
     >
-      {/* Subtle top indicator bar with tone accent */}
-      <div
-        className="h-[2px] w-full"
-        style={{
-          background: `linear-gradient(90deg, ${color} 0%, transparent 80%)`,
-        }}
-      />
+      {onClick && (
+        <button
+          type="button"
+          aria-label={`${label} : ${value}`}
+          onClick={onClick}
+          className="absolute inset-0 z-10 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        />
+      )}
 
       <CardContent className="p-4 flex items-end justify-between gap-3">
         <div className="space-y-1.5 min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
-            <span
-              className="h-1.5 w-1.5 rounded-full shrink-0"
-              style={{ backgroundColor: color }}
-            />
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground truncate">
+            <p className="text-xs font-medium text-muted-foreground break-words">
               {label}
             </p>
-            {tip && <InfoTip tip={tip} />}
+            {tip && <span className="relative z-20"><InfoTip tip={tip} /></span>}
           </div>
 
           <div className="flex items-baseline gap-2 flex-wrap">
-            <span className="text-2xl font-bold font-mono tracking-tight text-foreground tabular-nums">
+            <span className="text-2xl font-semibold tracking-tight text-foreground tabular-nums break-words [overflow-wrap:anywhere]">
               {value}
             </span>
             {subValue && (
-              <span className="text-xs font-mono text-muted-foreground tabular-nums">
+              <span className="text-xs text-muted-foreground tabular-nums break-words">
                 {subValue}
               </span>
             )}
@@ -192,15 +188,11 @@ export function SparklineKpiCard({
                 {deltaPeriod}
               </span>
             </div>
-          ) : (
-            <div className="text-[11px] text-muted-foreground/60 h-4">
-              &nbsp;
-            </div>
-          )}
+          ) : null}
         </div>
 
         {hasSparkline && (
-          <div className="w-[92px] h-[36px] shrink-0 mb-1" aria-hidden="true">
+          <div className="hidden 2xl:block w-[92px] h-[36px] shrink-0 mb-1" aria-hidden="true">
             <svg width={width} height={height} className="overflow-visible">
               <defs>
                 <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">

@@ -1,3 +1,9 @@
+# Session 60 immediate push checkpoint — 2026-11-29
+
+**IN_PROGRESS: owner-directed Dashboard + Payment refinement (T-596/T-447/T-546/T-503/T-629/T-389/T-613).** Current code, tests and offline rendered-check script pushed at owner request. Final whole-scope verification remains. Read [handoff 60](../../../Investigation%20Archive/Handoffs/handoff-session-60.md) and [report 60](../../../Investigation%20Archive/Session%20Reports/session-60-report.md) before resuming. Final full battery/build/visual gates, last dossier-label repair, error/empty checks and baseline performance comparison are pending. T-637/ARCH-054 follow after this owner priority. Historical records follow unchanged.
+
+---
+
 # Session 60 active — 2026-11-29
 
 **IN_PROGRESS: T-596/T-586/T-613 presentation + T-447/T-546 explanation + T-503/T-629 layout + T-389 inspector continuation** per the owner's Dashboard + Payment refinement directive. Discovery/inventory/acceptance in session-60-report.md; preserve all calculations, workflows and saved layouts. T-637/ARCH-054 resume after this bounded owner priority. Historical queue follows unchanged.

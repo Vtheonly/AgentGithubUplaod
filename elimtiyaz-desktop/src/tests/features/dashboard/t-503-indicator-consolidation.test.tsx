@@ -293,15 +293,13 @@ describe("T-503 (UI-335) — ONE console mount", () => {
       </ToastProvider>,
     );
     // Pilotage (the default): the console is absent — the radar hero stays.
-    expect(screen.queryByText("Console d'Investigation Opérationnelle")).toBeNull();
+    expect(screen.queryByText("Dossiers à examiner")).toBeNull();
     expect(screen.getByTestId("triple-risk-summary-card")).toBeInTheDocument();
 
     // Diagnostic: the ONE console mount.
-    fireEvent.click(
-      screen.getByRole("button", { name: "Diagnostic Actif" }),
-    );
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Dossiers élèves" }), { button: 0, ctrlKey: false });
     expect(
-      screen.getByText("Console d'Investigation Opérationnelle"),
+      screen.getByText("Dossiers à examiner"),
     ).toBeInTheDocument();
     // The radar belongs to pilotage — absent here.
     expect(screen.queryByTestId("triple-risk-summary-card")).toBeNull();

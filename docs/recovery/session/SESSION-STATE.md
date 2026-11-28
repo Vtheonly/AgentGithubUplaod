@@ -1,3 +1,9 @@
+# SESSION STATE — Session 60 immediate push checkpoint (2026-11-29)
+
+Owner requested immediate persistence. All implementation is committed and pushed; Dashboard/Payment scope remains IN_PROGRESS until the final verification described in handoff-session-60.md. No Website source changes and no remote Supabase writes. See session-60-report.md for exact evidence, intermediate failures, repairs and remaining checks.
+
+---
+
 # SESSION STATE — Session 58 closeout (2026-11-28)
 
 Agent: Codex. Fresh clean main bases: hub `804180a2678ec74d88eda41e074910cb7077fb37`, Website `f93d7642e43c5c17cef7e75022f327dd526eaaa9`. Final application source: hub `fcc28d79`, Website `d0bbc6991d86fbea061383d762690fe402d1adbd`; all delivery commits pushed incrementally.

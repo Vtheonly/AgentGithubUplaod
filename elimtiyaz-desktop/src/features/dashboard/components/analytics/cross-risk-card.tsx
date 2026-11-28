@@ -78,7 +78,7 @@ export function CrossRiskCard({
             <InfoTip tip="crossRisk.card" />
           </CardTitle>
           <CardDescription className="text-xs text-muted-foreground">
-            Distribution selon les 4 axes de vigilance opérationnelle
+            Choisissez le motif principal pour retrouver les élèves concernés.
           </CardDescription>
         </div>
 
@@ -100,9 +100,9 @@ export function CrossRiskCard({
       <CardContent className="p-4 space-y-3 flex-1 flex flex-col justify-between">
         <div className="grid grid-cols-2 gap-3">
           {/* 1. Triple Risque */}
-          <div
+          <button type="button"
             onClick={() => onSelectCategory?.("triple_critical")}
-            className="p-3.5 rounded-xl border border-status-danger/40 bg-status-danger/10 cursor-pointer hover:bg-status-danger/15 transition-all space-y-1"
+            className="text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring p-3.5 rounded-md border border-status-danger/40 bg-status-danger/10 cursor-pointer hover:bg-status-danger/15 transition-all space-y-1"
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-status-danger">
@@ -116,12 +116,12 @@ export function CrossRiskCard({
             <p className="text-[10px] text-muted-foreground">
               Notes + Absences + Dette
             </p>
-          </div>
+          </button>
 
           {/* 2. Échec scolaire */}
-          <div
+          <button type="button"
             onClick={() => onSelectCategory?.("academic_alert")}
-            className="p-3.5 rounded-xl border border-status-warning/40 bg-status-warning/10 cursor-pointer hover:bg-status-warning/15 transition-all space-y-1"
+            className="text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring p-3.5 rounded-md border border-status-warning/40 bg-status-warning/10 cursor-pointer hover:bg-status-warning/15 transition-all space-y-1"
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-status-warning">
@@ -135,12 +135,12 @@ export function CrossRiskCard({
             <p className="text-[10px] text-muted-foreground">
               Décrochage pédagogique
             </p>
-          </div>
+          </button>
 
           {/* 3. Assiduité */}
-          <div
+          <button type="button"
             onClick={() => onSelectCategory?.("attendance_alert")}
-            className="p-3.5 rounded-xl border border-border/70 bg-surface-elevated/40 cursor-pointer hover:bg-surface-elevated/70 transition-all space-y-1"
+            className="text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring p-3.5 rounded-md border border-border/70 bg-surface-elevated/40 cursor-pointer hover:bg-surface-elevated/70 transition-all space-y-1"
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-foreground">
@@ -154,12 +154,12 @@ export function CrossRiskCard({
             <p className="text-[10px] text-muted-foreground">
               ≥ 3 absences non justifiées
             </p>
-          </div>
+          </button>
 
           {/* 4. Retards de paiement */}
-          <div
+          <button type="button"
             onClick={() => onSelectCategory?.("financial_tension")}
-            className="p-3.5 rounded-xl border border-border/70 bg-surface-elevated/40 cursor-pointer hover:bg-surface-elevated/70 transition-all space-y-1"
+            className="text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring p-3.5 rounded-md border border-border/70 bg-surface-elevated/40 cursor-pointer hover:bg-surface-elevated/70 transition-all space-y-1"
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-foreground">
@@ -171,13 +171,13 @@ export function CrossRiskCard({
               {counts.financial}
             </div>
             <p className="text-[10px] text-muted-foreground">
-              Solde dû &gt; 25 000 DA
+              Solde dû ≥ 25 000 DA
             </p>
-          </div>
+          </button>
         </div>
 
         <p className="text-[11px] text-muted-foreground text-center">
-          Cliquez sur un quadrant pour filtrer la console d'investigation.
+          Chaque élève est compté une fois, selon son motif principal.
         </p>
       </CardContent>
     </>

@@ -171,13 +171,13 @@ describe("T-475 A/B/C — the canonical inspection-button design", () => {
     }
   });
 
-  it("the compat keeps its label semantics (« Inspecter · {title} ») and its tooltip", () => {
+  it("the compat uses a compact label and preserves the full metric in its accessible tooltip", () => {
     renderTriggers();
     const compatBtn = screen
       .getAllByRole("button")
-      .find((b) => (b.textContent ?? "").startsWith("Inspecter · Revenus 2026"));
+      .find((b) => b.getAttribute("aria-label") === "Inspecter : Revenus 2026-2027");
     expect(compatBtn).toBeTruthy();
-    expect(compatBtn?.textContent).toContain("Inspecter · Revenus 2026-2027");
+    expect(compatBtn?.textContent).toBe("Inspecter");
     // T-620: the native title= attribute was migrated to the shared Radix
     // TooltipHint (E6.5) — the tooltip text now travels on the button's
     // aria-label (the a11y carrier) AND the tooltip surface.

@@ -74,7 +74,7 @@ export function FamilyConcentrationCard({
     <ExecutiveCard
       testId="family-concentration-card"
       icon={<Users className="h-4 w-4 text-primary" />}
-      title="Concentration du Risque par Foyer"
+      title="Principales familles débitrices"
       infoTip="concentration.card"
       description={
         <>

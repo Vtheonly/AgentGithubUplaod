@@ -63,7 +63,7 @@ export function ExecutiveCard({
   return (
     <Card
       className={cn(
-        "border-border/70 bg-surface-panel min-h-full flex flex-col justify-between",
+        "border-border/70 bg-surface-panel min-h-full min-w-0 flex flex-col justify-between shadow-none",
         shellClassName,
       )}
       data-testid={testId}
@@ -74,8 +74,8 @@ export function ExecutiveCard({
           headerClassName,
         )}
       >
-        <div>
-          <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <CardTitle className="text-sm font-semibold text-foreground flex items-center gap-2 flex-wrap">
             {icon}
             {title}
             {infoTip ? <InfoTip tip={infoTip} /> : null}

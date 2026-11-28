@@ -212,16 +212,13 @@ export function DashboardPage() {
     <div className="flex flex-col h-full bg-surface-background">
       <PageHeader
         title={
-          <div className="flex items-center gap-3">
+          <div className="flex items-baseline gap-3 flex-wrap">
             <span>{t("dashboard.title")}</span>
-            <span className="text-xs font-mono font-normal px-2.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
-              Session {yearRange.academicYear}
-            </span>
           </div>
         }
-        description="Cockpit institutionnel — pilotage académique, logistique et financier"
+        className="flex-wrap"
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             {layoutSupported && (
               <Button
                 size="sm"
@@ -233,7 +230,7 @@ export function DashboardPage() {
                 <Settings2 className="h-3.5 w-3.5" />
                 {layoutEditing
                   ? "Terminer la personnalisation"
-                  : "Personnaliser le tableau de bord"}
+                  : "Personnaliser"}
               </Button>
             )}
             <AcademicYearSelector
@@ -261,7 +258,7 @@ export function DashboardPage() {
         onValueChange={handleTabChange}
         className="flex-1 flex flex-col px-6 pb-6 min-h-0"
       >
-        <PageTabList className="mb-2">
+        <PageTabList className="mb-2" scrollable>
           <PageTab
             value="overview"
             label={t("dashboard.overview")}

@@ -17,11 +17,11 @@
  *
  * Rendering: a small ⓘ icon button (keyboard focusable, aria-labelled with
  * the tip's title) that opens the radix Tooltip (the project's shared
- * TooltipProvider is mounted at the app shell — app.tsx). The tooltip body
+ * TooltipProvider is mounted at the app shell — app.tsx). The detail dialog
  * renders the entry's fields with their section labels, all dictionary
  * strings (the labels themselves come from `statsTips._meta`).
  *
- * T-546 (UI-353/UI-354): the body gains the FORMULA block — the optional
+ * T-546 (UI-353/UI-354): optional calculation detail retains the FORMULA block — the optional
  * `formula` field (raw LaTeX) rendered through the shared <Latex display>
  * primitive (KaTeX — real typeset math, currentColor, both themes) with the
  * `vars` field documenting the symbols; the width grows to fit fractions

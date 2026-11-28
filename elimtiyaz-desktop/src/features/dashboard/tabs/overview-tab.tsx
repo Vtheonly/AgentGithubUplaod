@@ -2,7 +2,6 @@
 // FILE: elimtiyaz-desktop/src/features/dashboard/tabs/overview-tab.tsx
 // ============================================================================
 
-import { LayoutDashboard } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { SparklineKpiCard } from "../components/sparkline-kpi-card";
 import {
@@ -107,7 +106,7 @@ export function OverviewTab({
       x: 0,
       y: 0,
       w: 3,
-      h: 4,
+      h: 3,
       minW: 2,
       maxW: 6,
       minH: 3,
@@ -130,7 +129,7 @@ export function OverviewTab({
       x: 3,
       y: 0,
       w: 3,
-      h: 4,
+      h: 3,
       minW: 2,
       maxW: 6,
       minH: 3,
@@ -154,7 +153,7 @@ export function OverviewTab({
       x: 6,
       y: 0,
       w: 3,
-      h: 4,
+      h: 3,
       minW: 2,
       maxW: 6,
       minH: 3,
@@ -185,7 +184,7 @@ export function OverviewTab({
       x: 9,
       y: 0,
       w: 3,
-      h: 4,
+      h: 3,
       minW: 2,
       maxW: 6,
       minH: 3,
@@ -205,7 +204,7 @@ export function OverviewTab({
       id: "wave-velocity",
       label: "Vitesse des tranches",
       x: 0,
-      y: 5,
+      y: 3,
       w: 8,
       h: 12,
       minW: 5,
@@ -229,7 +228,7 @@ export function OverviewTab({
       id: "recovery-funnel",
       label: "Funnel de recouvrement",
       x: 8,
-      y: 5,
+      y: 3,
       w: 4,
       h: 12,
       minW: 3,
@@ -251,7 +250,7 @@ export function OverviewTab({
       id: "weekly-rhythm",
       label: "Rythme hebdomadaire",
       x: 0,
-      y: 18,
+      y: 15,
       w: 4,
       h: 10,
       minW: 3,
@@ -264,7 +263,7 @@ export function OverviewTab({
       id: "calendar",
       label: "Calendrier opérationnel",
       x: 4,
-      y: 18,
+      y: 15,
       w: 8,
       h: 10,
       minW: 4,
@@ -277,7 +276,7 @@ export function OverviewTab({
       id: "insights",
       label: "Rail contextuel",
       x: 0,
-      y: 29,
+      y: 25,
       w: 12,
       h: 14,
       minW: 4,
@@ -299,10 +298,6 @@ export function OverviewTab({
 
   return (
     <div className="pb-8">
-      <div className="mb-3 flex items-center gap-2 text-xs text-muted-foreground">
-        <LayoutDashboard className="h-3.5 w-3.5" />
-        <span>Vue opérationnelle personnalisable</span>
-      </div>
       <DashboardLayoutEditor storageKey="overview" items={items} editing={editing} />
     </div>
   );

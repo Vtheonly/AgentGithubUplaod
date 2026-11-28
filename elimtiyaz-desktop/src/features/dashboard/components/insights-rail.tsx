@@ -6,13 +6,12 @@
  * InsightsRail — Zone B Contextual Decision & Real-Time Action Rail.
  *
  * Combines:
- *   1. Smart Copilot actionable decision card with ambient border glow
+ *   1. Operational follow-up summary over the real overdue census
  *   2. High-definition circular recovery gauge with linear gradient stroke
  *   3. Urgent relance priority list with one-click WhatsApp/Call triggers
  */
 
 import {
-  Sparkles,
   ArrowRight,
   Phone,
   Wallet,
@@ -65,25 +64,18 @@ export function InsightsRail({
 
   return (
     <div className="space-y-4">
-      {/* 1. Contextual AI Decision Card */}
-      <Card className="relative overflow-hidden rounded-xl border border-primary/40 bg-gradient-to-br from-primary/15 via-primary/5 to-surface-panel shadow-sm">
-        <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-primary via-brand-cyan to-brand-violet" />
+      {/* 1. Operational follow-up summary (deterministic, not AI-generated). */}
+      <Card className="rounded-lg border border-border/70 bg-surface-panel">
         <CardContent className="p-4 space-y-3">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5 text-primary text-xs font-bold uppercase tracking-wider">
-              <Sparkles className="h-4 w-4 shrink-0 animate-pulse" />
-              <span>Diagnostic IA en Temps Réel</span>
+            <div className="flex items-center gap-1.5 text-foreground text-sm font-semibold">
+              <span>Priorités de recouvrement</span>
             </div>
-            <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-primary/20 text-primary font-semibold">
-              Actif
-            </span>
           </div>
 
           {overdueFamilies === 0 ? (
             <p className="text-xs text-foreground leading-relaxed">
-              <strong>Recouvrement optimal :</strong> Aucun retard enregistré
-              sur la période active. La trésorerie est parfaitement
-              synchronisée.
+              Aucun retard enregistré sur la période active.
             </p>
           ) : (
             <div className="space-y-1.5 text-xs text-foreground leading-relaxed">
@@ -119,7 +111,7 @@ export function InsightsRail({
               onClick={onNavigateAlerts}
               className="w-full h-8 text-xs font-semibold gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm"
             >
-              Gérer les Relances Prioritaires
+              Voir les relances
               <ArrowRight className="h-3.5 w-3.5" />
             </Button>
           )}
@@ -180,7 +172,7 @@ export function InsightsRail({
 
         <div className="min-w-0 flex-1 space-y-1">
           <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Objectif de Recouvrement
+            Part encaissée
           </p>
           <p className="text-sm font-bold font-mono text-foreground truncate">
             {formatDzd(achieved, { compact: true })} encaissés
@@ -202,9 +194,6 @@ export function InsightsRail({
         <CardHeader className="py-3 px-4 border-b border-border/50 flex flex-row items-center justify-between">
           <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
             <span>À Relancer en Priorité</span>
-            {topDebtors.length > 0 && (
-              <span className="h-2 w-2 rounded-full bg-status-danger animate-pulse" />
-            )}
           </CardTitle>
           <span className="text-[10px] font-mono text-muted-foreground">
             {topDebtors.length} dossiers

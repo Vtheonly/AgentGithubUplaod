@@ -92,7 +92,7 @@ export function MethodMixCard({
             <InfoTip tip="methodMix.card" />
           </CardTitle>
           <CardDescription className="text-xs text-muted-foreground">
-            Volume encaissé selon le canal de règlement
+            Paiements filtrés : part du montant encaissé par mode
           </CardDescription>
         </div>
         {/* T-503 (UI-334): the inspection controls live ON the chart. */}

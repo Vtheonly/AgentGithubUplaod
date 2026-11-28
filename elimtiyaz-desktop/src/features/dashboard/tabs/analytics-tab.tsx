@@ -73,6 +73,7 @@ import {
   InspectTrigger,
   type InspectRequest,
 } from "../components/analytics/data-inspector";
+import { PageTabs, PageTabList, PageTab, PageTabContent } from "../../../shared/layout/page-tabs";
 import { DashboardLayoutEditor, type DashboardLayoutItem } from "../dashboard-layout-editor";
 import { InfoTip } from "../components/analytics/info-tip";
 
@@ -370,6 +371,10 @@ export function AnalyticsTab({
     [attendance],
   );
 
+  const inspectorSources = useMemo(() => ({
+    students, parents, classes, subjects, subjectConfigurations, assessments,
+    attendance, ledger, debts: debtSummaries,
+  }), [students, parents, classes, subjects, subjectConfigurations, assessments, attendance, ledger, debtSummaries]);
   const inspection = (request: InspectRequest) => request;
 
   const pilotageItems: DashboardLayoutItem[] = [
@@ -388,11 +393,12 @@ export function AnalyticsTab({
         <TripleRiskSummaryCard
           summary={riskSummary}
           profiles={riskProfiles}
+          onInvestigate={() => { setConsoleCategory("triple_critical"); setViewMode("diagnostic"); }}
           headerActions={
             <>
-              <InspectTrigger request={inspection({ domain: "academic-risk", title: "Élèves à risque pédagogique", metric: "gpa_below_10", sourceValue: riskProfiles.filter((profile) => profile.gpa !== null && profile.gpa < 10).length })} />
-              <InspectTrigger request={inspection({ domain: "attendance", title: "Enregistrements de présence", metric: "attendance_records", sourceValue: attendance.length, filters: { attendanceMode: "records" } })} />
-              <InspectTrigger request={inspection({ domain: "attendance", title: "Absences enregistrées", metric: "absence_count", sourceValue: absenceCount, filters: { attendanceMode: "absences" } })} />
+              <InspectTrigger label="Notes" request={inspection({ domain: "academic-risk", title: "Élèves à risque pédagogique", metric: "gpa_below_10", sourceValue: riskProfiles.filter((profile) => profile.gpa !== null && profile.gpa < 10).length })} />
+              <InspectTrigger label="Présences" request={inspection({ domain: "attendance", title: "Enregistrements de présence", metric: "attendance_records", sourceValue: attendance.length, filters: { attendanceMode: "records" } })} />
+              <InspectTrigger label="Absences" request={inspection({ domain: "attendance", title: "Absences enregistrées", metric: "absence_count", sourceValue: absenceCount, filters: { attendanceMode: "absences" } })} />
             </>
           }
         />
@@ -417,8 +423,8 @@ export function AnalyticsTab({
           nowEpochMs={waveNow}
           headerActions={
             <>
-              <InspectTrigger request={inspection({ domain: "revenue", title: `Revenus ${academicYear}`, metric: "annual_revenue", sourceValue: currentRevenueTotal })} />
-              <InspectTrigger request={inspection({ domain: "tranche", title: `Vague 1 — reste dû ${academicYear}`, metric: "tranche_1_remaining", sourceValue: trancheOneRemaining, filters: { trancheNumber: 1, mode: "remaining", scope: "academic-year" } })} />
+              <InspectTrigger label="Encaissements" request={inspection({ domain: "revenue", title: `Revenus ${academicYear}`, metric: "annual_revenue", sourceValue: currentRevenueTotal })} />
+              <InspectTrigger label="Tranche 1" request={inspection({ domain: "tranche", title: `Vague 1 — reste dû ${academicYear}`, metric: "tranche_1_remaining", sourceValue: trancheOneRemaining, filters: { trancheNumber: 1, mode: "remaining", scope: "academic-year" } })} />
               <ThresholdsConfigTrigger scope={WAVE_METER_SCOPE} config={thresholdsConfig} />
             </>
           }
@@ -678,9 +684,9 @@ export function AnalyticsTab({
           prevRevenue={prevRevenue}
           headerActions={
             <>
-              <InspectTrigger request={inspection({ domain: "revenue", title: `Revenus mensuels ${academicYear}`, metric: "monthly_revenue", sourceValue: currentRevenueTotal })} />
+              <InspectTrigger label="Année active" request={inspection({ domain: "revenue", title: `Revenus mensuels ${academicYear}`, metric: "monthly_revenue", sourceValue: currentRevenueTotal })} />
               {prevAcademicYear && (
-                <InspectTrigger request={inspection({ domain: "revenue", title: `Revenus ${prevAcademicYear}`, metric: "previous_year_revenue", sourceValue: prevRevenue.reduce((sum, point) => sum + point.amount, 0) })} />
+                <InspectTrigger label="Année précédente" request={inspection({ domain: "revenue", title: `Revenus ${prevAcademicYear}`, metric: "previous_year_revenue", sourceValue: prevRevenue.reduce((sum, point) => sum + point.amount, 0) })} />
               )}
             </>
           }
@@ -756,34 +762,18 @@ export function AnalyticsTab({
       academicYear={academicYear}
       range={range}
       riskProfiles={riskProfiles}
+      sourceData={inspectorSources}
     >
       <div className="space-y-4 pb-8" data-testid="analytics-tab">
-        <div className="flex items-center justify-between border-b border-border pb-3 flex-wrap gap-2">
-          <div className="flex items-center gap-2 flex-wrap">
-            <button
-              type="button"
-              onClick={() => setViewMode("pilotage")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md border transition-all ${viewMode === "pilotage" ? "bg-primary text-primary-foreground border-primary shadow-sm" : "bg-surface-panel border-border text-muted-foreground hover:text-foreground"}`}
-            >
-              <Gauge className="h-3.5 w-3.5" /> Pilotage Exécutif
-            </button>
-            <InfoTip tip="viewMode.pilotage" size={11} className="ml-0.5" />
-            <button
-              type="button"
-              onClick={() => setViewMode("diagnostic")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md border transition-all ${viewMode === "diagnostic" ? "bg-primary text-primary-foreground border-primary shadow-sm" : "bg-surface-panel border-border text-muted-foreground hover:text-foreground"}`}
-            >
-              <Search className="h-3.5 w-3.5" /> Diagnostic Actif
-            </button>
-            <InfoTip tip="viewMode.diagnostic" size={11} className="ml-0.5" />
-            <button
-              type="button"
-              onClick={() => setViewMode("charts")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md border transition-all ${viewMode === "charts" ? "bg-primary text-primary-foreground border-primary shadow-sm" : "bg-surface-panel border-border text-muted-foreground hover:text-foreground"}`}
-            >
-              <BarChart3 className="h-3.5 w-3.5" /> Flux Financiers (métriques réelles)
-            </button>
-            <InfoTip tip="viewMode.charts" size={11} className="ml-0.5" />
+        <PageTabs value={viewMode} onValueChange={(value) => setViewMode(value as ViewMode)} variant="underline">
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <PageTabList scrollable>
+              <PageTab value="pilotage" label="Priorités" icon={Gauge} />
+              <PageTab value="diagnostic" label="Dossiers élèves" icon={Search} />
+              <PageTab value="charts" label="Tendances financières" icon={BarChart3} />
+            </PageTabList>
+            <InfoTip tip={`viewMode.${viewMode}`} />
           </div>
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <span className="flex items-center gap-0.5">
@@ -791,6 +781,7 @@ export function AnalyticsTab({
               <InfoTip tip="header.academicYear" size={11} />
             </span>
             <InspectTrigger
+              label="Effectif"
               request={inspection({
                 domain: "enrollment",
                 title: "Effectif actif",
@@ -801,29 +792,33 @@ export function AnalyticsTab({
           </div>
         </div>
 
-        {viewMode === "pilotage" && (
+        <p className="text-xs text-muted-foreground my-3" data-testid="statistics-purpose">
+          {viewMode === "pilotage" ? "Prioriser les relances et suivre les engagements de l’école." : viewMode === "diagnostic" ? "Retrouver les élèves concernés, comprendre leur situation et ouvrir leur dossier." : "Comprendre les encaissements et comparer les périodes. Les filtres de paiement concernent les indicateurs et répartitions ; les autres cartes précisent leur propre périmètre."}
+        </p>
+        <PageTabContent value="pilotage" scrollable={false}>
           <DashboardLayoutEditor
             storageKey="statistics:pilotage"
             items={pilotageItems}
             editing={editing}
           />
-        )}
+        </PageTabContent>
 
-        {viewMode === "diagnostic" && (
+        <PageTabContent value="diagnostic" scrollable={false}>
           <DashboardLayoutEditor
             storageKey="statistics:diagnostic"
             items={diagnosticItems}
             editing={editing}
           />
-        )}
+        </PageTabContent>
 
-        {viewMode === "charts" && (
+        <PageTabContent value="charts" scrollable={false}>
           <DashboardLayoutEditor
             storageKey="statistics:charts"
             items={chartItems}
             editing={editing}
           />
-        )}
+        </PageTabContent>
+        </PageTabs>
       </div>
     </DataInspectorProvider>
   );

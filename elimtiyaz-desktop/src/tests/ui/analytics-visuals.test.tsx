@@ -442,9 +442,7 @@ describe("UI-307 — AnalyticsTab render (the report page)", () => {
         </AuthProvider>
       </ToastProvider>,
     );
-    fireEvent.click(
-      screen.getByRole("button", { name: /Flux Financiers \(métriques réelles\)/ }),
-    );
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Tendances financières" }), { button: 0, ctrlKey: false });
     return screen.getByTestId("analytics-tab");
   }
 

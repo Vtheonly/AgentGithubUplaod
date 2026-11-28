@@ -329,7 +329,7 @@ describe("T-638 review lifecycle — the card's decision workflow", () => {
     openConflictEvidence();
     const row = screen.getAllByTestId(/^webhook-finding-review-/);
     expect(row).toHaveLength(1);
-    expect(row[0].textContent).toContain("ne modifie AUCUN enregistrement financier");
+    expect(row[0].textContent).toContain("sans modifier les paiements");
   });
 
   it("selecting a decision and saving delegates to the handler with the finding + note", async () => {

@@ -94,7 +94,7 @@ export function StatStrip({ slice }: StatStripProps) {
       />
       <StatTile
         icon={<Scale className="h-3.5 w-3.5" />}
-        label="Panier Moyen"
+        label="Versement moyen"
         tip="statStrip.mean"
         value={stats.count > 0 ? formatDzd(stats.mean, { compact: true }) : "—"}
         sub="moyenne / opération"
@@ -102,12 +102,12 @@ export function StatStrip({ slice }: StatStripProps) {
       />
       <StatTile
         icon={<Activity className="h-3.5 w-3.5" />}
-        label="Médiane"
+        label="Versement central"
         tip="statStrip.median"
         value={
           stats.count > 0 ? formatDzd(stats.median, { compact: true }) : "—"
         }
-        sub="valeur médiane"
+        sub="moitié au-dessus, moitié en-dessous"
         color="var(--brand-violet, #8b5cf6)"
       />
       <StatTile
@@ -124,12 +124,12 @@ export function StatStrip({ slice }: StatStripProps) {
       />
       <StatTile
         icon={<ArrowUpDown className="h-3.5 w-3.5" />}
-        label="Volatilité (σ)"
+        label="Écart entre montants"
         tip="statStrip.stdDev"
         value={
           stats.count > 1 ? formatDzd(stats.stdDev, { compact: true }) : "—"
         }
-        sub="dispersion montants"
+        sub="grand écart = montants variés"
         color="var(--muted-foreground, #94a3b8)"
       />
     </div>

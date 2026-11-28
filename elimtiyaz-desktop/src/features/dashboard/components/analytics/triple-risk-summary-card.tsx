@@ -21,6 +21,7 @@ import {
   CheckCircle2,
   Clock,
 } from "lucide-react";
+import { Button } from "../../../../shared/ui/button";
 import { ExecutiveCard } from "./executive-card";
 import { formatDzd, formatDzdPlain } from "../../../../core/format/currency";
 import { formatDueDateRange } from "../../../../core/format/date";
@@ -59,10 +60,12 @@ export function TripleRiskSummaryCard({
   summary,
   profiles,
   headerActions,
+  onInvestigate,
 }: {
   summary: ReturnType<typeof deriveTripleRiskSummary>;
   profiles: readonly StudentRiskProfile[];
   headerActions?: ReactNode;
+  onInvestigate?: () => void;
 }) {
   const tripleCount = summary.tripleCriticalCount;
 
@@ -71,13 +74,13 @@ export function TripleRiskSummaryCard({
       testId="triple-risk-summary-card"
       shellClassName={
         tripleCount > 0
-          ? "border-status-danger/40 bg-gradient-to-br from-status-danger/10 via-surface-panel to-surface-panel"
+          ? "border-status-danger/40"
           : "border-border/80"
       }
       icon={<Radar className="h-4 w-4 text-status-danger" />}
       title="Radar de Vigilance Multi-Critères"
       infoTip="risk.card"
-      description="Corrélation directe : Notes + Assiduité + Créance financière"
+      description="Élèves cumulant difficultés scolaires, absences et dette familiale"
       headerActions={headerActions}
       contentClassName="p-4 space-y-3.5 flex-1 flex flex-col justify-between"
     >
@@ -95,7 +98,9 @@ export function TripleRiskSummaryCard({
         </span>
       </div>
 
-      <div
+      {onInvestigate ? (
+        <Button size="sm" variant="outline" onClick={onInvestigate}>Examiner les élèves concernés</Button>
+      ) : <div
         className="grid grid-cols-3 gap-2 text-center text-xs"
         data-testid="triple-risk-counts"
       >
@@ -126,7 +131,7 @@ export function TripleRiskSummaryCard({
             {summary.financialTensionCount}
           </span>
         </div>
-      </div>
+      </div>}
     </ExecutiveCard>
   );
 }

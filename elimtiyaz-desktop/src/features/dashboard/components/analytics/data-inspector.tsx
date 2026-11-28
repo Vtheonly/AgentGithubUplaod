@@ -8,7 +8,7 @@
 // T-475 — the compat InspectTrigger DELEGATES to the core component: exactly
 // ONE styling implementation exists (the canonical inspection-button design
 // lives in data-inspector-core.tsx; this surface keeps only its label
-// semantics — « Inspecter · {title} » — and its accessibility attributes).
+// semantics: a concise visible action and the full metric in its tooltip/name).
 
 import {
   InspectTrigger as CoreInspectTrigger,
@@ -46,7 +46,7 @@ export function InspectTrigger({
   compact?: boolean;
   disabled?: boolean;
 }) {
-  const visibleLabel = label ?? `Inspecter · ${request.title}`;
+  const visibleLabel = label ?? "Inspecter";
   return (
     <CoreInspectTrigger
       request={request}

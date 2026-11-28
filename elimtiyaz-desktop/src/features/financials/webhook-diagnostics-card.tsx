@@ -353,7 +353,7 @@ export function WebhookDiagnosticsCard({
           <div>
             <CardTitle className="text-sm font-semibold flex items-center gap-2">
               <Webhook className="h-4 w-4 text-primary" />
-              Diagnostic Webhooks — Traçabilité du Grand Livre
+              Contrôle des paiements
               <Badge
                 variant="outline"
                 className="text-[10px] gap-1 py-0 px-1.5 font-normal text-status-success border-status-success/40"
@@ -362,18 +362,17 @@ export function WebhookDiagnosticsCard({
               </Badge>
             </CardTitle>
             <CardDescription className="text-xs text-muted-foreground">
-              Chaque paiement, charge, remboursement et écriture est audité —
-              quelle que soit son origine (import Excel, inscription, saisie
-              manuelle, encaissement comptoir) : légitimité, mappage, conformité
-              aux tarifs configurés, cohérence de dates et traçabilité à un
-              événement concret. Audit au{" "}
-              {new Date(report.asOf).toLocaleDateString("fr-FR")} —{" "}
-              {report.coverage.payments} paiements,{" "}
-              {report.coverage.ledgerEntries} écritures,{" "}
-              {report.coverage.installments} échéances,{" "}
-              {report.coverage.allocations} ventilations · catalogue de prix{" "}
-              {report.coverage.pricingConfig ? "chargé" : "non chargé"}.
+              Paiements à vérifier, avec les éléments nécessaires pour décider.
             </CardDescription>
+            <details className="mt-2 text-xs text-muted-foreground" data-testid="audit-coverage">
+              <summary className="cursor-pointer w-fit rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Périmètre du contrôle</summary>
+              <p className="mt-2 max-w-3xl leading-relaxed">
+                Audit au {new Date(report.asOf).toLocaleDateString("fr-FR")} : {report.coverage.payments} paiements,
+                {" "}{report.coverage.ledgerEntries} écritures, {report.coverage.installments} échéances,
+                {" "}{report.coverage.allocations} ventilations · catalogue de prix {report.coverage.pricingConfig ? "chargé" : "non chargé"}.
+                {" "}Import Excel, inscription et saisie manuelle : montants, tarifs, dates et justificatifs sont comparés.
+              </p>
+            </details>
           </div>
           <div
             className={`text-xs px-2.5 py-1 rounded-full border font-semibold ${
@@ -402,8 +401,9 @@ export function WebhookDiagnosticsCard({
                 key={c}
                 type="button"
                 data-testid={`webhook-chip-${c}`}
+                aria-pressed={isActive}
                 onClick={() => toggleCategory(c)}
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-all ${
+                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border transition-colors ${
                   isActive
                     ? CATEGORY_TONES[c]
                     : "bg-surface-elevated/40 text-muted-foreground border-border hover:border-primary/40"
@@ -432,7 +432,8 @@ export function WebhookDiagnosticsCard({
                 setSearch(e.target.value);
                 setPage(0);
               }}
-              placeholder="Rechercher : famille, reçu, paiement, écriture…"
+              aria-label="Rechercher un constat financier"
+              placeholder="Famille, reçu, paiement…"
               className="h-8 pl-8 text-xs bg-surface-elevated/40"
               data-testid="webhook-diagnostics-search"
             />
@@ -440,11 +441,12 @@ export function WebhookDiagnosticsCard({
           {suppressedCount > 0 && (
             <button
               type="button"
+              aria-pressed={showReviewed}
               onClick={() => {
                 setShowReviewed((v) => !v);
                 setPage(0);
               }}
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-all bg-status-success/10 text-status-success border-status-success/40 hover:border-status-success"
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border transition-colors bg-status-success/10 text-status-success border-status-success/40 hover:border-status-success"
               data-testid="webhook-diagnostics-show-reviewed"
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
@@ -463,11 +465,10 @@ export function WebhookDiagnosticsCard({
           {pageRows.length === 0 ? (
             <div className="text-center py-10 text-muted-foreground text-xs">
               <ShieldCheck className="h-8 w-8 mx-auto mb-2 text-status-success/60" />
-              Aucun constat ne correspond aux filtres — la traçabilité est saine
-              sur cette sélection.
+              Aucun constat ne correspond aux filtres. Modifiez la recherche ou les catégories pour élargir la sélection.
             </div>
           ) : (
-            <div className="max-h-[420px] overflow-y-auto">
+            <div className="max-h-[560px] overflow-auto">
               <table className="w-full text-xs [&_tbody+tbody>tr:first-child]:border-t [&_tbody+tbody>tr:first-child]:border-border/40">
                 <thead className="bg-muted/30 text-muted-foreground sticky top-0 bg-surface-panel z-10">
                   <tr className="border-b border-border/60">
@@ -585,7 +586,7 @@ function WebhookFindingRow({
         >
           <td className="py-2.5 px-3">
             <span
-              className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-bold ${SEVERITY_TONES[finding.severity]}`}
+              className={`inline-block px-1.5 py-0.5 rounded text-xs font-medium ${SEVERITY_TONES[finding.severity]}`}
             >
               {WEBHOOK_FINDING_SEVERITY_LABELS_FR[finding.severity]}
             </span>
@@ -594,7 +595,7 @@ function WebhookFindingRow({
             <div className="font-semibold text-foreground leading-tight">
               {finding.title}
             </div>
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5 text-[10px] text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1 text-xs text-muted-foreground">
               <span
                 className={`px-1.5 py-0.5 rounded border ${CATEGORY_TONES[finding.category]}`}
               >
@@ -622,7 +623,7 @@ function WebhookFindingRow({
                   data-testid={`webhook-finding-parent-${finding.parentId}`}
                 >
                   <ExternalLink className="h-3 w-3" />{" "}
-                  {finding.parentName ?? finding.parentId}
+                  {finding.parentName ?? "Famille non renseignée"}
                 </button>
               )}
               {finding.recordIds.receiptNumber && (
@@ -645,7 +646,7 @@ function WebhookFindingRow({
                   variant="ghost"
                   className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground"
                   onClick={() => onOpenPayment(finding.recordIds.payment!)}
-                  title="Ouvrir le paiement"
+                  aria-label="Ouvrir le paiement"
                 >
                   <Receipt className="h-3.5 w-3.5" />
                 </Button>
@@ -673,7 +674,7 @@ function WebhookFindingRow({
               className="px-4 py-3 bg-muted/20 border-t border-border/30"
               data-testid={`webhook-finding-detail-${finding.id}`}
             >
-              <div className="space-y-2 text-[11px] leading-relaxed">
+              <div className="space-y-3 text-xs leading-relaxed">
                 <p className="text-foreground">{finding.explanation}</p>
                 {finding.calculation && (
                   <p className="font-mono text-[10px] text-primary bg-primary/5 border border-primary/20 rounded px-2 py-1 inline-block">
@@ -696,11 +697,7 @@ function WebhookFindingRow({
                         <span className="font-mono text-foreground">
                           {e.value}
                         </span>
-                        {e.sourceRef && (
-                          <span className="text-[9px] text-muted-foreground font-mono">
-                            [{e.sourceRef}]
-                          </span>
-                        )}
+
                       </li>
                     ))}
                   </ul>
@@ -729,9 +726,13 @@ function WebhookFindingRow({
                     </ul>
                   </div>
                 )}
-                <div className="text-[9px] text-muted-foreground font-mono break-all">
-                  Réf. source : {finding.sourceRefs.join(" · ")}
-                </div>
+                <details className="text-xs text-muted-foreground" data-testid={`webhook-finding-support-${finding.id}`}>
+                  <summary className="cursor-pointer w-fit rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Références techniques</summary>
+                  <ul className="mt-2 space-y-1 font-mono break-all">
+                    {finding.evidence.filter((e) => e.sourceRef).map((e, idx) => <li key={idx}>{e.label} : {e.sourceRef}</li>)}
+                    <li>Réf. source : {finding.sourceRefs.join(" · ")}</li>
+                  </ul>
+                </details>
                 {reviewable && (
                   <div
                     className="rounded-md border border-border bg-background p-2 space-y-1.5"
@@ -741,14 +742,13 @@ function WebhookFindingRow({
                       Décision d'examen :
                     </div>
                     <p className="text-muted-foreground">
-                      Votre décision est enregistrée avec l'empreinte des preuves ci-dessus —
-                      elle ne modifie AUCUN enregistrement financier. Si les données du constat
-                      changent ensuite, il réapparaîtra pour réévaluation. La régularisation
-                      d'un doublon confirmé passe par le tiroir de paiement (flux autorisé).
+                      La décision conserve votre examen sans modifier les paiements.
+                      Des données modifiées rouvrent le constat. Pour corriger un paiement, ouvrez son détail.
                     </p>
                     <div className="flex flex-wrap items-center gap-2">
                       <select
                         className="h-7 rounded-md border border-border bg-surface-elevated/40 px-2 text-[11px]"
+                        aria-label="Décision d'examen"
                         value={resolution}
                         onChange={(e) =>
                           setResolution(e.target.value as PaymentConflictResolution | "")
@@ -765,6 +765,7 @@ function WebhookFindingRow({
                         ))}
                       </select>
                       <Input
+                        aria-label="Note d'examen"
                         value={note}
                         onChange={(e) => setNote(e.target.value)}
                         placeholder="Note (facultative) — ex. vérifié avec le relevé de caisse"

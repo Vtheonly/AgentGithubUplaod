@@ -392,3 +392,22 @@ describe("RoleDashboardLayout primitive", () => {
     expect(screen.queryByText("Activité récente")).not.toBeInTheDocument();
   });
 });
+
+describe("Payment journal table usability", () => {
+  it("opens a focused record with Enter without intercepting nested actions", () => {
+    const open = vi.fn();
+    const action = vi.fn();
+    render(<DataTable data={[{ id: "one", name: "Famille test", amount: 12000 }]} columns={[
+      { header: "Famille", accessor: "name" },
+      { header: "Montant", accessor: "amount", className: "text-right" },
+    ]} onRowClick={open} actions={[{ label: "Action", onClick: action }]} />);
+    const row = screen.getByText("Famille test").closest("tr")!;
+    expect(row.tabIndex).toBe(0);
+    fireEvent.keyDown(row, { key: "Enter" });
+    expect(open).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Action" }));
+    expect(action).toHaveBeenCalledTimes(1);
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("12000").closest("td")?.className).toContain("text-right");
+  });
+});

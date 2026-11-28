@@ -34,15 +34,15 @@ export function KpiCard({
   return (
     <Card className={cn("overflow-hidden", className)}>
       <CardContent className="flex items-center gap-3 p-4">
-        <div className={cn("flex h-10 w-10 items-center justify-center rounded-md", TONE_ICON_BG[tone])}>
+        <div className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-md", TONE_ICON_BG[tone])}>
           {icon}
         </div>
         <div className="flex flex-col gap-0.5 min-w-0">
-          <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground truncate">
+          <span className="text-xs font-medium text-muted-foreground break-words">
             {label}
           </span>
-          <span className="text-xl font-semibold text-foreground tnum truncate">{value}</span>
-          {hint ? <span className="text-xs text-muted-foreground truncate">{hint}</span> : null}
+          <span className="text-xl font-semibold text-foreground tnum break-words [overflow-wrap:anywhere]">{value}</span>
+          {hint ? <span className="text-xs text-muted-foreground break-words">{hint}</span> : null}
         </div>
       </CardContent>
     </Card>

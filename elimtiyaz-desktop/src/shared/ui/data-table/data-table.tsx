@@ -92,9 +92,9 @@ export function DataTable<T>(props: DataTableProps<T>): ReactNode {
   return (
     <div className="flex flex-col gap-3">
       {(title || (searchFields !== null && !hideSearch)) && (
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           {title ? <h3 className="text-base font-semibold">{title}</h3> : <span />}
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
             {toolbar}
             {!hideSearch && (
               <div className="relative">
@@ -103,6 +103,7 @@ export function DataTable<T>(props: DataTableProps<T>): ReactNode {
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder={searchPlaceholder}
+                  aria-label={searchPlaceholder}
                   className="h-8 w-56 pl-8"
                 />
               </div>
@@ -110,7 +111,7 @@ export function DataTable<T>(props: DataTableProps<T>): ReactNode {
           </div>
         </div>
       )}
-      <div className="rounded-md border">
+      <div className="rounded-md border overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="bg-muted/30">
             {table.getHeaderGroups().map((hg) => (
@@ -122,11 +123,20 @@ export function DataTable<T>(props: DataTableProps<T>): ReactNode {
                       key={h.id}
                       className={cn(
                         "px-3 py-2 text-left font-medium",
+                        columns[h.column.getIndex()]?.className,
                         h.column.getCanSort() && "cursor-pointer select-none hover:bg-muted/60",
                       )}
                       onClick={h.column.getToggleSortingHandler()}
+                      tabIndex={h.column.getCanSort() ? 0 : undefined}
+                      aria-sort={sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : "none"}
+                      onKeyDown={(event) => {
+                        if (h.column.getCanSort() && (event.key === "Enter" || event.key === " ")) {
+                          event.preventDefault();
+                          h.column.toggleSorting();
+                        }
+                      }}
                     >
-                      <div className="flex items-center gap-1">
+                      <div className={cn("flex items-center gap-1", columns[h.column.getIndex()]?.className?.includes("text-right") && "justify-end")}>
                         {flexRender(h.column.columnDef.header, h.getContext())}
                         {sorted === "asc" && <ChevronUp className="size-3" />}
                         {sorted === "desc" && <ChevronDown className="size-3" />}
@@ -148,11 +158,18 @@ export function DataTable<T>(props: DataTableProps<T>): ReactNode {
               table.getRowModel().rows.map((row) => (
                 <tr
                   key={row.id}
-                  className={cn("border-t hover:bg-muted/30", onRowClick && "cursor-pointer")}
+                  className={cn("border-t hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring", onRowClick && "cursor-pointer")}
                   onClick={onRowClick ? () => onRowClick(row.original as T) : undefined}
+                  tabIndex={onRowClick ? 0 : undefined}
+                  onKeyDown={(event) => {
+                    if (onRowClick && event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
+                      event.preventDefault();
+                      onRowClick(row.original as T);
+                    }
+                  }}
                 >
                   {row.getVisibleCells().map((cell) => (
-                    <td key={cell.id} className="px-3 py-2 align-middle">
+                    <td key={cell.id} className={cn("px-3 py-2 align-middle", columns[cell.column.getIndex()]?.className)}>
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </td>
                   ))}
@@ -176,17 +193,17 @@ function DataTablePagination<T>({ table }: { table: ReturnType<typeof useReactTa
     <div className="flex items-center justify-between text-xs text-muted-foreground">
       <span>{total > 0 ? `${from}–${to} sur ${total}` : "—"}</span>
       <div className="flex items-center gap-1">
-        <Button variant="outline" size="icon" disabled={!table.getCanPreviousPage()} onClick={() => table.setPageIndex(0)}>
+        <Button variant="outline" size="icon" disabled={!table.getCanPreviousPage()} aria-label="Première page" onClick={() => table.setPageIndex(0)}>
           <ChevronsLeft className="size-3" />
         </Button>
-        <Button variant="outline" size="icon" disabled={!table.getCanPreviousPage()} onClick={() => table.previousPage()}>
+        <Button variant="outline" size="icon" disabled={!table.getCanPreviousPage()} aria-label="Page précédente" onClick={() => table.previousPage()}>
           <ChevronLeft className="size-3" />
         </Button>
         <span className="px-2">Page {pageIndex + 1} / {table.getPageCount() || 1}</span>
-        <Button variant="outline" size="icon" disabled={!table.getCanNextPage()} onClick={() => table.nextPage()}>
+        <Button variant="outline" size="icon" disabled={!table.getCanNextPage()} aria-label="Page suivante" onClick={() => table.nextPage()}>
           <ChevronRight className="size-3" />
         </Button>
-        <Button variant="outline" size="icon" disabled={!table.getCanNextPage()} onClick={() => table.setPageIndex(table.getPageCount() - 1)}>
+        <Button variant="outline" size="icon" disabled={!table.getCanNextPage()} aria-label="Dernière page" onClick={() => table.setPageIndex(table.getPageCount() - 1)}>
           <ChevronsRight className="size-3" />
         </Button>
       </div>

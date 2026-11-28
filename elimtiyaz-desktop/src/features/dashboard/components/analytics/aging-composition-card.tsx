@@ -48,8 +48,7 @@ export function AgingCompositionCard({
             <InfoTip tip="aging.card" />
           </CardTitle>
           <CardDescription className="text-xs text-muted-foreground">
-            Répartition proportionnelle de la dette globale par tranche de
-            retard
+            Créances de l’année sélectionnée : les retards les plus anciens sont à droite
           </CardDescription>
         </div>
 

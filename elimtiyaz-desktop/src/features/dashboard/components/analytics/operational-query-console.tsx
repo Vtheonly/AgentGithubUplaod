@@ -78,6 +78,14 @@ import { ParentActionsMenu } from "../../../../shared/ui/parent-actions-menu";
 import { CardHeaderActions } from "./card-header-actions";
 import { TooltipHint } from "../../../../shared/ui/tooltip";
 
+const RISK_LABELS_FR: Record<StudentRiskProfile["riskCategory"], string> = {
+  healthy: "Profil régulier",
+  triple_critical: "Difficultés cumulées",
+  academic_alert: "Résultats à suivre",
+  attendance_alert: "Absences à suivre",
+  financial_tension: "Dette familiale à suivre",
+};
+
 interface Props {
   profiles: StudentRiskProfile[];
   /**
@@ -405,10 +413,7 @@ function Student360Modal({
   // section's "Risque composite" box (1cead9d inlined it and deleted the
   // AlertBox consumer). Null-safe — the modal body renders only when
   // profile is non-null, but the memo area runs regardless.
-  const riskLabel =
-    profile?.riskCategory === "healthy"
-      ? "Profil régulier"
-      : profile?.riskCategory;
+  const riskLabel = profile ? RISK_LABELS_FR[profile.riskCategory] : undefined;
 
   return (
     <UnifiedModal
@@ -438,9 +443,7 @@ function Student360Modal({
                       profile.riskCategory === "healthy" ? "success" : "warning"
                     }
                   >
-                    {profile.riskCategory === "healthy"
-                      ? "Profil régulier"
-                      : profile.riskCategory}
+                    {riskLabel}
                   </Badge>
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">
@@ -904,6 +907,7 @@ export function OperationalQueryConsole({
   );
 
   const [search, setSearch] = useState("");
+  const [resultPage, setResultPage] = useState(0);
   const [activePreset, setActivePreset] = useState<string | null>(
     "triple_critical",
   );
@@ -985,6 +989,11 @@ export function OperationalQueryConsole({
     presets,
   ]);
 
+  useEffect(() => { setResultPage(0); }, [search, activePreset, effectiveSelectedCategory, sortField, sortAsc]);
+  const resultPageCount = Math.max(1, Math.ceil(filteredProfiles.length / 40));
+  const safeResultPage = Math.min(resultPage, resultPageCount - 1);
+  const pagedProfiles = filteredProfiles.slice(safeResultPage * 40, (safeResultPage + 1) * 40);
+
   const queryStats = useMemo(() => {
     const count = filteredProfiles.length;
     const totalDebt = filteredProfiles.reduce((s, p) => s + p.debtAmount, 0);
@@ -1031,11 +1040,10 @@ export function OperationalQueryConsole({
             <div>
               <CardTitle className="text-sm font-semibold flex items-center gap-2">
                 <Search className="h-4 w-4 text-primary" />
-                Console d'Investigation Opérationnelle
+                Dossiers à examiner
               </CardTitle>
               <CardDescription className="text-xs text-muted-foreground">
-                Interrogation temps réel : cliquez sur un élève ou parent pour
-                explorer leur profil partout dans l'application.
+                Filtrez les situations à examiner, puis ouvrez le dossier d’un élève.
               </CardDescription>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
@@ -1224,7 +1232,7 @@ export function OperationalQueryConsole({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/40">
-                    {filteredProfiles.map((p) => (
+                    {pagedProfiles.map((p) => (
                       <tr
                         key={p.studentId}
                         className="hover:bg-accent/5 transition-colors"
@@ -1373,6 +1381,15 @@ export function OperationalQueryConsole({
             )}
           </div>
 
+          {filteredProfiles.length > 40 && (
+            <div className="flex items-center justify-between gap-2 text-xs" data-testid="investigation-pagination">
+              <span role="status">{safeResultPage * 40 + 1}–{Math.min((safeResultPage + 1) * 40, filteredProfiles.length)} sur {filteredProfiles.length} élèves</span>
+              <div className="flex gap-2">
+                <Button size="sm" variant="outline" disabled={safeResultPage === 0} onClick={() => setResultPage(safeResultPage - 1)}>Élèves précédents</Button>
+                <Button size="sm" variant="outline" disabled={safeResultPage >= resultPageCount - 1} onClick={() => setResultPage(safeResultPage + 1)}>Élèves suivants</Button>
+              </div>
+            </div>
+          )}
           {classes && (
             <div className="border-t border-border/60 pt-4">
               <PivotMatrixCard profiles={profiles} classes={classes} embedded />

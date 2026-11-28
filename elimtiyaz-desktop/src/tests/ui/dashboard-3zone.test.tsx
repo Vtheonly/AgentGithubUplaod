@@ -421,7 +421,7 @@ describe("OverviewTab — T-243 3-zone layout", () => {
     // Gauge: 17.4M encaissé / (17.4M + 4.6M) = 79%.
     expect(screen.getByText("79%")).toBeInTheDocument();
     // T-469/TEST-501: the owner's "okay" rewrite renamed the gauge card.
-    expect(screen.getByText("Objectif de Recouvrement")).toBeInTheDocument();
+    expect(screen.getByText("Part encaissée")).toBeInTheDocument();
     // AI card: 20 familles en retard dont 7 critiques (> 60 j). The count
     // sits inside <strong> nodes (split text — match each element's own
     // text, never a cross-element phrase).
@@ -438,7 +438,7 @@ describe("OverviewTab — T-243 3-zone layout", () => {
   it("renders the rail's honest zero state when nothing is overdue", () => {
     setup(EMPTY_DATA);
     // T-469/TEST-501: the owner's "okay" rewrite reworded both zero states.
-    expect(screen.getByText(/Recouvrement optimal/)).toBeInTheDocument();
+    expect(screen.getByText("Priorités de recouvrement")).toBeInTheDocument();
     expect(screen.getByText(/Aucun retard enregistré/)).toBeInTheDocument();
     expect(screen.getByText("Aucun dossier en attente de relance.")).toBeInTheDocument();
   });
@@ -466,7 +466,7 @@ describe("OverviewTab — T-243 3-zone layout", () => {
     );
     // Students card → demographics drill-down (the card's clickable
     // container carries the onClick handler).
-    const studentsCard = screen.getByText("389").closest('[class*="cursor-pointer"]');
+    const studentsCard = screen.getByRole("button", { name: /Élèves : 389/ });
     expect(studentsCard).toBeTruthy();
     (studentsCard as HTMLElement).click();
     expect(onDrillDown).toHaveBeenCalledWith("students");
@@ -491,7 +491,7 @@ describe("OverviewTab — T-243 3-zone layout", () => {
     // rail's primary CTA (and the per-row "Ouvrir le dossier" arrow) route
     // to the alerts workspace.
     const relance = screen
-      .getByText("Gérer les Relances Prioritaires")
+      .getByText("Voir les relances")
       .closest("button");
     expect(relance).toBeTruthy();
     (relance as HTMLButtonElement).click();
