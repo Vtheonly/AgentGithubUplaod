@@ -1,0 +1,41 @@
+{
+  "baseline": null,
+  "windows": [
+    {
+      "width": 1280,
+      "height": 720,
+      "viewportOverflow": 0
+    },
+    {
+      "width": 1366,
+      "height": 768,
+      "viewportOverflow": 0
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "viewportOverflow": 0
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "viewportOverflow": 0
+    }
+  ],
+  "timings": {
+    "compactMs": 114,
+    "detailMs": 220,
+    "dossierMs": 282
+  },
+  "errors": [],
+  "requestsBlocked": 1,
+  "assertions": [
+    "pointer/Escape rollback; keyboard move/resize; save/view geometry",
+    "plain reading first; optional real LaTeX; Escape closes help",
+    "status and method filters; restore complete journal",
+    "2198 records retained; 40 mounted; cross-page search reaches final receipt",
+    "1200 students retained; 40 mounted; complete dossier opens with human status",
+    "financial read failure keeps last-known state and retry; empty journal"
+  ],
+  "mountedRecords": 40
+}
