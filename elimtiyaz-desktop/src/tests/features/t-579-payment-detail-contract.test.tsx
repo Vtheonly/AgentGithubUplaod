@@ -12,7 +12,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import * as React from "react";
-import { render, screen, cleanup, waitFor } from "@testing-library/react";
+import { render, screen, cleanup, waitFor, fireEvent } from "@testing-library/react";
 import { ensureRadixJsdomCompat } from "../_helpers/radix-mouse";
 import type { Observable } from "../../domain/repository/repository";
 import type { Payment } from "../../domain/model/payment";
@@ -84,4 +84,14 @@ describe("T-579 / BUG-053 — the drawer's transfer block + coverage card", () =
     // was "Détail de la couverture" before the three-label standardization).
     await waitFor(() => { expect(screen.getByText("Couverture")).toBeTruthy(); });
   });
+});
+
+// T-586/T-596: real issuer names are primary; exact source attribution stays accessible.
+it("resolves collector attribution without exposing the internal key as primary text", async () => {
+  PAYMENT = makePayment({ collectedBy: "usr-1" });
+  render(<PaymentDetailDrawer paymentId="pay-1" open onOpenChange={() => {}} collectorNames={new Map([["usr-1", "Amina Cherif"]])} />);
+  expect(await screen.findByText("Enregistré par Amina Cherif")).toBeTruthy();
+  expect(screen.queryByText("Enregistré par usr-1")).toBeNull();
+  fireEvent.click(screen.getByText("Référence de l’agent"));
+  expect(screen.getByText("usr-1")).toBeTruthy();
 });

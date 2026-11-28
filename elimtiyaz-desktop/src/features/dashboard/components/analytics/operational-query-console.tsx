@@ -69,7 +69,7 @@ import type { TripleRiskSummary } from "./executive-statistics";
 import { CrossRiskCard } from "./cross-risk-card";
 import { PivotMatrixCard } from "./pivot-matrix-card";
 import type { Student } from "../../../../domain/model/student";
-import { GRADE_LEVEL_LABELS_FR } from "../../../../domain/model/student";
+import { GRADE_LEVEL_LABELS_FR, STUDENT_STATUS_LABELS_FR, PROMOTION_DECISION_LABELS_FR } from "../../../../domain/model/student";
 import type { Parent } from "../../../../domain/model/parent";
 import { usePersonNavigation } from "../../../../shared/navigation/person-navigation-context";
 import { StudentActionsMenu } from "../../../../shared/ui/student-actions-menu";
@@ -535,7 +535,7 @@ function Student360Modal({
                     profile.gpa !== null ? `${profile.gpa.toFixed(2)}/20` : "—"
                   }
                 />
-                <Info label="Statut" value={student?.status ?? "—"} />
+                <Info label="Statut" value={student ? STUDENT_STATUS_LABELS_FR[student.status] : "—"} />
               </div>
               {student?.academicHistory &&
               student.academicHistory.length > 0 ? (
@@ -559,7 +559,7 @@ function Student360Modal({
                           </div>
                           <div className="text-[10px] text-muted-foreground">
                             {entry.className ?? "Classe non renseignée"} ·{" "}
-                            {entry.decision}
+                            {PROMOTION_DECISION_LABELS_FR[entry.decision]}
                           </div>
                         </div>
                         <span className="font-mono font-semibold">
@@ -576,12 +576,12 @@ function Student360Modal({
             <SectionCard
               icon={CalendarDays}
               title="Présence"
-              description={`${studentAttendance.length} enregistrement(s) réel(s)`}
+              description={studentAttendance.length ? `${studentAttendance.length} relevés` : "Aucun relevé de présence"}
             >
               <div className="grid grid-cols-3 gap-2 text-xs">
                 <Info
                   label="Présence"
-                  value={`${(profile.attendanceRate * 100).toFixed(0)}%`}
+                  value={studentAttendance.length ? `${(profile.attendanceRate * 100).toFixed(0)}%` : "—"}
                 />
                 <Info
                   label="Abs. injustifiées"

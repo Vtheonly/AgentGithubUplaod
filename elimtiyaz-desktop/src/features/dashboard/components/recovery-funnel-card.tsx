@@ -498,16 +498,16 @@ export function RecoveryFunnelCard({
   }
 
   return (
-    <Card className="flex h-full flex-col justify-between border-border/70 bg-surface-panel shadow-sm">
+    <Card className="flex h-full min-w-0 flex-col border-border/70 bg-surface-panel">
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 border-b border-border/50 px-4 py-3">
         <div className="min-w-0">
-          <CardTitle className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          <CardTitle className="flex items-center gap-2 text-sm font-semibold text-foreground">
             <Filter className="h-3.5 w-3.5 text-primary" />
-            Entonnoir de Dérive des Créances
+            Suivi des créances
             <InfoTip tip="funnel.card" />
           </CardTitle>
           <CardDescription className="text-xs text-muted-foreground">
-            Escalade des foyers débiteurs selon les seuils configurés (grâce / jaune / rouge)
+            Du solde à recouvrer au retard critique. Un foyer peut figurer à plusieurs niveaux.
           </CardDescription>
         </div>
 
@@ -524,11 +524,11 @@ export function RecoveryFunnelCard({
         </div>
       </CardHeader>
 
-      <CardContent className="flex flex-1 flex-col justify-center p-4">
+      <CardContent className="flex flex-1 flex-col p-4">
         {stages.length === 0 || total === 0 ? (
           <p className="py-8 text-center text-xs text-muted-foreground">{emptyLabel}</p>
         ) : (
-          <div className="grid grid-cols-2 items-stretch gap-2.5 sm:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3">
             {stages.map((stage, idx) => (
               <button
                 key={stage.name}
@@ -541,29 +541,22 @@ export function RecoveryFunnelCard({
                   stage.count +
                   " foyers"
                 }
-                className="group relative flex w-full flex-col justify-between space-y-2 rounded-xl border border-border/70 bg-surface-elevated/40 p-3 text-left transition-all hover:border-primary/50 hover:bg-surface-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
+                className="group relative flex min-w-0 w-full flex-col gap-2 rounded-md border border-border/70 p-3 text-left transition-colors hover:border-primary/50 hover:bg-surface-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
               >
                 <div className="flex items-center justify-between gap-1">
-                  <span className="truncate text-[10px] font-bold uppercase text-muted-foreground">
+                  <span className="text-xs text-muted-foreground">
                     Étape {idx + 1}
                   </span>
-                  <span
-                    className="rounded-full border px-1.5 py-0.5 text-[10px] font-mono font-bold"
-                    style={{
-                      color: stage.color,
-                      borderColor: stage.color + "40",
-                      backgroundColor: stage.color + "15",
-                    }}
-                  >
-                    {idx === 0 ? "100%" : stage.rateFromPrevious + "%"}
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {idx === 0 ? "100%" : stage.rateFromPrevious + "%"} des foyers débiteurs
                   </span>
                 </div>
 
-                <div className="space-y-0.5">
-                  <span className="block text-2xl font-bold font-mono tabular-nums text-foreground">
+                <div className="flex items-center gap-3">
+                  <span className="text-xl font-semibold font-mono tabular-nums text-foreground">
                     {stage.count.toLocaleString("fr-DZ")}
                   </span>
-                  <span className="line-clamp-2 text-[11px] text-muted-foreground">
+                  <span className="min-w-0 text-xs text-foreground">
                     {stage.name}
                   </span>
                 </div>
@@ -577,9 +570,7 @@ export function RecoveryFunnelCard({
                     }}
                   />
                 </div>
-                <span className="flex items-center justify-end gap-1 text-[10px] font-medium text-primary opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
-                  Explorer <ChevronRight className="h-3 w-3" />
-                </span>
+
               </button>
             ))}
           </div>

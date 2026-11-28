@@ -8906,3 +8906,8 @@ Owner clarification supersedes formula-first presentation: short interpretation 
 ### Session 60 — owner-requested immediate push checkpoint
 
 T-596/T-389/T-613 presentation continuation and the Payment workflow refinement are committed as an IN_PROGRESS checkpoint at the owner's explicit request. Exact current evidence, intermediate failures, subsequent targeted passes and outstanding final gates are in session-60-report.md and handoff-session-60.md. Do not advance overall status to VERIFIED: a frozen-source full battery/build pass, last dossier-label repair rerun and full rendered script completion remain. Existing whole-engine T-612/T-587/T-613 work is still OPEN.
+
+
+### 2026-11-29 — Session 61 scoped UI repairs
+
+T-596/T-586/T-613 presentation continuation: visual review found raw collector/status keys and a perfect-attendance display with no source records. Names reuse existing staff/session context; status labels reuse domain dictionaries; missing attendance is explicit. Recovery thresholds remain visible in readable rows. Two rendered RED controls then five suites 71/71 GREEN, renderer tsc 0. Final browser/full census pending; no engine or live-data changes.

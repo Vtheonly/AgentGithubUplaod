@@ -247,6 +247,19 @@ export function FinancialsPage() {
       },
     [],
   );
+  // Reuse the loaded staff directory; preserve historical/inactive attribution.
+  const collectorNames = useMemo(() => {
+    const names = new Map<string, string>();
+    for (const person of payrollPersonnel) {
+      const name = `${person.firstName} ${person.lastName}`.trim();
+      if (name) {
+        names.set(person.id, name);
+        if (person.userId) names.set(person.userId, name);
+      }
+    }
+    if (session?.displayName) names.set(session.userId, session.displayName);
+    return names;
+  }, [payrollPersonnel, session?.userId, session?.displayName]);
   const salaryPayments = useObservable(
     () =>
       repos.personnel?.observeSalaryPayments?.() ?? {
@@ -564,6 +577,7 @@ export function FinancialsPage() {
         <PageTabContent value="payments">
           <PaymentsTab
             payments={payments}
+            collectorNames={collectorNames}
             onOpenPayment={setPaymentDetailId}
             onOpenParent={openParent}
             onOpenStudent={openStudent}
@@ -647,6 +661,7 @@ export function FinancialsPage() {
         presetAmount={diagnosticCollect?.amount ?? null}
       />
       <PaymentDetailDrawer
+        collectorNames={collectorNames}
         paymentId={paymentDetailId}
         open={paymentDetailId !== null}
         onOpenChange={(o) => !o && setPaymentDetailId(null)}
@@ -718,15 +733,18 @@ interface EnrichedPaymentRow extends Payment {
    * StudentActionsMenu's "Ouvrir la classe" deep link. */
   readonly studentClassId: string | null;
   readonly exactDateTime: string;
+  readonly collectorName: string;
 }
 
 function PaymentsTab({
   payments,
+  collectorNames,
   onOpenPayment,
   onOpenParent,
   onOpenStudent,
 }: {
   payments: readonly Payment[];
+  collectorNames: ReadonlyMap<string, string>;
   onOpenPayment: (id: string) => void;
   onOpenParent: (id: string) => void;
   onOpenStudent: (id: string) => void;
@@ -752,9 +770,10 @@ function PaymentsTab({
         studentName,
         studentClassId: stu?.classId ?? null,
         exactDateTime: formatDateTime(p.collectedAt),
+        collectorName: collectorNames.get(p.collectedBy) ?? "Agent non répertorié",
       };
     });
-  }, [payments, parents, students]);
+  }, [payments, parents, students, collectorNames]);
 
   const columns: readonly DataTableColumn<EnrichedPaymentRow>[] = [
     {
@@ -839,8 +858,8 @@ function PaymentsTab({
             {p.receiptNumber}
           </span></TooltipHint>
           {p.collectedBy && (
-            <TooltipHint content={p.collectedBy}><span className="text-[10px] text-muted-foreground truncate">
-              Par : {p.collectedBy}
+            <TooltipHint content={`Référence de l’agent : ${p.collectedBy}`}><span tabIndex={0} className="text-[11px] text-muted-foreground truncate">
+              Par : {p.collectorName}
             </span></TooltipHint>
           )}
         </div>

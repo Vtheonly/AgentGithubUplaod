@@ -17,7 +17,7 @@
  *      layout store, and the domain parser's hidden round-trip.
  */
 import { describe, it, expect, beforeEach, afterEach, vi, beforeAll } from "vitest";
-import { render, screen, fireEvent, within } from "@testing-library/react";
+import { render, screen, fireEvent, within, cleanup } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 
@@ -522,3 +522,25 @@ function waitForSave(mock: { mock: { calls: unknown[][] } }, expectedCalls = 1) 
     check();
   });
 }
+
+// T-447/T-613: an empty source cannot visually imply perfect attendance.
+it("opens a human-readable dossier and distinguishes missing attendance from 100 percent", async () => {
+  const { store } = await import("../../../infrastructure/mock/repositories/mock-store");
+  const originalAttendance = store.attendance;
+  const student = store.students[0];
+  store.attendance = []; store.notifyAttendance();
+  try {
+    render(<ToastProvider><AuthProvider><MemoryRouter><PersonNavigationProvider>
+      <OperationalQueryConsole profiles={[profile({ studentId: student.id, studentName: "Élève test", parentId: student.parentId, riskCategory: "triple_critical" })]} />
+    </PersonNavigationProvider></MemoryRouter></AuthProvider></ToastProvider>);
+    fireEvent.click(screen.getByRole("button", { name: "Vue 360°" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).queryByText("active")).toBeNull();
+    expect(within(dialog).queryByText(/promoted/)).toBeNull();
+    expect(within(dialog).queryByText("100%")).toBeNull();
+    expect(within(dialog).getByText("Aucun relevé de présence")).toBeTruthy();
+  } finally {
+    cleanup();
+    store.attendance = originalAttendance; store.notifyAttendance();
+  }
+});

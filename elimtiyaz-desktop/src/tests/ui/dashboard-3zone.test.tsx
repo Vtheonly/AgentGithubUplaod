@@ -399,7 +399,7 @@ describe("OverviewTab — T-243 3-zone layout", () => {
     // stages now derive from the canonical triage (the WAVES fixture: one
     // family, worst tranche ~383 days → chronic) and carry the CONFIGURED
     // edges in their labels.
-    expect(screen.getByText("Entonnoir de Dérive des Créances")).toBeInTheDocument();
+    expect(screen.getByText("Suivi des créances")).toBeInTheDocument();
     expect(screen.getByText("Rythme d'Encaissement Hebdomadaire")).toBeInTheDocument();
     expect(screen.getByTestId("dashboard-calendar-stub")).toBeInTheDocument();
     // Funnel stages from the canonical triage over the real installments.

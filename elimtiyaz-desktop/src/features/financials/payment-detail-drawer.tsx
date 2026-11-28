@@ -38,10 +38,12 @@ import { PaymentBreakdownCard } from "./payment-breakdown-card";
 
 export function PaymentDetailDrawer({
   paymentId,
+  collectorNames,
   open,
   onOpenChange,
 }: {
   paymentId: string | null;
+  collectorNames?: ReadonlyMap<string, string>;
   open: boolean;
   onOpenChange: (o: boolean) => void;
 }) {
@@ -208,8 +210,13 @@ export function PaymentDetailDrawer({
                 {formatDzd(entity?.amount ?? 0)}
               </p>
               <p className="text-[11px] text-muted-foreground">
-                Enregistré par {entity?.collectedBy || "Guichetier"}
+                Enregistré par {collectorNames?.get(entity?.collectedBy ?? "") ??
+                  (entity?.collectedBy === session?.userId ? session?.displayName : null) ?? "Agent non répertorié"}
               </p>
+              {entity?.collectedBy && <details className="text-xs text-muted-foreground">
+                <summary className="cursor-pointer">Référence de l’agent</summary>
+                <code className="break-all">{entity.collectedBy}</code>
+              </details>}
             </div>
             <div className="flex flex-col items-end gap-2">
               <StatusChip

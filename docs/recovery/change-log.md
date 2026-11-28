@@ -5316,3 +5316,8 @@ The shared InfoTip now separates short reading from optional technical detail us
 ### Session 60 — owner-requested immediate push checkpoint
 
 T-596/T-389/T-613 presentation continuation and the Payment workflow refinement are committed as an IN_PROGRESS checkpoint at the owner's explicit request. Exact current evidence, intermediate failures, subsequent targeted passes and outstanding final gates are in session-60-report.md and handoff-session-60.md. Do not advance overall status to VERIFIED: a frozen-source full battery/build pass, last dossier-label repair rerun and full rendered script completion remain. Existing whole-engine T-612/T-587/T-613 work is still OPEN.
+
+
+### 2026-11-29 — Session 61 scoped UI repairs
+
+Session 61 T-596/T-586/T-613 presentation repairs: raw attribution/status keys moved behind human labels with original support references retained; empty attendance no longer looks perfect; narrow recovery card labels no longer truncate. Two RED controls → 71/71 affected tests; renderer tsc 0; final gates pending. See session-61-report.md.

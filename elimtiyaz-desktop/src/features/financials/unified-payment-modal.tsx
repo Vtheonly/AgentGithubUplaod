@@ -38,6 +38,7 @@ import {
 } from "lucide-react";
 import { useRepositories } from "../../app/providers/repository-provider";
 import { useToast } from "../../app/providers/toast-provider";
+import { TooltipHint } from "../../shared/ui/tooltip";
 import { useAuth } from "../../app/providers/auth-provider";
 import { useObservable } from "../../shared/hooks/use-observable";
 import { useDebounce } from "../../shared/hooks/use-debounce";
@@ -1247,7 +1248,9 @@ export function UnifiedPaymentModal({
               {receiptPayment.collectedBy && (
                 <div className="flex justify-between border-b border-border/40 pb-1">
                   <span className="text-muted-foreground">Encaissé par</span>
-                  <span className="font-mono text-xs">{receiptPayment.collectedBy}</span>
+                  <TooltipHint content={`Référence de l’agent : ${receiptPayment.collectedBy}`}>
+                    <span tabIndex={0} className="text-xs">{receiptPayment.collectedBy === session?.userId ? session.displayName : "Agent non répertorié"}</span>
+                  </TooltipHint>
                 </div>
               )}
               <div className="flex justify-between border-b border-border/40 pb-1">

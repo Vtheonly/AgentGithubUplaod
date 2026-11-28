@@ -45,8 +45,15 @@ try {
   await page.getByRole('button', { name: 'Se connecter', exact: true }).click();
   await page.getByTestId('wave-velocity-card').waitFor({ timeout: 45000 });
   await page.waitForFunction(() => ![...document.querySelectorAll('[data-dashboard-layout-id="kpi-students"] span')].some((x) => x.textContent === '—'));
-  await page.screenshot({ path: path.join(outDir, 'overview.png') });
+  await page.screenshot({ animations: 'disabled', path: path.join(outDir, 'overview.png') });
   console.log("PASS initial overview");
+  for (const [width, height] of [[1280, 720], [1366, 768], [1440, 900], [1920, 1080]]) {
+    await page.setViewportSize({ width, height });
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    assert.ok(overflow <= 1, `Dashboard viewport overflow ${width}: ${overflow}`);
+    await page.screenshot({ animations: 'disabled', path: path.join(outDir, `overview-${width}.png`) });
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
   const analytics = async () => {
     await page.getByRole('link', { name: 'Tableau de bord', exact: true }).click();
     await page.getByRole('tab', { name: 'Analytique & Pilotage', exact: true }).click();
@@ -76,7 +83,7 @@ try {
     await page.getByTestId('stat-tip-statStrip-stdDev').click();
     assert.equal(await page.getByTestId('stat-tip-calculation').count(), 0);
     assert.match(await page.getByRole('dialog').innerText(), /ne prouve ni erreur/);
-    await page.screenshot({ path: path.join(outDir, 'plain-help.png') });
+    await page.screenshot({ animations: 'disabled', path: path.join(outDir, 'plain-help.png') });
     await page.getByRole('button', { name: 'Voir le calcul et la formule', exact: true }).click();
     assert.ok(await page.getByTestId('stat-tip-formula-statStrip-stdDev').locator('.katex').count());
     await page.keyboard.press('Escape'); await page.getByRole('dialog').waitFor({ state: 'hidden' });
@@ -85,6 +92,8 @@ try {
   await page.getByRole('link', { name: 'Finances', exact: true }).click();
   await page.getByRole('tab', { name: 'Paiements', exact: true }).waitFor();
   if (!baseline) {
+    await page.getByText('Par : Fatima Belkacem', { exact: true }).first().waitFor();
+    assert.doesNotMatch(await page.locator('tbody').innerText(), /usr-fin-001/);
     await page.getByLabel('Filtrer les paiements par statut').click(); await page.getByRole('option', { name: 'Payé', exact: true }).click();
     assert.equal(await page.locator('tbody tr').filter({ hasText: 'En attente' }).count(), 0);
     await page.getByLabel('Filtrer les paiements par statut').click(); await page.getByRole('option', { name: 'Tous les statuts', exact: true }).click();
@@ -100,8 +109,14 @@ try {
     report.windows.push({ width, height, viewportOverflow: overflow });
   }
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.screenshot({ path: path.join(outDir, 'payment-journal.png') });
+  await page.screenshot({ animations: 'disabled', path: path.join(outDir, 'payment-journal.png') });
   console.log("PASS normal data, help, filters and window matrix");
+  if (!baseline) {
+    await page.getByRole('tab', { name: /Diagnostic & Requêtes/ }).click();
+    await page.getByText('Contrôle des paiements', { exact: true }).waitFor();
+    await page.screenshot({ animations: 'disabled', path: path.join(outDir, 'payment-diagnostics.png') });
+    await page.getByRole('tab', { name: 'Paiements', exact: true }).click();
+  }
   // Stress only the EXISTING offline store in this disposable browser context.
   // Calculation truth is checked separately by real-excel-import-local-pg.test.
   await page.evaluate(async () => {
@@ -114,14 +129,22 @@ try {
     store.ledger = store.parents.map((x, i) => ({ ...charge, id: `ui-charge-${i}`, parentId: x.id, amount: 4000000000, at: '2025-09-01T10:00:00Z', type: 'charge' }));
     store.notifyParents(); store.notifyStudents(); store.notifyPayments(); store.notifyInstallments(); store.notifyLedger();
   });
-  await page.screenshot({ path: path.join(outDir, 'large-payment-journal.png') });
+  await page.screenshot({ animations: 'disabled', path: path.join(outDir, 'large-payment-journal.png') });
   console.log("PASS stress data staged");
   await analytics(); await selectView('charts');
   console.log("PASS stress trends mounted");
   const start = performance.now();
   await page.getByRole('button', { name: 'Inspecter : Encaissements filtrés', exact: true }).click();
   await page.getByTestId('inspector-compact').waitFor(); report.timings.compactMs = Math.round(performance.now() - start);
-  const detailStart = performance.now(); await page.getByRole('button', { name: 'Voir le détail', exact: true }).click();
+  const detailStart = performance.now();
+  const detailButton = page.getByRole('button', { name: 'Voir le détail', exact: true });
+  if (baseline) {
+    try { await detailButton.click({ timeout: 2000 }); }
+    catch {
+      report.assertions.push('baseline detail action is outside viewport; programmatic opening for DOM census only');
+      await detailButton.evaluate((button) => button.click());
+    }
+  } else await detailButton.click();
   await page.getByTestId('inspector-records-table').waitFor(); report.timings.detailMs = Math.round(performance.now() - detailStart);
   report.mountedRecords = await page.getByTestId('inspector-records-table').locator('tbody tr').count();
   if (!baseline) {
@@ -134,7 +157,7 @@ try {
     assert.equal(await page.getByTestId('inspector-records-table').locator('tbody tr').count(), 1);
     report.assertions.push('2198 records retained; 40 mounted; cross-page search reaches final receipt');
   }
-  await page.screenshot({ path: path.join(outDir, 'inspection.png') }); await page.keyboard.press('Escape');
+  await page.screenshot({ animations: 'disabled', path: path.join(outDir, 'inspection.png') }); await page.keyboard.press('Escape');
   if (!baseline) {
     await page.getByTestId('inspector-compact').getByRole('button', { name: 'Fermer', exact: true }).click();
     await selectView('diagnostic');
@@ -146,14 +169,16 @@ try {
     const dossierStart = performance.now();
     await page.getByRole('button', { name: 'Vue 360°', exact: true }).first().click();
     await page.getByRole('dialog').waitFor(); report.timings.dossierMs = Math.round(performance.now() - dossierStart);
-    assert.doesNotMatch(await page.getByRole('dialog').innerText(), /financial_tension|academic_alert|attendance_alert|triple_critical/);
-    await page.screenshot({ path: path.join(outDir, 'student-investigation.png') });
+    assert.doesNotMatch(await page.getByRole('dialog').innerText(), /financial_tension|academic_alert|attendance_alert|triple_critical|\bactive\b|\bpromoted\b/);
+    assert.match(await page.getByRole('dialog').innerText(), /Aucun relevé de présence/);
+    assert.doesNotMatch(await page.getByRole('dialog').innerText(), /100%/);
+    await page.screenshot({ animations: 'disabled', path: path.join(outDir, 'student-investigation.png') });
     await page.keyboard.press('Escape');
     report.assertions.push('1200 students retained; 40 mounted; complete dossier opens with human status');
     // Simulate the existing cache-health observable, without any network.
     await page.getByRole('link', { name: 'Finances', exact: true }).click();
     await page.evaluate(async () => { const m = await import('/src/infrastructure/supabase/repositories/supabase-shared-repositories.ts'); m.observeSeedHealth().set([{ source: 'payments', state: 'degraded', at: Date.now(), code: 'ERR_NETWORK', message: 'offline UI check' }]); });
-    await page.getByTestId('finance-seed-degraded-banner').waitFor(); await page.screenshot({ path: path.join(outDir, 'loading-failure.png') });
+    await page.getByTestId('finance-seed-degraded-banner').waitFor(); await page.screenshot({ animations: 'disabled', path: path.join(outDir, 'loading-failure.png') });
     await page.evaluate(async () => { const { store } = await import('/src/infrastructure/mock/repositories/mock-store.ts'); store.payments = []; store.notifyPayments(); });
     await page.getByRole('tab', { name: 'Paiements', exact: true }).click();
     await page.getByText('Aucune donnée.', { exact: true }).waitFor();
