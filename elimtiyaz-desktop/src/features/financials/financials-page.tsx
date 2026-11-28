@@ -13,7 +13,7 @@
  *   - Full drawer support for payments, expenses, and family accounts.
  */
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import {
@@ -90,6 +90,15 @@ import { FinancialQueryConsole } from "./financial-query-console";
 // T-511 (AUDIT-506, issue #30): the read-only Webhook & Ledger Traceability
 // audit — a §15.53a analytical consumer over the page's existing streams.
 import { WebhookDiagnosticsCard } from "./webhook-diagnostics-card";
+// T-638 (FIN-115 / ADR-038): the conflict-findings review lifecycle —
+// the page owns the repository/auth/toast wiring (the card stays a pure
+// props consumer per the T-511 census pin).
+import {
+  PAYMENT_CONFLICT_RESOLUTION_LABELS_FR,
+  paymentConflictEvidenceHash,
+  type PaymentConflictResolution,
+} from "../../domain/repository/payment-conflict-review-repository";
+import type { WebhookDiagnosticFinding } from "../../domain/calc/payment/webhook-diagnostics";
 import { CrossServiceMatrix } from "./cross-service-matrix";
 import { CashFlowRadar } from "./cash-flow-radar";
 import { PayrollFundingCard } from "./payroll-funding-card";
@@ -131,10 +140,85 @@ export function FinancialsPage() {
   const { t } = useTranslation();
   const repos = useRepositories();
   const { session } = useAuth();
+  // T-638: the review-decision feedback (the handler below).
+  const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const { openParent, openStudent } = usePersonNavigation();
 
   const payments = useObservable(() => repos.payments.observe(), []);
+  // T-638: the persisted conflict-review decisions (the card's suppression input).
+  const conflictReviews = useObservable(() => repos.paymentConflictReviews.observe(), []);
+
+  /**
+   * T-638: persist a conflict-finding review decision. The decision NEVER
+   * touches a financial record — it records the worker's judgment (with
+   * its evidence fingerprint) and writes the matching audit-log entry; the
+   * actual correction, when one is needed, rides the payment drawer's
+   * existing authorized workflows (refund/void — never a delete).
+   */
+  const handleResolveConflictFinding = useCallback(
+    async (
+      finding: WebhookDiagnosticFinding,
+      resolution: PaymentConflictResolution,
+      note: string,
+    ) => {
+      if (!session) return;
+      const paymentIds = finding.sourceRefs
+        .map((r) => /^payments:(.+)$/.exec(r)?.[1] ?? null)
+        .filter((x): x is string => x !== null);
+      const evidenceHash = paymentConflictEvidenceHash({
+        id: finding.id,
+        amount: finding.amount,
+        sourceRefs: finding.sourceRefs,
+        evidence: finding.evidence.map((e) => ({ label: e.label, value: e.value })),
+      });
+      const saved = await repos.paymentConflictReviews.saveReview({
+        tenantId: session.tenantId ?? "default",
+        findingKey: finding.id,
+        origin: "auditor",
+        conflictClass: finding.category,
+        resolution,
+        evidenceHash,
+        paymentIds,
+        note: note.trim() || null,
+        resolvedBy: session.userId,
+        resolvedByName: session.displayName,
+      });
+      if (!saved.ok) {
+        toast.showError(
+          "Décision non enregistrée",
+          saved.error.userMessage ?? saved.error.message,
+        );
+        return;
+      }
+      try {
+        await repos.audit.log({
+          action: "payment.conflict_review",
+          entityType: "payment_conflict_finding",
+          entityId: finding.id,
+          actorId: session.userId,
+          actorName: session.displayName,
+          tenantId: session.tenantId ?? "default",
+          diff: {
+            after: {
+              resolution,
+              note: note.trim() || null,
+              paymentIds,
+              evidenceHash: saved.value.evidenceHash,
+            },
+          },
+          note: `${PAYMENT_CONFLICT_RESOLUTION_LABELS_FR[resolution]} — ${finding.title}`,
+        });
+      } catch (auditErr) {
+        console.warn("[FinancialsPage] conflict-review audit log failed:", auditErr);
+      }
+      toast.showSuccess(
+        "Décision enregistrée",
+        PAYMENT_CONFLICT_RESOLUTION_LABELS_FR[resolution],
+      );
+    },
+    [repos, session, toast],
+  );
   const expenses = useObservable(() => repos.expenses.observe(), []);
   const debtSummary = useObservable(() => repos.debt.observeSummary(), []);
   const parents = useObservable(() => repos.parents.observe(), []);
@@ -517,6 +601,8 @@ export function FinancialsPage() {
               pricingConfig={pricingConfig}
               onOpenParent={(parentId) => openParent(parentId)}
               onOpenPayment={(paymentId) => setPaymentDetailId(paymentId)}
+              conflictReviews={conflictReviews}
+              onResolveConflictFinding={handleResolveConflictFinding}
             />
 
             <FinancialQueryConsole

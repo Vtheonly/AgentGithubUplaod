@@ -86,6 +86,7 @@ import {
 import { mockTimetableRepository } from "./repositories/timetable-repository";
 import { mockRbacRepository } from "./repositories/mock-rbac-repository";
 import { mockTenantSettingsRepository } from "./repositories/mock-tenant-settings-repository";
+import { mockPaymentConflictReviewRepository } from "./repositories/payment-conflict-review-repository";
 
 export const mockRepositories: Repositories = {
   auth: mockAuthRepository,
@@ -112,6 +113,9 @@ export const mockRepositories: Repositories = {
   promotionCycles: mockPromotionCycleRepository,
   reEnrollment: mockReEnrollmentRepository,
   identityResolution: mockIdentityResolutionRepository,
+  // T-638 (FIN-115 / ADR-038): the conflict-findings review lifecycle —
+  // device-local in mock mode, migration 0009 in Supabase mode.
+  paymentConflictReviews: mockPaymentConflictReviewRepository,
   timetable: mockTimetableRepository,
   academicYears: mockAcademicYearRepository,
   academicLevels: mockAcademicLevelRepository,

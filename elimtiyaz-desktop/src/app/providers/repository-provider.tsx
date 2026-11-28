@@ -91,6 +91,7 @@ import type { RbacRepository } from "../../domain/repository/rbac-repository";
 // themes onto system_settings rows).
 import type { TenantSettingsRepository } from "../../domain/repository/tenant-settings-repository";
 import type { IdentityResolutionRepository } from "../../domain/identity/repository";
+import type { PaymentConflictReviewRepository } from "../../domain/repository/payment-conflict-review-repository";
 
 export interface Repositories {
   readonly auth: AuthRepository;
@@ -125,6 +126,12 @@ export interface Repositories {
   /** T-438 (ADR-032): the EXPERIMENTAL identity-resolution store (migration 0130).
    * Inert until the per-desktop experimental flag is enabled (INV-40). */
   readonly identityResolution: IdentityResolutionRepository;
+  /** T-638 (FIN-115 / ADR-038): the persisted review lifecycle for
+   * payment-conflict findings (migration 0009) — the worker's
+   * examined/deferred/confirmed decisions with their evidence
+   * fingerprints, suppressing resolved findings until the underlying
+   * financial data changes. */
+  readonly paymentConflictReviews: PaymentConflictReviewRepository;
   /** T-404 (0109/0110): the canonical Automatic Timetable repository. */
   readonly timetable: TimetableRepository;
   readonly academicYears: AcademicYearRepository;

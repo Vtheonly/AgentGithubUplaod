@@ -24,6 +24,20 @@
  *     record is flagged".
  *   - NO SILENT OMISSION: the engine audits every row; the UI paginates
  *     (8 rows/page) and always shows the true total.
+ *
+ * T-638 (FIN-115 / ADR-038) — the ACTIONABLE review lifecycle: every
+ * financial-conflict finding (the near-miss conflict lanes + the legacy
+ * duplicate lanes) carries a decision workflow inside its evidence panel:
+ * examined / deferred / confirmed-distinct / confirmed-partial /
+ * confirmed-correction / confirmed-duplicate, each with an optional note.
+ * The decision is PERSISTED by the PAGE (migration 0009, finance-role-
+ * gated) and AUDITED (the audit log's payment.conflict_review entry), it
+ * NEVER modifies a financial record (the correction itself rides the
+ * payment drawer's existing authorized workflows), and the reviewed
+ * finding is suppressed ONLY while its evidence fingerprint still
+ * matches — changed financial data re-opens it for re-evaluation. The
+ * card stays a PURE props consumer (the T-511 census pin): the page
+ * passes the observed review stream and the save handler down.
  */
 import { useMemo, useState } from "react";
 import {
@@ -36,6 +50,7 @@ import {
   ExternalLink,
   Receipt,
   Eye,
+  CheckCircle2,
 } from "lucide-react";
 import {
   Card,
@@ -73,8 +88,36 @@ import {
   type WebhookDiagnosticFinding,
   type WebhookDiagnosticsPricingConfig,
 } from "../../domain/calc/payment/webhook-diagnostics";
+// T-638: the review lifecycle — the persisted decisions + the evidence
+// fingerprint + the suppression predicate (all pure, all tested).
+import {
+  PAYMENT_CONFLICT_RESOLUTION_LABELS_FR,
+  applyFindingReview,
+  type PaymentConflictReview,
+  type PaymentConflictResolution,
+} from "../../domain/repository/payment-conflict-review-repository";
 
 const PAGE_SIZE = 8;
+
+/** T-638: the stable empty review list (a fresh [] every render would
+ * churn the suppression pass's memo dependencies). */
+const EMPTY_REVIEWS: readonly PaymentConflictReview[] = [];
+
+/** T-638: the financial-conflict findings that carry the review workflow —
+ * the near-miss conflict lanes plus the legacy duplicate lanes. */
+function isReviewableFinding(f: WebhookDiagnosticFinding): boolean {
+  return f.id.includes(":conflict:") || f.id.startsWith("duplicate_event:dup-");
+}
+
+/** T-638: the finding's evidence projection for the fingerprint. */
+function reviewProjection(f: WebhookDiagnosticFinding) {
+  return {
+    id: f.id,
+    amount: f.amount,
+    sourceRefs: f.sourceRefs,
+    evidence: f.evidence.map((e) => ({ label: e.label, value: e.value })),
+  };
+}
 
 /** Display order: the most severe first (deterministic within a severity by amount). */
 const SEVERITY_ORDER: Record<WebhookDiagnosticFinding["severity"], number> = {
@@ -130,6 +173,20 @@ export interface WebhookDiagnosticsCardProps {
   readonly onOpenParent: (parentId: string) => void;
   /** Opens the payment detail drawer when a finding implicates a payment. */
   readonly onOpenPayment?: (paymentId: string) => void;
+  /**
+   * T-638: the page's observed review decisions (the suppression input).
+   * Absent/empty ⇒ every finding stays visible (the honest default).
+   */
+  readonly conflictReviews?: readonly PaymentConflictReview[];
+  /**
+   * T-638: the page's save handler for a review decision (repos/auth/toast
+   * live in the page — the card stays a pure presentation component).
+   */
+  readonly onResolveConflictFinding?: (
+    finding: WebhookDiagnosticFinding,
+    resolution: PaymentConflictResolution,
+    note: string,
+  ) => Promise<void>;
 }
 
 export function WebhookDiagnosticsCard({
@@ -143,6 +200,8 @@ export function WebhookDiagnosticsCard({
   pricingConfig,
   onOpenParent,
   onOpenPayment,
+  conflictReviews,
+  onResolveConflictFinding,
 }: WebhookDiagnosticsCardProps) {
   // ── The pure, read-only audit over the page's real streams ──────────
   const report = useMemo(
@@ -169,24 +228,65 @@ export function WebhookDiagnosticsCard({
     ],
   );
 
+  // T-638: the persisted review decisions (the page's observed stream —
+  // absent ⇒ no suppression, every finding stays visible). Memoized so the
+  // suppression pass's deps stay referentially stable.
+  const reviews = useMemo(() => conflictReviews ?? EMPTY_REVIEWS, [conflictReviews]);
+
   const [activeCategories, setActiveCategories] = useState<
     ReadonlySet<WebhookFindingCategory>
   >(() => new Set(ALL_CATEGORIES.filter((c) => c !== "reconciled")));
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  /** T-638: show the already-reviewed findings (off by default). */
+  const [showReviewed, setShowReviewed] = useState(false);
+  /** T-638: the in-flight save (disables the decision buttons). */
+  const [savingReviewFor, setSavingReviewFor] = useState<string | null>(null);
+
+  // T-638: the suppression pass — a review hides its finding ONLY while
+  // the evidence it was decided on still matches (changed financial data
+  // re-opens the finding, flagged for the worker).
+  const reviewStatusById = useMemo(() => {
+    const map = new Map<
+      string,
+      { suppressed: boolean; changedSinceReview: boolean; resolution: string | null }
+    >();
+    for (const f of report.findings) {
+      if (!isReviewableFinding(f)) continue;
+      const status = applyFindingReview(reviewProjection(f), reviews);
+      map.set(f.id, {
+        suppressed: status.suppressed,
+        changedSinceReview: status.changedSinceReview,
+        resolution: status.review?.resolution ?? null,
+      });
+    }
+    return map;
+  }, [report, reviews]);
+  const suppressedCount = useMemo(
+    () =>
+      report.findings.filter((f) => reviewStatusById.get(f.id)?.suppressed === true).length,
+    [report, reviewStatusById],
+  );
 
   const actionableCount =
     report.counts.confirmed_mismatch +
     report.counts.duplicate_event +
     report.counts.unjustified_amount +
     report.counts.outlier_review +
-    report.counts.date_semantic_conflict;
+    report.counts.date_semantic_conflict -
+    suppressedCount;
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return report.findings
       .filter((f) => activeCategories.has(f.category))
+      .filter((f) => {
+        // T-638: suppressed findings stay hidden behind the toggle.
+        const status = reviewStatusById.get(f.id);
+        if (status?.suppressed && !showReviewed) return false;
+        return true;
+      })
       .filter((f) => {
         if (!q) return true;
         return (
@@ -204,7 +304,7 @@ export function WebhookDiagnosticsCard({
         if (s !== 0) return s;
         return (b.amount ?? 0) - (a.amount ?? 0);
       });
-  }, [report, activeCategories, search]);
+  }, [report, activeCategories, search, reviewStatusById, showReviewed]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, pageCount - 1);
@@ -222,6 +322,26 @@ export function WebhookDiagnosticsCard({
       return next;
     });
   };
+
+  /**
+   * T-638: delegate the decision to the page's handler (repos/auth/toast
+   * live there — the card stays pure, the T-511 census pin). No handler ⇒
+   * the decision row is never offered broken. The in-flight state stays
+   * local for the disabled buttons' UX.
+   */
+  async function saveReviewDecision(
+    finding: WebhookDiagnosticFinding,
+    resolution: PaymentConflictResolution,
+    note: string,
+  ) {
+    if (!onResolveConflictFinding) return;
+    setSavingReviewFor(finding.id);
+    try {
+      await onResolveConflictFinding(finding, resolution, note);
+    } finally {
+      setSavingReviewFor(null);
+    }
+  }
 
   return (
     <Card
@@ -302,19 +422,37 @@ export function WebhookDiagnosticsCard({
       </CardHeader>
 
       <CardContent className="p-4 space-y-3">
-        {/* Search */}
-        <div className="relative max-w-sm">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-          <Input
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(0);
-            }}
-            placeholder="Rechercher : famille, reçu, paiement, écriture…"
-            className="h-8 pl-8 text-xs bg-surface-elevated/40"
-            data-testid="webhook-diagnostics-search"
-          />
+        {/* Search + the T-638 reviewed-findings toggle */}
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="relative max-w-sm flex-1 min-w-[200px]">
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+            <Input
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(0);
+              }}
+              placeholder="Rechercher : famille, reçu, paiement, écriture…"
+              className="h-8 pl-8 text-xs bg-surface-elevated/40"
+              data-testid="webhook-diagnostics-search"
+            />
+          </div>
+          {suppressedCount > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setShowReviewed((v) => !v);
+                setPage(0);
+              }}
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-all bg-status-success/10 text-status-success border-status-success/40 hover:border-status-success"
+              data-testid="webhook-diagnostics-show-reviewed"
+            >
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              {showReviewed
+                ? `Masquer les ${suppressedCount.toLocaleString("fr-FR")} constat(s) traité(s)`
+                : `${suppressedCount.toLocaleString("fr-FR")} constat(s) déjà traité(s) — afficher`}
+            </button>
+          )}
         </div>
 
         {/* Findings table */}
@@ -357,6 +495,9 @@ export function WebhookDiagnosticsCard({
                     }
                     onOpenParent={onOpenParent}
                     onOpenPayment={onOpenPayment}
+                    reviewStatus={reviewStatusById.get(f.id) ?? null}
+                    onResolve={onResolveConflictFinding ? saveReviewDecision : undefined}
+                    saving={savingReviewFor === f.id}
                   />
                 ))}
               </table>
@@ -415,13 +556,26 @@ function WebhookFindingRow({
   onToggle,
   onOpenParent,
   onOpenPayment,
+  reviewStatus,
+  onResolve,
+  saving,
 }: {
   finding: WebhookDiagnosticFinding;
   expanded: boolean;
   onToggle: () => void;
   onOpenParent: (parentId: string) => void;
   onOpenPayment?: (paymentId: string) => void;
+  reviewStatus: { suppressed: boolean; changedSinceReview: boolean; resolution: string | null } | null;
+  onResolve?: (
+    finding: WebhookDiagnosticFinding,
+    resolution: PaymentConflictResolution,
+    note: string,
+  ) => Promise<void>;
+  saving: boolean;
 }) {
+  const [resolution, setResolution] = useState<PaymentConflictResolution | "">("");
+  const [note, setNote] = useState("");
+  const reviewable = isReviewableFinding(finding) && onResolve !== undefined;
   return (
     <Collapsible asChild open={expanded} onOpenChange={() => onToggle()}>
       <tbody className="divide-y divide-border/40">
@@ -446,6 +600,20 @@ function WebhookFindingRow({
               >
                 {WEBHOOK_FINDING_CATEGORY_LABELS_FR[finding.category]}
               </span>
+              {reviewStatus?.suppressed && (
+                <span className="px-1.5 py-0.5 rounded border bg-status-success/10 text-status-success border-status-success/40">
+                  {reviewStatus.resolution
+                    ? PAYMENT_CONFLICT_RESOLUTION_LABELS_FR[
+                        reviewStatus.resolution as PaymentConflictResolution
+                      ] ?? "Traité"
+                    : "Traité"}
+                </span>
+              )}
+              {reviewStatus?.changedSinceReview && (
+                <span className="px-1.5 py-0.5 rounded border bg-status-warning/10 text-status-warning border-status-warning/40">
+                  Données modifiées depuis l'examen — à réévaluer
+                </span>
+              )}
               {finding.parentId && (
                 <button
                   type="button"
@@ -564,6 +732,62 @@ function WebhookFindingRow({
                 <div className="text-[9px] text-muted-foreground font-mono break-all">
                   Réf. source : {finding.sourceRefs.join(" · ")}
                 </div>
+                {reviewable && (
+                  <div
+                    className="rounded-md border border-border bg-background p-2 space-y-1.5"
+                    data-testid={`webhook-finding-review-${finding.id}`}
+                  >
+                    <div className="font-semibold text-foreground">
+                      Décision d'examen :
+                    </div>
+                    <p className="text-muted-foreground">
+                      Votre décision est enregistrée avec l'empreinte des preuves ci-dessus —
+                      elle ne modifie AUCUN enregistrement financier. Si les données du constat
+                      changent ensuite, il réapparaîtra pour réévaluation. La régularisation
+                      d'un doublon confirmé passe par le tiroir de paiement (flux autorisé).
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <select
+                        className="h-7 rounded-md border border-border bg-surface-elevated/40 px-2 text-[11px]"
+                        value={resolution}
+                        onChange={(e) =>
+                          setResolution(e.target.value as PaymentConflictResolution | "")
+                        }
+                        data-testid={`webhook-finding-resolution-${finding.id}`}
+                      >
+                        <option value="">Choisir une décision…</option>
+                        {(
+                          Object.keys(PAYMENT_CONFLICT_RESOLUTION_LABELS_FR) as PaymentConflictResolution[]
+                        ).map((r) => (
+                          <option key={r} value={r}>
+                            {PAYMENT_CONFLICT_RESOLUTION_LABELS_FR[r]}
+                          </option>
+                        ))}
+                      </select>
+                      <Input
+                        value={note}
+                        onChange={(e) => setNote(e.target.value)}
+                        placeholder="Note (facultative) — ex. vérifié avec le relevé de caisse"
+                        className="h-7 text-[11px] flex-1 min-w-[180px] bg-surface-elevated/40"
+                        data-testid={`webhook-finding-note-${finding.id}`}
+                      />
+                      <Button
+                        size="sm"
+                        className="h-7 text-[11px]"
+                        disabled={resolution === "" || saving}
+                        onClick={() => {
+                          if (resolution === "" || !onResolve) return;
+                          void onResolve(finding, resolution, note);
+                          setResolution("");
+                          setNote("");
+                        }}
+                        data-testid={`webhook-finding-save-${finding.id}`}
+                      >
+                        {saving ? "Enregistrement…" : "Enregistrer la décision"}
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </div>
             </td>
           </tr>

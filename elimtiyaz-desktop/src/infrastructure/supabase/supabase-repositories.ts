@@ -112,6 +112,9 @@ import {
 } from "./repositories/supabase-personnel-repository";
 import { SupabaseBackupRepository } from "./repositories/supabase-backup-repository";
 import { SupabaseRbacRepository } from "./repositories/supabase-rbac-repository";
+// T-638 (FIN-115 / ADR-038): the conflict-findings review lifecycle —
+// the migration-0009 table (RLS: staff read, finance write).
+import { SupabasePaymentConflictReviewRepository } from "./repositories/supabase-payment-conflict-review-repository";
 // T-627 (C-25): the tenant-level settings seam (migration 0007) + the
 // aiConfig slot's Supabase twin (the ARCH-001 mock-slot retirement — the
 // device store keeps the SECRETS, the tenant row mirrors the non-secret
@@ -480,6 +483,7 @@ export function getSupabaseRepositories(): Repositories {
     classPlacement, // T-370 — the atomic placement finalize RPC
     reEnrollment: new SupabaseReEnrollmentRepository(client), // T-437 — the 0128 re-enrollment RPCs
     identityResolution: new SupabaseIdentityResolutionRepository(client), // T-438 — the 0130 ER-PMAE tables/RPCs
+    paymentConflictReviews: new SupabasePaymentConflictReviewRepository(client), // T-638 — the 0009 review lifecycle
     timetable, // T-404 — the canonical timetable (0109/0110)
     teachers, // T-408 — personnel/class_subjects-backed (SCHED-105)
     audit,

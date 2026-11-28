@@ -66,6 +66,7 @@ const REPOSITORY_SLOTS = [
   "promotionCycles",
   "reEnrollment",
   "identityResolution",
+  "paymentConflictReviews",
   "timetable",
   "academicYears",
   "academicLevels",
@@ -115,16 +116,16 @@ expectTypeOf<Record<(typeof REPOSITORY_SLOTS)[number], true>>().toEqualTypeOf<
   Record<keyof Repositories, true>
 >();
 
-describe("T-550 — the 56-slot repository census (ARCH-033)", () => {
+describe("T-550 — the 57-slot repository census (ARCH-033)", () => {
   it("the mock composite carries EXACTLY the census slots — no drift, no extras", () => {
     const compositeKeys = Object.keys(mockRepositories).sort();
     const census = [...REPOSITORY_SLOTS].sort();
     expect(compositeKeys).toEqual(census);
   });
 
-  it("the census is pinned at 56 slots (54 + rbac T-588 + tenantSettings T-627)", () => {
-    expect(REPOSITORY_SLOTS).toHaveLength(56);
-    expect(Object.keys(mockRepositories)).toHaveLength(56);
+  it("the census is pinned at 57 slots (54 + rbac T-588 + tenantSettings T-627 + paymentConflictReviews T-638)", () => {
+    expect(REPOSITORY_SLOTS).toHaveLength(57);
+    expect(Object.keys(mockRepositories)).toHaveLength(57);
   });
 });
 
