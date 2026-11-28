@@ -28,6 +28,8 @@
  * without clipping (the shared TooltipContent lost its overflow-hidden and
  * gained collisionPadding — see shared/ui/tooltip.tsx).
  */
+import { useState } from "react";
+import { UnifiedModal } from "../../../../shared/ui/unified-modal";
 import { useTranslation } from "react-i18next";
 import { Info } from "lucide-react";
 import {
@@ -52,6 +54,9 @@ export interface InfoTipProps {
 
 export function InfoTip({ tip, className, size = 12 }: InfoTipProps) {
   const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const [hoverOpen, setHoverOpen] = useState(false);
+  const [showCalculation, setShowCalculation] = useState(false);
   const title = t(`statsTips.${tip}.title`, { defaultValue: "" });
   // Honest-empty: a missing key renders NOTHING (the parity test + the
   // compile-time dictionary shape make this impossible in practice, but
@@ -59,15 +64,19 @@ export function InfoTip({ tip, className, size = 12 }: InfoTipProps) {
   if (!title) return null;
   const formula = t(`statsTips.${tip}.formula`, { defaultValue: "" });
   const vars = t(`statsTips.${tip}.vars`, { defaultValue: "" });
+  const reading = t(`statsTips.${tip}.reading`, { defaultValue: "" }) ||
+    t(`statsTips.${tip}.measures`, { defaultValue: "" });
   return (
-    // Self-contained provider (nested safely inside the app-level one):
-    // the tip mounts wherever a metric renders — including bare test
-    // mounts — without requiring an ancestor TooltipProvider.
+    <>
+    {/* Hover/focus is a short reading; clicking pins accessible detail. */}
+    {/* Self-contained provider also supports standalone metric cards. */}
+
     <TooltipProvider delayDuration={200}>
-      <Tooltip>
+      <Tooltip open={!open && hoverOpen} onOpenChange={setHoverOpen}>
         <TooltipTrigger asChild>
           <button
             type="button"
+            onClick={() => { setOpen(true); setHoverOpen(false); setShowCalculation(false); }}
             aria-label={title}
             data-testid={`stat-tip-${tip.replace(/\./g, "-")}`}
             className={cn(
@@ -87,6 +96,20 @@ export function InfoTip({ tip, className, size = 12 }: InfoTipProps) {
           <p className="text-xs font-semibold text-popover-foreground">
             {title}
           </p>
+          <p className="text-xs text-popover-foreground/90 leading-relaxed">{reading}</p>
+          <p className="text-xs text-primary">{t("statsTips._meta.details")}</p>
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+    <UnifiedModal open={open} onOpenChange={setOpen} title={title} size="sm" hideFooter>
+      <div className="space-y-4 text-sm">
+        <p className="leading-relaxed" data-testid="stat-tip-reading">{reading}</p>
+        <button type="button" aria-expanded={showCalculation}
+          onClick={() => setShowCalculation((value) => !value)}
+          className="rounded text-xs font-medium text-primary underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          {t("statsTips._meta.calculation")}
+        </button>
+        {showCalculation && <div className="space-y-3" data-testid="stat-tip-calculation">
           {META_FIELDS.map((field) => {
             const value = t(`statsTips.${tip}.${field}`, { defaultValue: "" });
             if (!value) return null;
@@ -126,8 +149,10 @@ export function InfoTip({ tip, className, size = 12 }: InfoTipProps) {
               )}
             </div>
           )}
-        </TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
+
+        </div>}
+      </div>
+    </UnifiedModal>
+    </>
   );
 }

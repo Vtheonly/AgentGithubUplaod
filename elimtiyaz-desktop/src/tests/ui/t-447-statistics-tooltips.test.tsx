@@ -186,11 +186,14 @@ describe("T-447 (UI-325) — InfoTip: the wired tooltip functionality", () => {
     const tooltip = await screen.findByRole("tooltip");
     // the title
     expect(tooltip.textContent).toContain(entry.title);
-    // the section labels + texts (FR _meta)
-    expect(tooltip.textContent).toContain("Mesure :");
-    expect(tooltip.textContent).toContain(entry.measures);
-    expect(tooltip.textContent).toContain("Calcul :");
-    expect(tooltip.textContent).toContain(entry.calc);
+    expect(tooltip.textContent).toContain(entry.reading);
+    expect(tooltip.textContent).not.toContain("Calcul :");
+    expect(tooltip.querySelector(".katex")).toBeNull();
+    fireEvent.click(screen.getByTestId("stat-tip-waveVelocity-identity"));
+    fireEvent.click(screen.getByRole("button", { name: "Voir le calcul et la formule" }));
+    const detail = screen.getByRole("dialog");
+    expect(detail.textContent).toContain(entry.measures);
+    expect(detail.textContent).toContain(entry.calc);
   });
 
   it("the status section renders only for entries that carry one (the verdict-bearing elements)", async () => {
@@ -200,7 +203,10 @@ describe("T-447 (UI-325) — InfoTip: the wired tooltip functionality", () => {
       </TooltipProvider>,
     );
     fireEvent.focus(screen.getByTestId("stat-tip-waveVelocity-phase"));
-    const tooltip = await screen.findByRole("tooltip");
+    await screen.findByRole("tooltip");
+    fireEvent.click(screen.getByTestId("stat-tip-waveVelocity-phase"));
+    fireEvent.click(screen.getByRole("button", { name: "Voir le calcul et la formule" }));
+    const tooltip = screen.getByRole("dialog");
     expect(tooltip.textContent).toContain("Statut :");
     expect(tooltip.textContent).toContain(STAT_TIPS_FR.waveVelocity.phase.status!);
     // an entry WITHOUT a status never renders the empty section
@@ -227,7 +233,7 @@ describe("T-447 (UI-325) — InfoTip: the wired tooltip functionality", () => {
     expect(frLabel).toBe(STAT_TIPS_FR.waveVelocity.remaining.title);
     fireEvent.focus(triggerFr);
     let tooltip = await screen.findByRole("tooltip");
-    expect(tooltip.textContent).toContain(STAT_TIPS_FR.waveVelocity.remaining.measures);
+    expect(tooltip.textContent).toContain(STAT_TIPS_FR.waveVelocity.remaining.reading);
 
     await i18next.changeLanguage("en");
     try {
@@ -241,8 +247,8 @@ describe("T-447 (UI-325) — InfoTip: the wired tooltip functionality", () => {
       expect(triggerEn.getAttribute("aria-label")).not.toBe(frLabel);
       fireEvent.focus(triggerEn);
       tooltip = await screen.findByRole("tooltip");
-      expect(tooltip.textContent).toContain(STAT_TIPS_EN.waveVelocity.remaining.measures);
-      expect(tooltip.textContent).toContain("Calculation:");
+      expect(tooltip.textContent).toContain(STAT_TIPS_EN.waveVelocity.remaining.reading);
+      expect(tooltip.textContent).not.toContain("Calculation:");
     } finally {
       await i18next.changeLanguage("fr");
     }

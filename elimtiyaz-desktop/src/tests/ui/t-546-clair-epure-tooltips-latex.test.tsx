@@ -394,13 +394,18 @@ describe("T-546 (UI-354) — InfoTip renders the formula block", () => {
     );
     fireEvent.focus(screen.getByTestId("stat-tip-statStrip-total"));
     const tooltip = await screen.findByRole("tooltip");
+    expect(tooltip.querySelector(".katex")).toBeNull();
+    fireEvent.click(screen.getByTestId("stat-tip-statStrip-total"));
+    expect(screen.queryByTestId("stat-tip-formula-statStrip-total")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Voir le calcul et la formule" }));
+    const dialog = screen.getByRole("dialog");
 
     // The formula block exists and carries real KaTeX markup.
     const formulaBlock = screen.getByTestId("stat-tip-formula-statStrip-total");
     expect(formulaBlock.querySelector(".katex")).not.toBeNull();
     // The section label (dictionary string, never hardcoded JSX).
-    expect(tooltip.textContent).toContain("Formule :");
-    expect(tooltip.textContent).toContain("Variables :");
+    expect(dialog.textContent).toContain("Formule :");
+    expect(dialog.textContent).toContain("Variables :");
     // The formula itself is typeset, not raw source.
     expect(formulaBlock.textContent).not.toContain("\\sum");
     // The variables legend renders its inline math.
@@ -413,7 +418,8 @@ describe("T-546 (UI-354) — InfoTip renders the formula block", () => {
         <InfoTip tip="waveVelocity.collectedPct" />
       </TooltipProvider>,
     );
-    fireEvent.focus(screen.getByTestId("stat-tip-waveVelocity-collectedPct"));
+    fireEvent.click(screen.getByTestId("stat-tip-waveVelocity-collectedPct"));
+    fireEvent.click(screen.getByRole("button", { name: "Voir le calcul et la formule" }));
     const formulaBlock = await screen.findByTestId(
       "stat-tip-formula-waveVelocity-collectedPct",
     );
@@ -439,8 +445,9 @@ describe("T-546 (UI-354) — InfoTip renders the formula block", () => {
         <InfoTip tip="statStrip.median" />
       </TooltipProvider>,
     );
-    fireEvent.focus(screen.getByTestId("stat-tip-statStrip-median"));
-    const tooltip = await screen.findByRole("tooltip");
+    fireEvent.click(screen.getByTestId("stat-tip-statStrip-median"));
+    fireEvent.click(screen.getByRole("button", { name: "Voir le calcul et la formule" }));
+    const tooltip = await screen.findByRole("dialog");
     // The vars legend carries $a_{(k)}$ inline math — rendered, not raw.
     expect(tooltip.querySelectorAll(".katex").length).toBeGreaterThan(0);
     expect(tooltip.textContent).not.toContain("$a_{(k)}$");

@@ -8898,3 +8898,7 @@ BUG-078/079/080/081/082/083 and TEST-506/507 remain **RESOLVED-TESTED**; BUG-073
 ### Session 60 — UI-336 / PERF-509 layout continuation (T-503/T-629)
 
 Keyboard movement/resize and true Escape/pointer-cancel rollback added; pointer capture, scroll-relative movement and collision handling refined without altering the persisted schema. Regression control: 3 new tests failed before the fix; geometry/performance 17/17 after. Existing lifecycle suite 15/15 in the neighborhood run. Actual local Chromium Statistics relocation/save/view pass observed. Status TESTED; packaged Electron remains pending.
+
+### Session 60 — UI-325 / UI-329 / UI-354 explanation continuation (T-447/T-468/T-546)
+
+Owner clarification supersedes formula-first presentation: short interpretation on focus/hover, a pinned standard help dialog on activation, optional calculation/LaTeX inside it. The original definitions, variables, formulas and locale parity remain. Existing 37 tooltip/theme/math checks pass with the explicit new disclosure contract; actual Chromium reads plain guidance first and reveals real KaTeX only on request. Status TESTED pending packaged-app pass.

@@ -5308,3 +5308,7 @@ Migration0008 is locally tested, not remotely applied; 0006+0007+0008 production
 ## 2026-11-29 — Session 60, T-503/T-629 layout increment
 
 Drag/resize now captures the pointer, accounts for scrolling and cancels without committing the gesture. Arrow keys move/resize through the same sanitized geometry. Hidden items are excluded from collisions; the pushed item is placed below its actual anchor. Existing memoization and explicit save/cache/repository contracts retained. Three RED regressions → 17/17 geometry/performance GREEN; renderer tsc 0; actual Chromium Statistics keyboard move/save/view checked. Broader owner UI refinement is IN_PROGRESS; no financial rule, SQL or Website code changed.
+
+## 2026-11-29 — Session 60, T-447/T-468/T-546 interpretation-first help
+
+The shared InfoTip now separates short reading from optional technical detail using the existing UnifiedModal. Added tri-locale reading guidance for 23 central entries. All 66 existing formulas remain tested/renderable; default hover does not mount math. Tooltip focus, activation, translations, optional math and Escape checked (37/37 + actual local Chromium). No metric definition, business calculation, backend contract or Website presentation changed.

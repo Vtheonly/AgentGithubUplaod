@@ -52,6 +52,8 @@ export interface StatsTipEntry {
    *  carry inline $...$ LaTeX for the symbols themselves). */
   readonly vars?: string;
   readonly status?: string;
+  /** Plain reading first; technical definitions stay available on request. */
+  readonly reading?: string;
 }
 
 const FR = {
@@ -59,6 +61,9 @@ const FR = {
   // never hardcoded JSX).
   _meta: {
     measures: "Mesure :",
+    reading: "À retenir",
+    details: "Comprendre ce chiffre",
+    calculation: "Voir le calcul et la formule",
     calc: "Calcul :",
     formula: "Formule :",
     vars: "Variables :",
@@ -127,6 +132,7 @@ const FR = {
   statStrip: {
     total: {
       title: "Total Encaissé",
+      reading: "Argent réellement encaissé dans la sélection. Les paiements encore en attente ne sont pas compris.",
       measures: "La somme des encaissements de la tranche filtrée (paiements réglés).",
       calc: "Σ payment.amount sur la tranche — la même définition que la KPI « Encaissé » du tableau de bord.",
       formula: "T=\\sum_{i=1}^{N} a_i",
@@ -134,6 +140,7 @@ const FR = {
     },
     count: {
       title: "Volume Transactions",
+      reading: "Nombre de versements, pas de familles. Une famille qui paie trois fois compte pour trois versements.",
       measures: "Le nombre d'opérations (versements) de la tranche filtrée.",
       calc: "Compte des paiements de la tranche ; les chèques/virements non compensés sont exclus (statut ≠ réglé).",
       formula: "N=\\left|S\\right|",
@@ -141,6 +148,7 @@ const FR = {
     },
     mean: {
       title: "Panier Moyen",
+      reading: "Montant moyen d’un versement. Un très gros paiement peut le faire monter : comparez-le au paiement central.",
       measures: "Le montant moyen par opération encaissée.",
       calc: "Σ montants ÷ nombre d'opérations, arrondi au dinar (moyenne arithmétique).",
       formula: "\\bar{a}=\\operatorname{round}\\!\\left(\\frac{1}{N}\\sum_{i=1}^{N} a_i\\right)",
@@ -148,6 +156,7 @@ const FR = {
     },
     median: {
       title: "Médiane",
+      reading: "Le paiement du milieu : la moitié des versements sont plus petits, l’autre moitié plus grands. Utile pour repérer un montant habituel sans être trompé par un gros paiement.",
       measures: "Le montant central de la distribution des encaissements (50 % au-dessus, 50 % en-dessous).",
       calc: "Tri des montants ; valeur centrale, ou moyenne des deux centraux si le compte est pair.",
       formula: "\\tilde{a}=\\begin{cases}a_{\\left(\\frac{N+1}{2}\\right)} & N\\ \\text{impair}\\\\[2pt] \\tfrac{1}{2}\\left(a_{\\left(\\frac{N}{2}\\right)}+a_{\\left(\\frac{N}{2}+1\\right)}\\right) & N\\ \\text{pair}\\end{cases}",
@@ -155,6 +164,7 @@ const FR = {
     },
     bestMonth: {
       title: "Mois Record",
+      reading: "Mois où le plus d’argent a été encaissé. Comparez des mois complets : un mois encore en cours n’est pas comparable.",
       measures: "Le mois calendaire avec le plus fort encaissement de la tranche.",
       calc: "Agrégation par mois calendaire de collectedAt ; le mois au Σ le plus élevé (étiquette + montant).",
       formula: "m^{*}=\\arg\\max_{m\\in\\mathcal{M}}\\ \\sum_{i\\in m} a_i",
@@ -162,6 +172,7 @@ const FR = {
     },
     stdDev: {
       title: "Volatilité (σ)",
+      reading: "Petit chiffre : les versements se ressemblent. Grand chiffre : petits et gros versements se mélangent. Cela ne prouve ni erreur ni irrégularité.",
       measures: "La dispersion des montants autour du panier moyen.",
       calc: "Écart-type d'échantillon : √( Σ(x − moyenne)² ÷ (n − 1) ), arrondi au dinar. σ faible = montants homogènes (tranches fixes).",
       formula: "\\sigma=\\operatorname{round}\\!\\left(\\sqrt{\\frac{1}{N-1}\\sum_{i=1}^{N}(a_i-\\bar{a})^{2}}\\right)",
@@ -171,12 +182,14 @@ const FR = {
   waveVelocity: {
     card: {
       title: "Vélocité de Recouvrement par Vague",
+      reading: "Chaque tranche distingue l’argent encaissé, les paiements en attente et ce qui reste à payer. Regardez la date avant de relancer.",
       measures: "L'analyse T1/T2/T3 TOUTES CATÉGORIES : ce qui a été facturé, encaissé, en cours et reste dû par vague saisonnière.",
       calc: "Chaque carte est le POOL canonique (domain/calc/payment/tranche-waves) de toutes les catégories de la vague — l'EXACT objet que l'onglet Finances → Tranches consomme : parité au dinar près par construction.",
       status: "Clôturée = reste dû nul · En retard = au moins une échéance non soldée dépassée · En cours = le reste.",
     },
     collectedPct: {
       title: "Taux de recouvrement",
+      reading: "Sur 100 DZD facturés, quelle part est déjà encaissée ? 60 % signifie 60 DZD encaissés sur 100. Les paiements en attente sont séparés.",
       measures: "Le pourcentage du montant facturé déjà encaissé (fonds compensés) sur la vague.",
       calc: "round(Σ amountPaid ÷ Σ amountDue × 100) — jamais plafonné (une vague sur-couverte peut dépasser 100 %).", // (PARITY-001 — the percentage convention)
       formula: "\\%_{\\text{recouvré}}=\\operatorname{round}\\!\\left(\\frac{\\sum_{i\\in W}\\operatorname{round}(p_i)}{\\sum_{i\\in W}\\operatorname{round}(d_i)}\\times 100\\right)",
@@ -206,6 +219,7 @@ const FR = {
     },
     pending: {
       title: "En cours",
+      reading: "Paiements reçus mais pas encore validés par la banque. Vérifiez leur encaissement avant de demander à nouveau cet argent.",
       measures: "Les fonds NON compensés posés sur les tranches de la vague (chèques/virements en attente de validation bancaire).",
       calc: "Σ amountPending des lignes de la vague ; la ligne de contrôle de la carte prouve : Facturé = Encaissé + En cours + Reste dû.",
       formula: "\\Pi=\\sum_{i\\in W}\\operatorname{round}(\\pi_i)",
@@ -214,6 +228,7 @@ const FR = {
     },
     remaining: {
       title: "Reste dû",
+      reading: "Somme que les familles doivent encore verser. Les chèques déjà déposés mais non encaissés sont comptés à part, pas demandés une seconde fois.",
       measures: "Le solde encore à recouvrer sur la vague.",
       calc: "Σ du reste dû par ligne : max(0, amountDue − amountPaid − amountPending).", // (INV-4 — the zero-floored per-row remainder)
       formula: "R=\\sum_{i\\in W}\\max\\!\\left(0,\\ d_i-p_i-\\pi_i\\right)",
@@ -234,6 +249,7 @@ const FR = {
     },
     identity: {
       title: "Ligne de contrôle (réconciliation)",
+      reading: "Les montants expliquent-ils bien la totalité de la facture ? Le détail sépare les fonds reçus, en attente et encore dus.",
       measures: "La preuve arithmétique de la carte : Total dû = Encaissé + En cours + Reste dû.",
       calc: "Identité exacte par ligne : due + max(0, payé + en instance − dû) = payé + en instance + reste dû. Le terme « couverts au-delà » n'apparaît que si des fonds excèdent le dû (crédit posé sur la ligne).",
     },
@@ -308,6 +324,7 @@ const FR = {
   erosion: {
     card: {
       title: "Taux d'Érosion des Remises",
+      reading: "Montant des remises accordées et part qu’elles représentent dans le prix avant remise. Une hausse invite à revoir les dossiers concernés.",
       measures: "L'impact des concessions tarifaires négociées sur le potentiel de revenu.",
       calc: "Depuis le grand livre : les ajustements de crédit négatifs (remises) sur la base brute facturée ; l'érosion = round(remises ÷ (charges brutes + remises) × 100).",
     },
@@ -340,6 +357,7 @@ const FR = {
   concentration: {
     card: {
       title: "Concentration du risque familial",
+      reading: "Quelle part des créances dépend des plus grosses familles débitrices ? Une forte part indique où concentrer les relances.",
       measures: "La part de l'encours total portée par le Top 10 des familles (règle 80/20).",
       calc: "Encours par famille = Σ du reste dû sur ses lignes non soldées ; concentration = round(top 10 ÷ total × 100).", // (INV-4 — the zero-floored per-row remainder)
       status: "Une concentration élevée = le non-recouvrement de quelques familles suffirait à creuser le trou.",
@@ -436,6 +454,7 @@ const FR = {
   risk: {
     card: {
       title: "Radar de vigilance multi-critères",
+      reading: "Repère les élèves qui cumulent difficultés scolaires, absences et dette familiale. C’est une invitation à examiner le dossier, jamais une décision automatique.",
       measures: "La synthèse du triple risque : pédagogique, assiduité, financier — et les élèves en tension sur les trois axes.",
       calc: "Une seule évaluation des profils (evaluateStudentRiskProfiles) : moyenne < 10, absences ≥ 3, dette ouverte ; le compteur triple = les trois à la fois.",
       status: "Chaque compteur est cliquable vers la console pour la liste nominative.",
@@ -485,12 +504,14 @@ const FR = {
   yoy: {
     card: {
       title: "Comparaison annuelle des revenus",
+      reading: "Comparez les mêmes mois entre années. Une baisse peut venir de dates de paiement différentes : ouvrez les versements avant de conclure.",
       measures: "L'évolution encaissements de cette année scolaire vs la précédente, mois par mois.",
       calc: "Séries du référentiel (revenueForRange) alignées par étiquette de mois ; l'année précédente est chargée pour la même fenêtre décalée d'un an.",
       status: "Δ% = round((actuel − précédent) ÷ précédent × 100) ; nul quand le précédent vaut 0 (pas de tendance sans base).",
     },
     mock: {
       title: "Démo N−1 (simulé)",
+      reading: "La série simulée sert seulement de repère visuel. Ce ne sont pas des encaissements historiques et elle ne prouve aucune croissance.",
       measures: "Un aperçu de la comparaison quand aucune donnée réelle N−1 n'existe : la série précédente est SIMULÉE, clairement identifiée.",
       calc: "Chaque mois simulé = le montant réel du mois × un multiplicateur déterministe ∈ [0,80 ; 1,20] (hachage stable de l'étiquette), arrondi à 500 DZD ; un mois réel à 0 reste 0.",
       status: "Mode démonstration uniquement — n'écrit jamais aucune donnée, jamais proposé quand la vraie année précédente existe.",
@@ -511,6 +532,7 @@ const FR = {
   aging: {
     card: {
       title: "Vieillissement des créances",
+      reading: "Lisez de gauche à droite : plus le retard est ancien, plus la relance mérite votre attention. Les montants regroupent les échéances en retard.",
       measures: "La répartition de l'encours non recouvré par ancienneté (0–30, 31–60, 61–90, 91–180, > 180 jours).",
       calc: "Buckets du référentiel (debtByAagingForRange) : chaque tranche non soldée alimente le bucket de ses jours de retard ; la barre empilée = 100 % de l'encours.",
       formula: "V_{[a,b]}=\\sum_{i:\\ a\\le\\ell_i\\le b} R_i \\quad\\text{et}\\quad \\sum_{b} V_b = V_{\\text{OUTSTetING}}",
@@ -603,12 +625,14 @@ const FR = {
   pareto: {
     card: {
       title: "Pareto des familles débitrices",
+      reading: "Les barres montrent les familles qui doivent le plus. La courbe additionne leurs parts de gauche à droite. Cliquez sur une famille pour ouvrir son dossier.",
       measures: "Le 80/20 : la part de l'encours total portée par les plus grosses familles (toutes années).",
       calc: "Sommaires de dettes du référentiel, classés par encours décroissant ; la courbe cumulée = round(cumulé ÷ total affiché × 100).",
       status: "Si ~20 % des familles portent ~80 % de l'encours, prioriser le recouvrement sur la tête.",
     },
     cum: {
       title: "Courbe cumulée (%)",
+      reading: "La courbe monte à chaque famille ajoutée. Si elle atteint vite 70 %, quelques familles portent déjà 70 % du montant de référence.",
       measures: "La part cumulative de l'encours captée en descendant le classement.",
       calc: "Σ glissante des encours ÷ Σ des familles affichées × 100.",
       formula: "C_k=\\operatorname{round}\\!\\left(\\frac{\\sum_{j\\le k} r_j}{\\sum_{j} r_j}\\times 100\\right)",
@@ -624,6 +648,7 @@ const FR = {
   payroll: {
     card: {
       title: "Coûts du Personnel — Réalisé vs Projeté",
+      reading: "Distingue les salaires déjà versés des montants encore à financer. Une prévision n’est pas une dépense déjà payée.",
       measures: "La trajectoire des coûts salariaux (réalisé vs projection) et le besoin de financement mensuel.",
       calc: "La projection canonique (computePayrollForecast) — la MÊME que les pages Personnel et Finances : salaires actifs + charges, au fil des mois.", // (ADR-024 — the canonical payroll-forecast derivation)
       status: "Besoin de financement = l'écart entre la projection et l'encaissement attendu du mois.",
@@ -659,6 +684,7 @@ const FR = {
   crossRisk: {
     card: {
       title: "Matrice croisée de risque",
+      reading: "Chaque élève est classé selon son motif principal : difficultés cumulées, puis notes, puis absences, puis dette. Ouvrez son dossier pour voir les autres difficultés.",
       measures: "Le croisement des axes de risque (pédagogie × assiduité, pédagogie × finances, etc.).",
       calc: "Croisement des indicateurs binaires du profil partagé (mêmes seuils que le radar).",
     },
@@ -666,6 +692,7 @@ const FR = {
   pivot: {
     card: {
       title: "Matrice pivot pédagogique",
+      reading: "Comparez les groupes à effectif comparable. Une grande case peut simplement correspondre à une classe plus nombreuse.",
       measures: "La distribution des moyennes par classe/niveau (le pivot pédagogique).",
       calc: "Agrégation des GPA des profils partagés par classe ; les classes vides sont omises (état vide honnête).",
     },
@@ -679,6 +706,7 @@ const FR = {
     },
     card: {
       title: "Inspection directe / provenance des données",
+      reading: "Ouvre les personnes et les enregistrements qui composent le chiffre. Un écart demande une vérification du périmètre avant toute correction.",
       measures: "Le lien vers l'inspecteur de données : la traçabilité de chaque chiffre jusqu'aux lignes sources.",
       calc: "Chaque déclencheur porte le domaine, la métrique et la valeur source ; l'inspecteur résout la lignée — lignes, définition, écarts.", // (T-389 — the data-lineage inspector)
       status: "« Écart » dans l'inspecteur = un écart de données réel, jamais définitionnel (les deux côtés partagent la dérivation).",
@@ -691,6 +719,9 @@ export const STAT_TIPS_FR = FR;
 
 /** The section-label metadata shape (the _meta entries). */
 export interface StatsTipMeta {
+  readonly reading: string;
+  readonly details: string;
+  readonly calculation: string;
   readonly measures: string;
   readonly calc: string;
   /** T-546 (UI-354): the formula-block section label. */
@@ -713,6 +744,9 @@ export type StatsTipDictionary = {
 export const STAT_TIPS_EN: StatsTipDictionary = {
   _meta: {
     measures: "Measures:",
+    reading: "How to read it",
+    details: "Understand this number",
+    calculation: "Show calculation and formula",
     calc: "Calculation:",
     formula: "Formula:",
     vars: "Variables:",
@@ -781,6 +815,7 @@ export const STAT_TIPS_EN: StatsTipDictionary = {
   statStrip: {
     total: {
       title: "Total Collected",
+      reading: "Money actually collected in this selection. Pending payments are excluded.",
       measures: "The sum of the collections in the filtered slice (paid payments).",
       calc: "Σ payment.amount over the slice — the same definition as the dashboard's “Collected” KPI.",
       formula: "T=\\sum_{i=1}^{N} a_i",
@@ -788,6 +823,7 @@ export const STAT_TIPS_EN: StatsTipDictionary = {
     },
     count: {
       title: "Transaction Volume",
+      reading: "Number of payments, not families. Three payments from one family count as three.",
       measures: "The number of operations (installment payments) in the filtered slice.",
       calc: "Count of the slice's payments; uncleared checks/transfers are excluded (status ≠ paid).",
       formula: "N=\\left|S\\right|",
@@ -795,6 +831,7 @@ export const STAT_TIPS_EN: StatsTipDictionary = {
     },
     mean: {
       title: "Average Payment",
+      reading: "Average payment amount. One very large payment can raise it: compare it with the middle payment.",
       measures: "The average amount per collected operation.",
       calc: "Σ amounts ÷ operation count, rounded to the dinar (arithmetic mean).",
       formula: "\\bar{a}=\\operatorname{round}\\!\\left(\\frac{1}{N}\\sum_{i=1}^{N} a_i\\right)",
@@ -802,6 +839,7 @@ export const STAT_TIPS_EN: StatsTipDictionary = {
     },
     median: {
       title: "Median",
+      reading: "The middle payment: half are smaller and half larger. A useful guide to typical amounts when a few payments are very large.",
       measures: "The central amount of the collections distribution (50% above, 50% below).",
       calc: "Amounts sorted; the central value, or the mean of the two central values when the count is even.",
       formula: "\\tilde{a}=\\begin{cases}a_{\\left(\\frac{N+1}{2}\\right)} & N\\ \\text{odd}\\\\[2pt] \\tfrac{1}{2}\\left(a_{\\left(\\frac{N}{2}\\right)}+a_{\\left(\\frac{N}{2}+1\\right)}\\right) & N\\ \\text{even}\\end{cases}",
@@ -809,6 +847,7 @@ export const STAT_TIPS_EN: StatsTipDictionary = {
     },
     bestMonth: {
       title: "Record Month",
+      reading: "The month with the most money collected. Compare complete months; a month still in progress is different.",
       measures: "The calendar month with the highest collections in the slice.",
       calc: "Grouping by calendar month of collectedAt; the month with the highest Σ (label + amount).",
       formula: "m^{*}=\\arg\\max_{m\\in\\mathcal{M}}\\ \\sum_{i\\in m} a_i",
@@ -816,6 +855,7 @@ export const STAT_TIPS_EN: StatsTipDictionary = {
     },
     stdDev: {
       title: "Volatility (σ)",
+      reading: "Small number: similar payment sizes. Large number: a mix of small and large payments. This alone proves no error.",
       measures: "The dispersion of the amounts around the average payment.",
       calc: "Sample standard deviation: √( Σ(x − mean)² ÷ (n − 1) ), rounded to the dinar. A low σ = homogeneous amounts (fixed tranches).",
       formula: "\\sigma=\\operatorname{round}\\!\\left(\\sqrt{\\frac{1}{N-1}\\sum_{i=1}^{N}(a_i-\\bar{a})^{2}}\\right)",
@@ -825,12 +865,14 @@ export const STAT_TIPS_EN: StatsTipDictionary = {
   waveVelocity: {
     card: {
       title: "Collection Velocity per Wave",
+      reading: "Each installment separates collected money, pending payments and what remains due. Check the due date before following up.",
       measures: "The ALL-CATEGORY T1/T2/T3 analysis: what was billed, collected, pending and still owed per seasonal wave.",
       calc: "Each card is the canonical POOL (domain/calc/payment/tranche-waves) of every category in the wave — the EXACT object the Finance → Tranches tab consumes: parity to the dinar by construction.",
       status: "Closed = zero remaining · Late = at least one unsettled past-due row · In progress = the rest.",
     },
     collectedPct: {
       title: "Collection rate",
+      reading: "Out of every 100 DZD billed, how much is collected? 60% means 60 DZD collected. Pending payments are separate.",
       measures: "The percentage of the billed amount already collected (cleared funds) on the wave.",
       calc: "round(Σ amountPaid ÷ Σ amountDue × 100) — never capped (an over-covered wave can exceed 100%).", // (PARITY-001 — the percentage convention)
       formula: "\\%_{\\text{collected}}=\\operatorname{round}\\!\\left(\\frac{\\sum_{i\\in W}\\operatorname{round}(p_i)}{\\sum_{i\\in W}\\operatorname{round}(d_i)}\\times 100\\right)",
@@ -860,6 +902,7 @@ export const STAT_TIPS_EN: StatsTipDictionary = {
     },
     pending: {
       title: "Pending",
+      reading: "Payments received but not yet cleared by the bank. Check clearance before asking for the money again.",
       measures: "The UNCLEARED funds sitting on the wave's tranches (checks/transfers awaiting bank clearance).",
       calc: "Σ amountPending of the wave's rows; the card's control line proves: Billed = Collected + Pending + Remaining.",
       formula: "\\Pi=\\sum_{i\\in W}\\operatorname{round}(\\pi_i)",
@@ -868,6 +911,7 @@ export const STAT_TIPS_EN: StatsTipDictionary = {
     },
     remaining: {
       title: "Still owed",
+      reading: "Money families still need to pay. Deposited but uncleared checks are tracked separately, not requested twice.",
       measures: "The balance still to collect on the wave.",
       calc: "Σ of the remaining per row: max(0, amountDue − amountPaid − amountPending).", // (INV-4 — the zero-floored per-row remainder)
       formula: "R=\\sum_{i\\in W}\\max\\!\\left(0,\\ d_i-p_i-\\pi_i\\right)",
@@ -888,6 +932,7 @@ export const STAT_TIPS_EN: StatsTipDictionary = {
     },
     identity: {
       title: "Control line (reconciliation)",
+      reading: "Do the amounts account for the full bill? The detail separates collected, pending and still owed money.",
       measures: "The card's arithmetic proof: Total Due = Paid + Pending + Remaining.",
       calc: "Exact identity per row: due + max(0, paid + pending − due) = paid + pending + remaining. The “covered beyond” term appears only when funds exceed the due (credit sitting on the row).",
     },
@@ -962,6 +1007,7 @@ export const STAT_TIPS_EN: StatsTipDictionary = {
   erosion: {
     card: {
       title: "Discount Erosion Rate",
+      reading: "Discounts granted and their share of the price before discounts. A rise is a reason to review the affected accounts.",
       measures: "The impact of the negotiated tariff concessions on the revenue potential.",
       calc: "From the ledger: the negative credit adjustments (discounts) over the gross billed base; erosion = round(discounts ÷ (gross charges + discounts) × 100).",
     },
@@ -994,6 +1040,7 @@ export const STAT_TIPS_EN: StatsTipDictionary = {
   concentration: {
     card: {
       title: "Family risk concentration",
+      reading: "How much outstanding debt belongs to the largest debtor families? A high share shows where follow-up may matter most.",
       measures: "The share of the total outstanding carried by the top 10 families (the 80/20 rule).",
       calc: "Per-family outstanding = Σ of the remaining over its unsettled rows; concentration = round(top 10 ÷ total × 100).", // (INV-4 — the zero-floored per-row remainder)
       status: "A high concentration = a few families failing to pay would be enough to open the hole.",
@@ -1090,6 +1137,7 @@ export const STAT_TIPS_EN: StatsTipDictionary = {
   risk: {
     card: {
       title: "Multi-criteria vigilance radar",
+      reading: "Finds students with combined grade, attendance and family-debt concerns. Review their account; it is never an automatic decision.",
       measures: "The triple-risk summary: academic, attendance, financial — and the students in tension on all three axes.",
       calc: "A SINGLE evaluation of the profiles (evaluateStudentRiskProfiles): average < 10, absences ≥ 3, open debt; the triple counter = all three at once.",
       status: "Every counter is clickable into the console for the named list.",
@@ -1139,12 +1187,14 @@ export const STAT_TIPS_EN: StatsTipDictionary = {
   yoy: {
     card: {
       title: "Year-over-year revenue comparison",
+      reading: "Compare the same months across years. Lower collections may reflect payment timing: inspect payments before concluding.",
       measures: "The collections evolution of this school year vs the previous one, month by month.",
       calc: "The repository's series (revenueForRange) aligned by month label; the previous year is loaded for the same window shifted back one year.",
       status: "Δ% = round((current − previous) ÷ previous × 100); null when the previous is 0 (no trend without a base).",
     },
     mock: {
       title: "N−1 demo (simulated)",
+      reading: "The simulated series is only a visual reference. It is not historical collections and cannot prove growth.",
       measures: "A preview of the comparison when no real N−1 data exists: the previous series is SIMULATED and clearly identified.",
       calc: "Each simulated month = the month's real amount × a deterministic multiplier ∈ [0.80; 1.20] (a stable label hash), rounded to 500 DZD; a real zero month stays 0.",
       status: "Demo mode only — never writes any data, never offered when the real previous year exists.",
@@ -1165,6 +1215,7 @@ export const STAT_TIPS_EN: StatsTipDictionary = {
   aging: {
     card: {
       title: "Receivables aging",
+      reading: "Read left to right: older overdue amounts deserve closer attention. Amounts group overdue installments.",
       measures: "The uncollected outstanding split by age (0–30, 31–60, 61–90, 91–180, > 180 days).",
       calc: "The repository's buckets (debtByAgingForRange): every unsettled row feeds the bucket of its days overdue; the stacked bar = 100% of the outstanding.",
       formula: "V_{[a,b]}=\\sum_{i:\\ a\\le\\ell_i\\le b} R_i \\quad\\text{and}\\quad \\sum_{b} V_b = V_{\\text{OUTSTandING}}",
@@ -1257,12 +1308,14 @@ export const STAT_TIPS_EN: StatsTipDictionary = {
   pareto: {
     card: {
       title: "Debtor families Pareto",
+      reading: "Bars show the largest debtor families. The line adds their shares from left to right. Click a family to open its account.",
       measures: "The 80/20: the share of the total outstanding carried by the biggest families (all years).",
       calc: "The repository's debt summaries, ranked by descending outstanding; the cumulative curve = round(cumulated ÷ displayed total × 100).",
       status: "If ~20% of the families carry ~80% of the outstanding, prioritize the head's recovery.",
     },
     cum: {
       title: "Cumulative curve (%)",
+      reading: "The line rises as families are added. Reaching 70% quickly means a few families account for 70% of the chosen total.",
       measures: "The cumulative share of the outstanding captured going down the ranking.",
       calc: "Running Σ of the outstanding ÷ Σ of the displayed families × 100.",
       formula: "C_k=\\operatorname{round}\\!\\left(\\frac{\\sum_{j\\le k} r_j}{\\sum_{j} r_j}\\times 100\\right)",
@@ -1278,6 +1331,7 @@ export const STAT_TIPS_EN: StatsTipDictionary = {
   payroll: {
     card: {
       title: "Personnel Costs — Actual vs Projected",
+      reading: "Separates salaries already paid from funding still needed. A forecast is not money already spent.",
       measures: "The salary-cost trajectory (actual vs projection) and the monthly funding requirement.",
       calc: "The canonical forecast (computePayrollForecast) — the SAME one the Personnel and Finance pages read: active salaries + charges, month by month.", // (ADR-024 — the canonical payroll-forecast derivation)
       status: "Funding requirement = the gap between the projection and the month's expected collections.",
@@ -1313,6 +1367,7 @@ export const STAT_TIPS_EN: StatsTipDictionary = {
   crossRisk: {
     card: {
       title: "Crossed risk matrix",
+      reading: "Each student has one main category: combined concerns, then grades, attendance, or debt. Open the account to see other concerns.",
       measures: "The crossing of the risk axes (academic × attendance, academic × financial, …).",
       calc: "Crossing the shared profile's binary indicators (the same thresholds as the radar).",
     },
@@ -1320,6 +1375,7 @@ export const STAT_TIPS_EN: StatsTipDictionary = {
   pivot: {
     card: {
       title: "Academic pivot matrix",
+      reading: "Compare groups of similar size. A large cell may simply represent a larger class.",
       measures: "The averages' distribution per class/grade (the academic pivot).",
       calc: "Aggregating the shared profiles' GPAs per class; empty classes are omitted (an honest empty state).",
     },
@@ -1333,6 +1389,7 @@ export const STAT_TIPS_EN: StatsTipDictionary = {
     },
     card: {
       title: "Direct inspection / data provenance",
+      reading: "Opens the people and records behind the number. A difference needs a scope check before any correction.",
       measures: "The link to the data inspector: every number's traceability down to the source rows.",
       calc: "Every trigger carries the domain, the metric and the source value; the inspector resolves the lineage — rows, definition, gaps.", // (T-389 — the data-lineage inspector)
       status: "A “Gap” in the inspector = a real data drift, never a definitional one (both sides share the derivation).",
@@ -1343,6 +1400,9 @@ export const STAT_TIPS_EN: StatsTipDictionary = {
 /** The Arabic glossary tree (the i18n parity requirement — all three locales carry the key set). */
 export const STAT_TIPS_AR: StatsTipDictionary = {
   _meta: {
+    reading: "الخلاصة",
+    details: "فهم هذا الرقم",
+    calculation: "عرض الحساب والصيغة",
     measures: "المقياس:",
     calc: "الحساب:",
     formula: "الصيغة:",
@@ -1412,6 +1472,7 @@ export const STAT_TIPS_AR: StatsTipDictionary = {
   statStrip: {
     total: {
       title: "إجمالي المحصَّل",
+      reading: "الأموال المحصلة فعلاً ضمن الاختيار. لا تشمل الدفعات قيد الانتظار.",
       measures: "مجموع تحصيلات الشريحة المُرشَّحة (مدفوعات مقاصة).",
       calc: "Σ payment.amount على الشريحة — نفس تعريف مؤشر «المُحصَّل» في اللوحة.",
       formula: "T=\\sum_{i=1}^{N} a_i",
@@ -1419,6 +1480,7 @@ export const STAT_TIPS_AR: StatsTipDictionary = {
     },
     count: {
       title: "حجم المعاملات",
+      reading: "عدد الدفعات وليس العائلات. ثلاث دفعات من عائلة واحدة تُحسب ثلاث دفعات.",
       measures: "عدد العمليات في الشريحة المُرشَّحة.",
       calc: "عدّ مدفوعات الشريحة؛ الشيكات/التحويلات غير المقاصة مستثناة (الحالة ≠ مقاصة).",
       formula: "N=\\left|S\\right|",
@@ -1426,6 +1488,7 @@ export const STAT_TIPS_AR: StatsTipDictionary = {
     },
     mean: {
       title: "متوسط الدفعة",
+      reading: "متوسط مبلغ الدفعة. قد ترفعه دفعة كبيرة جداً؛ قارنه بالدفعة الوسطى.",
       measures: "المبلغ المتوسط لكل عملية محصَّلة.",
       calc: "Σ المبالغ ÷ عدد العمليات، مقرَّبًا للدينار (متوسط حسابي).",
       formula: "\\bar{a}=\\operatorname{round}\\!\\left(\\frac{1}{N}\\sum_{i=1}^{N} a_i\\right)",
@@ -1433,6 +1496,7 @@ export const STAT_TIPS_AR: StatsTipDictionary = {
     },
     median: {
       title: "الوسيط",
+      reading: "الدفعة الوسطى: نصف الدفعات أصغر والنصف الآخر أكبر. تساعد على معرفة المبلغ المعتاد دون التأثر بدفعة كبيرة.",
       measures: "المبلغ المركزي لتوزيع التحصيلات (50% فوق، 50% تحت).",
       calc: "ترتيب المبالغ؛ القيمة المركزية، أو متوسط القيمتين المركزيتين عند تعدد زوجي.",
       formula: "\\tilde{a}=\\begin{cases}a_{\\left(\\frac{N+1}{2}\\right)} & N\\ \\text{فردي}\\\\[2pt] \\tfrac{1}{2}\\left(a_{\\left(\\frac{N}{2}\\right)}+a_{\\left(\\frac{N}{2}+1\\right)}\\right) & N\\ \\text{زوجي}\\end{cases}",
@@ -1440,6 +1504,7 @@ export const STAT_TIPS_AR: StatsTipDictionary = {
     },
     bestMonth: {
       title: "الشهر القياسي",
+      reading: "الشهر الذي حُصّلت فيه أكبر أموال. قارن الأشهر المكتملة؛ الشهر الجاري مختلف.",
       measures: "الشهر التقويمي الأعلى تحصيلًا في الشريحة.",
       calc: "تجميع حسب الشهر التقويمي لـ collectedAt؛ الشهر ذو الأعلى Σ (تسمية + مبلغ).",
       formula: "m^{*}=\\arg\\max_{m\\in\\mathcal{M}}\\ \\sum_{i\\in m} a_i",
@@ -1447,6 +1512,7 @@ export const STAT_TIPS_AR: StatsTipDictionary = {
     },
     stdDev: {
       title: "التقلّب (σ)",
+      reading: "رقم صغير يعني مبالغ متقاربة، ورقم كبير يعني خليطاً من دفعات صغيرة وكبيرة. لا يثبت هذا وجود خطأ.",
       measures: "تشتت المبالغ حول متوسط الدفعة.",
       calc: "الانحراف المعياري للعيّنة: √( Σ(x − المتوسط)² ÷ (n − 1) )، مقرَّبًا للدينار. σ منخفض = مبالغ متجانسة (دفعات ثابتة).",
       formula: "\\sigma=\\operatorname{round}\\!\\left(\\sqrt{\\frac{1}{N-1}\\sum_{i=1}^{N}(a_i-\\bar{a})^{2}}\\right)",
@@ -1456,12 +1522,14 @@ export const STAT_TIPS_AR: StatsTipDictionary = {
   waveVelocity: {
     card: {
       title: "سرعة التحصيل حسب الموجة",
+      reading: "كل قسط يميز بين المحصل والمنتظر والباقي. راجع تاريخ الاستحقاق قبل التذكير.",
       measures: "تحليل T1/T2/T3 لكل الفئات: المُفوتر، المحصَّل، الجاري والمتبقي لكل موجة موسمية.",
       calc: "كل بطاقة هي التجميع المعياري (domain/calc/payment/tranche-waves) لكل فئات الموجة — نفس الكائن الذي يستهلكه تبويب المالية → الدفعات: تطابق حتى الدينار بالبنية.",
       status: "مُقفلة = لا متبقٍ · متأخرة = استحقاق غير مسدَّد مجتاز · جارية = الباقي.",
     },
     collectedPct: {
       title: "نسبة التحصيل",
+      reading: "من كل 100 دج مفوترة، كم حُصّل؟ 60٪ تعني تحصيل 60 دج. الدفعات المنتظرة منفصلة.",
       measures: "النسبة المئوية للمبلغ المُفوتر المحصَّلة (أموال مقاصة) على الموجة.",
       calc: "round(Σ amountPaid ÷ Σ amountDue × 100) — بلا سقف (موجة مغطاة زيادة قد تتجاوز 100%).", // (PARITY-001 — the percentage convention)
       formula: "\\%_{\\text{مُحصَّل}}=\\operatorname{round}\\!\\left(\\frac{\\sum_{i\\in W}\\operatorname{round}(p_i)}{\\sum_{i\\in W}\\operatorname{round}(d_i)}\\times 100\\right)",
@@ -1491,6 +1559,7 @@ export const STAT_TIPS_AR: StatsTipDictionary = {
     },
     pending: {
       title: "الجاري",
+      reading: "دفعات مستلمة لم يؤكدها البنك بعد. تحقق من تحصيلها قبل طلب المال مجدداً.",
       measures: "الأموال غير المقاصة الواقعة على دفعات الموجة (شيكات/تحويلات بانتظار المقاصة البنكية).",
       calc: "Σ amountPending لسطور الموجة؛ سطر الضبط يبرهن: المُفوتر = المحصَّل + الجاري + المتبقي.",
       formula: "\\Pi=\\sum_{i\\in W}\\operatorname{round}(\\pi_i)",
@@ -1499,6 +1568,7 @@ export const STAT_TIPS_AR: StatsTipDictionary = {
     },
     remaining: {
       title: "المتبقي",
+      reading: "المبلغ الذي ما زال على العائلات دفعه. الشيكات المودعة غير المحصلة تُتابع منفصلة ولا تُطلب مرتين.",
       measures: "الرصيد الواجب تحصيله بعد على الموجة.",
       calc: "Σ الباقي لكل سطر: max(0, amountDue − amountPaid − amountPending).", // (INV-4 — the zero-floored per-row remainder)
       formula: "R=\\sum_{i\\in W}\\max\\!\\left(0,\\ d_i-p_i-\\pi_i\\right)",
@@ -1519,6 +1589,7 @@ export const STAT_TIPS_AR: StatsTipDictionary = {
     },
     identity: {
       title: "سطر الضبط (التسوية)",
+      reading: "هل تفسر المبالغ كامل الفاتورة؟ التفاصيل تفصل المحصل والمنتظر والباقي.",
       measures: "البرهان الحسابي للبطاقة: الإجمالي الواجب = المحصَّل + الجاري + المتبقي.",
       calc: "متساوية دقيقة لكل سطر: المستحق + max(0, مدفوع + معلّق − مستحق) = مدفوع + معلّق + متبقٍ. يظهر حدّ «مغطى زيادة» فقط إذا فاقت الأموال الاستحقاق.",
     },
@@ -1593,6 +1664,7 @@ export const STAT_TIPS_AR: StatsTipDictionary = {
   erosion: {
     card: {
       title: "معدل تآكل التخفيضات",
+      reading: "قيمة التخفيضات وحصتها من السعر قبل التخفيض. ارتفاعها يدعو لمراجعة الملفات المعنية.",
       measures: "أثر التنازلات السعرية المتفاوض عليها في إيرادات محتملة.",
       calc: "من دفتر الأستاذ: تسويات الدائن السالبة (التخفيضات) على القاعدة الإجمالية المُفوترة؛ التآكل = round(تخفيضات ÷ (شحنات إجمالية + تخفيضات) × 100).",
     },
@@ -1625,6 +1697,7 @@ export const STAT_TIPS_AR: StatsTipDictionary = {
   concentration: {
     card: {
       title: "تركّز المخاطر العائلية",
+      reading: "ما حصة أكبر العائلات المدينة من المستحقات؟ الحصة الكبيرة توضح أين تركز المتابعة.",
       measures: "نسبة الرصيد الإجمالي التي يحملها أفضل 10 عائلات (قاعدة 80/20).",
       calc: "الرصيد لكل عائلة = Σ الباقي على سطورها غير المسدَّدة؛ التركّز = round(أفضل 10 ÷ الإجمالي × 100).", // (INV-4 — the zero-floored per-row remainder)
       status: "تركّز مرتفع = يكفي إخفاق بعض العائلات في السداد لفتح الثغرة.",
@@ -1721,6 +1794,7 @@ export const STAT_TIPS_AR: StatsTipDictionary = {
   risk: {
     card: {
       title: "رادار اليقظة متعدد المعايير",
+      reading: "يحدد تلاميذ يجمعون صعوبات دراسية وغياباً وديناً عائلياً. يستدعي مراجعة الملف وليس قراراً آلياً.",
       measures: "خلاصة الخطر الثلاثي: دراسي، حضور، مالي — والتلاميذ في توتر على المحاور الثلاثة.",
       calc: "تقييم وحيد للملفات (evaluateStudentRiskProfiles): متوسط < 10، غياب ≥ 3، دين مفتوح؛ العدّ الثلاثي = الثلاثة معًا.",
       status: "كل عدّاد قابل للنقر إلى وحدة التحكم للقائمة الاسمية.",
@@ -1770,12 +1844,14 @@ export const STAT_TIPS_AR: StatsTipDictionary = {
   yoy: {
     card: {
       title: "مقارنة الإيرادات السنوية",
+      reading: "قارن نفس الأشهر بين السنوات. قد يرجع الانخفاض لتوقيت الدفع؛ راجع الدفعات قبل الاستنتاج.",
       measures: "تطور التحصيلات هذه السنة مقابل السابقة، شهرًا بشهر.",
       calc: "سلاسل المستودع (revenueForRange) محاذاةً بتسمية الشهر؛ السنة السابقة محمَّلة لنفس النافذة مزاحة سنة.",
       status: "Δ% = round((الحالي − السابق) ÷ السابق × 100)؛ فارغ عند صفر السابق (لا اتجاه بلا أساس).",
     },
     mock: {
       title: "عرض تجريبي N−1 (محاكاة)",
+      reading: "السلسلة المحاكاة مرجع بصري فقط وليست تحصيلات تاريخية ولا تثبت نمواً.",
       measures: "معاينة للمقارنة عند غياب بيانات N−1 الحقيقية: السلسلة السابقة محاكاة ومحددة بوضوح.",
       calc: "كل شهر محاكى = المبلغ الحقيقي للشهر × مضاعف حتمي ∈ [0.80؛ 1.20] (تجزئة ثابتة للتسمية)، مقربًا إلى 500 دينار؛ الشهر الصفري يبقى صفرًا.",
       status: "وضع العرض فقط — لا يكتب أي بيانات أبدًا، ولا يُعرض عند وجود السنة السابقة الحقيقية.",
@@ -1796,6 +1872,7 @@ export const STAT_TIPS_AR: StatsTipDictionary = {
   aging: {
     card: {
       title: "تقادم الديون",
+      reading: "اقرأ من اليسار لليمين: التأخر الأقدم يستحق متابعة أقرب. المبالغ تجمع الأقساط المتأخرة.",
       measures: "توزيع الرصيد غير المحصَّل حسب العمر (0–30، 31–60، 61–90، 91–180، > 180 يومًا).",
       calc: "دلاء المستودع (debtByAgingForRange): كل سطر غير مسدَّد يغذّي دلو أيام تأخيره؛ الشريط المركَّب = 100% من الرصيد.",
       formula: "V_{[a,b]}=\\sum_{i:\\ a\\le\\ell_i\\le b} R_i \\quad\\text{و}\\quad \\sum_{b} V_b = V_{\\text{OUTSTوING}}",
@@ -1888,12 +1965,14 @@ export const STAT_TIPS_AR: StatsTipDictionary = {
   pareto: {
     card: {
       title: "باريتو العائلات المدينة",
+      reading: "الأعمدة لأكبر العائلات المدينة والخط يجمع حصصها من اليسار إلى اليمين. انقر العائلة لفتح ملفها.",
       measures: "الـ 80/20: نسبة الرصيد الكلي التي تحملها أكبر العائلات (كل السنوات).",
       calc: "خلاصات ديون المستودع مرتبة تنازليًا؛ المنحنى التراكمي = round(المتراكم ÷ الإجمالي المعروض × 100).",
       status: "إذا حمل ~20% من العائلات ~80% من الرصيد، فأولوية التحصيل على الرأس.",
     },
     cum: {
       title: "المنحنى التراكمي (%)",
+      reading: "يرتفع الخط مع إضافة العائلات. بلوغه 70٪ بسرعة يعني أن عائلات قليلة تمثل 70٪ من الإجمالي المختار.",
       measures: "الحصة التراكمية للرصيد المُلتقطة نزولًا في الترتيب.",
       calc: "Σ جارٍ للرصيد ÷ Σ العائلات المعروضة × 100.",
       formula: "C_k=\\operatorname{round}\\!\\left(\\frac{\\sum_{j\\le k} r_j}{\\sum_{j} r_j}\\times 100\\right)",
@@ -1909,6 +1988,7 @@ export const STAT_TIPS_AR: StatsTipDictionary = {
   payroll: {
     card: {
       title: "تكاليف الموظفين — المحقَّق مقابل المتوقع",
+      reading: "يفصل الأجور المدفوعة عن التمويل المطلوب. التوقع ليس نفقة مدفوعة.",
       measures: "مسار التكاليف salary (المحقَّق مقابل التوقع) والحاجة التمويلية الشهرية.",
       calc: "التوقع المعياري (computePayrollForecast) — نفسه الذي تقرؤه صفحتا الموظفين والمالية.", // (ADR-024 — the canonical payroll-forecast derivation)
       status: "الحاجة التمويلية = الفارق بين التوقع والتحصيل المتوقع للشهر.",
@@ -1944,6 +2024,7 @@ export const STAT_TIPS_AR: StatsTipDictionary = {
   crossRisk: {
     card: {
       title: "مصفوفة المخاطر المتقاطعة",
+      reading: "لكل تلميذ فئة رئيسية: صعوبات مجتمعة ثم النتائج ثم الغياب ثم الدين. افتح الملف لرؤية باقي الصعوبات.",
       measures: "تقاطع محاور الخطر (دراسي × حضور، دراسي × مالي…).",
       calc: "تقاطع مؤشرات الملف المشترك الثنائية (نفس عتبات الرادار).",
     },
@@ -1951,6 +2032,7 @@ export const STAT_TIPS_AR: StatsTipDictionary = {
   pivot: {
     card: {
       title: "مصفوفة المحور الدراسي",
+      reading: "قارن مجموعات متقاربة العدد. قد تمثل الخانة الكبيرة قسماً أكثر عدداً فقط.",
       measures: "توزيع المعدلات حسب الصف/المستوى (المحور الدراسي).",
       calc: "تجميع معدلات الملفات المشتركة حسب الصف؛ الصفوف الفارغة تُحذف (حالة فارغة صادقة).",
     },
@@ -1964,6 +2046,7 @@ export const STAT_TIPS_AR: StatsTipDictionary = {
     },
     card: {
       title: "الفحص المباشر / مصدر البيانات",
+      reading: "يفتح الأشخاص والسجلات التي تكون الرقم. يستدعي الفرق مراجعة النطاق قبل أي تصحيح.",
       measures: "الرابط إلى مفتّش البيانات: تتبع كل رقم حتى السطور المصدر.",
       calc: "كل مُطلِق يحمل المجال والمقياس والقيمة المصدر؛ المفتّش يحل السلالة — سطور، تعريف، فوارق.", // (T-389 — the data-lineage inspector)
       status: "«الفارق» في المفتّش = انزياح بيانات حقيقي، لا تعريفي أبدًا (الطرفان يتشاركان الاشتقاق).",
