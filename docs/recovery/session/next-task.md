@@ -1,6 +1,6 @@
 # Session 60 active — 2026-11-29
 
-**IN_PROGRESS: T-596/T-586/T-613 presentation continuation** per the owner's Dashboard + Payment refinement directive. Discovery/inventory/acceptance in session-60-report.md; preserve all calculations, workflows and saved layouts. T-637/ARCH-054 resume after this bounded owner priority. Historical queue follows unchanged.
+**IN_PROGRESS: T-596/T-586/T-613 presentation + T-447/T-546 explanation + T-503/T-629 layout + T-389 inspector continuation** per the owner's Dashboard + Payment refinement directive. Discovery/inventory/acceptance in session-60-report.md; preserve all calculations, workflows and saved layouts. T-637/ARCH-054 resume after this bounded owner priority. Historical queue follows unchanged.
 
 ---
 

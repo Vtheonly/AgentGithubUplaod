@@ -23,3 +23,7 @@ Register IN_PROGRESS before source edits; implement Dashboard and Payment as coo
 ## Execution evidence
 
 Pending.
+
+## Owner addendum: useful statistics
+
+Investigate and continue existing T-447/T-468/T-546 (understanding), T-503/T-536/T-629 (layout), T-389/T-467/T-613 (inspection). Plain-language reading precedes optional math. Differentiate decision summaries, individual investigation and financial trends; remove repeated representations while retaining unique values. Diagnose performance with realistic data; record before/after evidence.
