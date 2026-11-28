@@ -7513,3 +7513,7 @@ The owner explicitly requests at least five tasks. Base main `804180a2678ec74d88
 ### Session 60 — owner-requested immediate push checkpoint
 
 T-596/T-389/T-613 presentation continuation and the Payment workflow refinement are committed as an IN_PROGRESS checkpoint at the owner's explicit request. Exact current evidence, intermediate failures, subsequent targeted passes and outstanding final gates are in session-60-report.md and handoff-session-60.md. Do not advance overall status to VERIFIED: a frozen-source full battery/build pass, last dossier-label repair rerun and full rendered script completion remain. Existing whole-engine T-612/T-587/T-613 work is still OPEN.
+
+### Session 61 — resumed final verification (2026-11-29)
+
+**IN_PROGRESS:** Resume the pushed Session-60 T-596/T-447/T-503/T-389/T-613 presentation increment at 13dfc47. No duplicate task. First complete the isolated offline rendered matrix, then the frozen-source full census, typechecks/builds/lint and real-workbook/local PostgreSQL/Desktop/Website parity. Preserve separate engine/year/trigger backlog and record all remaining manual gates. Push each measured increment immediately.
