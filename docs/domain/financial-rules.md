@@ -404,3 +404,44 @@ T-103 reconciliation (the delta lands on both sides) · INV-1 (the ledger stays 
 adjustment is a NEW entry, nothing is rewritten) · ADR-033 (the status vocabulary) · the payments,
 payment allocations, pending payments, credits, discounts, and historical transactions are NEVER
 touched by this path (pinned by the t-510 suite's scenario 6 + 11).
+
+## 22. Payment conflict & similarity detection — the explainable, never-automatic comparison (T-638 / FIN-115 / ADR-038, 2026-11-29)
+
+**Rule:** payments without unique identifiers are compared by the ONE canonical engine
+(`src/domain/calc/payment/payment-conflict.ts`) over ten attributes together (student id,
+student name identity, family, amount, date-with-proximity, category, academic year,
+installment link, receipt, import source cell, method). Every attribute yields an explicit
+match / near / differ / **missing** verdict; the seven evidence weights sum to 1.00 and the
+certainty is the weighted agreement — a missing attribute contributes ZERO, so missing
+information REDUCES certainty and never establishes identity. Classification is nine fixed
+precedence rules (`confirmed_duplicate`, `high_confidence_duplicate`, `possible_duplicate`,
+`possible_partial_split`, `possible_correction`, `tranche_balance_discrepancy`,
+`conflicting_information`, `insufficient_information`, `distinct`), each reason naming the
+rule, the matches, the differences AND the gaps.
+
+**The 5,000 + 5,000 = 10,000 rule:** equal amounts that TOGETHER cover a KNOWN expected
+obligation while neither covers it alone classify `possible_correction` — with BOTH readings
+named (a mis-keyed amount completed, or two planned installments). Never a duplicate class,
+never an assumption. Unequal parts summing to the obligation classify `possible_partial_split`.
+Without a KNOWN expected amount no obligation class is invented.
+
+**Consumers:** (a) the financial auditor's near-miss lanes (`runWebhookDiagnostics` check 3b —
+manual payments included, skipping every pair the legacy exact-tuple/shared-receipt lanes own);
+(b) the workbook-import dry run (`analyzeImportPaymentConflicts` — the SAME shared ETAT
+derivations the commit path uses; the idempotent re-import = same source cell + same amount vs
+an EXISTING payment is counted, never warned; the commit is gated on an explicit, audited
+acknowledgment when anything requires review).
+
+**The review lifecycle** (migration `0009_payment_conflict_reviews`): one CURRENT decision per
+(tenant, finding) — reviewed / deferred / confirmed_distinct / confirmed_partial /
+confirmed_correction / confirmed_duplicate — with actor, note, implicated payment ids and an
+evidence FINGERPRINT. A decision suppresses its finding ONLY while the fingerprint matches;
+changed financial data re-opens it (`Données modifiées depuis l'examen`). Every decision writes
+a `payment.conflict_review` audit-log entry.
+
+**Invariants:** NEVER auto-merge/delete/overwrite/modify an uncertain record — the correction
+rides the payment drawer's EXISTING authorized workflows; refunded/cancelled records are
+excluded from pair candidates (already corrected); cross-family pairs are never candidates;
+the certainty is an explanatory indicator, never a proof (worded so in every finding);
+candidate generation is anchor-pruned (same amount / shared receipt / shared source cell /
+shared known obligation) so large families compute no dead pairs.
