@@ -36,6 +36,9 @@ import {
   resolveEtatParentSnapshot,
 } from "./etat-identity";
 import type { Parent } from "../../../domain/model/parent";
+// T-134/DATA-005: the CANONICAL parent-name resolver (never a first+last
+// composition in the tree).
+import { parentDisplayName } from "../../../domain/model/parent";
 import type { Student } from "../../../domain/model/student";
 import type { Payment, Installment } from "../../../domain/model/payment";
 import {
@@ -240,7 +243,7 @@ export function analyzeImportPaymentConflicts(
       parent,
       student,
       parentLabel: parent
-        ? parent.displayName ?? `${parent.firstName} ${parent.lastName}`.trim()
+        ? parentDisplayName(parent)
         : parentInput.displayName ?? `Famille ${parentInput.lastName}`,
       studentLabel,
       studentNameKey,
@@ -404,9 +407,7 @@ export function analyzeImportPaymentConflicts(
     const parent = row.parentId ? params.parents.find((p2) => p2.id === row.parentId) : undefined;
     const student = row.studentId ? studentById.get(row.studentId) : undefined;
     return {
-      parentLabel: parent
-        ? parent.displayName ?? `${parent.firstName} ${parent.lastName}`.trim()
-        : row.parentId ?? "—",
+      parentLabel: parent ? parentDisplayName(parent) : row.parentId ?? "—",
       studentLabel: student ? student.displayName ?? `${student.firstName} ${student.lastName}` : null,
     };
   };

@@ -809,6 +809,8 @@ describe("T-575 M — the migrations layout lane + deriveTargetRef", () => {
       // T-627 / Session 57: the tenant public-settings chain link.
       "0007_tenant_public_settings.sql",
       "0008_student_import_code_collisions.sql",
+      // T-638 / Session 59: the payment-conflict review lifecycle.
+      "0009_payment_conflict_reviews.sql",
     ]);
 
     expect(evaluateMigrationsLayout(["0002_next.sql"]).ok).toBe(false); // the baseline is missing

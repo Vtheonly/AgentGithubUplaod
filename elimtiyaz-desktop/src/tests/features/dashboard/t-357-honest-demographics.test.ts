@@ -42,12 +42,16 @@ describe("T-357 — IMPORTED_BIRTH_DATE_PLACEHOLDER (the shared pin)", () => {
   });
 
   it("the importer writes the SHARED constant (no literal)", () => {
-    const adapterSrc = readFileSync(
-      join(SRC, "infrastructure/excel/import-engine/storage/repository-adapter.ts"),
+    // T-638: the student-identity derivation moved from the adapter to the
+    // ONE shared ETAT home (etat-identity.ts) — the pin follows the code
+    // while keeping its intent: wherever the importer derives birthDate,
+    // it writes the SHARED constant, never a literal.
+    const derivationSrc = readFileSync(
+      join(SRC, "infrastructure/excel/import-engine/etat-identity.ts"),
       "utf8",
     );
-    expect(adapterSrc).not.toMatch(/birthDate:\s*"2000-01-01"/);
-    expect(adapterSrc).toContain("birthDate: IMPORTED_BIRTH_DATE_PLACEHOLDER");
+    expect(derivationSrc).not.toMatch(/birthDate:\s*"2000-01-01"/);
+    expect(derivationSrc).toContain("birthDate: IMPORTED_BIRTH_DATE_PLACEHOLDER");
   });
 });
 
