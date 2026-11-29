@@ -1,0 +1,46 @@
+{
+  "date": "2026-11-30",
+  "scope": "SCHED-116 — the Session-66 T-404/T-409/T-410/T-441 continuation (the Session-64 lane's queue-head canonical editable time grid increment): the ConfigurationPanel preserves the actual period/break rows instead of reconstructing an idealized grid from four shape fields with the fixed 12:15-lunch / 15-min-after-S2 logic",
+  "status": "RESOLVED-TESTED",
+  "registration": {
+    "problemRegistry": "SCHED-116 OPEN (registered before code, commit acd2845e)",
+    "taskRegistry": "Session66 entry IN_PROGRESS (registered before code, commit acd2845e)"
+  },
+  "redControls": {
+    "beforeFix": "14 failing / 2 passing (the core preservation pin returned the reconstructed uniform grid — the custom Accueil label, the 30-min Grande pause and the 12:00 lunch were lost; the row-editor/validation/source-scan controls failed on the missing surface; the 2 passing were coincidental-equivalence + canManage controls)",
+    "afterFix": "all 16 green (one control repaired in-suite with its behavioral note: a fresh year starts with no school day selected — the control now selects the seeded week first)"
+  },
+  "gates": [
+    { "stage": "renderer-tsc", "exitCode": 0, "note": "verified without a pipe (the §15.69a trap was hit mid-session on the first spy-typing draft and corrected)" },
+    { "stage": "electron-tsc", "exitCode": 0 },
+    { "stage": "targeted-eslint", "errors": 0, "newFileWarnings": 0, "changedSourceWarnings": "13 pre-existing exhaustive-deps on the untouched earlier sections of timetable-tab.tsx" },
+    { "stage": "focused-neighborhood", "files": 25, "passed": 265, "failed": 0, "scope": "src/tests/features/academics + t-404-timetable-repository + all of domain/calc/timetable (every t-441 suite) + t-441-generation-gates 13/13" },
+    { "stage": "battery-chunk-domain-core-crossplatform", "files": 82, "passed": 2689, "failed": 0, "baselineIdentical": true },
+    { "stage": "battery-chunk-infrastructure", "files": 133, "passed": 1582, "failed": 0, "baselineIdentical": true },
+    { "stage": "battery-chunk-features-performance-app", "files": 104, "passed": 1035, "failed": 0 },
+    { "stage": "battery-chunk-security-shared-integration", "filesPassed": 36, "filesSkipped": 1, "passed": 375, "skipped": 5, "failed": 0 },
+    { "stage": "battery-chunk-ai-ui-rbac", "files": 33, "passed": 494, "failed": 0, "baselineIdentical": true },
+    { "stage": "battery-totals", "files": 389, "filesPassed": 388, "filesSkipped": 1, "passed": 6175, "failed": 0, "skipped": 5, "baselineMove": "Session65 6159/388 files → Session66 6175/389 files (+16 tests / +1 file, all accounted)" },
+    { "stage": "layer2-equivalence", "verdict": "GREEN baseline-identical", "desktop": "810 passed / 0 failed / 10 errored (the zero-payment error-equivalence family)", "mirror": "774 passed / 0 failed / 10 errored / 36 skipped", "tier4": "784/820 equivalent, 36 skipped, 0 rows", "sanity": "820/820 equivalent; canonical 319/319; discrepancies 0" },
+    { "stage": "vite-build", "green": true, "durationSeconds": 23.70 },
+    { "stage": "check-migrations", "added": 0, "note": "no SQL touched (UI + validation only; both repository twins untouched)" }
+  ],
+  "preserved": [
+    "the saveConfiguration repository contract (both twins untouched)",
+    "the canonical TimetablePeriod/TimetableBreak model",
+    "the BUG-011 syncedId sync sentinel",
+    "the school-day toggles, label field, canManage gating, busy state, onSaved/onError reporting contract",
+    "no migration / RLS / financial change; no remote Supabase traffic (OPS-015 honored)",
+    "the Website repo untouched (no shared contract changed)"
+  ],
+  "honestLimits": [
+    "TESTED, not VERIFIED: no packaged Windows .exe execution and no rendered Chromium matrix this increment (the standing owner-gated residual)",
+    "no Docker in this environment → the local offline Supabase suites not rerun (the increment touches no SQL/migration/persistence shape)",
+    "no Website battery rerun (no shared contract changed)"
+  ],
+  "commits": {
+    "registration": "acd2845e (pushed before any code)",
+    "fix": "979f8b27 (fix + 16-test suite + baseline move, pushed immediately after the green gates)"
+  },
+  "next": "the Session-64 lane remainder: (2) contextual-hours setup reachability (central curriculum/teacher setup through the EXISTING class-subject and contextual-hours settings; rewire the legacy timetable KPI consumers), (3) persistent structured diagnostics surface (persist Gate-1/Gate-2 reasons with correction routes in plain French), (4) the rendered/local-SQL/full-gate closeout of the lane; then T-637 → ARCH-054 → T-612/T-587/T-613"
+}
