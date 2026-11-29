@@ -1,0 +1,17 @@
+{
+  "light": {
+    "text": "rgb(15, 23, 41)",
+    "placeholder": "color(srgb 0.387232 0.409965 0.459168)",
+    "placeholderStyle": "italic",
+    "inputBorder": "rgb(148, 163, 184)",
+    "canvasReady": "true"
+  },
+  "dark": {
+    "text": "rgb(248, 250, 252)",
+    "placeholder": "color(srgb 0.637416 0.64525 0.660184)",
+    "placeholderStyle": "italic",
+    "inputBorder": "rgb(29, 40, 58)",
+    "canvasReady": "true"
+  },
+  "errors": []
+}
