@@ -62,18 +62,15 @@ export function Sidebar() {
       className="flex h-full flex-col border-r border-border bg-surface-panel transition-all duration-200"
       style={{ width: collapsed ? "var(--sidebar-width-collapsed)" : "var(--sidebar-width)" }}
     >
-      {/* Brand */}
-      <div className="flex h-[var(--topbar-height)] items-center gap-3 px-4 border-b border-border">
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground text-sm font-bold">
-          EI
-        </div>
-        {!collapsed && (
+      {/* The wordmark supplies identity without a separate initials tile. */}
+      {!collapsed && (
+        <div className="flex h-[var(--topbar-height)] items-center px-4 border-b border-border">
           <div className="min-w-0">
             <p className="text-sm font-semibold text-foreground truncate">El-Imtiyaz</p>
             <p className="text-[10px] text-muted-foreground truncate">Desktop Terminal</p>
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Nav */}
       <nav className="flex-1 overflow-y-auto p-2 no-scrollbar">

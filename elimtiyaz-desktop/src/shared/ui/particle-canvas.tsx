@@ -30,10 +30,10 @@ export interface ParticleCanvasProps {
    * Optional URL or Vite-imported asset string. Defaults to the Option 2
    * static asset (`./intro-logo.png`). Pass `""` (or an explicit `source`)
    * to skip the static file — an empty string resolves to `source` when
-   * provided, else the built-in EI monogram fallback.
+   * provided, else the canonical pictogram.
    */
   imageSrc?: string;
-  /** Full image source object ({ url, buffer, fallback }) — used when `imageSrc` is absent. */
+  /** Explicit image source when `imageSrc` is empty. Lettermark fallback sources are ignored. */
   source?: ImageSource;
   /** Initial animation mode (default `logo`). */
   mode?: LogoMode;
@@ -97,16 +97,11 @@ export function ParticleCanvas({
     let disposed = false;
     let readyFired = false;
 
-    // Resolve image source: `imageSrc` string → custom source → fallback pattern.
-    // Default is the Option 2 static asset (`./intro-logo.png` in `public/`,
-    // copied as-is to `dist/`). Until you drop that file in, the load fails
-    // and we retry with the built-in EI monogram so the canvas never blanks.
-    // An empty string skips the static file and resolves to `source` when
-    // provided, else the monogram.
+    // Use the canonical pictogram (or an explicit image), never an initials fallback.
     const trimmedSrc = imageSrc?.trim() ?? "";
     const primarySource: ImageSource =
-      trimmedSrc.length > 0 ? { url: trimmedSrc } : (source ?? { fallback: true });
-    const canFallBack = !primarySource.fallback;
+      trimmedSrc.length > 0 ? { url: trimmedSrc } : (source ?? { url: INTRO_LOGO_SRC });
+    if (primarySource.fallback) return; // The lettermark is retired from app surfaces.
 
     const startLoop = () => {
       if (disposed) return;
@@ -138,7 +133,8 @@ export function ParticleCanvas({
       rafId = requestAnimationFrame(loop);
     };
 
-    const initWithFallback = async () => {
+    const initializeCanvas = async () => {
+      setReady(false);
       try {
         await engine.initialize({
           pipeline: {
@@ -167,55 +163,13 @@ export function ParticleCanvas({
           background: "transparent",
         });
       } catch (err) {
-        if (!canFallBack || disposed) {
-          // No canvas support (jsdom) or already unmounted — degrade to an
-          // empty canvas; the host screen renders its own brand overlay.
-          console.error("ParticleEngine init failed:", err);
-          return;
-        }
-        // Static asset missing/unloadable (e.g. `intro-logo.png` not dropped
-        // into `public/` yet) — retry with the built-in monogram.
-        console.warn(
-          `ParticleCanvas: image "${trimmedSrc}" failed to load, falling back to EI monogram.`,
-          err,
-        );
-        try {
-          await engine.initialize({
-            pipeline: {
-              source: { fallback: true },
-              canvasWidth: width,
-              canvasHeight: height,
-              density,
-              luminanceThreshold,
-              fillRatio,
-              palette,
-            },
-            physics: physics ?? {
-              damping: 0.86,
-              stiffnessRange: [0.06, 0.10],
-              sizeRange: [1.4, 2.6],
-              colorProbabilities: [0.7, 0.18, 0.12],
-            },
-            interaction: {
-              radius: 90,
-              force: 5,
-              pointerX: null,
-              pointerY: null,
-              active: false,
-            },
-            initialMode: mode,
-            background: "transparent",
-          });
-        } catch (fallbackErr) {
-          // Fallback needs canvas 2D too (jsdom) — degrade to empty canvas.
-          console.error("ParticleEngine fallback init failed:", fallbackErr);
-          return;
-        }
+        if (!disposed) console.warn("ParticleCanvas: image unavailable; keeping static identity.", err);
+        return;
       }
       startLoop();
     };
 
-    void initWithFallback();
+    void initializeCanvas();
 
     if (interactive) {
       const onMouseMove = (e: MouseEvent) => {

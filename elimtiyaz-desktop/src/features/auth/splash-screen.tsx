@@ -5,7 +5,7 @@
  * the new renderer-side `ParticleEngine` (ported from the standalone
  * `import-engine-particle` package). The new engine brings:
  *
- *   - Image-pipeline-driven particle seeding (the "EI" monogram is rendered
+ *   - Image-pipeline-driven particle seeding (the school pictogram is rendered
  *     to an offscreen canvas, dark pixels are sampled, and each becomes a
  *     particle target — yielding a denser, more accurate brand mark than
  *     the legacy 60-particle ring approximation).
@@ -82,7 +82,7 @@ export function SplashScreen({
 
     // Option 2 static asset (`elimtiyaz-desktop/public/intro-logo.png`,
     // copied as-is to `dist/`). Until the file exists the load fails and we
-    // retry with the built-in EI monogram so the splash never blanks.
+    // keep the static identity and duration timer if loading fails.
     const physics = {
       damping: 0.86,
       stiffnessRange: [0.06, 0.1] as [number, number],
@@ -102,7 +102,8 @@ export function SplashScreen({
       active: false,
     };
 
-    const initWithFallback = async () => {
+    const initializeCanvas = async () => {
+      setParticlesReady(false);
       try {
         await engine.initialize({
           pipeline: {
@@ -122,37 +123,8 @@ export function SplashScreen({
           background: "transparent",
         });
       } catch (err) {
-        if (disposed) return;
-        // Static asset missing/unloadable (or no canvas support in jsdom) —
-        // retry with the built-in EI monogram; if that also fails the splash
-        // still completes via the brand overlay + duration timer.
-        try {
-          await engine.initialize({
-            pipeline: {
-              source: { fallback: true },
-              canvasWidth: width,
-              canvasHeight: height,
-              density: 1,
-              luminanceThreshold: 128,
-              fillRatio: 0.75,
-              palette: DEFAULT_PALETTE,
-            },
-            physics,
-            interaction,
-            initialMode: "logo" as LogoMode,
-            background: "transparent",
-          });
-        } catch {
-          // Engine init can fail in environments without `getImageData` (jsdom).
-          // The splash already renders the brand text overlay, so we just no-op.
-          return;
-        }
-        if (err instanceof Error && /Failed to load image/.test(err.message)) {
-          console.warn(
-            `SplashScreen: image "${INTRO_LOGO_SRC}" failed to load, using EI monogram.`,
-            err,
-          );
-        }
+        if (!disposed) console.warn("SplashScreen: image unavailable; keeping static identity.", err);
+        return;
       }
 
       if (disposed) return;
@@ -168,8 +140,7 @@ export function SplashScreen({
         if (disposed) return;
         const frame = engine.step();
         if (frame) {
-          // Motion-blur clear — paint a translucent background rect instead
-          // of `clearRect` to leave faint trails behind moving particles.
+          // Fade previous alpha to leave faint trails behind moving particles.
           // Fade old pixels to transparency, so the active theme shows through.
           ctx.globalCompositeOperation = "destination-out";
           ctx.fillStyle = "rgba(0, 0, 0, 0.22)";
@@ -189,7 +160,7 @@ export function SplashScreen({
       rafId = requestAnimationFrame(loop);
     };
 
-    void initWithFallback();
+    void initializeCanvas();
 
     // Mouse interaction — particles repel from the cursor with colour excitation.
     const onMouseMove = (e: MouseEvent) => {
@@ -250,7 +221,7 @@ export function SplashScreen({
     >
       {/*
         Particle canvas — fills the whole splash. The engine renders the
-        EI monogram from the fallback pattern; particles repel the cursor
+        school pictogram; particles repel the cursor
         with a near-white excitation pulse.
       */}
       <img src={INTRO_LOGO_SRC} alt="" aria-hidden className="brand-particle-fallback absolute inset-0 h-full w-full object-contain p-[12vh]" />

@@ -26,9 +26,10 @@ const rgba = (value) => {
 };
 const luminance = (rgb) => rgb.map((c) => c / 255).map((s) => s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
 const contrast = (a, b) => { const x = luminance(a), y = luminance(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-async function openPage({ mode = 'light', reducedMotion = 'no-preference', width = 1440, height = 900, website = false } = {}) {
+async function openPage({ mode = 'light', reducedMotion = 'no-preference', width = 1440, height = 900, website = false, failLogo = false } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, reducedMotion });
   await context.route('**/*', (route) => {
+    if (failLogo && new URL(route.request().url()).pathname.endsWith('/intro-logo.png')) return route.abort();
     if (/^https?:\/\/(127\.0\.0\.1|localhost)(:|\/)/.test(route.request().url())) return route.continue();
     report.requestsBlocked += 1; return route.abort();
   });
@@ -38,6 +39,9 @@ async function openPage({ mode = 'light', reducedMotion = 'no-preference', width
   await page.goto(website ? 'http://127.0.0.1:3000' : 'http://127.0.0.1:5173');
   if (!website) {
     await page.getByLabel('Adresse e-mail').waitFor();
+    assert.equal(await page.getByText(/^(EI|EL)$/).count(), 0);
+    const frame = await page.locator('form').evaluate(form => { const style = getComputedStyle(form.closest('.grid')); return { border: style.borderTopWidth, shadow: style.boxShadow }; });
+    assert.deepEqual(frame, { border: '0px', shadow: 'none' });
     if (mode === 'dark') await page.evaluate(async () => {
       const { applyThemePaletteToDom } = await import('/src/core/theme/theme-engine.ts');
       const { PRESET_THEMES } = await import('/src/core/theme/theme-types.ts');
@@ -71,7 +75,14 @@ try {
       await page.getByLabel('Mot de passe', { exact: true }).fill('offline-ui-check');
       await page.getByRole('button', { name: 'Se connecter', exact: true }).click();
       await page.getByRole('link', { name: 'Tableau de bord', exact: true }).waitFor();
-      report.assertions.push('Readable distinct placeholders; normal entered text; unchanged mock sign-in');
+      assert.equal(await page.getByText(/^(EI|EL)$/).count(), 0);
+      await screenshot(page, 'desktop-sidebar-expanded');
+      await page.getByRole('button', { name: 'Replier', exact: true }).click();
+      await page.getByRole('button', { name: 'Déplier', exact: true }).waitFor();
+      assert.ok(await page.getByRole('link', { name: 'Tableau de bord', exact: true }).isVisible());
+      await screenshot(page, 'desktop-sidebar-collapsed');
+      await page.getByRole('button', { name: 'Déplier', exact: true }).click();
+      report.assertions.push('Readable distinct placeholders; normal entered text; unchanged mock sign-in; no letter tile in login/expanded/collapsed sidebar, navigation preserved');
     }
     await context.close(); console.log('PASS desktop window', width);
   }
@@ -89,6 +100,12 @@ try {
       await screenshot(page, `desktop-${mode}-${reducedMotion}`); await context.close(); console.log('PASS desktop mode', mode, reducedMotion);
     }
   }
+  { const { page, context } = await openPage({ failLogo: true });
+    assert.equal(await page.locator('canvas').first().getAttribute('data-particles-ready'), 'false');
+    assert.equal(await page.getByText(/^(EI|EL)$/).count(), 0);
+    await screenshot(page, 'desktop-image-unavailable'); await context.close();
+  }
+  report.assertions.push('Borderless Desktop auth and image failure never resurrects initials');
   report.assertions.push('Light/dark theme and reduced-motion static fallback; live mark hides fallback');
   const log = createWriteStream(path.join(outDir, 'portal-server.log'));
   next = spawn(process.execPath, [path.join(portal, 'node_modules/next/dist/bin/next'), 'dev', '--hostname', '127.0.0.1', '--port', '3000'], { cwd: portal, env: { ...process.env, NEXT_TELEMETRY_DISABLED: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -101,6 +118,12 @@ try {
   }
   for (const [mode, reducedMotion, width, height] of [['light', 'no-preference', 1440, 900], ['dark', 'no-preference', 1440, 900], ['light', 'reduce', 1440, 900], ['light', 'no-preference', 375, 812]]) {
     const { page, context } = await openPage({ website: true, mode, reducedMotion, width, height });
+    assert.equal(await page.getByText(/^(EI|EL)$/).count(), 0);
+    const card = await page.getByRole('button', { name: /Google/ }).evaluate(button => {
+      const style = getComputedStyle(button.closest('.border-0'));
+      return { border: style.borderTopWidth, shadow: style.boxShadow };
+    });
+    assert.deepEqual(card, { border: '0px', shadow: 'none' });
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     assert.ok(overflow <= 1, `Portal overflow at ${width}: ${overflow}`);
     const fallback = page.locator('.brand-particle-fallback').first();
@@ -112,6 +135,12 @@ try {
     await screenshot(page, `portal-${mode}-${reducedMotion}-${width}`);
     report.windows.push({ application: 'portal', mode, reducedMotion, width, height, overflow }); await context.close(); console.log('PASS portal', mode, reducedMotion, width);
   }
+  { const { page, context } = await openPage({ website: true, failLogo: true });
+    assert.equal(await page.locator('canvas').first().getAttribute('data-particles-ready'), 'false');
+    assert.equal(await page.getByText(/^(EI|EL)$/).count(), 0);
+    await screenshot(page, 'portal-image-unavailable'); await context.close();
+  }
+  report.assertions.push('Public portal image failure never resurrects initials');
   report.assertions.push('Actual public portal light/dark/mobile and reduced-motion fallback; OAuth entry remains available');
   assert.equal(report.errors.length, 0, report.errors.join('\n'));
 } catch (error) { console.error('FAILED', error); throw error; } finally {

@@ -39,13 +39,10 @@ export function LoginScreen() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-surface-background p-6">
-      <div className="grid w-full max-w-md grid-cols-1 overflow-hidden rounded-2xl border border-border/25 bg-surface-panel shadow-sm lg:max-w-5xl lg:grid-cols-[1fr_400px]">
+      <div className="grid w-full max-w-md grid-cols-1 overflow-hidden rounded-2xl bg-surface-panel lg:max-w-5xl lg:grid-cols-[1fr_400px]">
         {/* Brand panel */}
         <div className="hidden flex-col justify-between bg-primary/[0.03] p-8 lg:flex">
           <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-md bg-primary text-primary-foreground text-xl font-bold">
-              EI
-            </div>
             <div>
               <p className="text-lg font-semibold text-foreground">El-Imtiyaz</p>
               <p className="text-xs text-muted-foreground">Plateforme de gestion scolaire</p>
@@ -57,7 +54,7 @@ export function LoginScreen() {
             {/*
               Brand side-panel decoration — uses the new ParticleCanvas
               wrapper around the renderer-side ParticleEngine. Particles
-              form the EI monogram and react to the cursor.
+              form the school pictogram and react to the cursor.
             */}
             <ParticleCanvas mode="logo" density={1} fillRatio={0.85} />
           </div>
