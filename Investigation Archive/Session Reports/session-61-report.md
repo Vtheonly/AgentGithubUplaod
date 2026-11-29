@@ -29,3 +29,9 @@ The first final two-worker run reproduced the known T-512 E modal-close race in 
 ## Initial complete regression census
 
 First whole run completed: 384 files (382 passed / 1 failed / 1 skipped), 6137 passed / 1 failed / 5 skipped, 488.13 s. The sole failure was T-512 E’s old 1-second completion wait (source was loaded before the db5d377 test-only correction). No other test failed. The targeted correction is GREEN; a fresh whole run is queued after builds and portal checks, with no competing browser/build jobs. `scripts/test-baseline.json` remains unchanged until that run is measured all-green. Compact census evidence committed separately from large transient test logs.
+
+## Build and expanded layout gates
+
+All application build/type/lint gates passed: renderer `npx tsc --noEmit` (28.67 s); Desktop lint 0 errors / 1392 warnings (existing warning debt plus test/no-op callbacks, no broad cleanup); Desktop `npm run build` (50.88 s including tsc, Vite 21.28 s); Electron compiler (0.97 s). Website d0bbc699 unchanged: `tsc --noEmit` 0 (6.44 s), lint 0 (7.71 s), strict Next build GREEN (19.55 s). Website’s first test command rejected the Desktop-only `--minWorkers` CLI flag before executing tests; corrected command is queued. Unified equivalence wrapper hit the already documented tsx IPC EPERM before generation; the SAME canonical tools are queued via `node --import tsx`, no application changes. These are command/environment failures, not claimed passing tests.
+
+Expanded isolated Chromium verification GREEN (42.52 s): successful pointer move and pointer resize, Escape rollback, keyboard operations, explicit save, normal view AND saved geometry after full reload. All previous statistics, journal, diagnostics, stress/empty/error checks also passed. JSON persisted as rendered-layout-final.json. Final corrected full regression census running next without competing build/browser jobs.
