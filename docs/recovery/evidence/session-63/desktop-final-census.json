@@ -1,0 +1,11 @@
+{
+  "source": "d2f6d701",
+  "command": "npx vitest run --maxWorkers=4 --minWorkers=1",
+  "files": 385,
+  "passedFiles": 384,
+  "skippedFiles": 1,
+  "passed": 6143,
+  "failed": 0,
+  "skipped": 5,
+  "processSeconds": 271.13
+}
