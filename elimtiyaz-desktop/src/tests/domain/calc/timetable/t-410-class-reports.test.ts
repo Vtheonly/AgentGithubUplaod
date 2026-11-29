@@ -177,7 +177,7 @@ function twoClassProblem(): TimetableProblem {
       { id: "cls-a", code: "A", name: "Classe A", capacity: 30 },
       { id: "cls-b", code: "B", name: "Classe B", capacity: 30 },
     ],
-    teachers: FIVE_TEACHERS.slice(0, 3).map((t) => ({ ...t })),
+    teachers: FIVE_TEACHERS.filter(t => ["tch-ar", "tch-math", "tch-svt"].includes(t.id)).map(t => ({ ...t })),
     rooms: [FIVE_ROOMS[0], FIVE_ROOMS[1], FIVE_ROOMS[5]],
     requirements: [
       req("cls-a", "Classe A", "sub-math", "Mathématiques", "tch-math", 2, 30),

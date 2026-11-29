@@ -53,12 +53,17 @@ import {
   periodMinutesSafe,
   requiredPeriodsFor,
   validateTimetable,
+  timetableInputViolations,
 } from "./constraints";
 // ============================================================================
 // The issue contract
 // ============================================================================
 
 export type TimetableFeasibilityKind =
+  | "curriculum_missing"
+  | "room_missing"
+  | "teacher_missing"
+  | "weekly_hours_not_representable"
   | "school_week_all_free"
   | "class_week_all_free"
   | "class_capacity_exceeded"
@@ -234,7 +239,7 @@ function longestBreakFreeRun(
 export function analyzeTimetableFeasibility(
   problem: TimetableProblem,
 ): TimetableFeasibilityIssue[] {
-  const issues: TimetableFeasibilityIssue[] = [];
+  const issues: TimetableFeasibilityIssue[] = timetableInputViolations(problem).map(v => ({ kind: v.kind as TimetableFeasibilityKind, message: v.message, refs: v.refs }));
   const idx = indexForProblem(problem);
   const periods = teachingPeriods(problem.configuration);
   const periodIndexes = periods.map((p) => p.index);

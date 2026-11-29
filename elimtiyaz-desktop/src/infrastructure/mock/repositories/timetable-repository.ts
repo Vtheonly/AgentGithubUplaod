@@ -15,6 +15,8 @@ import type { Result } from "../../../core/result";
 import { Ok, Err } from "../../../core/result";
 import { Errors } from "../../../core/app-error";
 import { SubjectBehavior } from "../subject-behavior";
+import { store as academicStore } from "./mock-store";
+import { timetableAcademicInputs } from "../../../domain/calc/timetable/academic-inputs";
 import type {
   ActorContext,
   CreateRoomInput,
@@ -384,9 +386,9 @@ export class MockTimetableRepository implements TimetableRepository {
   // ========================================================================
 
   /**
-   * MOCK MODE: the problem is assembled from explicit test-provided data
-   * (the mock store has no classes/subjects/teachers of its own). The
-   * Supabase repository builds it from the canonical academic tables.
+   * Mock mode reads the same shared academic store as the class/subject UI.
+   * Tests may still supply an explicit canonical problem for focused scenarios.
+   * Both repositories share timetableAcademicInputs for the academic projection.
    */
   buildProblem(
     academicYearId: string,
@@ -432,11 +434,11 @@ export class MockTimetableRepository implements TimetableRepository {
       message: "Chargement des données…",
     });
     if (!problem) {
-      return Err(
-        Errors.validation(
-          "Le dépôt mock exige un problème explicite (buildProblem) pour la génération.",
-        ),
-      );
+      const classes = academicStore.classes.filter(c => c.academicYearId === options.academicYearId && c.isActive);
+      problem = this.buildProblem(options.academicYearId, timetableAcademicInputs({
+        classes, assignments: academicStore.classSubjects, subjects: academicStore.subjects,
+        teachers: academicStore.personnel.map(p => ({ id: p.id, name: `${p.firstName} ${p.lastName}`.trim() })),
+      }));
     }
     // T-441 GATE 1 — feasibility pre-analysis (same contract as Supabase).
     const feasibility = analyzeTimetableFeasibility(problem);

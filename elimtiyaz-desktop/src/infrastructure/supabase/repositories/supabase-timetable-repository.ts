@@ -20,7 +20,7 @@ import { Ok, Err } from "../../../core/result";
 import { Errors } from "../../../core/app-error";
 import { supabaseErrorToAppError } from "../supabase-client";
 import { SubjectBehavior } from "../../mock/subject-behavior";
-import { getTenantId, isUuid } from "./supabase-shared-repositories";
+import { getTenantId, isUuid, paginateKeyset } from "./supabase-shared-repositories";
 import type { Observable } from "../../../domain/repository/repository";
 import type {
   ActorContext,
@@ -43,7 +43,6 @@ import type {
   TimetablePeriod,
   TimetableBreak,
   TimetableProblem,
-  TimetableRequirement,
   TimetableScheduleEntry,
   TimetableSlotAssignment,
   TimetableVersion,
@@ -66,6 +65,7 @@ import {
   getTimetableSolver,
   GREEDY_SOLVER_ID,
 } from "../../../domain/calc/timetable/solver";
+import { timetableAcademicInputs } from "../../../domain/calc/timetable/academic-inputs";
 import { createGenerationProgressForwarder } from "../../../domain/calc/timetable/generation-progress";
 
 // ============================================================================
@@ -635,110 +635,62 @@ export class SupabaseTimetableRepository implements TimetableRepository {
       return Err(Errors.validation("loadProblem: no active tenant context"));
     }
 
-    const [{ data: cfgRow }, { data: roomRows }, { data: constraintRows }] =
-      await Promise.all([
-        this.client
-          .from("timetable_configurations")
-          .select("*")
-          .eq("academic_year_id", academicYearId)
-          .eq("is_active", true)
-          .maybeSingle(),
-        this.client.from("rooms").select("*").eq("is_active", true).order("code"),
-        this.client
-          .from("timetable_constraints")
-          .select("*")
-          .eq("academic_year_id", academicYearId)
-          .eq("is_active", true),
-      ]);
-
-    if (!cfgRow) {
-      return Err(
-        Errors.validation(
-          "Aucune configuration d'emploi du temps active pour cette année scolaire — configurez jours et périodes d'abord.",
-        ),
-      );
-    }
-    const configuration = mapConfigurationRow(cfgRow);
-    const rooms = (roomRows ?? []).map(mapRoomRow);
-    const constraints = (constraintRows ?? []).map(mapConstraintRow);
-
-    // Classes of the year (with capacity for room-fit checks).
-    const { data: classRows } = await this.client
-      .from("classes")
-      .select("id, code, name, capacity")
-      .eq("academic_year_id", academicYearId)
-      .eq("is_active", true)
-      .order("code");
-    const classes = (classRows ?? []).map((c) => ({
-      id: c.id,
-      code: c.code,
-      name: c.name ?? c.code,
-      capacity: c.capacity != null ? Number(c.capacity) : null,
-    }));
-
-    // Curriculum: class_subjects joined with subjects (+ classes!inner for
-    // the year filter). SCHED-103 (2026-09-22, live-reproduced): NO
-    // `personnel!left` embed here — class_subjects.teacher_id has been a
-    // BARE uuid since 0004 (its "FK to personnel(id), filled in 0009"
-    // comment was never honoured), and PostgREST embeds require a real FK
-    // constraint (PGRST200 → HTTP 400). Until migration 0112 lands, teacher
-    // names are resolved from the personnel fetch below — the same rows
-    // already power the `teachers` list (zero extra round-trips).
-    const { data: csRows, error: csError } = await this.client
-      .from("class_subjects")
-      .select(
-        "class_id, subject_id, teacher_id, weekly_hours, consecutive_periods, required_room_type, subjects(code, name_fr), classes!inner(code, name, capacity, academic_year_id)",
-      )
-      .eq("classes.academic_year_id", academicYearId)
-      .eq("is_active", true);
-    if (csError) return Err(supabaseErrorToAppError(csError));
-
-    // Teachers referenced by requirements (deduplicated personnel) —
-    // fetched ONCE, reused both for the problem's teachers list and for
-    // each requirement's teacherName.
-    const rawRows = csRows ?? [];
-    const teacherIds = [
-      ...new Set(rawRows.map((r: any) => r.teacher_id).filter((t): t is string => !!t)),
-    ];
-    const teacherNameById = new Map<string, string>();
-    const teachers: Array<{ id: string; name: string }> = [];
-    if (teacherIds.length > 0) {
-      const { data: personRows } = await this.client
-        .from("personnel")
-        .select("id, first_name, last_name")
-        .in("id", teacherIds);
-      for (const p of personRows ?? []) {
-        const name = `${p.first_name} ${p.last_name}`;
-        teacherNameById.set(p.id, name);
-        teachers.push({ id: p.id, name });
-      }
-    }
-
-    const requirements: TimetableRequirement[] = rawRows.map((r: any) => ({
-      classId: r.class_id,
-      subjectId: r.subject_id,
-      teacherId: r.teacher_id ?? null,
-      weeklyHours: Number(r.weekly_hours ?? 2),
-      consecutivePeriods: Math.max(1, Math.min(4, Number(r.consecutive_periods ?? 1))),
-      requiredRoomType:
-        r.required_room_type && (ROOM_TYPES as readonly string[]).includes(r.required_room_type)
-          ? (r.required_room_type as RoomType)
-          : null,
-      className: r.classes?.name ?? r.classes?.code ?? r.class_id,
-      subjectName: r.subjects?.name_fr ?? r.subject_id,
-      teacherName: r.teacher_id ? (teacherNameById.get(r.teacher_id) ?? null) : null,
-      classSize: r.classes?.capacity != null ? Number(r.classes.capacity) : null,
-    }));
-
-    return Ok({
-      configuration,
-      classes,
-      teachers,
-      rooms,
-      requirements,
-      constraints,
-      lockedEntries: [],
+    // A failed read is an operational failure, never evidence of missing resources.
+    // Keyset pagination keeps large rosters/curricula complete (PostgREST caps pages at 1000).
+    type InputRow = Record<string, any> & { id: string };
+    const readAll = (table: string, columns = "*", filters: {
+      eq?: readonly (readonly [string, string | boolean])[];
+      in?: readonly [string, readonly string[]];
+      isNull?: string;
+    } = {}) => paginateKeyset<InputRow>(async after => {
+      let q = this.client.from(table).select(columns).order("id").limit(1000);
+      for (const [column, value] of filters.eq ?? []) q = q.eq(column, value);
+      if (filters.in) q = q.in(filters.in[0], [...filters.in[1]]);
+      if (filters.isNull) q = q.is(filters.isNull, null);
+      if (after) q = q.gt("id", after);
+      const result = await q;
+      return { data: result.data as InputRow[] | null, error: result.error };
     });
+    try {
+      const { data: cfgRow, error: cfgError } = await this.client.from("timetable_configurations")
+        .select("*").eq("academic_year_id", academicYearId).eq("is_active", true).maybeSingle();
+      if (cfgError) throw cfgError;
+      if (!cfgRow) {
+        const message = "Aucune configuration d'emploi du temps active pour cette année scolaire — configurez jours et périodes d'abord.";
+        return Err(Errors.validation(message, message));
+      }
+      const [classRows, roomRows, constraintRows, csRows] = await Promise.all([
+        readAll("classes", "id, code, name, capacity", { eq: [["academic_year_id", academicYearId], ["is_active", true]] }),
+        readAll("rooms", "*", { eq: [["is_active", true]] }),
+        readAll("timetable_constraints", "*", { eq: [["academic_year_id", academicYearId], ["is_active", true]] }),
+        // No personnel embed: names come from the existing personnel source (SCHED-103).
+        readAll("class_subjects", "id, class_id, subject_id, teacher_id, weekly_hours, consecutive_periods, required_room_type, subjects(code, name_fr), classes!inner(academic_year_id, is_active)", {
+          eq: [["classes.academic_year_id", academicYearId], ["classes.is_active", true], ["is_active", true]],
+        }),
+      ]);
+      const classIds = classRows.map(c => c.id);
+      const teacherIds = [...new Set(csRows.map(r => r.teacher_id).filter((id): id is string => typeof id === "string" && id.length > 0))];
+      const [studentRows, personRows] = await Promise.all([
+        classIds.length ? readAll("students", "id, class_id", { in: ["class_id", classIds], isNull: "deleted_at" }) : Promise.resolve([]),
+        teacherIds.length ? readAll("personnel", "id, first_name, last_name", { in: ["id", teacherIds], isNull: "deleted_at" }) : Promise.resolve([]),
+      ]);
+      const enrolled = new Map<string, number>();
+      for (const row of studentRows) if (row.class_id) enrolled.set(row.class_id, (enrolled.get(row.class_id) ?? 0) + 1);
+      return Ok({
+        configuration: mapConfigurationRow(cfgRow),
+        rooms: roomRows.map(mapRoomRow), constraints: constraintRows.map(mapConstraintRow),
+        ...timetableAcademicInputs({
+          classes: classRows.map(c => ({ id: c.id, code: c.code, name: c.name ?? c.code, capacity: c.capacity == null ? null : Number(c.capacity), enrolledCount: enrolled.get(c.id) ?? 0 })),
+          assignments: csRows.map(r => ({ classId: r.class_id, subjectId: r.subject_id, teacherId: r.teacher_id ?? null, weeklyHours: Number(r.weekly_hours), consecutivePeriods: Number(r.consecutive_periods ?? 1), requiredRoomType: r.required_room_type ?? null })),
+          subjects: csRows.map(r => ({ id: r.subject_id, name: r.subjects?.name_fr ?? r.subjects?.code ?? "Matière non renseignée" })),
+          teachers: personRows.map(p => ({ id: p.id, name: `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim() })),
+        }),
+      });
+    } catch (err) {
+      const issue = err as { code?: string; message?: string };
+      return Err({ ...supabaseErrorToAppError({ ...issue, message: issue?.message ?? "Timetable input read failed" }),
+        userMessage: "Le chargement des données de l'emploi du temps a échoué. Réessayez avant de modifier les affectations ou les contraintes." });
+    }
   }
 
   // ========================================================================

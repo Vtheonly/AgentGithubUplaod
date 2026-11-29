@@ -672,7 +672,7 @@ export function validateTimetable(
     problem.requirements.map((r) => [reqKey(r.classId, r.subjectId), r]),
   );
 
-  const violations: TimetableViolation[] = [];
+  const violations: TimetableViolation[] = timetableInputViolations(problem);
   violations.push(...gridViolations(entries, problem));
   violations.push(...resourceClashes(entries));
   for (const e of entries) {
@@ -761,4 +761,20 @@ export function validateTimetableMove(
     return false;
   };
   return all.filter(touches);
+}
+
+/** Input defects must never become a valid schedule through rounding or omission. */
+export function timetableInputViolations(problem: TimetableProblem): TimetableViolation[] {
+  const issues: TimetableViolation[] = [];
+  const add = (kind: string, message: string, refs: TimetableViolation["refs"] = {}) => issues.push({ severity: "hard", kind, message, refs });
+  if (problem.requirements.length === 0) add("curriculum_missing", "Aucune matière à planifier pour cette année. Renseignez le programme des classes (matières, heures par semaine et enseignants).");
+  if (problem.requirements.length > 0 && !problem.rooms.some(r => r.isActive)) add("room_missing", "Aucune salle active disponible. Ajoutez les salles de l'établissement avant la génération.");
+  const pm = periodMinutesSafe(problem.configuration);
+  for (const req of problem.requirements) {
+    const refs = { classId: req.classId, subjectId: req.subjectId, ...(req.teacherId ? { teacherId: req.teacherId } : {}) };
+    if (!req.teacherId || !problem.teachers.some(t => t.id === req.teacherId)) add("teacher_missing", `${req.subjectName} — ${req.className} : aucun enseignant valide affecté. Choisissez l'enseignant de cette matière dans le programme de la classe.`, refs);
+    const periods = req.weeklyHours * 60 / pm;
+    if (!Number.isFinite(req.weeklyHours) || req.weeklyHours <= 0 || Math.abs(periods - Math.round(periods)) > 1e-8) add("weekly_hours_not_representable", `${req.subjectName} — ${req.className} : ${req.weeklyHours} h par semaine ne peuvent pas être réparties exactement en séances de ${pm} minutes. Adaptez la durée des séances ou le volume horaire ; aucun arrondi ne sera appliqué.`, refs);
+  }
+  return issues;
 }
