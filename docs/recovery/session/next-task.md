@@ -1,6 +1,6 @@
 # Session 61 active — 2026-11-29
 
-**IN_PROGRESS:** Continue Session-60 Dashboard + Payment refinement at pushed 13dfc47. Complete final rendered stress/error/empty verification, regression census and real-workbook offline parity, then close out with measured evidence. Existing task IDs and scope unchanged; T-637 remains subsequent. Every completed increment is pushed immediately.
+**IN_PROGRESS:** Continue Session-60 Dashboard + Payment refinement at pushed 13dfc47. Complete final rendered stress/error/empty verification, regression census and real-workbook offline parity, then close out with measured evidence. Existing task IDs and scope unchanged; T-637 remains subsequent. Every completed increment is pushed immediately. Final census reproduced the existing T-512 E batch-close timeout; its test completion wait is being aligned with the same suite’s established allowance before the final rerun.
 
 ---
 

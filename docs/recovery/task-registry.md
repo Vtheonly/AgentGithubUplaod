@@ -7517,3 +7517,7 @@ T-596/T-389/T-613 presentation continuation and the Payment workflow refinement 
 ### Session 61 — resumed final verification (2026-11-29)
 
 **IN_PROGRESS:** Resume the pushed Session-60 T-596/T-447/T-503/T-389/T-613 presentation increment at 13dfc47. No duplicate task. First complete the isolated offline rendered matrix, then the frozen-source full census, typechecks/builds/lint and real-workbook/local PostgreSQL/Desktop/Website parity. Preserve separate engine/year/trigger backlog and record all remaining manual gates. Push each measured increment immediately.
+
+### Session 61 QA blocker — existing T-512 wait contract
+
+**IN_PROGRESS (before test edit):** The full two-worker census reproduces the unchanged T-512 E modal-close timeout. Its 1-second default wait is shorter than the sequential class save + four 180-ms mock student updates under suite load; the same suite's other batch-close checks already allow 12 seconds. Align ONLY that completion wait with the existing batch contract, preserving every four-call/store/roster assertion. No academic application logic changes. This blocks final regression evidence for T-596; no new task or unrelated production fix. Record failed control, targeted rerun and final census.

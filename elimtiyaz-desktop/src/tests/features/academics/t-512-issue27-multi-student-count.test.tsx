@@ -629,10 +629,11 @@ describe("T-512 E. The count-vs-records invariant (the roster list and the count
     checkFirstN(4);
     await saveModal();
 
-    // The modal closes on full success.
+    // Match A–D: sequential class + four student writes must finish before
+    // asserting the UI read-back; the default 1 s races the mock wire delays.
     await waitFor(() => {
       expect(screen.queryByText(/Modifier les détails/)).toBeNull();
-    });
+    }, { timeout: 12000 });
 
     // The roster header count matches the 4 persisted rows.
     await waitFor(() => {
