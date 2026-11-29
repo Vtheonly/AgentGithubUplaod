@@ -1,3 +1,9 @@
+# Session66 active — the Session-64 lane's canonical editable time grid (2026-11-30)
+
+Owner priority unchanged: working, calculably-correct timetable generation. Execute SCHED-116 (registered in the problem-registry): the `ConfigurationPanel` becomes an editable ROWS editor over the canonical `TimetablePeriod`/`TimetableBreak` data — it loads the actual period/break rows, preserves them byte-identically on an untouched save, seeds the Algerian profile rows as DATA for a fresh year, adds/removes rows with plain-French validation, and the fixed 12:15-lunch / 15-min-after-S2 reconstruction is deleted. RED controls first (the untouched-save preservation pin against a non-Algerian-shaped configuration), then the fix, then the remaining Session-64 lane increments (contextual-hours setup reachability; persistent structured diagnostics surface; rendered/local-SQL/full-gate closeout). No new solver/store, no repository-contract change, no migration/financial change, no remote traffic. Push every tested increment; the standing T-637 queue resumes after this lane.
+
+---
+
 # Session65 closeout — SCHED-115 RESOLVED-TESTED; the Session-64 lane remainder is next (2026-11-29)
 
 SCHED-115 delivered and pushed (registration c8b6f0e → fix 7253d35): Gate 1 placement math scoped to `regenerateClassIds` with locked+carried pins as coverage + occupancy; both repositories analyze the assembled scoped problem (pin diagnostics fire from the real path); Gate 2 exhaustion/impossibility messages split + toast title. RED 9 failing → all green; full battery 388 files (387 passed / 1 skipped), 6159 passed / 0 failed / 5 existing live skips; Layer-2 equivalence baseline-identical; both tsc 0; build green; eslint 0 errors; check:migrations +0; baseline moved. No SQL/financial/RLS changes; Website untouched; no remote traffic. Input-violation scoping question in unknowns.md (owner decision). TESTED pending packaged/rendered residual. Report/handoff/evidence under session-65.
