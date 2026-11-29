@@ -2,6 +2,8 @@
 
 Date: 2026-11-29. Owner-directed continuation of T-596 (Dashboard UX), T-586 (concise financial language), and T-613 (diagnostics presentation). No duplicate task or alternative calculation engine.
 
+**Final disposition:** the immediate-push checkpoint was completed and tested in [session-61-report.md](session-61-report.md). Historical checkpoint evidence below is preserved; current counts and remaining scope are in that closeout.
+
 ## Discovery and inventory
 
 Clean synchronized main: hub e242561; website d0bbc699. Read current handoff 59, registries, domain/authority and design records. Historical T-243/T-339 establish the operational Dashboard; T-447/T-468 retain explainability; T-448/T-536/T-629 retain saved geometry and growth. T-589/E6.7/E6.8/E6.9/T-596 already delivered light tokens, shared expandable/card roots, view models and numbers parity. T-219/T-220/T-411/T-578/T-579 preserve bounded collection, issuer/time, unified calculations and coverage. T-632 already repaired exports. T-638 already delivered explainable conflicts and persisted decisions; ADR-038 remains binding.

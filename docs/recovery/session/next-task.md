@@ -1,3 +1,9 @@
+# Session 61 closeout — 2026-11-29
+
+Owner Dashboard + single Payment/statistics presentation refinement delivered TESTED. Desktop 6138/0/5 (384 files), Website 773/0, both builds/types/lint and real rendered pointer/save/reload/stress matrix GREEN. Each real workbook double-import exact locally; SQL/Desktop/Website 25-family parity. No remote requests. Read handoff-session-61.md and session-61-report.md. Remaining manual packaged/portal/live gates keep status TESTED; T-612/T-587/T-613 engine/year/trigger/debt-basis remains OPEN. **Next bounded task: T-637 OPEN (C-25 shared placement-draft contract), then ARCH-054 ADR, then diagnostics remainder.** Do not repeat completed UI/export work or bulk dedup.
+
+---
+
 # Session 61 active — 2026-11-29
 
 **IN_PROGRESS:** Continue Session-60 Dashboard + Payment refinement at pushed 13dfc47. Complete final rendered stress/error/empty verification, regression census and real-workbook offline parity, then close out with measured evidence. Existing task IDs and scope unchanged; T-637 remains subsequent. Every completed increment is pushed immediately. Final census reproduced the existing T-512 E batch-close timeout; its test completion wait is being aligned with the same suite’s established allowance before the final rerun.

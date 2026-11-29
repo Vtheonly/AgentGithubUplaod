@@ -1,0 +1,127 @@
+{
+  "date": "2026-11-29",
+  "status": "TESTED",
+  "applicationCommit": "bc346c9",
+  "verificationSupportCommit": "3767fb3",
+  "websiteCommit": "d0bbc6991d86fbea061383d762690fe402d1adbd",
+  "desktop": {
+    "files": 384,
+    "passedFiles": 383,
+    "skippedFiles": 1,
+    "testsPassed": 6138,
+    "testsFailed": 0,
+    "testsSkipped": 5,
+    "seconds": 494.73,
+    "skippedSuite": "T-094 live overdue integration (five remote-only cases)"
+  },
+  "website": {
+    "files": 62,
+    "testsPassed": 773,
+    "testsFailed": 0,
+    "testsSkipped": 0,
+    "seconds": 26.79,
+    "sourceModified": false
+  },
+  "builds": {
+    "desktop": {
+      "exitCode": 0,
+      "seconds": 50.88
+    },
+    "electronCompiler": {
+      "exitCode": 0,
+      "seconds": 0.97
+    },
+    "website": {
+      "exitCode": 0,
+      "seconds": 19.55
+    }
+  },
+  "typechecks": {
+    "desktop": 0,
+    "electron": 0,
+    "website": 0
+  },
+  "lint": {
+    "desktopErrors": 0,
+    "desktopWarnings": 1392,
+    "websiteErrors": 0
+  },
+  "rendered": {
+    "completeMatrixExitCode": 0,
+    "expandedPointerSaveReloadExitCode": 0,
+    "desktopWindows": [
+      [
+        1280,
+        720
+      ],
+      [
+        1366,
+        768
+      ],
+      [
+        1440,
+        900
+      ],
+      [
+        1920,
+        1080
+      ]
+    ],
+    "pageErrors": 0,
+    "viewportOverflow": 0,
+    "paymentsRetained": 2198,
+    "studentsRetained": 1200,
+    "rowsMountedPerPage": 40,
+    "compactBeforeMs": 721,
+    "compactAfterMs": 118,
+    "detailAfterMs": 249,
+    "dossierAfterMs": 187,
+    "timingLimit": "single isolated observations; baseline detail action was offscreen and programmatically opened, so do not compare its detail timing"
+  },
+  "equivalence": {
+    "desktop": {
+      "passed": 810,
+      "failed": 0,
+      "expectedZeroAmountRejections": 10,
+      "total": 820
+    },
+    "mirror": {
+      "passed": 774,
+      "failed": 0,
+      "expectedZeroAmountRejections": 10,
+      "unsupportedSkipped": 36,
+      "total": 820
+    },
+    "tier4": {
+      "equivalent": 784,
+      "unsupportedSkipped": 36,
+      "discrepancies": 0
+    },
+    "sanity": {
+      "equivalent": 820,
+      "total": 820,
+      "canonicalVerified": 319,
+      "canonicalDefined": 319,
+      "discrepancies": 0
+    },
+    "backend": {
+      "passed": 282,
+      "appLayerSkipped": 38,
+      "errored": 0
+    },
+    "sync": {
+      "passed": 21,
+      "failed": 0
+    }
+  },
+  "realData": "offline-workbooks.json; actual SQL/Desktop/Website engine parity for 25 families; PDF/XLSX preserve all 2198 WB2 payments",
+  "migrationGuard": "9 current and 152 archived files; zero changes vs e242561",
+  "remoteSupabaseRequests": 0,
+  "remaining": [
+    "Windows packaged Electron staff journeys",
+    "Authenticated rendered parent-portal journey",
+    "Full live Supabase service/RPC transport signoff; OPS-015 migration window remains separate",
+    "Real Kotlin runner (Android checkout/toolchain absent)",
+    "T-612/T-587/T-613 separate year/pricing/trigger/debt-basis overhaul remains OPEN"
+  ]
+}

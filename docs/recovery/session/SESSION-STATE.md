@@ -1,3 +1,9 @@
+# Session 61 final state — 2026-11-29
+
+Dashboard + Payment/statistics refinement TESTED and all increments pushed. Complete measured evidence: final-summary.json under docs/recovery/evidence/session-61; report/handoff61. Desktop 384 files/6138 pass/0 fail/5 live skips; Website 62/773 pass; both builds/types/lint, rendered matrix and exact local workbook/25-family SQL/Desktop/Website parity GREEN. No application/financial rule changes after bc346c9; verification support through 3767fb3. No remote access or migration changes. Packaged/portal/live checks and separate detector year/pricing/trigger/debt-basis remain open. Next queue T-637 → ARCH-054 → separate diagnostics remainder.
+
+---
+
 # Session 61 active verification — 2026-11-29
 
 Owner Dashboard + Payment refinement continues under the existing tasks. Application source pushed at bc346c9; rendered/test support through db5d377. Final/expanded Chromium, both builds/types/lint green. Initial census sole T-512 wait race corrected; full seven-case suite green, fresh whole census underway. See session-61-report and handoff-session-61 for exact remaining local gates. Baseline not advanced, no remote Supabase access.

@@ -1,5 +1,7 @@
 # Session 61 — completion of Dashboard and Payment refinement
 
+**Closeout: delivered — TESTED (not VERIFIED).** Final evidence and exact remaining gates below.
+
 Date: 2026-11-29. Resumed clean synchronized main at 13dfc47 (Website d0bbc699). Existing T-596/T-447/T-503/T-389/T-613 presentation continuation; no new task/engine.
 
 ## Rendered checkpoint
@@ -47,3 +49,24 @@ T-626/T-634 verification seam only: WB2’s first independent probe reported 2 n
 Reran BOTH workbooks separately with PROBE_TWICE=1 on fresh local PostgreSQL from canonical 0001–0009 (100 RLS-enabled tables; RLS unchanged). Both: stable business counts, 0 rejected rows, 0 name mismatches, 0-DZD difference. WB2 raw DEVIS sum personally read again: 356882800 DZD; canonical documented same-family/student first-wins projection 356222800; DB 356222800 (2 merges account for 660000). WB1 raw = projection = DB 113503800. WB2 741 families / 1137 students / 2198 payments; WB1 253 / 390 / 891. Exact raw/projected distinction retained; never describe raw WB2 as fully landed without the documented merges. Updated existing harness README; node syntax and diff checks clean.
 
 Canonical backend equivalence rerun: 282 passed / 38 explicitly app-layer skipped / 0 errored. Sync round trip: 21 passed / 0 failed. Offline JSON persisted. No remote Supabase requests or migration changes.
+
+## Final acceptance and disposition
+
+| Existing task family | Delivered result | Final evidence |
+|---|---|---|
+| T-596 Dashboard / T-586 Payment clarity | Restrained hierarchy, readable metrics/recovery stages, all seven financial tabs/actions/records retained, staff names with exact support references, journal status/method filters | Four desktop windows inspected; no overflow/page errors; full regression green |
+| T-447/T-468/T-546 interpretation | Plain reading first, optional original calculation/LaTeX, all 66 original translated formulae retained, no advanced math forced into default help | Hover/focus/dialog/optional math/Escape checks; complete FR/EN/AR glossary tests |
+| T-503/T-536/T-629 layout | Pointer capture, cancellation/dirty-state rollback, scroll-relative movement, keyboard move/resize; original store/collision rules retained | Unit regressions plus real pointer move/resize, save/view/full-reload pass |
+| T-503 Statistics responsibilities | Priorités / Dossiers élèves / Tendances financières, one diagnostic console, summary-to-action links, unique data preserved | Consolidation/interaction suites and rendered flows |
+| T-389/T-467/T-613 presentation | Shared snapshots, stable context, indexed lookup, 40-row inspector AND investigation pages, whole-set search/export, human risk/status labels, absent attendance explicit | 2198 payments / 1200 students retained, final receipt searchable; complete real PDF/XLSX receipt census |
+| T-626/T-634 QA seam | Canonical name-whitespace comparison and exact nonzero financial oracle | Each real workbook imported/re-imported separately, zero mismatches/rejects/DZD difference |
+
+**Frozen-source final gates:** Desktop 384 files / 6138 passed / 0 failed / 5 skipped (494.73 s); Website 62 files / 773 passed / 0 failed (26.79 s). Five skips are exactly T-094’s LIVE overdue integration cases; intentionally no remote tests. Both builds/types/lint green; warnings explicitly recorded above. No application changes after bc346c9; subsequent code changes are verification support only. The existing probe is not imported by application/test modules; after its correction, both real offline probes were rerun (no needless application rebuild/full-census repeat).
+
+**Equivalence fallback:** the same canonical generator, desktop/mirror, tier-4 and sanity comparators passed via node --import tsx. Desktop 810 passed + 10 zero-amount validation rejections; mirror 774 + the same 10 rejections + 36 explicit unsupported skips. Tier-4 784 equivalent / 36 skipped / 0 discrepancies; sanity 820/820, canonical expectations 319/319, 0 discrepancies. These match the preserved registered equivalence counters. Backend separately executed on local PG: 282 passed / 38 app-layer skips / 0 errors; sync 21/21. Wrapper layer-3 census correctly reports real Kotlin, unconfigured live backend and live-E2E as environment-gated; its backend census does not replace the separately executed local backend proof.
+
+**Scope remains honest:** this bounded owner UI refinement is TESTED, not VERIFIED. Windows packaged Electron staff journeys, an authenticated rendered parent-portal journey, full live Supabase transport signoff and real Kotlin execution were not run. No remote egress, migrations, RLS/account changes, financial rule changes or application dependencies. Existing OPS-015 migration 0006–0009 apply window is untouched. T-612/T-587/T-613’s separate year/pricing/trigger/debt-basis work and G-DETECT-1..3 remain OPEN: import/number parity is not a claim that every detector finding is correct. T-632 complete exports and ADR-038 review safety remain preserved.
+
+**Next:** manual runtime acceptance when available; the documented queue then T-637 (C-25 shared placement-draft contract), ARCH-054 reconciliation ADR, then the separate diagnostics-engine remainder. Do not repeat completed UI/source/export work or start the bulk dedup queue. All increments pushed immediately; final SHA is the closeout commit in main. Machine-readable final-summary.json and the evidence folder contain the measured counts.
+
+Final review: added-line credential scan CLEAN (entire refinement diff plus final JSON), both remotes credential-free, final baseline/summary/corrected gate counters match, `git diff --check` clean. No application/Website/SQL changes beyond the scoped committed work. Final closeout is committed and pushed immediately; verify its SHA/status before reporting to the owner.
