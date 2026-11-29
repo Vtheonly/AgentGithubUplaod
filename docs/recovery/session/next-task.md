@@ -1,3 +1,9 @@
+# Session65 active — T-404/T-441 scoped preflight/pins (2026-11-29)
+
+Owner priority unchanged: working timetable generation with comprehensible insufficiency reasons. Execute SCHED-115 (registered in the problem-registry): scope Gate 1's placement math to `regenerateClassIds` + pinned coverage/occupancy, run both repositories' Gate 1 on the assembled scoped problem so the pin diagnostics fire from the real path, and split the solver-exhaustion message (« Génération incomplète ») from proven impossibility (« Génération impossible »). RED controls first, then the fix, then the Session-64 remaining increments (canonical editable time grid; contextual-hours setup reachability; persistent structured diagnostics surface; rendered/local-SQL/full-gate closeout). No new solver/store, no remote traffic, no financial changes. Push every tested increment; the standing T-637 queue resumes after this lane.
+
+---
+
 # Session64 active — timetable recovery (2026-11-29)
 
 Owner priority: existing T-404/T-409/T-410/T-441 timetable unification/correctness continuation IN_PROGRESS. Read task-registry Session64 and session-64-report.md. Reproduce functional failures, unify existing inputs/settings and give persistent actionable diagnostics; preserve canonical engine/storage/review/publish and offline-only tests. Push every tested increment. Standing T-637 queue resumes afterward.
