@@ -1,17 +1,17 @@
 {
-  "_comment": "T-419 (ADR-029): measured full Vitest baseline; last moved Session65 SCHED-115 T-404/T-441 scoped preflight/pins, 2026-11-29. Previous measured Session63: 6143 passed/385 files.",
-  "_task": "Desktop 388 files (387 passed / 1 skipped), 6159 passed / 0 failed / 5 existing live skips (Session63 6143 + Session64 increment-1 +6/+2 files + Session65 SCHED-115 +10/+1 file, all accounted). Source hub7253d35; Desktop4 workers. Renderer + Electron tsc 0; targeted eslint on changed files 0 errors/33 pre-existing warnings; build 23.65s; check:migrations +0. Full battery run in chunks (domain/core/cross-platform 2689 · infrastructure 1582 · features/perf/security/shared/integration/app 1394+5 skips · ai/ui/rbac 494). Layer-2 equivalence GREEN baseline-identical (810/0/10 · 774/0/10/36 · 784/36/0 · 820/820, canonical 319/319). No SQL/migration/financial/RLS changes; no remote Supabase traffic. Website repo untouched this session (no shared contract changed — no Website rerun; Website numbers below retained as Session63's last measured). TESTED pending packaged/deployed signoff and the rendered matrix rerun. See session-65-report.md and evidence/session-65/final-summary.json.",
+  "_comment": "T-419 (ADR-029): measured full Vitest baseline; last moved Session66 SCHED-116 canonical editable time grid (T-404/T-409/T-410/T-441 continuation), 2026-11-30. Previous measured Session65: 6159 passed/388 files.",
+  "_task": "Desktop 389 files (388 passed / 1 skipped), 6175 passed / 0 failed / 5 existing live skips (Session65 6159 + Session66 SCHED-116 +16/+1 file, all accounted). Source hub acd2845e; Desktop4 workers. Renderer + Electron tsc 0; targeted eslint 0 errors (1 new-file warning repaired in-suite; timetable-tab.tsx carries only its 13 pre-existing warnings); build 23.70s; check:migrations +0. Full battery run in chunks (domain/core/cross-platform 2689 · infrastructure 1582 · features+performance+app 1035 · security/shared/integration 375+5 skips · ai/ui/rbac 494). Layer-2 equivalence GREEN baseline-identical (810/0/10 · 774/0/10/36 · 784/820 · 820/820, canonical 319/319). No SQL/migration/financial/RLS changes; no remote Supabase traffic. Website repo untouched (no shared contract changed). TESTED pending packaged/rendered signoff. See session-66-report.md and evidence/session-66/final-summary.json.",
   "testFiles": {
     "failed": 0,
-    "passed": 387,
+    "passed": 388,
     "skipped": 1,
-    "total": 388
+    "total": 389
   },
   "tests": {
     "failed": 0,
-    "passed": 6159,
+    "passed": 6175,
     "skipped": 5,
-    "total": 6164
+    "total": 6180
   },
   "failingFiles": [],
   "equivalence": {

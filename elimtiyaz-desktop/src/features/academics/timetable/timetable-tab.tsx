@@ -63,12 +63,18 @@ import {
   timetableCoveragePercent,
   timetableGenerationProgressPercent,
   type Room,
+  type TimetableBreak,
   type TimetableDay,
+  type TimetablePeriod,
   type TimetableConstraint,
   type TimetableGenerationProgress,
   type TimetableScheduleEntry,
   type TimetableVersion,
 } from "../../../domain/model/timetable";
+import {
+  ALGERIAN_BREAKS,
+  ALGERIAN_PERIODS,
+} from "../../../domain/calc/timetable/algerian-profile";
 import type { ActorContext } from "../../../domain/repository/timetable-repository";
 
 type SubTab = "schedule" | "trials" | "configuration" | "rooms" | "constraints";
@@ -1605,7 +1611,83 @@ function ConstraintCreateButton({
 // Configuration panel (school week / periods / breaks)
 // ============================================================================
 
-function ConfigurationPanel({
+/** SCHED-116: the editable grid holds the ACTUAL canonical rows (one line
+ *  per period / break, each with its own label + times). The previous
+ *  four shape fields (1re période / Nb périodes / Durée période / Reprise
+ *  après-midi) and their fixed 12:15-lunch / 15-min-after-S2
+ *  reconstruction DESTROYED any configuration that differed from the
+ *  seeded profile on save — the rows are the data, nothing is rebuilt. */
+interface EditablePeriodRow {
+  /** React list key (stable across re-indexing). */
+  readonly key: number;
+  index: number;
+  label: string;
+  /** HH:MM string — the input's own value. */
+  start: string;
+  end: string;
+}
+
+interface EditableBreakRow {
+  readonly key: number;
+  /** The period index this break follows (select value). */
+  after: string;
+  label: string;
+  start: string;
+  end: string;
+}
+
+let editRowKeySeq = 0;
+function nextEditRowKey(): number {
+  editRowKeySeq += 1;
+  return editRowKeySeq;
+}
+
+function hhmm(minutes: number): string {
+  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(
+    minutes % 60,
+  ).padStart(2, "0")}`;
+}
+
+/** Strict HH:MM parse — null when malformed (SCHED-116: never a NaN
+ *  coercion; the clerk is told which row is wrong instead). */
+function parseHhmmStrict(value: string): number | null {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(value.trim());
+  if (!match) return null;
+  const h = Number(match[1]);
+  const m = Number(match[2]);
+  if (h > 23 || m > 59) return null;
+  return h * 60 + m;
+}
+
+function toEditablePeriods(
+  periods: readonly TimetablePeriod[],
+): EditablePeriodRow[] {
+  return [...periods]
+    .sort((a, b) => a.index - b.index)
+    .map((p) => ({
+      key: nextEditRowKey(),
+      index: p.index,
+      label: p.label,
+      start: hhmm(p.startMinutes),
+      end: hhmm(p.endMinutes),
+    }));
+}
+
+function toEditableBreaks(
+  breaks: readonly TimetableBreak[],
+): EditableBreakRow[] {
+  return breaks.map((b) => ({
+    key: nextEditRowKey(),
+    after: String(b.afterPeriodIndex),
+    label: b.label,
+    start: hhmm(b.startMinutes),
+    end: hhmm(b.endMinutes),
+  }));
+}
+
+// Exported for the SCHED-116 regression suite (t-404-editable-time-grid):
+// the panel is mounted directly with a controlled `configuration` prop.
+export function ConfigurationPanel({
   configuration,
   academicYearId,
   canManage,
@@ -1625,10 +1707,15 @@ function ConfigurationPanel({
   const [selectedDays, setSelectedDays] = useState<string[]>(
     configuration?.schoolDays != null ? [...configuration.schoolDays] : [],
   );
-  const [firstHour, setFirstHour] = useState("08:00");
-  const [periodCount, setPeriodCount] = useState("6");
-  const [periodMinutes, setPeriodMinutes] = useState("60");
-  const [afternoonStart, setAfternoonStart] = useState("13:00");
+  // The ACTUAL rows. A fresh year starts from the seeded Algerian profile
+  // AS DATA (algerian-profile.ts — the canonical mirror of the 0109 §10
+  // seed); a loaded configuration replaces them with its own rows below.
+  const [periodRows, setPeriodRows] = useState<EditablePeriodRow[]>(() =>
+    toEditablePeriods(ALGERIAN_PERIODS),
+  );
+  const [breakRows, setBreakRows] = useState<EditableBreakRow[]>(() =>
+    toEditableBreaks(ALGERIAN_BREAKS),
+  );
   const [busy, setBusy] = useState(false);
 
   // Sync when the loaded configuration arrives/changes.
@@ -1642,31 +1729,91 @@ function ConfigurationPanel({
       setSyncedId(configuration.id);
       setLabel(configuration.label);
       setSelectedDays([...configuration.schoolDays]);
-      setPeriodCount(String(configuration.periods.length));
-      setPeriodMinutes(String(configuration.periods[0]?.endMinutes != null
-        ? configuration.periods[0].endMinutes - configuration.periods[0].startMinutes
-        : 60));
-      setFirstHour(
-        `${String(Math.floor((configuration.periods[0]?.startMinutes ?? 480) / 60)).padStart(2, "0")}:${String(
-          (configuration.periods[0]?.startMinutes ?? 480) % 60,
-        ).padStart(2, "0")}`,
-      );
-      const afternoonPeriod = configuration.periods.find(
-        (p) => p.startMinutes >= 12 * 60,
-      );
-      setAfternoonStart(
-        afternoonPeriod
-          ? `${String(Math.floor(afternoonPeriod.startMinutes / 60)).padStart(2, "0")}:${String(
-              afternoonPeriod.startMinutes % 60,
-            ).padStart(2, "0")}`
-          : "13:00",
-      );
+      setPeriodRows(toEditablePeriods(configuration.periods));
+      setBreakRows(toEditableBreaks(configuration.breaks));
     }
   }, [configuration, syncedId]);
 
-  function parseHhmm(value: string): number {
-    const [h, m] = value.split(":").map(Number);
-    return (h || 0) * 60 + (m || 0);
+  function updatePeriod(key: number, patch: Partial<EditablePeriodRow>): void {
+    setPeriodRows((prev) =>
+      prev.map((r) => (r.key === key ? { ...r, ...patch } : r)),
+    );
+  }
+
+  function updateBreak(key: number, patch: Partial<EditableBreakRow>): void {
+    setBreakRows((prev) =>
+      prev.map((r) => (r.key === key ? { ...r, ...patch } : r)),
+    );
+  }
+
+  function addPeriod(): void {
+    setPeriodRows((prev) => {
+      if (prev.length >= 12) return prev; // the 0109 DB CHECK on max_periods_per_day
+      const last = prev[prev.length - 1];
+      const lastStart = last ? parseHhmmStrict(last.start) : null;
+      const lastEnd = last ? parseHhmmStrict(last.end) : null;
+      // The new row's initial values DERIVE from the last real row (start
+      // at its end, same duration) — an editable starting point, not a
+      // silent reconstruction; save-time validation still applies.
+      const duration =
+        lastStart != null && lastEnd != null && lastEnd > lastStart
+          ? lastEnd - lastStart
+          : 60;
+      const start = lastEnd != null ? lastEnd : 8 * 60;
+      const nextIndex = prev.reduce((m, r) => Math.max(m, r.index), 0) + 1;
+      return [
+        ...prev,
+        {
+          key: nextEditRowKey(),
+          index: nextIndex,
+          label: `S${nextIndex}`,
+          start: hhmm(start),
+          end: hhmm(start + duration),
+        },
+      ];
+    });
+  }
+
+  function removePeriod(key: number): void {
+    const newCount = Math.max(1, periodRows.length - 1);
+    setPeriodRows((prev) =>
+      prev.length <= 1
+        ? prev
+        : prev.filter((r) => r.key !== key).map((r, i) => ({ ...r, index: i + 1 })),
+    );
+    // Keep every break attached to an existing period (clamp only — the
+    // clerk sees and adjusts the row; nothing is silently dropped).
+    setBreakRows((prev) =>
+      prev.map((b) =>
+        Number(b.after) > newCount ? { ...b, after: String(newCount) } : b,
+      ),
+    );
+  }
+
+  function addBreak(): void {
+    setBreakRows((prev) => {
+      // Starts after the second-to-last period at its real end (15 min) —
+      // an editable starting point the clerk adjusts; save-time validation
+      // still applies.
+      const afterRow = periodRows[periodRows.length - 2] ?? periodRows[0];
+      const afterIndex = afterRow?.index ?? 1;
+      const afterEnd = afterRow ? parseHhmmStrict(afterRow.end) : null;
+      const start = afterEnd != null ? afterEnd : 12 * 60;
+      return [
+        ...prev,
+        {
+          key: nextEditRowKey(),
+          after: String(afterIndex),
+          label: "Pause",
+          start: hhmm(start),
+          end: hhmm(start + 15),
+        },
+      ];
+    });
+  }
+
+  function removeBreak(key: number): void {
+    setBreakRows((prev) => prev.filter((r) => r.key !== key));
   }
 
   async function save(): Promise<void> {
@@ -1677,59 +1824,91 @@ function ConfigurationPanel({
       onError("Sélectionnez au moins un jour d'école.");
       return;
     }
-    const count = Math.max(1, Math.min(12, Number(periodCount) || 6));
-    const minutes = Math.max(30, Math.min(120, Number(periodMinutes) || 60));
-    const start = parseHhmm(firstHour);
-    const afternoon = parseHhmm(afternoonStart);
-
-    // Morning periods until lunch (12:15), afternoon after 13:00 — with a
-    // 15-min mid-morning break after the 2nd period (the Algerian shape).
+    if (periodRows.length === 0) {
+      onError("Définissez au moins une période.");
+      return;
+    }
+    if (periodRows.length > 12) {
+      onError("Le nombre de périodes ne peut pas dépasser 12.");
+      return;
+    }
+    // SCHED-116: validate and pass the ACTUAL rows — no reconstruction.
     const periods: Array<{
       index: number;
       label: string;
       startMinutes: number;
       endMinutes: number;
     }> = [];
-    let cursor = start;
-    let index = 1;
-    let morningCount = 0;
-    while (index <= count) {
-      if (cursor >= 12 * 60 + 15 && cursor < afternoon) {
-        cursor = afternoon; // jump the lunch break
+    let previousEnd: number | null = null;
+    for (const row of periodRows) {
+      const rowName = row.label.trim() || `n°${row.index}`;
+      const start = parseHhmmStrict(row.start);
+      const end = parseHhmmStrict(row.end);
+      if (start == null || end == null) {
+        onError(`La période ${rowName} : horaire invalide (utilisez le format HH:MM).`);
+        return;
+      }
+      if (end <= start) {
+        onError(`La période ${rowName} doit se terminer après son heure de début.`);
+        return;
+      }
+      if (previousEnd != null && start < previousEnd) {
+        onError(`La période ${rowName} commence avant la fin de la période précédente.`);
+        return;
+      }
+      if (!row.label.trim()) {
+        onError(`La période n°${row.index} doit avoir un libellé.`);
+        return;
       }
       periods.push({
-        index,
-        label: `S${index}`,
-        startMinutes: cursor,
-        endMinutes: cursor + minutes,
+        index: row.index,
+        label: row.label.trim(),
+        startMinutes: start,
+        endMinutes: end,
       });
-      cursor += minutes;
-      morningCount += 1;
-      if (morningCount === 2 && index < count) {
-        cursor += 15; // mid-morning break after S2
+      previousEnd = end;
+    }
+    // The first period's duration is the reference lesson length (the
+    // periodMinutes() semantic) — the 0109 DB CHECK is 30..120, and the
+    // clerk is told instead of a silent clamp.
+    const firstDuration = periods[0].endMinutes - periods[0].startMinutes;
+    if (firstDuration < 30 || firstDuration > 120) {
+      onError(
+        `La durée de la première période (${firstDuration} min) doit être entre 30 et 120 minutes — elle définit la durée de référence.`,
+      );
+      return;
+    }
+    const breaks: Array<{
+      afterPeriodIndex: number;
+      label: string;
+      startMinutes: number;
+      endMinutes: number;
+    }> = [];
+    for (const row of breakRows) {
+      const after = Number(row.after);
+      if (!Number.isInteger(after) || after < 1 || after > periods.length) {
+        onError(
+          `La pause « ${row.label.trim() || "sans nom"} » doit être placée après une période existante.`,
+        );
+        return;
       }
-      index += 1;
-    }
-    const breaks: Array<{ afterPeriodIndex: number; label: string; startMinutes: number; endMinutes: number }> = [];
-    const s2 = periods[1];
-    if (s2 && periods[2]) {
+      const start = parseHhmmStrict(row.start);
+      const end = parseHhmmStrict(row.end);
+      if (start == null || end == null || end <= start) {
+        onError(
+          `La pause « ${row.label.trim() || "sans nom"} » : horaire invalide ou durée nulle (format HH:MM).`,
+        );
+        return;
+      }
+      if (!row.label.trim()) {
+        onError("Chaque pause doit avoir un libellé.");
+        return;
+      }
       breaks.push({
-        afterPeriodIndex: 2,
-        label: "Pause",
-        startMinutes: s2.endMinutes,
-        endMinutes: periods[2].startMinutes,
-      });
-    }
-    const lunchBoundary = periods.find(
-      (p, i) => i > 0 && p.startMinutes >= periods[i - 1].endMinutes + 30,
-    );
-    if (lunchBoundary) {
-      const prev = periods[periods.indexOf(lunchBoundary) - 1];
-      breaks.push({
-        afterPeriodIndex: prev.index,
-        label: "Déjeuner",
-        startMinutes: prev.endMinutes,
-        endMinutes: lunchBoundary.startMinutes,
+        afterPeriodIndex: after,
+        label: row.label.trim(),
+        startMinutes: start,
+        endMinutes: end,
       });
     }
 
@@ -1742,8 +1921,8 @@ function ConfigurationPanel({
           schoolDays: days,
           periods,
           breaks,
-          defaultLessonMinutes: minutes,
-          maxPeriodsPerDay: count,
+          defaultLessonMinutes: firstDuration,
+          maxPeriodsPerDay: periods.length,
         },
         actor,
       );
@@ -1808,46 +1987,148 @@ function ConfigurationPanel({
             })}
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <label className="flex flex-col gap-1 text-xs">
-            1re période
-            <input
-              className="rounded-md border border-border bg-background px-2 py-1.5 text-xs"
-              value={firstHour}
-              disabled={!canManage}
-              onChange={(e) => setFirstHour(e.target.value)}
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-xs">
-            Nb périodes / jour
-            <input
-              className="rounded-md border border-border bg-background px-2 py-1.5 text-xs"
-              inputMode="numeric"
-              value={periodCount}
-              disabled={!canManage}
-              onChange={(e) => setPeriodCount(e.target.value)}
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-xs">
-            Durée période (min)
-            <input
-              className="rounded-md border border-border bg-background px-2 py-1.5 text-xs"
-              inputMode="numeric"
-              value={periodMinutes}
-              disabled={!canManage}
-              onChange={(e) => setPeriodMinutes(e.target.value)}
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-xs">
-            Reprise après-midi
-            <input
-              className="rounded-md border border-border bg-background px-2 py-1.5 text-xs"
-              value={afternoonStart}
-              disabled={!canManage}
-              onChange={(e) => setAfternoonStart(e.target.value)}
-            />
-          </label>
+        {/* Périodes — the ACTUAL rows, one editable line each (SCHED-116) */}
+        <div>
+          <p className="mb-1.5 text-xs font-medium text-foreground">Périodes</p>
+          <div className="mb-1 hidden grid-cols-[auto_1fr_auto_auto_auto] items-center gap-1.5 px-0 text-[10px] uppercase tracking-wide text-muted-foreground md:grid">
+            <span className="w-6" />
+            <span>Libellé</span>
+            <span className="w-20">Début</span>
+            <span className="w-20">Fin</span>
+            <span className="w-7" />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            {periodRows.map((row) => (
+              <div
+                key={row.key}
+                className="grid grid-cols-[auto_1fr_auto_auto_auto] items-center gap-1.5"
+              >
+                <span className="w-6 text-xs text-muted-foreground">
+                  {row.index}
+                </span>
+                <input
+                  aria-label={`Libellé ${row.label}`}
+                  className="rounded-md border border-border bg-background px-2 py-1 text-xs"
+                  value={row.label}
+                  disabled={!canManage}
+                  onChange={(e) =>
+                    updatePeriod(row.key, { label: e.target.value })
+                  }
+                />
+                <input
+                  aria-label={`Début ${row.label}`}
+                  className="w-20 rounded-md border border-border bg-background px-2 py-1 text-xs"
+                  value={row.start}
+                  disabled={!canManage}
+                  onChange={(e) =>
+                    updatePeriod(row.key, { start: e.target.value })
+                  }
+                />
+                <input
+                  aria-label={`Fin ${row.label}`}
+                  className="w-20 rounded-md border border-border bg-background px-2 py-1 text-xs"
+                  value={row.end}
+                  disabled={!canManage}
+                  onChange={(e) => updatePeriod(row.key, { end: e.target.value })}
+                />
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 w-7 p-0"
+                  aria-label={`Supprimer ${row.label}`}
+                  disabled={!canManage || periodRows.length <= 1}
+                  onClick={() => removePeriod(row.key)}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            ))}
+            {canManage && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-7 w-fit text-xs"
+                disabled={periodRows.length >= 12}
+                onClick={addPeriod}
+              >
+                <Plus className="mr-1 h-3.5 w-3.5" />
+                Ajouter une période
+              </Button>
+            )}
+          </div>
         </div>
+        {/* Pauses — the ACTUAL break rows (SCHED-116) */}
+        <div>
+          <p className="mb-1.5 text-xs font-medium text-foreground">Pauses</p>
+          <div className="flex flex-col gap-1.5">
+            {breakRows.map((row) => (
+              <div
+                key={row.key}
+                className="grid grid-cols-[auto_1fr_auto_auto_auto] items-center gap-1.5"
+              >
+                <select
+                  aria-label={`Après ${row.label}`}
+                  className="rounded-md border border-border bg-background px-1.5 py-1 text-xs"
+                  value={row.after}
+                  disabled={!canManage}
+                  onChange={(e) => updateBreak(row.key, { after: e.target.value })}
+                >
+                  {periodRows.map((p) => (
+                    <option key={p.key} value={String(p.index)}>
+                      après {p.label.trim() || `n°${p.index}`}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  aria-label={`Libellé ${row.label}`}
+                  className="rounded-md border border-border bg-background px-2 py-1 text-xs"
+                  value={row.label}
+                  disabled={!canManage}
+                  onChange={(e) => updateBreak(row.key, { label: e.target.value })}
+                />
+                <input
+                  aria-label={`Début ${row.label}`}
+                  className="w-20 rounded-md border border-border bg-background px-2 py-1 text-xs"
+                  value={row.start}
+                  disabled={!canManage}
+                  onChange={(e) => updateBreak(row.key, { start: e.target.value })}
+                />
+                <input
+                  aria-label={`Fin ${row.label}`}
+                  className="w-20 rounded-md border border-border bg-background px-2 py-1 text-xs"
+                  value={row.end}
+                  disabled={!canManage}
+                  onChange={(e) => updateBreak(row.key, { end: e.target.value })}
+                />
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 w-7 p-0"
+                  aria-label={`Supprimer la pause ${row.label}`}
+                  disabled={!canManage}
+                  onClick={() => removeBreak(row.key)}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            ))}
+            {canManage && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-7 w-fit text-xs"
+                onClick={addBreak}
+              >
+                <Plus className="mr-1 h-3.5 w-3.5" />
+                Ajouter une pause
+              </Button>
+            )}
+          </div>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Format des horaires : HH:MM (ex. 08:00). Les périodes se suivent
+          dans l'ordre et ne se chevauchent pas.
+        </p>
         {canManage && (
           <div className="flex justify-end">
             <Button size="sm" className="h-8 text-xs" disabled={busy} onClick={() => void save()}>
