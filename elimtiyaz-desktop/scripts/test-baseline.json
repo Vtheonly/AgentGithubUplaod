@@ -1,17 +1,17 @@
 {
-  "_comment": "T-419 (ADR-029): measured full Vitest baseline; compare counts and failing-file set. Last moved: T-596/T-447/T-503/T-389/T-613 presentation continuation, Sessions 60\u201361, 2026-11-29. Previous recorded baseline: Session 58 (6040 passed / 379 files).",
-  "_task": "Session 61 final frozen application bc346c9 / test correction db5d377: 384 files (383 passed / 1 skipped), 6138 passed / 0 failed / 5 explicit T-094 live skips, 494.73 s. Recorded S58 baseline 6040\u21926138 (+90 inherited T-638 +6 S60 +2 S61 regressions), files 379\u2192384 measured. Renderer/Electron/Website types and both builds green; Desktop lint 0 errors / 1392 warnings, Website lint 0. Website 62 files / 773 passed. Offline actual workbooks double-import stable, zero rejects; canonical projection/SQL totals 356222800 and 113503800 DZD; SQL/Desktop/actual Website engine parity 25 families and complete 2198-payment exports. Canonical equivalence counters below personally rerun unchanged via node --import tsx (wrapper IPC EPERM); ten error-shaped cases are expected zero-amount validation rejections. Backend 282/38 app skips/0 errors, sync 21/21. Final and pointer/save/reload rendered matrices green; no remote Supabase access. See session-61-report.md/final-summary.json; TESTED pending packaged/portal/live signoff.",
+  "_comment": "T-419 (ADR-029): measured full Vitest baseline; compare counts and failing-file set. Last moved: Session 62 T-530/T-531/T-589 presentation continuation, 2026-11-29. Previous measured baseline: Session 61, 6138 passed / 384 files.",
+  "_task": "Session 62 auth presentation source 084c21e / Website d722280: 385 files (384 passed / 1 skipped), 6141 passed / 0 failed / 5 explicit live skips. Three new Desktop regressions and one Website regression first failed before the fix. Website 62 files / 774 passed. Renderer/Electron/Website types, lint and both builds green; Desktop lint 0 errors / 1392 warnings. Actual local Chromium eight-window matrix plus light/dark normal/reduced-motion passed; no page errors or horizontal overflow, empty hints distinct and typed text normal, light hint contrast 5.545:1. Both real workbook import suites and actual local PostgreSQL import/re-import/parity five-case suite passed in the full battery. No remote access or financial logic changes. Prior Session 61 independent exact workbook and equivalence counts below are retained as PRIOR evidence, not rerun counters for this auth-only increment. TESTED pending packaged/deployed acceptance; see session-62-report.md and evidence/session-62/final-summary.json.",
   "testFiles": {
     "failed": 0,
-    "passed": 383,
+    "passed": 384,
     "skipped": 1,
-    "total": 384
+    "total": 385
   },
   "tests": {
     "failed": 0,
-    "passed": 6138,
+    "passed": 6141,
     "skipped": 5,
-    "total": 6143
+    "total": 6146
   },
   "failingFiles": [],
   "equivalence": {

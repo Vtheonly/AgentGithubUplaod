@@ -1,0 +1,108 @@
+[
+  {
+    "file": "real-excel-import-2027-2026.test.ts",
+    "status": "passed",
+    "assertions": [
+      {
+        "name": "Real Excel import \u2014 2027-2026.xlsx (the new format, config-driven) FORMAT DETECTION: the registry picks etat-2027-2026 for the new sheet and etat-2026-2027 for the old one (same sheet NAME)",
+        "status": "passed"
+      },
+      {
+        "name": "Real Excel import \u2014 2027-2026.xlsx (the new format, config-driven) imports the real workbook: students from the HEADERLESS column F through the canonical pipeline",
+        "status": "passed"
+      },
+      {
+        "name": "Real Excel import \u2014 2027-2026.xlsx (the new format, config-driven) financial records flow through the EXISTING ledger + payments + installments streams",
+        "status": "passed"
+      },
+      {
+        "name": "Real Excel import \u2014 2027-2026.xlsx (the new format, config-driven) the statistiques sheet is EXCLUDED (no data path \u2014 only ETAT is processed)",
+        "status": "passed"
+      },
+      {
+        "name": "Real Excel import \u2014 2027-2026.xlsx (the new format, config-driven) is idempotent \u2014 re-importing the same new-format file creates no duplicates",
+        "status": "passed"
+      },
+      {
+        "name": "Real Excel import \u2014 2027-2026.xlsx (the new format, config-driven) the NEW ancillary services (populated synthetically) produce therapy/tuition/books/extracurricular entries through the SAME streams",
+        "status": "passed"
+      },
+      {
+        "name": "Real Excel import \u2014 2027-2026.xlsx (the new format, config-driven) CANONICAL EQUIVALENCE: the same student in the OLD layout and the NEW layout imports to identical canonical records",
+        "status": "passed"
+      },
+      {
+        "name": "Real Excel import \u2014 2027-2026.xlsx (the new format, config-driven) S47 \u2014 the financial fault inspector flags the REAL anomalies of the real workbook (OUAGED, TASLGHOUA, BERDAI, HEROUA, KHALEF) as import warnings",
+        "status": "passed"
+      }
+    ]
+  },
+  {
+    "file": "real-excel-import-local-pg.test.ts",
+    "status": "passed",
+    "assertions": [
+      {
+        "name": "Real Excel import + re-import against the LOCAL OFFLINE PostgreSQL (T-626) IMPORT #1: the real 2027-2026.xlsx lands through the canonical RPCs + wire forms",
+        "status": "passed"
+      },
+      {
+        "name": "Real Excel import + re-import against the LOCAL OFFLINE PostgreSQL (T-626) RE-IMPORT #2: is a clean no-op \u2014 ZERO 23505/409-class duplicate crashes, ZERO 500-class RPC failures, stable counts",
+        "status": "passed"
+      },
+      {
+        "name": "Real Excel import + re-import against the LOCAL OFFLINE PostgreSQL (T-626) TOTALS PARITY: workbook column sums \u2194 DB ledger sums (the identity-projection oracle)",
+        "status": "passed"
+      },
+      {
+        "name": "Real Excel import + re-import against the LOCAL OFFLINE PostgreSQL (T-626) T-630: revenue report population equals local SQL over the real re-imported workbook",
+        "status": "passed"
+      },
+      {
+        "name": "Real Excel import + re-import against the LOCAL OFFLINE PostgreSQL (T-626) TOTALS PARITY: the canonical TS engine \u2194 the SQL compute_parent_summary RPC (desktop = backend)",
+        "status": "passed"
+      }
+    ]
+  },
+  {
+    "file": "real-excel-import.test.ts",
+    "status": "passed",
+    "assertions": [
+      {
+        "name": "Real Excel import \u2014 Suivis clients 2026_2027.xlsx reads every non-empty row in the ETAT sheet",
+        "status": "passed"
+      },
+      {
+        "name": "Real Excel import \u2014 Suivis clients 2026_2027.xlsx creates a resolved Parent + Student for every row with a NOM",
+        "status": "passed"
+      },
+      {
+        "name": "Real Excel import \u2014 Suivis clients 2026_2027.xlsx preserves the complete parent name in `displayName` (no 'Tuteur' prefix)",
+        "status": "passed"
+      },
+      {
+        "name": "Real Excel import \u2014 Suivis clients 2026_2027.xlsx schema declares + processes the extended therapy + quarterly columns (PSY/ORTH/E-PLANT/Ratrapage/SEPTEMBRE/DECEMBRE/MARS)",
+        "status": "passed"
+      },
+      {
+        "name": "Real Excel import \u2014 Suivis clients 2026_2027.xlsx is idempotent \u2014 re-importing the same file does not create duplicate students",
+        "status": "passed"
+      },
+      {
+        "name": "Real Excel import \u2014 Suivis clients 2026_2027.xlsx creates `payments` rows for every payment-type field (FI, V2, T1, PSY1, etc.)",
+        "status": "passed"
+      },
+      {
+        "name": "Real Excel import \u2014 Suivis clients 2026_2027.xlsx creates `installments` rows for tuition + transport tranches",
+        "status": "passed"
+      },
+      {
+        "name": "Real Excel import \u2014 Suivis clients 2026_2027.xlsx links each student to its parent via parentId (parent-child relationship)",
+        "status": "passed"
+      },
+      {
+        "name": "Real Excel import \u2014 Suivis clients 2026_2027.xlsx imports student information: level, gradeLevel, transport tier (DISTINATION)",
+        "status": "passed"
+      }
+    ]
+  }
+]

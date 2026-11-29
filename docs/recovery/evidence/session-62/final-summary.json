@@ -1,0 +1,204 @@
+{
+  "date": "2026-11-29",
+  "scope": "T-530/T-531/T-589 existing startup/login/placeholder continuation, TESTED",
+  "source": {
+    "hub": "084c21e",
+    "website": "d722280"
+  },
+  "gates": [
+    {
+      "stage": "auth-desktop-full",
+      "exitCode": 0,
+      "seconds": 493.18
+    },
+    {
+      "stage": "auth-portal-full",
+      "exitCode": 0,
+      "seconds": 26.42
+    },
+    {
+      "stage": "auth-desktop-types",
+      "exitCode": 0,
+      "seconds": 28.29
+    },
+    {
+      "stage": "auth-electron-types",
+      "exitCode": 0,
+      "seconds": 1.04
+    },
+    {
+      "stage": "auth-portal-types",
+      "exitCode": 0,
+      "seconds": 6.75
+    },
+    {
+      "stage": "auth-desktop-lint",
+      "exitCode": 0,
+      "seconds": 16.65
+    },
+    {
+      "stage": "auth-portal-lint",
+      "exitCode": 0,
+      "seconds": 7.77
+    },
+    {
+      "stage": "auth-desktop-build",
+      "exitCode": 0,
+      "seconds": 49.95
+    },
+    {
+      "stage": "auth-portal-build",
+      "exitCode": 0,
+      "seconds": 22.62
+    },
+    {
+      "stage": "auth-migrations",
+      "exitCode": 0,
+      "seconds": 0.06
+    }
+  ],
+  "regression": {
+    "desktop": {
+      "files": 385,
+      "passedFiles": 384,
+      "skippedFiles": 1,
+      "passed": 6141,
+      "failed": 0,
+      "skipped": 5,
+      "total": 6146,
+      "success": true
+    },
+    "portal": {
+      "files": 62,
+      "passedFiles": 62,
+      "skippedFiles": 0,
+      "passed": 774,
+      "failed": 0,
+      "skipped": 0,
+      "total": 774,
+      "success": true
+    }
+  },
+  "desktopLint": {
+    "errors": 0,
+    "warnings": 1392
+  },
+  "rendered": {
+    "windows": [
+      {
+        "application": "desktop",
+        "width": 1280,
+        "height": 720,
+        "overflow": 0
+      },
+      {
+        "application": "desktop",
+        "width": 1440,
+        "height": 900,
+        "overflow": 0
+      },
+      {
+        "application": "desktop",
+        "width": 1920,
+        "height": 1080,
+        "overflow": 0
+      },
+      {
+        "application": "desktop",
+        "width": 900,
+        "height": 720,
+        "overflow": 0
+      },
+      {
+        "application": "portal",
+        "mode": "light",
+        "reducedMotion": "no-preference",
+        "width": 1440,
+        "height": 900,
+        "overflow": 0
+      },
+      {
+        "application": "portal",
+        "mode": "dark",
+        "reducedMotion": "no-preference",
+        "width": 1440,
+        "height": 900,
+        "overflow": 0
+      },
+      {
+        "application": "portal",
+        "mode": "light",
+        "reducedMotion": "reduce",
+        "width": 1440,
+        "height": 900,
+        "overflow": 0
+      },
+      {
+        "application": "portal",
+        "mode": "light",
+        "reducedMotion": "no-preference",
+        "width": 375,
+        "height": 812,
+        "overflow": 0
+      }
+    ],
+    "errors": [],
+    "requestsBlocked": 8,
+    "assertions": [
+      "Readable distinct placeholders; normal entered text; unchanged mock sign-in",
+      "Light/dark theme and reduced-motion static fallback; live mark hides fallback",
+      "Actual public portal light/dark/mobile and reduced-motion fallback; OAuth entry remains available"
+    ],
+    "styles": {
+      "light": {
+        "text": "rgb(15, 23, 41)",
+        "hint": "color(srgb 0.387232 0.409965 0.459168)",
+        "hintStyle": "italic",
+        "placeholderContrast": 5.545405351032769
+      }
+    }
+  },
+  "redControl": {
+    "desktopFailedBefore": 3,
+    "portalFailedBefore": 1
+  },
+  "focusedPassed": {
+    "desktop": 61,
+    "portal": 57
+  },
+  "brandMd5": "a1efb238f3c433968f6b267db9b8cb9e",
+  "remoteSupabaseAccess": false,
+  "financialLogicChanged": false,
+  "limitations": [
+    "Packaged Windows startup/sign-in visual staff acceptance not executed",
+    "Deployed Website visual acceptance and real Google OAuth handoff not executed",
+    "Separate T-612/T-587/T-613 engine/year/pricing/trigger/debt-basis backlog remains OPEN"
+  ],
+  "productionPortal": {
+    "source": "Website production Next build, localhost only",
+    "windows": [
+      {
+        "theme": "light",
+        "width": 1440,
+        "height": 900,
+        "overflow": 0
+      },
+      {
+        "theme": "dark",
+        "width": 1440,
+        "height": 900,
+        "overflow": 0
+      },
+      {
+        "theme": "light",
+        "width": 375,
+        "height": 812,
+        "overflow": 0
+      }
+    ],
+    "pageErrors": [],
+    "consoleErrors": [],
+    "blocked": 0
+  },
+  "reporterNote": "Skipped-file count uses per-file assertion statuses: Vitest JSON labels the wholly skipped live suite passed; CLI correctly reports 384 passed / 1 skipped."
+}

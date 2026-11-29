@@ -1,0 +1,26 @@
+{
+  "source": "Website production Next build, localhost only",
+  "windows": [
+    {
+      "theme": "light",
+      "width": 1440,
+      "height": 900,
+      "overflow": 0
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "height": 900,
+      "overflow": 0
+    },
+    {
+      "theme": "light",
+      "width": 375,
+      "height": 812,
+      "overflow": 0
+    }
+  ],
+  "pageErrors": [],
+  "consoleErrors": [],
+  "blocked": 0
+}
