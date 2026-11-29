@@ -1,0 +1,34 @@
+{
+  "source": "6d22754",
+  "gates": [
+    {
+      "stage": "website-install",
+      "exitCode": 0,
+      "seconds": 18.94
+    },
+    {
+      "stage": "website-full",
+      "exitCode": 0,
+      "seconds": 27.68
+    },
+    {
+      "stage": "website-types",
+      "exitCode": 0,
+      "seconds": 7.0
+    },
+    {
+      "stage": "website-lint",
+      "exitCode": 0,
+      "seconds": 7.24
+    },
+    {
+      "stage": "website-build",
+      "exitCode": 0,
+      "seconds": 22.52
+    }
+  ],
+  "files": 62,
+  "passed": 775,
+  "failed": 0,
+  "skipped": 0
+}
