@@ -1,17 +1,17 @@
 {
-  "_comment": "T-419 (ADR-029): documented full Vitest baseline; compare both counts and failing-file set. Move only with a registered, tested change. Last moved: T-628..T-636 (Session 58, 2026-11-28; see _task). Previous baseline: T-627 / Session 57 at 804180a2.",
-  "_task": "T-628..T-636 (Session 58): frozen-source full battery at fcc28d79: 379 files (378 passed, 1 skipped), 6040 passed / 0 failed / 5 skipped, 534.49 s. Previous 376 files / 6013 passed: +3 files (t630, t632, t635), +27 tests (draft 11 + layout 4 + revenue 2 + inspector 5 + real offline DB 1 + timezone 4). Renderer/Electron tsc 0, lint 0 errors / 1380 existing warnings, Vite build 25.98 s. Website separately 773/773, tsc/lint/build green. Real Excel double-import and exact SQL/Desktop/Website engine parity passed locally; no live Supabase calls. Equivalence section unchanged numerically and rerun: backend 282/38 explicit skips/0 errors, sync 21/21; corpus 820/820 sanity and 319/319 canonical, tier-4 784 plus 36 skips, 0 discrepancies. Unified CLI wrapper remains environment-blocked by tsx IPC; same tools executed via node --import tsx. See session-58-report.md for exact limits; TESTED, not VERIFIED.",
+  "_comment": "T-419 (ADR-029): measured full Vitest baseline; compare counts and failing-file set. Last moved: T-596/T-447/T-503/T-389/T-613 presentation continuation, Sessions 60\u201361, 2026-11-29. Previous recorded baseline: Session 58 (6040 passed / 379 files).",
+  "_task": "Session 61 final frozen application source bc346c9 / test-only batch-wait correction db5d377, main 9d190f9: 384 files (383 passed / 1 skipped), 6138 passed / 0 failed / 5 skipped, 494.73 s. The initial complete run had only the T-512 E old 1-second batch-close race; correction preserves every count/roster assertion and aligns with the suite existing 12-second allowance. Measured opening population 6130, +6 Session-60 regressions and +2 Session-61 regressions; absorbs the stale recorded S58 baseline plus T-638 (+90), total +98 tests / +5 measured files. Renderer/Electron and Website types/builds green; Desktop lint 0 errors / 1392 warnings, Website lint 0. Final/expanded rendered matrices passed with 2198 payments / 1200 students. Real-workbook local SQL/Desktop/actual Website parity 25 families and complete 2198-receipt exports passed in the full suite. Additional standalone offline probes and canonical equivalence rerun pending at this checkpoint; equivalence block unchanged. See session-61-report.md for remaining runtime gates; TESTED, not VERIFIED.",
   "testFiles": {
     "failed": 0,
-    "passed": 378,
+    "passed": 383,
     "skipped": 1,
-    "total": 379
+    "total": 384
   },
   "tests": {
     "failed": 0,
-    "passed": 6040,
+    "passed": 6138,
     "skipped": 5,
-    "total": 6045
+    "total": 6143
   },
   "failingFiles": [],
   "equivalence": {

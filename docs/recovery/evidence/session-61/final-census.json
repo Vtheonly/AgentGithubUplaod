@@ -1,0 +1,19 @@
+{
+  "applicationCommit": "bc346c9",
+  "verificationCommit": "db5d377",
+  "testFiles": {
+    "failed": 0,
+    "passed": 383,
+    "skipped": 1,
+    "total": 384
+  },
+  "tests": {
+    "failed": 0,
+    "passed": 6138,
+    "skipped": 5,
+    "total": 6143
+  },
+  "seconds": 494.73,
+  "command": "npx vitest run --maxWorkers=2 --minWorkers=1 --reporter=default --reporter=json --outputFile=/tmp/desktop-final-vitest.json",
+  "failedFiles": []
+}
