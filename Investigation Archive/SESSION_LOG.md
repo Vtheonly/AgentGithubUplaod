@@ -80,3 +80,5 @@
 
 [Session report](Session%20Reports/pass3-cleanup.md) · [Next cleanup handoff](Handoffs/pass3-cleanup.md). T-621 through T-624 cover the verified decisions and outstanding inventory.
 | 60 | 2026-11-29 | Owner-directed Dashboard + Payment refinement; immediate push checkpoint requested before final verification. Layout and plain help increments TESTED; coordinated UI/inspector work IN_PROGRESS. | [Report](Session%20Reports/session-60-report.md) · [Handoff](Handoffs/handoff-session-60.md); exact passing checks, exploratory full-suite failures, repaired targeted suites and remaining gates recorded honestly. |
+
+| 61 | 2026-11-29 | Continuation of Dashboard + Payment/statistics refinement; source and every verification increment pushed. | [Report](Session%20Reports/session-61-report.md) · [Handoff](Handoffs/handoff-session-61.md); rendered/build gates green, full corrected census and offline probes IN_PROGRESS. |

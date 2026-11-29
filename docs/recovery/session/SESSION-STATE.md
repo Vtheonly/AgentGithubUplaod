@@ -1,3 +1,9 @@
+# Session 61 active verification — 2026-11-29
+
+Owner Dashboard + Payment refinement continues under the existing tasks. Application source pushed at bc346c9; rendered/test support through db5d377. Final/expanded Chromium, both builds/types/lint green. Initial census sole T-512 wait race corrected; full seven-case suite green, fresh whole census underway. See session-61-report and handoff-session-61 for exact remaining local gates. Baseline not advanced, no remote Supabase access.
+
+---
+
 # SESSION STATE — Session 60 immediate push checkpoint (2026-11-29)
 
 Owner requested immediate persistence. All implementation is committed and pushed; Dashboard/Payment scope remains IN_PROGRESS until the final verification described in handoff-session-60.md. No Website source changes and no remote Supabase writes. See session-60-report.md for exact evidence, intermediate failures, repairs and remaining checks.
