@@ -20,6 +20,8 @@ const server = await createServer({ root, server: { host: '127.0.0.1', port: 517
 const report = { windows: [], errors: [], requestsBlocked: 0, assertions: [], styles: {} };
 let browser, next;
 const screenshot = (page, name) => page.screenshot({ animations: 'disabled', path: path.join(outDir, name + '.png') });
+// Tailwind 4 serializes shadow-none as zero-alpha shadow layers.
+const isShadowless = (value) => value === 'none' || value.split('rgba(0, 0, 0, 0) 0px 0px 0px 0px').join('').replaceAll(',', '').trim() === '';
 const rgba = (value) => {
   if (value.startsWith('color(srgb')) return value.match(/[\d.]+/g).slice(0, 3).map((x) => +x * 255);
   return value.match(/[\d.]+/g).slice(0, 3).map(Number);
@@ -41,7 +43,7 @@ async function openPage({ mode = 'light', reducedMotion = 'no-preference', width
     await page.getByLabel('Adresse e-mail').waitFor();
     assert.equal(await page.getByText(/^(EI|EL)$/).count(), 0);
     const frame = await page.locator('form').evaluate(form => { const style = getComputedStyle(form.closest('.grid')); return { border: style.borderTopWidth, shadow: style.boxShadow }; });
-    assert.deepEqual(frame, { border: '0px', shadow: 'none' });
+    assert.equal(frame.border, '0px'); assert.ok(isShadowless(frame.shadow), frame.shadow);
     if (mode === 'dark') await page.evaluate(async () => {
       const { applyThemePaletteToDom } = await import('/src/core/theme/theme-engine.ts');
       const { PRESET_THEMES } = await import('/src/core/theme/theme-types.ts');
@@ -123,7 +125,7 @@ try {
       const style = getComputedStyle(button.closest('.border-0'));
       return { border: style.borderTopWidth, shadow: style.boxShadow };
     });
-    assert.deepEqual(card, { border: '0px', shadow: 'none' });
+    assert.equal(card.border, '0px'); assert.ok(isShadowless(card.shadow), card.shadow);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     assert.ok(overflow <= 1, `Portal overflow at ${width}: ${overflow}`);
     const fallback = page.locator('.brand-particle-fallback').first();
