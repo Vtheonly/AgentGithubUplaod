@@ -1,3 +1,9 @@
+# Session 63 active — 2026-11-29
+
+Owner priority: existing T-530/T-531/T-589 lettermark removal and borderless login continuation IN_PROGRESS. Inventory and acceptance recorded in task-registry Session63 before code. Keep canonical pictogram/engine, workflows and financial logic; push every tested increment immediately. T-637 resumes after this bounded refinement.
+
+---
+
 # Session 62 final state — 2026-11-29
 
 Startup/login/placeholder refinement delivered TESTED under existing T-530/T-531/T-589. Desktop 385 files (384 passed / 1 skipped), 6141 passed / 0 failed / 5 explicit T-094 live skips; Website 62 files / 774 passed / 0 failed. Both apps types/lint/build and Electron compiler green. Actual theme/reduced-motion/responsive Chromium + built public portal inspected; full battery includes real workbook and local PostgreSQL re-import/parity checks. No remote Supabase access or financial/auth/engine/SQL changes. Final evidence/report/handoff62; all increments pushed immediately. Packaged/deployed acceptance remains manual. **Next bounded queue T-637 → ARCH-054 → separate T-612/T-587/T-613 engine/year/pricing/trigger/debt-basis remainder.** Previous Dashboard/Payment work remains delivered; do not duplicate it.

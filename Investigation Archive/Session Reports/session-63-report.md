@@ -1,0 +1,7 @@
+# Session 63 — remove rejected lettermark and auth outer frame
+
+2026-11-29. Clean synced main hub b3cc3a0 / Website f6061db. Existing T-530/T-531/T-589 continuation, owner directive. Session62 accepted particle surface/placeholder refinement stays intact. Registry and next-task updated before source.
+
+Inventory/plan: remove Desktop login/sidebar blue EI blocks and no residual empty tile; maintain visible school name and collapsed navigation controls. Remove auth enclosing border/shadow, retain proportion/tonal grouping and input focus affordances. Native Desktop png/ico still show gold EI: replace derived packaging icons with the existing pictogram, leave both canonical intro-logo files byte-identical. Website PWA/favicon are graduation-cap assets, not EI, so retain. Both particle wrappers and Desktop splash retry a programmatic EI fallback on image failure: stop that production fallback, let existing static pictogram/text provide graceful identity; shared engine API/physics remain untouched. No auth/data/SQL changes.
+
+Acceptance: no EI letter tile or native EI icon; missing asset does not resurrect letters; responsive light/dark login has no enclosing outline/shadow and no unused brand spacing; expanded/collapsed sidebar navigation remains usable; existing mark, reduced-motion, timing and field readability preserved. Rendered proof, focused regressions, types/lint/build and final census to follow. Packaged Windows signoff remains a manual gap.
