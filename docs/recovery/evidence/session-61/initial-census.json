@@ -1,0 +1,20 @@
+{
+  "run": "exploratory full census before T-512 E completion-wait correction",
+  "testFiles": {
+    "total": 384,
+    "passed": 382,
+    "failed": 1,
+    "skipped": 1
+  },
+  "tests": {
+    "passed": 6137,
+    "failed": 1,
+    "skipped": 5,
+    "total": 6143
+  },
+  "failedFiles": [
+    "t-512-issue27-multi-student-count.test.tsx"
+  ],
+  "seconds": 488.13,
+  "next": "Fresh full census at db5d377; do not move baseline from this run."
+}
