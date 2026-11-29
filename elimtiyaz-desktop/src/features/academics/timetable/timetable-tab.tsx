@@ -319,7 +319,15 @@ export function TimetableTab() {
         setSelectedVersionId(result.value.id);
         setSubTab("trials");
       } else {
-        toasts.showError("Génération impossible", result.error.message);
+        // SCHED-115: the repository's message carries the distinction —
+        // « Génération impossible » = Gate 1 proved it; anything else is
+        // the solver's bounded-search exhaustion (« Génération incomplète »).
+        toasts.showError(
+          result.error.message.startsWith("Génération impossible")
+            ? "Génération impossible"
+            : "Génération incomplète",
+          result.error.message,
+        );
       }
     } finally {
       setBusy(false);

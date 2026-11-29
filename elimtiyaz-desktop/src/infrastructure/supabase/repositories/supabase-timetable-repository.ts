@@ -721,16 +721,6 @@ export class SupabaseTimetableRepository implements TimetableRepository {
     if (!problemResult.ok) return problemResult;
     const baseProblem = problemResult.value;
 
-    // ── T-441 GATE 1 — FEASIBILITY PRE-ANALYSIS (fail-closed, explicit). ─
-    // Mathematically impossible constraints are reported with PRECISE
-    // reasons (class / subject / teacher / room / day / period / constraint)
-    // BEFORE any version is created — never a fake or silently-relaxed
-    // timetable.
-    const feasibility = analyzeTimetableFeasibility(baseProblem);
-    if (feasibility.length > 0) {
-      return Err(Errors.validation(feasibilityErrorMessage(feasibility)));
-    }
-
     const solver = getTimetableSolver(options.solverId ?? GREEDY_SOLVER_ID);
     if (!solver) {
       return Err(
@@ -842,6 +832,19 @@ export class SupabaseTimetableRepository implements TimetableRepository {
         ? { carriedEntries: carried, regenerateClassIds: selectedClassIds }
         : {}),
     };
+
+    // ── T-441 GATE 1 — FEASIBILITY PRE-ANALYSIS (fail-closed, explicit). ─
+    // SCHED-115: the analysis runs on the ASSEMBLED problem — the same
+    // scoped, pinned problem the solver below consumes (locked pins and
+    // carried entries included, `regenerateClassIds` honored). Impossible
+    // constraints are reported with PRECISE reasons (class / subject /
+    // teacher / room / day / period / constraint / pin) BEFORE any version
+    // is created — never a fake or silently-relaxed timetable.
+    const feasibility = analyzeTimetableFeasibility(problem);
+    if (feasibility.length > 0) {
+      return Err(Errors.validation(feasibilityErrorMessage(feasibility)));
+    }
+
     // T-409: prefer the yielding drain so the renderer can repaint real
     // progress; adapters without solveAsync fall back to the sync solve.
     const solveOptions = forwarder?.solverOptions;
@@ -868,7 +871,12 @@ export class SupabaseTimetableRepository implements TimetableRepository {
       return Err(
         Errors.validation(
           [
-            "Génération impossible — le solveur n'a pas pu produire un emploi du temps complet et sans conflit :",
+            // SCHED-115: Gate 1 proved nothing impossible to reach this
+            // branch — the header must distinguish the solver's BOUNDED
+            // deterministic-search exhaustion from Gate 1's proven
+            // mathematical impossibility, and tell the clerk the honest
+            // next step.
+            "Génération incomplète — aucune impossibilité mathématique n'a été détectée par l'analyse préalable, mais le solveur n'a pas réussi à produire un emploi du temps complet et sans conflit (limite de la recherche déterministe, pas une preuve d'impossibilité). Essayez un périmètre plus réduit (une seule classe) ou allégez volumes horaires et indisponibilités :",
             ...lines,
           ].join("\n"),
         ),

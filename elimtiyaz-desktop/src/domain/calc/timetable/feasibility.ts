@@ -31,6 +31,17 @@
  *    or violate a hard constraint (free day / unavailable / outside the
  *    school grid).
  *
+ * SCHED-115 — SCOPING + PINS (the solver's own semantics): when the problem
+ * carries `regenerateClassIds`, the PLACEMENT math (class capacity, teacher
+ * load, room fit, room pools, block fit) covers ONLY the regenerated
+ * classes' REMAINDER (locked + carried pins already count as coverage), and
+ * every pin also OCCUPIES the teacher / room / class slots that remainder
+ * cannot use. The other classes' requirements are NOT placement demand —
+ * their placements arrive as carried pins. The pin-integrity and
+ * input-violation checks stay whole-problem: the persisted version is a
+ * complete school snapshot. With no scope and no pins, every number and
+ * message is byte-identical to the pre-SCHED-115 contract.
+ *
  * A problem with ZERO issues is NOT guaranteed solvable (the greedy solver
  * may still fail — reported honestly as unplaced blocks); but a problem
  * WITH an issue is GUARANTEED unsatisfiable. The repository refuses to
@@ -41,6 +52,7 @@ import type {
   Room,
   TimetableDay,
   TimetableProblem,
+  TimetableRequirement,
   TimetableSlotAssignment,
 } from "../../model/timetable";
 import {
@@ -196,12 +208,15 @@ function classPeriodsAvailableOnDay(
   return count;
 }
 
-/** Longest run of consecutive, break-free, class-available periods on a day. */
+/** Longest run of consecutive, break-free, class-available periods on a day.
+ * SCHED-115: a locked/carried pin of the class breaks the run just like an
+ * unavailability — the remainder cannot be placed over it. */
 function longestBreakFreeRun(
   problem: TimetableProblem,
   idx: FeasibilityIndex,
   classId: string,
   day: TimetableDay,
+  classPins?: ReadonlySet<string>,
 ): number {
   const periods = teachingPeriods(problem.configuration);
   const unavail = idx.classUnavailable(classId);
@@ -214,6 +229,7 @@ function longestBreakFreeRun(
   for (const p of periods) {
     const blocked =
       unavail.has(`${day}#${p.index}`) ||
+      (classPins ? classPins.has(`${day}#${p.index}`) : false) ||
       (prev != null && (p.index !== prev + 1 || breakAfter.has(prev)));
     if (blocked) {
       run = 0;
@@ -260,6 +276,45 @@ export function analyzeTimetableFeasibility(
 
   const activeRooms = problem.rooms.filter((r) => r.isActive);
 
+  // ── SCHED-115 — the scoping + pin context (the solver's own
+  //    semantics; see the module header). No scope + no pins ⇒ every
+  //    downstream number is byte-identical to the classic contract. ──
+  const regenerate = problem.regenerateClassIds?.length
+    ? new Set(problem.regenerateClassIds)
+    : null;
+  const pinned: readonly TimetableSlotAssignment[] = [
+    ...problem.lockedEntries,
+    ...(problem.carriedEntries ?? []),
+  ];
+  const scopedRequirements = regenerate
+    ? problem.requirements.filter((r) => regenerate.has(r.classId))
+    : problem.requirements;
+
+  const teacherPinSlots = new Map<string, Set<string>>();
+  const roomPinSlots = new Map<string, Set<string>>();
+  const classPinSlots = new Map<string, Set<string>>();
+  const pinCoverage = new Map<string, number>();
+  const pinSet = (m: Map<string, Set<string>>, id: string, slot: string): void => {
+    const s = m.get(id) ?? new Set<string>();
+    s.add(slot);
+    m.set(id, s);
+  };
+  for (const e of pinned) {
+    const slot = `${e.day}#${e.periodIndex}`;
+    if (e.teacherId) pinSet(teacherPinSlots, e.teacherId, slot);
+    if (e.roomId) pinSet(roomPinSlots, e.roomId, slot);
+    pinSet(classPinSlots, e.classId, slot);
+    const k = `${e.classId}|${e.subjectId}`;
+    pinCoverage.set(k, (pinCoverage.get(k) ?? 0) + 1);
+  }
+  /** The periods a requirement still needs PLACED (pins = coverage). */
+  const remainder = (req: TimetableRequirement): number =>
+    Math.max(
+      0,
+      requiredPeriodsFor(req, pm) -
+        (pinCoverage.get(`${req.classId}|${req.subjectId}`) ?? 0),
+    );
+
   // ── 1. The whole school week is free ─────────────────────────────────
   if (days.length > 0 && days.every((d) => idx.schoolFreeDays.has(d))) {
     issues.push({
@@ -292,63 +347,86 @@ export function analyzeTimetableFeasibility(
       });
     }
     let available = 0;
+    const classPins = classPinSlots.get(cls.id);
     for (const day of openDays) {
-      available += Math.min(
-        maxPerDay,
-        classPeriodsAvailableOnDay(idx, cls.id, day, periodIndexes),
-      );
+      // SCHED-115: the class's own pins (locked rows) occupy slots the
+      // remainder cannot use and count toward the per-day cap.
+      const freePeriods = classPeriodsAvailableOnDay(idx, cls.id, day, periodIndexes);
+      let pinsOnDay = 0;
+      for (const p of periodIndexes) {
+        if (classPins?.has(`${day}#${p}`)) pinsOnDay++;
+      }
+      available += Math.max(0, Math.min(maxPerDay, freePeriods) - pinsOnDay);
     }
     classAvailableSlots.set(cls.id, available);
   }
 
   // ── 3. Class capacity: required periods vs available slots ────────────
+  // SCHED-115: only the REGENERATED classes' REMAINDER is placement demand
+  // (pins already cover their share); the class's own pins also occupy its
+  // slots (subtracted in §2 above). A fully pinned requirement needs nothing.
   const requiredByClass = new Map<string, { total: number; subjects: string[] }>();
-  for (const req of problem.requirements) {
+  for (const req of scopedRequirements) {
+    const rem = remainder(req);
+    if (rem <= 0) continue;
     const entry = requiredByClass.get(req.classId) ?? { total: 0, subjects: [] };
-    entry.total += requiredPeriodsFor(req, pm);
+    entry.total += rem;
     entry.subjects.push(req.subjectName);
     requiredByClass.set(req.classId, entry);
   }
   for (const [classId, need] of requiredByClass) {
     const available = classAvailableSlots.get(classId) ?? 0;
     if (need.total > available) {
+      const classPinCount = classPinSlots.get(classId)?.size ?? 0;
       issues.push({
         kind: "class_capacity_exceeded",
-        message: `La classe ${classLabel(classId)} exige ${need.total} périodes hebdomadaires (${need.subjects.join(", ")}) mais seulement ${available} périodes sont disponibles (jours libres, indisponibilités et plafond de ${maxPerDay} périodes/jour) — il manque ${need.total - available} périodes.`,
+        message:
+          classPinCount > 0
+            ? `La classe ${classLabel(classId)} exige encore ${need.total} périodes hebdomadaires (${need.subjects.join(", ")}) mais seulement ${available} périodes sont libres (${classPinCount} cours épinglés ou reportés déjà en place) — il manque ${need.total - available} périodes.`
+            : `La classe ${classLabel(classId)} exige ${need.total} périodes hebdomadaires (${need.subjects.join(", ")}) mais seulement ${available} périodes sont disponibles (jours libres, indisponibilités et plafond de ${maxPerDay} périodes/jour) — il manque ${need.total - available} périodes.`,
         refs: { classId },
       });
     }
   }
 
   // ── 4. Teacher load vs the teacher's own availability ────────────────
+  // SCHED-115: only the regenerated classes' REMAINDER loads the teacher;
+  // carried/locked pins occupy the teacher's otherwise-open slots.
   const byTeacher = new Map<
     string,
     { total: number; detail: Array<{ className: string; subject: string; periods: number }> }
   >();
-  for (const req of problem.requirements) {
+  for (const req of scopedRequirements) {
     if (!req.teacherId) continue;
+    const rem = remainder(req);
+    if (rem <= 0) continue;
     const entry =
       byTeacher.get(req.teacherId) ?? { total: 0, detail: [] };
-    const periods = requiredPeriodsFor(req, pm);
-    entry.total += periods;
+    entry.total += rem;
     entry.detail.push({
       className: req.className,
       subject: req.subjectName,
-      periods,
+      periods: rem,
     });
     byTeacher.set(req.teacherId, entry);
   }
   for (const [teacherId, need] of byTeacher) {
     let available = 0;
+    let occupied = 0;
+    const teacherPins = teacherPinSlots.get(teacherId);
     for (const day of days) {
       if (idx.schoolFreeDays.has(day)) continue;
       if (idx.teacherFreeDays(teacherId).has(day)) continue;
       const unavail = idx.teacherUnavailable(teacherId);
-      let count = 0;
       for (const p of periodIndexes) {
-        if (!unavail.has(`${day}#${p}`)) count++;
+        const key = `${day}#${p}`;
+        if (unavail.has(key)) continue;
+        if (teacherPins?.has(key)) {
+          occupied++;
+          continue;
+        }
+        available++;
       }
-      available += count;
     }
     if (need.total > available) {
       const detail = need.detail
@@ -356,7 +434,11 @@ export function analyzeTimetableFeasibility(
         .join(" ; ");
       issues.push({
         kind: "teacher_overloaded",
-        message: `L'enseignant ${teacherLabel(teacherId)} doit donner ${need.total} périodes/semaine (${detail}) mais n'a que ${available} périodes disponibles (jours libres et indisponibilités) — il manque ${need.total - available} périodes.`,
+        message:
+          `L'enseignant ${teacherLabel(teacherId)} doit donner ${need.total} périodes/semaine (${detail}) mais n'a que ${available} périodes ` +
+          (occupied > 0
+            ? `libres (${occupied} déjà occupées par des cours épinglés ou reportés) — il manque ${need.total - available} périodes.`
+            : `disponibles (jours libres et indisponibilités) — il manque ${need.total - available} périodes.`),
         refs: { teacherId },
       });
     }
@@ -369,7 +451,7 @@ export function analyzeTimetableFeasibility(
     list.push(room);
     roomsByType.set(room.roomType, list);
   }
-  for (const req of problem.requirements) {
+  for (const req of scopedRequirements) {
     if (!req.requiredRoomType) continue;
     const pool = roomsByType.get(req.requiredRoomType) ?? [];
     if (pool.length === 0) {
@@ -407,14 +489,18 @@ export function analyzeTimetableFeasibility(
   }
 
   // ── 6. Room pool capacity vs total demand on the type ─────────────────
+  // SCHED-115: only the regenerated classes' REMAINDER demands the pool;
+  // carried/locked pins occupy the pool rooms' otherwise-open slots.
   const demandByType = new Map<string, { total: number; subjects: string[] }>();
-  for (const req of problem.requirements) {
+  for (const req of scopedRequirements) {
     if (!req.requiredRoomType) continue;
+    const rem = remainder(req);
+    if (rem <= 0) continue;
     const entry = demandByType.get(req.requiredRoomType) ?? {
       total: 0,
       subjects: [],
     };
-    entry.total += requiredPeriodsFor(req, pm);
+    entry.total += rem;
     entry.subjects.push(`${req.subjectName} → ${req.className}`);
     demandByType.set(req.requiredRoomType, entry);
   }
@@ -427,41 +513,54 @@ export function analyzeTimetableFeasibility(
     });
     if (pool.length === 0) continue;
     let poolCapacity = 0;
+    let occupied = 0;
     for (const room of pool) {
+      const roomPins = roomPinSlots.get(room.id);
       for (const day of days) {
         if (idx.schoolFreeDays.has(day)) continue;
         if (idx.roomFreeDays(room.id).has(day)) continue;
         const unavail = idx.roomUnavailable(room.id);
-        let count = 0;
         for (const p of periodIndexes) {
-          if (!unavail.has(`${day}#${p}`)) count++;
+          const key = `${day}#${p}`;
+          if (unavail.has(key)) continue;
+          if (roomPins?.has(key)) {
+            occupied++;
+            continue;
+          }
+          poolCapacity++;
         }
-        poolCapacity += count;
       }
     }
     if (demand.total > poolCapacity) {
       issues.push({
         kind: "room_pool_exhausted",
-        message: `Les cours exigeant des salles de type « ${type} » totalisent ${demand.total} périodes/semaine (${demand.subjects.join(" ; ")}) mais les ${pool.length} salle(s) de ce type n'offrent que ${poolCapacity} créneaux disponibles (jours libres et indisponibilités compris) — il manque ${demand.total - poolCapacity} créneaux.`,
+        message:
+          `Les cours exigeant des salles de type « ${type} » totalisent ${demand.total} périodes/semaine (${demand.subjects.join(" ; ")}) mais les ${pool.length} salle(s) de ce type n'offrent que ${poolCapacity} créneaux ` +
+          (occupied > 0
+            ? `libres (${occupied} créneaux déjà occupés par des cours épinglés ou reportés) — il manque ${demand.total - poolCapacity} créneaux.`
+            : `disponibles (jours libres et indisponibilités compris) — il manque ${demand.total - poolCapacity} créneaux.`),
         refs: {},
       });
     }
   }
 
   // ── 7. Consecutive blocks must fit somewhere ──────────────────────────
-  for (const req of problem.requirements) {
-    const blocks = blockSplit(
-      requiredPeriodsFor(req, pm),
-      req.consecutivePeriods,
-    );
+  // SCHED-115: only the regenerated classes' blocks are placed (a fully
+  // pinned requirement needs no block), and the class's own pins break
+  // break-free runs exactly like unavailability.
+  for (const req of scopedRequirements) {
+    const rem = remainder(req);
+    if (rem <= 0) continue;
+    const blocks = blockSplit(rem, req.consecutivePeriods);
     const maxBlock = Math.max(...blocks);
     let bestRun = 0;
+    const classPins = classPinSlots.get(req.classId);
     for (const day of days) {
       if (idx.schoolFreeDays.has(day)) continue;
       if (idx.classFreeDays(req.classId).has(day)) continue;
       bestRun = Math.max(
         bestRun,
-        longestBreakFreeRun(problem, idx, req.classId, day),
+        longestBreakFreeRun(problem, idx, req.classId, day, classPins),
       );
     }
     if (maxBlock > bestRun) {
@@ -474,10 +573,8 @@ export function analyzeTimetableFeasibility(
   }
 
   // ── 8. Pinned entries (locked + carried): integrity + hard rules ──────
-  const pinned: readonly TimetableSlotAssignment[] = [
-    ...problem.lockedEntries,
-    ...(problem.carriedEntries ?? []),
-  ];
+  // (SCHED-115: `pinned` is the same locked + carried array built by the
+  // scoping context above — one derivation, no second assembly.)
   const schoolDaysSet = new Set(days);
   const validPeriodsSet = new Set(periodIndexes);
   const pinnedSeen = new Map<string, TimetableSlotAssignment>();
@@ -495,9 +592,15 @@ export function analyzeTimetableFeasibility(
     const covered = pinnedCount.get(`${req.classId}|${req.subjectId}`) ?? 0;
     const required = requiredPeriodsFor(req, pm);
     if (covered > required) {
+      // SCHED-115: in scoped mode, an excess among a NON-regenerated
+      // class's CARRIED rows points the clerk at regenerating that class
+      // too (its carried schedule no longer matches its shrunk hours).
+      const outsideScope = regenerate != null && !regenerate.has(req.classId);
       issues.push({
         kind: "pinned_entry_excess",
-        message: `Les cours épinglés de ${req.subjectName} pour ${req.className} dépassent les heures hebdomadaires : ${covered} périodes épinglées pour ${required} requises — déverrouillez ${covered - required} cours épinglé(s) ou augmentez les heures avant de générer.`,
+        message: outsideScope
+          ? `Les cours reportés de ${req.subjectName} pour ${req.className} dépassent ses heures hebdomadaires : ${covered} périodes reportées pour ${required} requises — régénérez aussi cette classe ou augmentez ses heures avant de générer.`
+          : `Les cours épinglés de ${req.subjectName} pour ${req.className} dépassent les heures hebdomadaires : ${covered} périodes épinglées pour ${required} requises — déverrouillez ${covered - required} cours épinglé(s) ou augmentez les heures avant de générer.`,
         refs: { classId: req.classId, subjectId: req.subjectId },
       });
     }

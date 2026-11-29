@@ -1,0 +1,42 @@
+{
+  "date": "2026-11-29",
+  "scope": "SCHED-115 — T-404/T-441 Session65 scoped preflight/pins increment (Gate 1 scoping + pin coverage/occupancy, repository Gate 1 on the assembled problem, Gate 2 exhaustion/impossibility message split)",
+  "status": "RESOLVED-TESTED",
+  "registration": {
+    "problemRegistry": "SCHED-115 OPEN (registered before code, commit c8b6f0e)",
+    "taskRegistry": "Session65 entry IN_PROGRESS (registered before code, commit c8b6f0e)"
+  },
+  "redControls": {
+    "beforeFix": "9 failing assertions across 2 files (6 domain scoped/pin controls + 2 repository controls) + 1 test-ordering artifact (shared mock-store version count; repaired with a dedicated academic year in the test itself)",
+    "afterFix": "all green"
+  },
+  "gates": [
+    { "stage": "renderer-tsc", "exitCode": 0 },
+    { "stage": "electron-tsc", "exitCode": 0 },
+    { "stage": "timetable-neighborhood", "files": 12, "passed": 151, "failed": 0, "durationSeconds": 17.99 },
+    { "stage": "battery-chunk-domain-core-crossplatform", "files": 82, "passed": 2689, "failed": 0, "durationSeconds": 99.52 },
+    { "stage": "battery-chunk-infrastructure", "files": 133, "passed": 1582, "failed": 0, "durationSeconds": 348.77 },
+    { "stage": "battery-chunk-features-perf-security-shared-integration-app", "filesPassed": 139, "filesSkipped": 1, "passed": 1394, "skipped": 5, "failed": 0, "durationSeconds": 534.52 },
+    { "stage": "battery-chunk-ai-ui-rbac", "files": 33, "passed": 494, "failed": 0, "durationSeconds": 95.49 },
+    { "stage": "battery-totals", "filesTotal": 388, "filesPassed": 387, "filesSkipped": 1, "passed": 6159, "failed": 0, "skipped": 5 },
+    { "stage": "layer2-equivalence", "verdict": "GREEN", "desktopRunner": "810 passed / 0 failed / 10 errored (820)", "mirrorRunner": "774 passed / 0 failed / 10 errored / 36 skipped (820)", "tier4Comparator": "784/820 equivalent, 36 skipped, 0 rows (0 errors, 0 warnings)", "sanityComparator": "820/820 equivalent; canonical 319/319; discrepancies 0", "report": "test-reports/unified-report_2026-11-29T15-18-34.md" },
+    { "stage": "build", "exitCode": 0, "seconds": 23.65 },
+    { "stage": "targeted-eslint-changed-files", "errors": 0, "warnings": 33, "note": "all 33 pre-existing (moved lines; no warning on new code)" },
+    { "stage": "check-migrations", "result": "append-only guard OK: 9 current (+0 added vs origin/main), 152 archived" }
+  ],
+  "preserved": [
+    "The three strict generation gates (Gate 1 fail-closed pre-analysis, Gate 2 fail-closed persistence, Gate 3 independent post-persist validation with rollback)",
+    "One solver/validator/storage (no second engine; feasibility mirrors the solver's own regenerateClassIds + pinned-coverage semantics)",
+    "All no-scope / no-pin Gate 1 outputs byte-identical (the pre-existing t-441 suites untouched and green)",
+    "Review/approve/publish/immutability chain, RLS, migrations (0 SQL changes), financial engines (Layer 2 baseline-identical)"
+  ],
+  "candidLimits": [
+    "No packaged Windows .exe execution and no rendered Chromium matrix this increment (packaged acceptance remains the owner-gated manual residual, same as OPS-015)",
+    "No local offline Supabase run in this environment (no Docker); the full offline SQL/live-PG suites were not rerun this session — the increment touches no SQL, no migration and no persistence shape (all battery/infrastructure suites green)",
+    "The Website repo untouched (no shared contract changed: the portal's published projection is read-side SQL, unchanged); no Website battery rerun this session"
+  ],
+  "nextQueue": [
+    "Session-64 remaining increments: canonical editable time grid (preserve actual rows — no fixed 12:15 reconstruction), contextual-hours setup reachability (class-subject + level/year weekly hours), persistent structured issue/correction surface (generation failure currently a toast), rendered/local-SQL/full-gate closeout",
+    "T-637 → ARCH-054 → T-612/T-587/T-613 (the standing queue)"
+  ]
+}

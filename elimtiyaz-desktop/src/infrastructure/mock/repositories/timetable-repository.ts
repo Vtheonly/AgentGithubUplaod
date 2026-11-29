@@ -440,11 +440,6 @@ export class MockTimetableRepository implements TimetableRepository {
         teachers: academicStore.personnel.map(p => ({ id: p.id, name: `${p.firstName} ${p.lastName}`.trim() })),
       }));
     }
-    // T-441 GATE 1 — feasibility pre-analysis (same contract as Supabase).
-    const feasibility = analyzeTimetableFeasibility(problem);
-    if (feasibility.length > 0) {
-      return Err(Errors.validation(feasibilityErrorMessage(feasibility)));
-    }
     const solver = getTimetableSolver(options.solverId ?? GREEDY_SOLVER_ID);
     if (!solver) {
       return Err(Errors.notFound("TimetableSolver", options.solverId ?? GREEDY_SOLVER_ID));
@@ -527,6 +522,17 @@ export class MockTimetableRepository implements TimetableRepository {
         : {}),
     };
 
+    // T-441 GATE 1 — feasibility pre-analysis (same contract as Supabase).
+    // SCHED-115: the analysis runs on the ASSEMBLED scoped problem — the
+    // same problem the solver below consumes (locked pins and carried
+    // entries included, regenerateClassIds honored) — so the pin
+    // diagnostics fire HERE with their precise reasons, before any solve.
+    const feasibility = analyzeTimetableFeasibility(scopedProblem);
+    if (feasibility.length > 0) {
+      return Err(Errors.validation(feasibilityErrorMessage(feasibility)));
+    }
+
+
     const solveOptions = forwarder?.solverOptions;
     const solution: TimetableSolution = solver.solveAsync
       ? await solver.solveAsync(scopedProblem, solveOptions)
@@ -547,7 +553,11 @@ export class MockTimetableRepository implements TimetableRepository {
       return Err(
         Errors.validation(
           [
-            "Génération impossible — le solveur n'a pas pu produire un emploi du temps complet et sans conflit :",
+            // SCHED-115: Gate 1 proved nothing impossible to reach this
+            // branch — the header must distinguish the solver's BOUNDED
+            // deterministic-search exhaustion from Gate 1's proven
+            // mathematical impossibility (same contract as Supabase).
+            "Génération incomplète — aucune impossibilité mathématique n'a été détectée par l'analyse préalable, mais le solveur n'a pas réussi à produire un emploi du temps complet et sans conflit (limite de la recherche déterministe, pas une preuve d'impossibilité). Essayez un périmètre plus réduit (une seule classe) ou allégez volumes horaires et indisponibilités :",
             ...lines,
           ].join("\n"),
         ),

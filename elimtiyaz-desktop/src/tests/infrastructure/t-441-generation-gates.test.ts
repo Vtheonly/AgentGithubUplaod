@@ -23,6 +23,7 @@ import { describe, expect, it } from "vitest";
 import { MockTimetableRepository } from "../../infrastructure/mock/repositories/timetable-repository";
 import { buildFixtureProblem } from "../../domain/calc/timetable/fixture";
 import { validateTimetable, coverageGaps } from "../../domain/calc/timetable/constraints";
+import { registerTimetableSolver } from "../../domain/calc/timetable/solver/solver-types";
 import { slotAssignmentFromEntry } from "../../domain/model/timetable";
 import type { TimetableProblem } from "../../domain/model/timetable";
 
@@ -108,6 +109,66 @@ describe("T-441 Gate 1 — feasibility pre-analysis (repository level)", () => {
       "aucune salle active de ce type n'est configurée",
     );
     expect(await versionsOf(repo)).toHaveLength(0);
+  });
+
+  it("REFUSES over-pinned locked entries with the PRECISE pin reason BEFORE solving (SCHED-115)", async () => {
+    // Dedicated year: the mock store is a module-level singleton shared
+    // across this file's repository instances — this test's reference
+    // version must not disturb the sibling tests' absolute version
+    // counts for YEAR.
+    const PIN_YEAR = "year-t441-gates-sched115";
+    const repo = new MockTimetableRepository();
+    const problem = fixture();
+    // A complete reference version…
+    const v1 = await repo.generateTimetable({ academicYearId: PIN_YEAR }, ACTOR, problem);
+    expect(v1.ok).toBe(true);
+    if (!v1.ok) return;
+    const before = (
+      await new Promise<import("../../domain/model/timetable").TimetableVersion[]>((resolve) => {
+        repo.observeVersions(PIN_YEAR).subscribe((v) => resolve(v));
+      })
+    ).length;
+
+    // …whose 1AS-A maths rows are ALL locked, while the curriculum has
+    // since SHRUNK below the pin count (data drift): 4 pins > 2 required.
+    const v1Entries = await entriesOf(repo, v1.value.id);
+    const mathRows = v1Entries.filter(
+      (e) => e.classId === "cls-1as-a" && e.subjectId === "sub-math",
+    );
+    expect(mathRows).toHaveLength(4);
+    for (const row of mathRows) {
+      await repo.setEntryLocked(row.id, true, ACTOR);
+    }
+    const shrunk: TimetableProblem = {
+      ...problem,
+      requirements: problem.requirements.map((r) =>
+        r.classId === "cls-1as-a" && r.subjectId === "sub-math"
+          ? { ...r, weeklyHours: 2 }
+          : r,
+      ),
+    };
+
+    const result = await repo.generateTimetable(
+      { academicYearId: PIN_YEAR, fromVersionId: v1.value.id },
+      ACTOR,
+      shrunk,
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    // Gate 1 (which now sees the assembled locked pins) reports the exact
+    // over-pinned subject — not a late generic « cours en double » conflict.
+    expect(result.error.message).toContain(
+      "Génération impossible — les contraintes sont mathématiquement irréalisables",
+    );
+    expect(result.error.message).toContain("dépassent les heures hebdomadaires");
+    expect(result.error.message).toContain("4 périodes épinglées pour 2 requises");
+    expect(result.error.message).toContain("déverrouillez 2 cours épinglé(s)");
+    // FAIL-CLOSED: the failed run left no version behind.
+    expect(
+      await new Promise<import("../../domain/model/timetable").TimetableVersion[]>((resolve) => {
+        repo.observeVersions(PIN_YEAR).subscribe((v) => resolve(v));
+      }),
+    ).toHaveLength(before);
   });
 
   it("REFUSES an all-free school week with the precise reason", async () => {
@@ -205,11 +266,83 @@ describe("T-441 Gate 2 — fail-closed persistence", () => {
       // If the solver DID find a complete schedule, it must be valid.
       expect(result.value.unplacedCount).toBe(0);
     } else {
-      expect(result.error.message).toContain("Génération impossible");
+      // This fixture actually trips GATE 1 (the class needs 31 periods >
+      // 30 slots; the teacher 29 > 28 open slots) — the proven-impossibility
+      // header + numbered precise reasons. The solver-EXHAUSTION header
+      // (« Génération incomplète ») is pinned by the stub-solver control
+      // below (SCHED-115: the two failure families must stay distinct).
+      expect(result.error.message).toContain(
+        "Génération impossible — les contraintes sont mathématiquement irréalisables",
+      );
+      expect(result.error.message).toContain("31 périodes hebdomadaires");
       expect(result.error.message).toMatch(/\d+\.\s/);
     }
     // FAIL-CLOSED either way: only complete versions exist.
     const versions = await versionsOf(repo);
+    for (const v of versions) {
+      expect(v.unplacedCount).toBe(0);
+      expect(v.hardViolationCount).toBe(0);
+    }
+  });
+
+  it("REFUSES with the EXHAUSTION header when the solver cannot complete while Gate 1 passes (SCHED-115)", async () => {
+    // A stub solver that deterministically fails to place — the honest
+    // separation-of-causes control: Gate 1 has NOTHING impossible to say
+    // about the known-good fixture, so the failure MUST be reported as the
+    // solver's bounded-search exhaustion, never as mathematical impossibility.
+    const STUB_ID = "stub-exhausted-v0";
+    registerTimetableSolver({
+      id: STUB_ID,
+      build: "v0+test",
+      description: "Stub épuisé (contrôle de test)",
+      solve(problem) {
+        return {
+          status: "partial",
+          entries: [],
+          unplaced: [
+            {
+              requirement: problem.requirements[0],
+              blockPeriods: 1,
+              reason: "aucun créneau libre (borne de test)",
+            },
+          ],
+          violations: [],
+          statistics: {
+            placedPeriods: 0,
+            requiredPeriods: 1,
+            classesScheduled: 0,
+            totalClasses: 1,
+            teachersUsed: 0,
+            roomsUsed: 0,
+            hardViolationCount: 0,
+            softViolationCount: 0,
+            unplacedCount: 1,
+          },
+        };
+      },
+    });
+    const repo = new MockTimetableRepository();
+    const result = await repo.generateTimetable(
+      { academicYearId: YEAR, solverId: STUB_ID, label: "stub-exhaustion" },
+      ACTOR,
+      fixture(),
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error.message).toContain("Génération incomplète");
+    expect(result.error.message).toContain(
+      "aucune impossibilité mathématique n'a été détectée",
+    );
+    expect(result.error.message).toContain("limite de la recherche déterministe");
+    expect(result.error.message).toContain(
+      "Essayez un périmètre plus réduit (une seule classe)",
+    );
+    expect(result.error.message).toContain(
+      "1. Mathématiques — 1ère AS — Section A : aucun créneau libre (borne de test)",
+    );
+    // FAIL-CLOSED: nothing persisted by the failed run.
+    const versions = await versionsOf(repo);
+    expect(versions.filter((v) => v.label === "stub-exhaustion")).toHaveLength(0);
     for (const v of versions) {
       expect(v.unplacedCount).toBe(0);
       expect(v.hardViolationCount).toBe(0);
