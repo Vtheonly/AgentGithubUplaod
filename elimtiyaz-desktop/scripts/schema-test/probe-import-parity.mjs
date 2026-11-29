@@ -106,7 +106,20 @@ const { rows: dbRows } = await client.query(
    group by 1`,
   [tenantId],
 );
-const dbByName = new Map(dbRows.map((r) => [r.display_name, { total: r.total, n: r.n }]));
+// Compare canonical spelling, preserving every amount when whitespace aliases
+// occur. The source values still come independently from the workbook/SQL.
+const nameKey = (raw) => {
+  const { firstName, lastName } = splitFullName(raw);
+  return `${lastName} ${firstName}`.trim();
+};
+const dbByName = new Map();
+for (const row of dbRows) {
+  const key = nameKey(row.display_name);
+  const current = dbByName.get(key) ?? { total: 0, n: 0 };
+  current.total += row.total;
+  current.n += row.n;
+  dbByName.set(key, current);
+}
 
 // Workbook projection (documented identity semantics)
 const wb = new ExcelJS.Workbook();
@@ -136,10 +149,11 @@ for (let r = 2; r <= ws.rowCount; r++) {
   }
   fam.push({ displayName: nom, firstName: parts.firstName, lastName: parts.lastName });
   const devis = Number(val(row, 12) ?? 0) || 0;
-  const cur = projByName.get(nom) ?? { total: 0, n: 0 };
+  const key = nameKey(nom);
+  const cur = projByName.get(key) ?? { total: 0, n: 0 };
   cur.total += devis;
   cur.n += 1;
-  projByName.set(nom, cur);
+  projByName.set(key, cur);
 }
 
 console.log("projected merges (same family + student):", merges);
@@ -149,7 +163,7 @@ for (const [name, proj] of projByName) {
   if (!db) {
     console.log(`MISSING IN DB: ${name} — projected ${proj.total}`);
     mismatches++;
-  } else if (Math.abs(db.total - proj.total) > 1) {
+  } else if (db.total !== proj.total) {
     console.log(`DIFF: ${name} — projected ${proj.total} (n=${proj.n}) vs DB ${db.total} (n=${db.n})`);
     mismatches++;
   }
@@ -164,4 +178,5 @@ console.log("mismatched names:", mismatches);
 const dbTotal = dbRows.reduce((s, r) => s + r.total, 0);
 const projTotal = [...projByName.values()].reduce((s, v) => s + v.total, 0);
 console.log(`DB total: ${dbTotal} | projection total: ${projTotal} | diff: ${dbTotal - projTotal}`);
+if (mismatches !== 0 || dbTotal !== projTotal) process.exitCode = 1;
 await client.end();

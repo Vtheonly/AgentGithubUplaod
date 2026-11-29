@@ -7521,3 +7521,9 @@ T-596/T-389/T-613 presentation continuation and the Payment workflow refinement 
 ### Session 61 QA blocker — existing T-512 wait contract
 
 **IN_PROGRESS (before test edit):** The full two-worker census reproduces the unchanged T-512 E modal-close timeout. Its 1-second default wait is shorter than the sequential class save + four 180-ms mock student updates under suite load; the same suite's other batch-close checks already allow 12 seconds. Align ONLY that completion wait with the existing batch contract, preserving every four-call/store/roster assertion. No academic application logic changes. This blocks final regression evidence for T-596; no new task or unrelated production fix. Record failed control, targeted rerun and final census.
+
+### Session 61 offline oracle correction — T-626/T-634 verification seam
+
+**IN_PROGRESS (before probe edit):** WB2 import/re-import has stable 741 families / 1137 students / 2198 payments, zero rejected rows and exact 356222800-DZD canonical projection. The standalone name-by-name probe reports one missing/extra pair solely from double versus single whitespace in the SAME name and amount. Reuse splitFullName's canonical whitespace normalization for comparison keys, aggregate alias groups, keep independent raw workbook amount projection, tighten the existing >1 tolerance to exact equality, and fail the probe process on any mismatch. No importer/SQL/financial behavior changes. Rerun each actual workbook separately with re-import.
+
+**T-626/T-634 verification seam closeout (Session 61): TESTED.** Canonical whitespace comparison, alias sums, exact-DZD gating and nonzero mismatch exit implemented. Both actual workbooks rerun independently with stable re-import and 0 rejected rows / 0 mismatched names / 0-DZD difference; existing financial rules and source files unchanged. See session-61-report.md and offline-workbooks.json.

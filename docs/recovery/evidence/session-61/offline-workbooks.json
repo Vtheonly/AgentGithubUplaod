@@ -1,0 +1,73 @@
+{
+  "date": "2026-11-29",
+  "chain": "0001\u20130009",
+  "database": "local PGlite PostgreSQL 18.7; authenticated role/JWT claims; RLS unchanged",
+  "workbooks": [
+    {
+      "file": "Excel/2027-2026.xlsx",
+      "rawDevisDzd": 356882800,
+      "canonicalProjectionDevisDzd": 356222800,
+      "databaseDevisDzd": 356222800,
+      "documentedSameFamilyStudentMerges": 2,
+      "stableReimport": true,
+      "rejectedRows": 0,
+      "nameMismatches": 0,
+      "families": 741,
+      "students": 1137,
+      "payments": 2198,
+      "ledgerRows": 3342,
+      "installments": 5956
+    },
+    {
+      "file": "Excel/Suivis clients  2026_2027.xlsx",
+      "rawDevisDzd": 113503800,
+      "canonicalProjectionDevisDzd": 113503800,
+      "databaseDevisDzd": 113503800,
+      "documentedSameFamilyStudentMerges": 0,
+      "stableReimport": true,
+      "rejectedRows": 0,
+      "nameMismatches": 0,
+      "families": 253,
+      "students": 390,
+      "payments": 891,
+      "ledgerRows": 1283,
+      "installments": 1966
+    }
+  ],
+  "gates": [
+    {
+      "stage": "wb2",
+      "exitCode": 0,
+      "exactWorkbookProjection": true,
+      "seconds": 21.98
+    },
+    {
+      "stage": "wb1",
+      "exitCode": 0,
+      "exactWorkbookProjection": true,
+      "seconds": 9.59
+    },
+    {
+      "stage": "backend",
+      "exitCode": 0,
+      "exactWorkbookProjection": null,
+      "seconds": 2.65
+    },
+    {
+      "stage": "sync",
+      "exitCode": 0,
+      "exactWorkbookProjection": null,
+      "seconds": 0.23
+    }
+  ],
+  "backend": {
+    "passed": 282,
+    "appLayerSkipped": 38,
+    "errored": 0
+  },
+  "sync": {
+    "passed": 21,
+    "failed": 0
+  },
+  "remoteSupabaseRequests": 0
+}

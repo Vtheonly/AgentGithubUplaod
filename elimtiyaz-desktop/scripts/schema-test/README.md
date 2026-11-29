@@ -96,3 +96,7 @@ local shape — `0001` self-registers).
 Statement counts are a liveness axis (splitter-method dependent): this
 splitter applies 2,347 (0001) + 11 + 2 + 2 + 8, skipping exactly one
 statement (pgjwt).
+
+## Exact workbook probe (Session 61)
+
+`PROBE_TWICE=1 node --import tsx scripts/schema-test/probe-import-parity.mjs 5437 [workbook-path]` verifies each workbook independently. Name comparison keys reuse the canonical `splitFullName` whitespace handling and sum all alias groups; a double space must not fabricate a missing/extra student. Amounts remain the independent raw-workbook identity projection versus SQL, with ZERO tolerance. Any missing/extra name, per-name amount difference or total difference now returns nonzero. Re-import must keep business counts stable and reject no rows. Financial storage, source workbooks and canonical identity rules are unchanged.
