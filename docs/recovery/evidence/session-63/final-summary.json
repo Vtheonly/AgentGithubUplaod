@@ -1,0 +1,234 @@
+{
+  "date": "2026-11-29",
+  "scope": "T-530/T-531/T-589 owner lettermark removal / borderless auth continuation",
+  "status": "RESOLVED-TESTED",
+  "source": {
+    "hub": "d2f6d701",
+    "website": "6d22754"
+  },
+  "gates": [
+    {
+      "stage": "desktop-install",
+      "exitCode": 0,
+      "seconds": 32.86
+    },
+    {
+      "stage": "desktop-full",
+      "exitCode": 0,
+      "seconds": 271.13
+    },
+    {
+      "stage": "desktop-types",
+      "exitCode": 0,
+      "seconds": 29.59
+    },
+    {
+      "stage": "desktop-lint",
+      "exitCode": 0,
+      "seconds": 16.48
+    },
+    {
+      "stage": "desktop-build",
+      "exitCode": 0,
+      "seconds": 49.94
+    },
+    {
+      "stage": "desktop-electron",
+      "exitCode": 0,
+      "seconds": 1.52
+    },
+    {
+      "stage": "desktop-migrations",
+      "exitCode": 0,
+      "seconds": 0.07
+    },
+    {
+      "stage": "website-install",
+      "exitCode": 0,
+      "seconds": 18.94
+    },
+    {
+      "stage": "website-full",
+      "exitCode": 0,
+      "seconds": 27.68
+    },
+    {
+      "stage": "website-types",
+      "exitCode": 0,
+      "seconds": 7.0
+    },
+    {
+      "stage": "website-lint",
+      "exitCode": 0,
+      "seconds": 7.24
+    },
+    {
+      "stage": "website-build",
+      "exitCode": 0,
+      "seconds": 22.52
+    }
+  ],
+  "regression": {
+    "desktop": {
+      "files": 385,
+      "passedFiles": 384,
+      "skippedFiles": 1,
+      "passed": 6143,
+      "failed": 0,
+      "skipped": 5,
+      "total": 6148
+    },
+    "website": {
+      "files": 62,
+      "passedFiles": 62,
+      "skippedFiles": 0,
+      "passed": 775,
+      "failed": 0,
+      "skipped": 0,
+      "total": 775
+    }
+  },
+  "desktopLint": {
+    "errors": 0,
+    "warnings": 1392
+  },
+  "rendered": {
+    "windows": [
+      {
+        "application": "desktop",
+        "width": 1280,
+        "height": 720,
+        "overflow": 0
+      },
+      {
+        "application": "desktop",
+        "width": 1440,
+        "height": 900,
+        "overflow": 0
+      },
+      {
+        "application": "desktop",
+        "width": 1920,
+        "height": 1080,
+        "overflow": 0
+      },
+      {
+        "application": "desktop",
+        "width": 900,
+        "height": 720,
+        "overflow": 0
+      },
+      {
+        "application": "portal",
+        "mode": "light",
+        "reducedMotion": "no-preference",
+        "width": 1440,
+        "height": 900,
+        "overflow": 0
+      },
+      {
+        "application": "portal",
+        "mode": "dark",
+        "reducedMotion": "no-preference",
+        "width": 1440,
+        "height": 900,
+        "overflow": 0
+      },
+      {
+        "application": "portal",
+        "mode": "light",
+        "reducedMotion": "reduce",
+        "width": 1440,
+        "height": 900,
+        "overflow": 0
+      },
+      {
+        "application": "portal",
+        "mode": "light",
+        "reducedMotion": "no-preference",
+        "width": 375,
+        "height": 812,
+        "overflow": 0
+      }
+    ],
+    "errors": [],
+    "requestsBlocked": 9,
+    "assertions": [
+      "Readable distinct placeholders; normal entered text; unchanged mock sign-in; no letter tile in login/expanded/collapsed sidebar, navigation preserved",
+      "Borderless Desktop auth and image failure never resurrects initials",
+      "Light/dark theme and reduced-motion static fallback; live mark hides fallback",
+      "Public portal image failure never resurrects initials",
+      "Actual public portal light/dark/mobile and reduced-motion fallback; OAuth entry remains available"
+    ],
+    "styles": {
+      "light": {
+        "text": "rgb(15, 23, 41)",
+        "hint": "color(srgb 0.387232 0.409965 0.459168)",
+        "hintStyle": "italic",
+        "placeholderContrast": 5.545405351032769
+      }
+    }
+  },
+  "productionPortal": {
+    "windows": [
+      {
+        "theme": "light",
+        "width": 1440,
+        "height": 900,
+        "overflow": 0,
+        "border": "0px",
+        "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+        "lettermarks": 0
+      },
+      {
+        "theme": "dark",
+        "width": 1440,
+        "height": 900,
+        "overflow": 0,
+        "border": "0px",
+        "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+        "lettermarks": 0
+      },
+      {
+        "theme": "light",
+        "width": 375,
+        "height": 812,
+        "overflow": 0,
+        "border": "0px",
+        "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+        "lettermarks": 0
+      }
+    ],
+    "pageErrors": [],
+    "consoleErrors": [],
+    "blocked": 0
+  },
+  "redControls": {
+    "desktop": 2,
+    "website": 1
+  },
+  "focusedPassed": {
+    "desktop": 38,
+    "website": 58
+  },
+  "originalAssetSha256": "f80bf3d8799f46e37a854359851994443ce2d678e6249e41a785f97f34e85107",
+  "originalAssetEngineAuthFinancialSqlChanged": false,
+  "nativeIconChanged": true,
+  "remoteSupabaseAccess": false,
+  "interruptedRun": "Prior census interrupted by workspace restart after264 completed-suite lines; not claimed green. Exact pushed source recovered and all final gates rerun.",
+  "limitations": [
+    "Packaged Windows staff/native icon visual signoff not executed",
+    "Deployed Website/real Google OAuth acceptance not executed",
+    "Separate financial year/pricing/trigger/debt-basis backlog remains OPEN"
+  ],
+  "postCensusCommentOnly": {
+    "change": "Explain two intentionally empty test callbacks with comments; no executable change",
+    "commands": [
+      "npx vitest run src/tests/ui/t-531-auth-surfaces.test.tsx --maxWorkers=2 --minWorkers=1",
+      "npm run lint -- --format json --output-file /tmp/s63-final-lint.json"
+    ],
+    "focusedPassed": 5,
+    "lintErrors": 0,
+    "lintWarnings": 1392
+  }
+}

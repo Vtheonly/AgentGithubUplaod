@@ -29,3 +29,34 @@ Recovery Website final gates GREEN: npm ci0; full Vitest62 files/775 passed/0 fa
 Recovery built-portal smoke GREEN: local Next production start, Chromium light1440/dark1440/light375; no initial tiles, border0 and only fully transparent zero-size shadow layers, zero viewport overflow, zero console/page errors. Production light screenshot personally inspected. No development overlay, no OAuth attempt, no remote requests. Production report/screenshots pushed before waiting for remaining Desktop gates.
 
 Recovery Desktop complete full census GREEN: `npx vitest run --maxWorkers=4 --minWorkers=1`, 385 files (384 passed/1 skipped), **6143 passed/0 failed/5 existing T-094 live skips**, 270.36s Vitest (271.13s process). Both actual workbook9+8 and local-PG import/re-import/parity5 cases passed again; exact assertions retained. This complete run supersedes the interrupted census. Final Desktop types/lint/build/Electron/append-only gates still running; baseline waits for all-green.
+
+## Final measured closeout — RESOLVED-TESTED
+
+Desktop 385 files (384 passed / 1 skipped), 6143 passed / 0 failed / 5 existing live skips; Website 62 files / 775 passed / 0 failed. New delta Desktop+2/Website+1; no new test files. Baseline advanced ONLY after this complete green run, not from the interrupted census.
+
+| Gate | Exit | Duration |
+|---|---|---|
+| `desktop-install` | 0 | 32.86 s |
+| `desktop-full` | 0 | 271.13 s |
+| `desktop-types` | 0 | 29.59 s |
+| `desktop-lint` | 0 | 16.48 s |
+| `desktop-build` | 0 | 49.94 s |
+| `desktop-electron` | 0 | 1.52 s |
+| `desktop-migrations` | 0 | 0.07 s |
+| `website-install` | 0 | 18.94 s |
+| `website-full` | 0 | 27.68 s |
+| `website-types` | 0 | 7.00 s |
+| `website-lint` | 0 | 7.24 s |
+| `website-build` | 0 | 22.52 s |
+
+Commands: both `npm ci`; Desktop `npx vitest run --maxWorkers=4 --minWorkers=1`; Website `npx vitest run --maxWorkers=2`; both `npx tsc --noEmit`, `npm run lint`, `npm run build`; Desktop `npm run build:electron` and `bash scripts/check-migrations-append-only.sh --base b3cc3a0`. JSON reporters collect evidence only. Desktop lint0 errors/1392 warnings; Website lint0. No existing migration changed.
+
+The persisted eight-window actual-rendered matrix remains valid for the exact unchanged source: auth no enclosing border/visible shadow, no letter tiles, light/dark/reduced-motion/missing-image paths, actual mock sign-in/sidebar expanded+collapsed navigation, zero page errors/overflow. Existing strict-CSP React eval development warning was not silenced by weakening CSP. Additional built Website served locally via `node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3001`: light/dark1440 and light375, zero console/page errors/overflow, borderless card/no initials; real OAuth not invoked. All browser nonloopback traffic blocked. Production JSON/screenshots retained.
+
+Real-data safety in this final full census: actual workbook9+8 and local PostgreSQL import/re-import/parity5 cases passed; exact assertions retained in real-workbook-regressions.json. No remote Supabase traffic, financial/academic/auth logic, data paths or SQL/RLS changes. Session61's separate independent exact-total/backend/equivalence programs remain PRIOR evidence, not newly claimed standalone runs.
+
+Acceptance satisfied for this bounded T-530/T-531/T-589 continuation: login/sidebar initials removed, no unused collapsed-brand band; native PNG/ICO derive from existing pictogram and six sizes decode; auth uses borderless tonal grouping; image failure never retries a letter monogram. Original intro-logo bytes/engine/physics, auth/navigation/timing/focus, prior placeholder refinement and global app-border contract preserved. PWA cap icons already contain no initials and remain unchanged. All increments pushed immediately: source hubd2f6d701/Website6d22754, verifierf4638869, visual evidence3f14fc06, recoveryb1232f4e; final closeout follows.
+
+TESTED, not VERIFIED: packaged Windows native-icon/startup/staff and deployed/real OAuth visual acceptance remain manual. Existing OPS-015 live migration/transport window untouched. T-612/T-587/T-613 year/pricing/trigger/debt-basis/G-DETECT-1..3 remain OPEN. Next T-637 → ARCH-054 → diagnostics remainder.
+
+Final QA follow-through: two newly introduced empty test callbacks were intentionally suppressing an expected missing-asset diagnostic and flushing initialization. Added explanatory comments ONLY (executable code unchanged), removing their no-empty-function warnings. Auth regression rerun5/5 green; full Desktop lint rerun0 errors/1392 existing warnings (initial1394). Application build and full-census source unchanged; no broader repeated test run needed.

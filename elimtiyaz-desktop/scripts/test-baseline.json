@@ -1,6 +1,6 @@
 {
-  "_comment": "T-419 (ADR-029): measured full Vitest baseline; compare counts and failing-file set. Last moved: Session 62 T-530/T-531/T-589 presentation continuation, 2026-11-29. Previous measured baseline: Session 61, 6138 passed / 384 files.",
-  "_task": "Session 62 auth presentation source 084c21e / Website d722280: 385 files (384 passed / 1 skipped), 6141 passed / 0 failed / 5 explicit live skips. Three new Desktop regressions and one Website regression first failed before the fix. Website 62 files / 774 passed. Renderer/Electron/Website types, lint and both builds green; Desktop lint 0 errors / 1392 warnings. Actual local Chromium eight-window matrix plus light/dark normal/reduced-motion passed; no page errors or horizontal overflow, empty hints distinct and typed text normal, light hint contrast 5.545:1. Both real workbook import suites and actual local PostgreSQL import/re-import/parity five-case suite passed in the full battery. No remote access or financial logic changes. Prior Session 61 independent exact workbook and equivalence counts below are retained as PRIOR evidence, not rerun counters for this auth-only increment. TESTED pending packaged/deployed acceptance; see session-62-report.md and evidence/session-62/final-summary.json.",
+  "_comment": "T-419 (ADR-029): measured full Vitest baseline; last moved Session63 T-530/T-531/T-589, 2026-11-29. Previous measured Session62:6141 passed/385 files.",
+  "_task": "Desktop 385 files (384 passed / 1 skipped), 6143 passed / 0 failed / 5 existing live skips; Website 62 files / 775 passed / 0 failed. Source hubd2f6d701/Website6d22754; Desktop4 workers and Website2. Both apps types/lint/build, Electron compiler, append-only green. Full battery includes both actual workbook suites and local-PG import/re-import/parity5. Complete rendered8-window/theme/reduced-motion/sidebar/missing-image matrix retained; production public portal3 windows passed. Original asset/engine/auth/financial/SQL unchanged; native icons deliberately replaced. No remote Supabase traffic. Prior Session61 standalone equivalence counters below retained as HISTORICAL evidence, not new standalone reruns. TESTED pending packaged/deployed signoff. See session-63-report.md and evidence/session-63/final-summary.json.",
   "testFiles": {
     "failed": 0,
     "passed": 384,
@@ -9,9 +9,9 @@
   },
   "tests": {
     "failed": 0,
-    "passed": 6141,
+    "passed": 6143,
     "skipped": 5,
-    "total": 6146
+    "total": 6148
   },
   "failingFiles": [],
   "equivalence": {

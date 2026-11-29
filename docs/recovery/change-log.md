@@ -5338,3 +5338,9 @@ Session 61 T-596/T-586/T-613 presentation repairs: raw attribution/status keys m
 - Full Desktop 385 files (384 pass/1 skip), 6141 pass/0 fail/5 existing live skips; Website62 files/774 pass. Renderer/Electron/Website types, lint (Desktop0 errors/1392 existing warnings) and both builds green; append-only9 current/152 archived files, zero SQL changes.
 - Real workbook import9+8 and local-PG re-import/parity5 cases passed in the full battery. Eight-window rendered matrix, light/dark normal/reduced motion and built public portal three windows green. Production has zero console/page errors; strict CSP preserved. No remote traffic.
 - Measured baseline advanced +3 tests/+1 file only after all green gates. Session report/handoff62 and evidence/session-62 retain exact commands/screenshots/statuses. TESTED pending packaged/deployed acceptance. Next T-637 → ARCH-054, then separate engine remainder.
+
+## 2026-11-29 — Session63 lettermark removal, TESTED
+
+- Source hubd2f6d701/Website6d22754: login/sidebar initials removed; native icons derive from original pictogram; borderless auth; no automatic letter-monogram fallback. Original asset/engine/auth/data preserved.
+- Desktop 385 files (384 passed / 1 skipped), 6143 passed / 0 failed / 5 existing live skips; Website 62 files / 775 passed / 0 failed. Both types/lint/builds, Electron and append-only green; Desktop lint0 errors/1392 warnings. Actual workbook9+8/local-PG5 cases green, no remote traffic.
+- Eight-window/theme/reduced-motion/sidebar/error matrix and built public portal3 windows green; production zero console/page errors. Verifier recognizes fully transparent zero-size shadow serialization. Workspace interruption documented; final census rerun before baseline advance. Report/handoff/evidence63 retained. TESTED pending packaged/deployed acceptance. Next T-637 then ARCH-054, separate engine backlog open.

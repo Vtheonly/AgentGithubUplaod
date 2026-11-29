@@ -44,9 +44,9 @@ describe("T-531/T-589 — cohesive auth surfaces", () => {
 it.each(["login", "splash"])("%s image failure keeps static identity without retrying a letter monogram", async (surface) => {
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ setTransform: vi.fn() } as unknown as CanvasRenderingContext2D);
   const initialize = vi.spyOn(ParticleEngine.prototype, "initialize").mockRejectedValue(new Error("Failed to load image"));
-  vi.spyOn(console, "warn").mockImplementation(() => {});
+  vi.spyOn(console, "warn").mockImplementation(() => { /* Expected missing-asset diagnostic. */ });
   const { container } = render(surface === "login" ? <ParticleCanvas /> : <SplashScreen onDone={vi.fn()} durationMs={60000} />);
-  await act(async () => {});
+  await act(async () => { /* Flush the rejected initialization promise. */ });
   expect(initialize).toHaveBeenCalledTimes(1);
   expect(container.querySelector("canvas")).toHaveAttribute("data-particles-ready", "false");
 });

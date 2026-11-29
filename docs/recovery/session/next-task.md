@@ -1,3 +1,9 @@
+# Session63 final state — 2026-11-29
+
+Owner lettermark removal / borderless auth continuation TESTED. Desktop 385 files (384 passed / 1 skipped), 6143 passed / 0 failed / 5 existing live skips; Website 62 files / 775 passed / 0 failed. Both types/lint/builds, Electron/append-only and actual real workbook/local-PG suites green. Complete rendered auth/sidebar/theme/reduced-motion/missing-image matrix plus built portal inspected. Original asset/engine/auth/financial/SQL unchanged; native icons deliberately replaced. No remote Supabase traffic. Workspace-interrupted census superseded by final complete run; report/handoff63 and evidence/session-63/final-summary.json. All increments pushed. Packaged/deployed signoff manual. **Next T-637 → ARCH-054 → separate T-612/T-587/T-613 year/pricing/trigger/debt-basis remainder.** Do not duplicate completed UI work or restore initials.
+
+---
+
 # Session63 final-gate recovery — 2026-11-29
 
 Owner UI implementation and actual rendered matrix are complete and pushed (hub3f14fc06 / Website6d22754). Workspace restart interrupted the prior full census before final report; no full pass claimed. Restored exact source, rerunning final gates. Existing T-530/T-531/T-589 continuation remains IN_PROGRESS pending measured completion; do not redo UI. Baseline unchanged. Next T-637 after closeout.
