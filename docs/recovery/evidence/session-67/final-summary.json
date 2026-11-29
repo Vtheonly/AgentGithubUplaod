@@ -1,0 +1,50 @@
+{
+  "date": "2026-11-30",
+  "scope": "SCHED-117 — the Session-67 T-404/T-409/T-410/T-441 continuation (the Session-64 lane's queue-head contextual-hours setup reachability increment): the contextual level/year weekly hours become the reachable default of every per-class curriculum surface, the promised « programme du niveau » is displayed, and the preparation KPIs are rewired through ONE canonical summary derived from the generation gates' own predicates",
+  "status": "RESOLVED-TESTED",
+  "registration": {
+    "problemRegistry": "SCHED-117 OPEN (registered before code, commit 45178f2c)",
+    "taskRegistry": "Session67 entry IN_PROGRESS (registered before code, commit 45178f2c)"
+  },
+  "redControls": {
+    "beforeFix": "16 failing / 1 passing (17 total): the preparation-summary controls failed on the missing export; the source guards failed on the two weeklyHours: 2 literals, the absent observeAllClassSubjects, the absent timetablePreparationSummary export and the absent onOpenClasses route; the prefill/level-program/tiles behavioral controls failed on the 2-default modal, the missing display and the always-100% rooms tile; the 1 passing is the preserved-fallback pin (no contextual row -> 2 h + the legacy coefficient), green before AND after by design",
+    "afterFix": "all 17 green"
+  },
+  "gates": [
+    { "stage": "renderer-tsc", "exitCode": 0 },
+    { "stage": "electron-tsc", "exitCode": 0 },
+    { "stage": "targeted-eslint", "errors": 0, "newFileWarnings": 0, "changedSourceWarnings": "timetable-tab.tsx 13 / academic-year-detail-drawer.tsx 2 — both exactly the pre-existing main baselines (the first draft's new exhaustive-deps instances were eliminated by computing the summary without a new useMemo consumer; the guard-scan pattern pinned in the suites)" },
+    { "stage": "focused-neighborhood", "files": 20, "passed": 334, "failed": 0, "scope": "all of domain/calc/timetable (every t-441 suite incl. the widened timetableInputViolations) + subject-config domain/panel + t-345 source guards + t-408 purge + t-404 supabase inputs + t-404/t-409/t-410 UI suites" },
+    { "stage": "battery-chunk-domain-core-crossplatform", "files": 83, "passed": 2695, "failed": 0 },
+    { "stage": "battery-chunk-infrastructure", "files": 133, "passed": 1582, "failed": 0, "note": "1 initial failure = the t-591 unbounded-read guard: the +7-line observeAllClassSubjects insertion shifted the allowlisted attendance window (1106-1175) past its fifth read; repaired by re-aligning the allowlist entry to 1113-1182 (same reads, same reason) and re-verified green 18/18" },
+    { "stage": "battery-chunk-features-performance-app", "files": 105, "passed": 1046, "failed": 0 },
+    { "stage": "battery-chunk-security-shared-integration", "filesPassed": 36, "filesSkipped": 1, "passed": 375, "skipped": 5, "failed": 0 },
+    { "stage": "battery-chunk-ai-ui-rbac", "files": 33, "passed": 494, "failed": 0 },
+    { "stage": "battery-totals", "files": 391, "filesPassed": 390, "filesSkipped": 1, "passed": 6192, "failed": 0, "skipped": 5, "baselineMove": "Session66 6175/389 files -> Session67 6192/391 files (+17 tests / +2 files, all accounted)" },
+    { "stage": "layer2-equivalence", "verdict": "GREEN baseline-identical", "desktop": "810 passed / 0 failed / 10 errored (the zero-payment error-equivalence family)", "mirror": "774 passed / 0 failed / 10 errored / 36 skipped", "tier4": "784/820 equivalent, 36 skipped, 0 rows", "sanity": "820/820 equivalent; canonical 319/319; discrepancies 0" },
+    { "stage": "vite-build", "green": true, "durationSeconds": 25.34 },
+    { "stage": "check-migrations", "added": 0, "note": "no SQL touched" },
+    { "stage": "unbounded-read-guard", "verdict": "OK: 12 raw site(s), 9 allowlisted, 0 active violations", "note": "run with the t-591 absolute-root invocation after the window re-alignment" }
+  ],
+  "preserved": [
+    "the assignSubjectToClass repository write contract (both twins' persistence untouched)",
+    "the three strict generation gates and their exact French messages (the widened timetableInputViolations is byte-identical for every configured caller)",
+    "one solver/validator/storage; no new engine, no new settings store",
+    "the SubjectConfigurationsPanel editing surface (untouched)",
+    "the mock/Supabase parity of the shared assignments cache (observeAllClassSubjects returns the SAME store observeByClass filters)",
+    "the 2 h fallback and the legacy coefficient when NO contextual row exists (pinned green before and after)",
+    "no migration / RLS / financial change; no remote Supabase traffic (OPS-015 honored)",
+    "the Website repo untouched (no shared contract changed; the resolver port/mirror already carry weeklyHours)"
+  ],
+  "honestLimits": [
+    "TESTED, not VERIFIED: no packaged Windows .exe execution and no rendered Chromium matrix this increment (the standing owner-gated residual for the whole lane)",
+    "no Docker in this environment -> the local offline Supabase suites not rerun (the increment touches no SQL/migration/persistence shape; both repository twins' write paths untouched)",
+    "no Website battery rerun (no shared contract changed)",
+    "the timetableInputViolations null-configuration path (representability skipped, configurationMissing reported) is exercised by the new domain controls, not by a live year without a grid"
+  ],
+  "commits": {
+    "registration": "45178f2c",
+    "fix": "5ee2f419",
+    "docsCloseout": "see the session-67 docs commit"
+  }
+}
