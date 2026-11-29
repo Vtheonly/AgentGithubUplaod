@@ -10,6 +10,8 @@ export const fr = {
     title: "Connexion",
     subtitle: "Accédez à votre espace de travail",
     email: "Adresse e-mail",
+    emailPlaceholder: "nom@exemple.dz",
+    passwordPlaceholder: "Votre mot de passe",
     password: "Mot de passe",
     signIn: "Se connecter",
     signOut: "Se déconnecter",

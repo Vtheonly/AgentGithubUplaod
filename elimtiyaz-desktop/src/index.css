@@ -37,6 +37,7 @@
  */
 @layer base {
   :root {
+  --field-placeholder: color-mix(in srgb, hsl(var(--foreground)) 64%, hsl(var(--background)));
     /* === Brand palette — T-589: the :root block IS the LIGHT set (the
        app-wide primary, D-19); the midnight values live under .dark below.
        T-546: every hex carries its `-rgb` channel twin for the tailwind
@@ -441,3 +442,8 @@ body {
   align-items: center;
   justify-content: space-between;
 }
+
+/* T-531/T-589: preserve the canonical mark without an opaque canvas box. */
+.brand-particle-fallback { mix-blend-mode: multiply; opacity: 0.7; pointer-events: none; }
+.dark .brand-particle-fallback { filter: invert(1); mix-blend-mode: screen; }
+.brand-particle-field:has(canvas[data-particles-ready="true"]) > .brand-particle-fallback { opacity: 0; }

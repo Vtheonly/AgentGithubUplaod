@@ -14,6 +14,8 @@ export const en = {
     title: "Login",
     subtitle: "Access your workspace",
     email: "Email address",
+    emailPlaceholder: "name@example.com",
+    passwordPlaceholder: "Enter your password",
     password: "Password",
     signIn: "Sign in",
     signOut: "Sign out",

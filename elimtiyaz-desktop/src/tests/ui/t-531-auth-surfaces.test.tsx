@@ -1,0 +1,41 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import "../../i18n/i18n";
+import { ParticleEngine } from "../../shared/particle-engine";
+import { ParticleCanvas } from "../../shared/ui/particle-canvas";
+import { SplashScreen } from "../../features/auth/splash-screen";
+import { LoginScreen } from "../../features/auth/login-screen";
+
+vi.mock("../../app/providers/auth-provider", () => ({ useAuth: () => ({ signIn: vi.fn(), isLoading: false }) }));
+vi.mock("../../app/providers/toast-provider", () => ({ useToast: () => ({ showError: vi.fn() }) }));
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+describe("T-531/T-589 — cohesive auth surfaces", () => {
+  it.each(["login", "splash"])("%s clears trails transparently rather than painting a charcoal rectangle", async (surface) => {
+    const operations: string[] = [];
+    const ctx = {
+      globalCompositeOperation: "source-over", fillStyle: "",
+      setTransform: vi.fn(), beginPath: vi.fn(), arc: vi.fn(), fill: vi.fn(),
+      fillRect() { operations.push(this.globalCompositeOperation); },
+    };
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
+    vi.spyOn(ParticleEngine.prototype, "initialize").mockResolvedValue(undefined);
+    vi.spyOn(ParticleEngine.prototype, "step").mockReturnValue({ particles: [] } as unknown as ReturnType<ParticleEngine["step"]>);
+    let frame: FrameRequestCallback | undefined;
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => { frame = callback; return 1; });
+    render(surface === "login" ? <ParticleCanvas /> : <SplashScreen onDone={vi.fn()} durationMs={60000} />);
+    await waitFor(() => { expect(frame).toBeDefined(); });
+    act(() => { frame!(0); });
+    expect(operations[0]).toBe("destination-out");
+    expect(ctx.globalCompositeOperation).toBe("source-over");
+  });
+
+  it("empty sign-in hints cannot masquerade as a real account or an entered password", () => {
+    render(<LoginScreen />);
+    expect(screen.getByLabelText("Adresse e-mail")).toHaveValue("");
+    expect(screen.getByLabelText("Mot de passe")).toHaveValue("");
+    expect(screen.getByPlaceholderText("nom@exemple.dz")).toBeTruthy();
+    expect(screen.getByPlaceholderText("Votre mot de passe")).toBeTruthy();
+    expect(screen.queryByPlaceholderText("••••••••")).toBeNull();
+  });
+});

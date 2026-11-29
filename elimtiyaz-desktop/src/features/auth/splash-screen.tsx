@@ -52,6 +52,7 @@ export function SplashScreen({
     const canvas = canvasRef.current;
     const container = containerRef.current;
     if (!canvas || !container) return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
 
     // Measure the container to size the engine's coordinate system.
     const rect = container.getBoundingClientRect();
@@ -118,7 +119,7 @@ export function SplashScreen({
           physics,
           interaction,
           initialMode: "logo" as LogoMode,
-          background: "rgba(36, 37, 38, 0.22)",
+          background: "transparent",
         });
       } catch (err) {
         if (disposed) return;
@@ -139,7 +140,7 @@ export function SplashScreen({
             physics,
             interaction,
             initialMode: "logo" as LogoMode,
-            background: "rgba(36, 37, 38, 0.22)",
+            background: "transparent",
           });
         } catch {
           // Engine init can fail in environments without `getImageData` (jsdom).
@@ -169,8 +170,11 @@ export function SplashScreen({
         if (frame) {
           // Motion-blur clear — paint a translucent background rect instead
           // of `clearRect` to leave faint trails behind moving particles.
-          ctx.fillStyle = "rgba(36, 37, 38, 0.22)";
+          // Fade old pixels to transparency, so the active theme shows through.
+          ctx.globalCompositeOperation = "destination-out";
+          ctx.fillStyle = "rgba(0, 0, 0, 0.22)";
           ctx.fillRect(0, 0, width, height);
+          ctx.globalCompositeOperation = "source-over";
 
           for (const p of frame.particles) {
             const [r, g, b] = p.color;
@@ -237,7 +241,7 @@ export function SplashScreen({
   return (
     <div
       ref={containerRef}
-      className="fixed inset-0 z-splash flex flex-col items-center justify-center bg-surface-background transition-opacity duration-400"
+      className="brand-particle-field fixed inset-0 z-splash flex flex-col items-center justify-center bg-surface-background transition-opacity duration-400"
       style={{ opacity: exiting ? 0 : 1 }}
       aria-label="El-Imtiyaz"
       role="img"
@@ -249,8 +253,10 @@ export function SplashScreen({
         EI monogram from the fallback pattern; particles repel the cursor
         with a near-white excitation pulse.
       */}
+      <img src={INTRO_LOGO_SRC} alt="" aria-hidden className="brand-particle-fallback absolute inset-0 h-full w-full object-contain p-[12vh]" />
       <canvas
         ref={canvasRef}
+        data-particles-ready={particlesReady}
         className="absolute inset-0 h-full w-full"
         style={{ opacity: particlesReady ? 1 : 0, transition: "opacity 600ms ease-out" }}
         aria-hidden
@@ -266,7 +272,7 @@ export function SplashScreen({
         aria-hidden
         style={{
           background:
-            "radial-gradient(ellipse at center, rgba(52,155,212,0.10) 0%, rgba(36,37,38,0.55) 55%, rgba(36,37,38,0.85) 100%)",
+            "radial-gradient(ellipse at center, rgb(var(--brand-blue-rgb) / 0.06), transparent 65%)",
         }}
       />
 
@@ -276,7 +282,7 @@ export function SplashScreen({
       */}
       <div className="absolute bottom-16 flex flex-col items-center gap-2 animate-fade-in pointer-events-none">
         <p className="text-lg font-semibold text-foreground tracking-wide">El-Imtiyaz</p>
-        <p className="text-sm text-brand-blue-light">Plateforme de gestion scolaire</p>
+        <p className="text-sm text-muted-foreground">Plateforme de gestion scolaire</p>
       </div>
     </div>
   );

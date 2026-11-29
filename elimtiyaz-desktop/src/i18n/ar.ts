@@ -13,6 +13,8 @@ export const ar = {
     title: "تسجيل الدخول",
     subtitle: "ادخل إلى مساحة العمل الخاصة بك",
     email: "البريد الإلكتروني",
+    emailPlaceholder: "name@example.com",
+    passwordPlaceholder: "أدخل كلمة المرور",
     password: "كلمة المرور",
     signIn: "تسجيل الدخول",
     signOut: "تسجيل الخروج",

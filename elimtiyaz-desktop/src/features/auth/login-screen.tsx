@@ -20,7 +20,7 @@ import { Button } from "../../shared/ui/button";
 import { Input } from "../../shared/ui/input";
 import { Label } from "../../shared/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../shared/ui/card";
-import { ParticleCanvas } from "../../shared/ui/particle-canvas";
+import { ParticleCanvas, INTRO_LOGO_SRC } from "../../shared/ui/particle-canvas";
 
 export function LoginScreen() {
   const { t } = useTranslation();
@@ -39,9 +39,9 @@ export function LoginScreen() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-surface-background p-6">
-      <div className="grid grid-cols-1 w-full max-w-5xl gap-8 lg:grid-cols-[1fr_400px]">
+      <div className="grid w-full max-w-md grid-cols-1 overflow-hidden rounded-2xl border border-border/25 bg-surface-panel shadow-sm lg:max-w-5xl lg:grid-cols-[1fr_400px]">
         {/* Brand panel */}
-        <div className="hidden lg:flex flex-col justify-between rounded-lg border border-border bg-surface-panel p-8">
+        <div className="hidden flex-col justify-between bg-primary/[0.03] p-8 lg:flex">
           <div className="flex items-center gap-3">
             <div className="flex h-12 w-12 items-center justify-center rounded-md bg-primary text-primary-foreground text-xl font-bold">
               EI
@@ -52,7 +52,8 @@ export function LoginScreen() {
             </div>
           </div>
 
-          <div className="h-[50vh] -mx-4">
+          <div className="brand-particle-field relative -mx-2 h-[40vh] min-h-[280px]">
+            <img src={INTRO_LOGO_SRC} alt="" aria-hidden className="brand-particle-fallback absolute inset-0 h-full w-full object-contain p-4" />
             {/*
               Brand side-panel decoration — uses the new ParticleCanvas
               wrapper around the renderer-side ParticleEngine. Particles
@@ -67,7 +68,7 @@ export function LoginScreen() {
         </div>
 
         {/* Login form */}
-        <Card className="border-border bg-surface-panel">
+        <Card className="flex flex-col justify-center rounded-none border-0 bg-surface-panel px-2 py-5 shadow-none lg:py-8">
           <CardHeader>
             <CardTitle className="text-xl">{t("auth.title")}</CardTitle>
             <CardDescription>{t("auth.subtitle")}</CardDescription>
@@ -81,7 +82,7 @@ export function LoginScreen() {
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="admin@elimtiyaz.dz"
+                  placeholder={t("auth.emailPlaceholder")}
                   required
                   autoComplete="email"
                 />
@@ -93,7 +94,7 @@ export function LoginScreen() {
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
+                  placeholder={t("auth.passwordPlaceholder")}
                   required
                   autoComplete="current-password"
                 />
