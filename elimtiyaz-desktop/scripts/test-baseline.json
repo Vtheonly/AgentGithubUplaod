@@ -1,17 +1,17 @@
 {
-  "_comment": "T-419 (ADR-029): measured full Vitest baseline; last moved Session63 T-530/T-531/T-589, 2026-11-29. Previous measured Session62:6141 passed/385 files.",
-  "_task": "Desktop 385 files (384 passed / 1 skipped), 6143 passed / 0 failed / 5 existing live skips; Website 62 files / 775 passed / 0 failed. Source hubd2f6d701/Website6d22754; Desktop4 workers and Website2. Both apps types/lint/build, Electron compiler, append-only green. Full battery includes both actual workbook suites and local-PG import/re-import/parity5. Complete rendered8-window/theme/reduced-motion/sidebar/missing-image matrix retained; production public portal3 windows passed. Original asset/engine/auth/financial/SQL unchanged; native icons deliberately replaced. No remote Supabase traffic. Prior Session61 standalone equivalence counters below retained as HISTORICAL evidence, not new standalone reruns. TESTED pending packaged/deployed signoff. See session-63-report.md and evidence/session-63/final-summary.json.",
+  "_comment": "T-419 (ADR-029): measured full Vitest baseline; last moved Session65 SCHED-115 T-404/T-441 scoped preflight/pins, 2026-11-29. Previous measured Session63: 6143 passed/385 files.",
+  "_task": "Desktop 388 files (387 passed / 1 skipped), 6159 passed / 0 failed / 5 existing live skips (Session63 6143 + Session64 increment-1 +6/+2 files + Session65 SCHED-115 +10/+1 file, all accounted). Source hub7253d35; Desktop4 workers. Renderer + Electron tsc 0; targeted eslint on changed files 0 errors/33 pre-existing warnings; build 23.65s; check:migrations +0. Full battery run in chunks (domain/core/cross-platform 2689 · infrastructure 1582 · features/perf/security/shared/integration/app 1394+5 skips · ai/ui/rbac 494). Layer-2 equivalence GREEN baseline-identical (810/0/10 · 774/0/10/36 · 784/36/0 · 820/820, canonical 319/319). No SQL/migration/financial/RLS changes; no remote Supabase traffic. Website repo untouched this session (no shared contract changed — no Website rerun; Website numbers below retained as Session63's last measured). TESTED pending packaged/deployed signoff and the rendered matrix rerun. See session-65-report.md and evidence/session-65/final-summary.json.",
   "testFiles": {
     "failed": 0,
-    "passed": 384,
+    "passed": 387,
     "skipped": 1,
-    "total": 385
+    "total": 388
   },
   "tests": {
     "failed": 0,
-    "passed": 6143,
+    "passed": 6159,
     "skipped": 5,
-    "total": 6148
+    "total": 6164
   },
   "failingFiles": [],
   "equivalence": {

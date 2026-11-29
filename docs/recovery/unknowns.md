@@ -227,3 +227,9 @@ The credentials sheet's own header says "this file lives in the (private) hub re
 **The owner should decide:** (a) remove the plaintext value from the sheet (replace it with a pointer to wherever the owner keeps it) and rewrite the header to match the repository's real visibility; (b) make the repository private; (c) both. If the value was reused on the new project, change that password regardless of (a)/(b).
 
 Until decided: no agent writes any password into any repository file (already the rule — §15.14-14, §15.111a); T-617's sheet follows it.
+
+## SCHED-115 residual — should input violations ALSO scope to the regenerated classes in single-class mode? (registered 2026-11-29, Session 65)
+
+When `regenerateClassIds` is set, Gate 1's placement math (class capacity / teacher load / room fit / room pools / block fit) now covers ONLY the regenerated classes' remainder (commit 7253d35). The input-violation checks (`teacher_missing`, `curriculum_missing`, `room_missing`, `weekly_hours_not_representable`) were deliberately left UNSCOPED: every persisted version is a complete school snapshot and Gate 3 validates the FULL requirement set either way, so a broken curriculum anywhere in the year blocks the run with a precise early reason.
+
+The open design question: a single-class regeneration whose OTHER class (not being regenerated) has, e.g., an unassigned teacher is currently refused at Gate 1 even though the run itself would place nothing for that class and Gate 3 would accept its carried coverage. Blocking is arguably the right clerk experience (the curriculum is broken and the clerk is told exactly where); allowing would hide data drift. **The owner should decide** whether non-regenerated classes' input violations should warn-but-allow or keep refusing. Until decided, the conservative refusal stays (current behavior; all gates fail-closed).
