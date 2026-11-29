@@ -1,3 +1,9 @@
+# Session64 active — timetable recovery (2026-11-29)
+
+Owner priority: existing T-404/T-409/T-410/T-441 timetable unification/correctness continuation IN_PROGRESS. Read task-registry Session64 and session-64-report.md. Reproduce functional failures, unify existing inputs/settings and give persistent actionable diagnostics; preserve canonical engine/storage/review/publish and offline-only tests. Push every tested increment. Standing T-637 queue resumes afterward.
+
+---
+
 # Session63 final state — 2026-11-29
 
 Owner lettermark removal / borderless auth continuation TESTED. Desktop 385 files (384 passed / 1 skipped), 6143 passed / 0 failed / 5 existing live skips; Website 62 files / 775 passed / 0 failed. Both types/lint/builds, Electron/append-only and actual real workbook/local-PG suites green. Complete rendered auth/sidebar/theme/reduced-motion/missing-image matrix plus built portal inspected. Original asset/engine/auth/financial/SQL unchanged; native icons deliberately replaced. No remote Supabase traffic. Workspace-interrupted census superseded by final complete run; report/handoff63 and evidence/session-63/final-summary.json. All increments pushed. Packaged/deployed signoff manual. **Next T-637 → ARCH-054 → separate T-612/T-587/T-613 year/pricing/trigger/debt-basis remainder.** Do not duplicate completed UI work or restore initials.
