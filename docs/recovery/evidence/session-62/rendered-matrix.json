@@ -1,0 +1,75 @@
+{
+  "windows": [
+    {
+      "application": "desktop",
+      "width": 1280,
+      "height": 720,
+      "overflow": 0
+    },
+    {
+      "application": "desktop",
+      "width": 1440,
+      "height": 900,
+      "overflow": 0
+    },
+    {
+      "application": "desktop",
+      "width": 1920,
+      "height": 1080,
+      "overflow": 0
+    },
+    {
+      "application": "desktop",
+      "width": 900,
+      "height": 720,
+      "overflow": 0
+    },
+    {
+      "application": "portal",
+      "mode": "light",
+      "reducedMotion": "no-preference",
+      "width": 1440,
+      "height": 900,
+      "overflow": 0
+    },
+    {
+      "application": "portal",
+      "mode": "dark",
+      "reducedMotion": "no-preference",
+      "width": 1440,
+      "height": 900,
+      "overflow": 0
+    },
+    {
+      "application": "portal",
+      "mode": "light",
+      "reducedMotion": "reduce",
+      "width": 1440,
+      "height": 900,
+      "overflow": 0
+    },
+    {
+      "application": "portal",
+      "mode": "light",
+      "reducedMotion": "no-preference",
+      "width": 375,
+      "height": 812,
+      "overflow": 0
+    }
+  ],
+  "errors": [],
+  "requestsBlocked": 8,
+  "assertions": [
+    "Readable distinct placeholders; normal entered text; unchanged mock sign-in",
+    "Light/dark theme and reduced-motion static fallback; live mark hides fallback",
+    "Actual public portal light/dark/mobile and reduced-motion fallback; OAuth entry remains available"
+  ],
+  "styles": {
+    "light": {
+      "text": "rgb(15, 23, 41)",
+      "hint": "color(srgb 0.387232 0.409965 0.459168)",
+      "hintStyle": "italic",
+      "placeholderContrast": 5.545405351032769
+    }
+  }
+}
