@@ -113,7 +113,8 @@ try {
   console.log("PASS normal data, help, filters and window matrix");
   if (!baseline) {
     await page.getByRole('tab', { name: /Diagnostic & Requêtes/ }).click();
-    await page.getByText('Contrôle des paiements', { exact: true }).waitFor();
+    await page.getByTestId('webhook-diagnostics-card').waitFor();
+    assert.match(await page.getByTestId('webhook-diagnostics-card').innerText(), /Contrôle des paiements/);
     await page.screenshot({ animations: 'disabled', path: path.join(outDir, 'payment-diagnostics.png') });
     await page.getByRole('tab', { name: 'Paiements', exact: true }).click();
   }
