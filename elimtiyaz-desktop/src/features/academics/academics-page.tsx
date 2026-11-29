@@ -356,7 +356,9 @@ export function AcademicsPage() {
         </PageTabContent>
 
         <PageTabContent value="timetable">
-          <TimetableTab />
+          {/* SCHED-117: the schedule empty state's « Préparer les classes »
+              routes to the classes tab (the curriculum/teacher setup). */}
+          <TimetableTab onOpenClasses={() => setTab("classes")} />
         </PageTabContent>
 
         <PageTabContent value="homework">

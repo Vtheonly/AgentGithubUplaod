@@ -9,10 +9,10 @@
     },
     {
       "file": "src/infrastructure/supabase/repositories/supabase-academic-repository.ts",
-      "lineStart": 1106,
-      "lineEnd": 1175,
+      "lineStart": 1113,
+      "lineEnd": 1182,
       "table": "attendance_records",
-      "reason": "The attendance tab's per-class reads — equality-bounded by (class_id, record_date) [the day reads] or (class_id, record_date range ≤ 7 days) [the 7-day read]. A class-day's roster is ≤ ~50 rows by construction (the uq_attendance_canonical unique key family)."
+      "reason": "The attendance tab's per-class reads — equality-bounded by (class_id, record_date) [the day reads] or (class_id, record_date range ≤ 7 days) [the 7-day read]. A class-day's roster is ≤ ~50 rows by construction (the uq_attendance_canonical unique key family). [Window re-aligned +7 lines by SCHED-117 (the observeAllClassSubjects insertion above) — the same five reads, unchanged semantics.]"
     },
     {
       "file": "src/infrastructure/supabase/repositories/supabase-academic-repository.ts",

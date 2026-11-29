@@ -28,6 +28,7 @@ import {
   Loader2,
   Plus,
   RefreshCw,
+  School,
   Settings2,
   ShieldCheck,
   Trash2,
@@ -76,6 +77,7 @@ import {
   ALGERIAN_PERIODS,
 } from "../../../domain/calc/timetable/algerian-profile";
 import type { ActorContext } from "../../../domain/repository/timetable-repository";
+import { timetablePreparationSummary } from "../../../domain/calc/timetable/academic-inputs";
 
 type SubTab = "schedule" | "trials" | "configuration" | "rooms" | "constraints";
 
@@ -104,7 +106,12 @@ const CONSTRAINT_KIND_LABELS: Record<string, string> = {
   minimize_gaps: "Minimiser les trous",
 };
 
-export function TimetableTab() {
+/**
+ * SCHED-117: optional route to the classes setup — wired by the academics
+ * page (setTab("classes")) so the schedule empty state's preparation
+ * numbers lead the clerk to the curriculum/teacher setup in one click.
+ */
+export function TimetableTab({ onOpenClasses }: { onOpenClasses?: () => void } = {}) {
   const repos = useRepositories();
   const { session } = useAuth();
   const toasts = useToast();
@@ -160,6 +167,41 @@ export function TimetableTab() {
   const classes = useObservable(() => repos.classes.observe(), []) ?? [];
   const subjects = useObservable(() => repos.subjects.observe(), []) ?? [];
   const personnel = useObservable(() => repos.personnel.observe(), []) ?? [];
+  // SCHED-117: the tenant-wide class-subject assignments — the preparation
+  // summary's fourth input (with classes/subjects/teachers already observed
+  // above and the rooms/configuration below).
+  const allAssignments =
+    useObservable(() => repos.subjects.observeAllClassSubjects(), []) ?? [];
+
+  // SCHED-117: the canonical preparation summary — the SAME requirement
+  // projection and input-violation predicates the generation gates use
+  // (domain/calc/timetable/academic-inputs.ts, the assembly site). Computed
+  // ONLY while the empty state is shown (before the first generation): a
+  // plain derivation over already-observed arrays — deliberately NOT a new
+  // useMemo consumer of the `?? []` observable expressions (the file's
+  // pre-existing exhaustive-deps warning pattern stays at its baseline).
+  const preparation =
+    versions.length === 0
+      ? timetablePreparationSummary({
+          classes: classes
+            .filter((c) => c.academicYearId === yearId && c.isActive)
+            .map((c) => ({
+              id: c.id,
+              code: c.code,
+              name: c.name,
+              capacity: c.capacity,
+              enrolledCount: c.enrolledCount,
+            })),
+          assignments: allAssignments,
+          subjects,
+          teachers: personnel.map((p) => ({
+            id: p.id,
+            name: `${p.firstName} ${p.lastName}`.trim(),
+          })),
+          rooms,
+          configuration,
+        })
+      : null;
 
   const selectedVersion: TimetableVersion | null = useMemo(() => {
     if (versions.length === 0) return null;
@@ -743,13 +785,46 @@ export function TimetableTab() {
                     Configurez les salles et les contraintes, puis lancez la génération
                     automatique (curriculum = heures hebdomadaires des matières par classe).
                   </p>
+                  {/* SCHED-117: the honest preparation numbers from the
+                      canonical summary — the SAME predicates the generation
+                      gates use — plus the one-click route to the setup. */}
+                  {preparation && (
+                    <div className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs">
+                      <span className="text-muted-foreground">
+                        {preparation.classesWithProgram} /{" "}
+                        {preparation.classesTotal} classes avec programme
+                      </span>
+                      {preparation.assignmentsMissingTeacher > 0 && (
+                        <span className="text-status-warning">
+                          {preparation.assignmentsMissingTeacher} matière(s)
+                          sans enseignant
+                        </span>
+                      )}
+                      <span className="text-muted-foreground">
+                        {preparation.activeRooms} salle(s) active(s)
+                      </span>
+                    </div>
+                  )}
                 </div>
-                {canManage && (
-                  <Button size="sm" disabled={busy} onClick={() => generate()}>
-                    <Plus className="h-3.5 w-3.5" />
-                    Générer l'emploi du temps
-                  </Button>
-                )}
+                <div className="flex gap-2">
+                  {canManage && (
+                    <Button size="sm" disabled={busy} onClick={() => generate()}>
+                      <Plus className="h-3.5 w-3.5" />
+                      Générer l'emploi du temps
+                    </Button>
+                  )}
+                  {canManage && onOpenClasses && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={onOpenClasses}
+                    >
+                      <School className="h-3.5 w-3.5" />
+                      Préparer les classes
+                    </Button>
+                  )}
+                </div>
               </div>
             ) : (
               <TimetableGrid

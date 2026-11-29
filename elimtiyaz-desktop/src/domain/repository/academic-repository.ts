@@ -83,6 +83,14 @@ export interface SubjectRepository {
   observe(): Observable<Subject[]>;
   observeByLevel(level: AcademicLevel): Observable<Subject[]>;
   observeByClass(classId: string): Observable<ClassSubject[]>;
+  /**
+   * SCHED-117: the tenant-wide class-subject assignments stream — the SAME
+   * store `observeByClass` filters per class. The preparation KPIs (the
+   * year-drawer readiness tiles, the timetable empty state) read the whole
+   * year's curriculum through it and `timetablePreparationSummary`, never a
+   * parallel read path.
+   */
+  observeAllClassSubjects(): Observable<ClassSubject[]>;
   assignSubjectToClass(input: Omit<ClassSubject, "id">): Promise<Result<ClassSubject>>;
   removeSubjectFromClass(id: string): Promise<Result<void>>;
   createSubject(input: Omit<Subject, "id" | "tenantId">): Promise<Result<Subject>>;

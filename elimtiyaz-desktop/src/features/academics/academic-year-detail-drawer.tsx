@@ -43,6 +43,7 @@ import { StatusChip } from "../../shared/ui/status-chip";
 import { useRepositories } from "../../app/providers/repository-provider";
 import { useObservable } from "../../shared/hooks/use-observable";
 import { resolveSubjectConfiguration } from "../../domain/calc/academics/subject-config";
+import { timetablePreparationSummary } from "../../domain/calc/timetable/academic-inputs";
 import { useToast } from "../../app/providers/toast-provider";
 import { useAuth } from "../../app/providers/auth-provider";
 import type { AcademicYear } from "../../domain/model/academic";
@@ -224,11 +225,49 @@ function OverviewTab({ year }: { year: AcademicYear }) {
     () => repos.teachers.observeTimetableByAcademicYear(year.id),
     [],
   );
+  // SCHED-117: the preparation KPIs read the canonical seams — the tenant-wide
+  // class-subject assignments, the active rooms and the active grid — and are
+  // derived ONLY through `timetablePreparationSummary` (the academic-inputs
+  // assembly site), never a parallel computation.
+  const allAssignments = useObservable(
+    () => repos.subjects.observeAllClassSubjects(),
+    [],
+  );
+  const rooms = useObservable(() => repos.timetable.observeRooms(), []) ?? [];
+  const timetableConfiguration = useObservable(
+    () => repos.timetable.observeConfiguration(year.id),
+    [year.id],
+  );
 
   const yearClasses = useMemo(
     () => allClasses.filter((c) => c.academicYearId === year.id),
     [allClasses, year.id],
   );
+
+  // SCHED-117: the canonical preparation summary — the SAME requirement
+  // projection and input-violation predicates the generation gates use.
+  // A plain derivation over already-observed arrays (deliberately NOT a new
+  // useMemo consumer of the `?? []` observable expressions — this file's
+  // warning baseline stays untouched).
+  const preparation = timetablePreparationSummary({
+    classes: yearClasses
+      .filter((c) => c.isActive)
+      .map((c) => ({
+        id: c.id,
+        code: c.code,
+        name: c.name,
+        capacity: c.capacity,
+        enrolledCount: c.enrolledCount,
+      })),
+    assignments: allAssignments,
+    subjects: allSubjects,
+    teachers: allPersonnel.map((p) => ({
+      id: p.id,
+      name: `${p.firstName} ${p.lastName}`.trim(),
+    })),
+    rooms,
+    configuration: timetableConfiguration,
+  });
 
   const yearSubjects = useMemo(
     () =>
@@ -363,12 +402,44 @@ function OverviewTab({ year }: { year: AcademicYear }) {
               {year.code}
             </Badge>
           </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {/* SCHED-117: every tile derives from the canonical preparation
+              summary (the generation gates' own predicates) — the rooms tile
+              counts ACTIVE rooms, the NEW programme tile reports the classes
+              whose curriculum is complete (matières + enseignants + heures),
+              and the timetable tile counts PUBLISHED entries. */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <ReadinessTile
               label="Salles & Classes"
-              rate={yearClasses.length > 0 ? 100 : 0}
-              tone="success"
-              detail={`${yearClasses.length} classe(s) configurée(s)`}
+              rate={
+                (preparation.classesTotal > 0 ? 50 : 0) +
+                (preparation.activeRooms > 0 ? 50 : 0)
+              }
+              tone={
+                preparation.classesTotal > 0 && preparation.activeRooms > 0
+                  ? "success"
+                  : preparation.classesTotal > 0 || preparation.activeRooms > 0
+                    ? "warning"
+                    : "danger"
+              }
+              detail={`${preparation.classesTotal} classe(s) · ${preparation.activeRooms} salle(s) active(s)`}
+            />
+            <ReadinessTile
+              label="Programme des classes"
+              rate={
+                preparation.classesTotal > 0
+                  ? Math.round(
+                      (preparation.classesReady / preparation.classesTotal) * 100,
+                    )
+                  : 0
+              }
+              tone={
+                preparation.classesTotal > 0 && preparation.classesReady >= preparation.classesTotal
+                  ? "success"
+                  : preparation.classesWithProgram > 0
+                    ? "warning"
+                    : "danger"
+              }
+              detail={`${preparation.classesWithProgram} / ${preparation.classesTotal} classes avec programme`}
             />
             <ReadinessTile
               label="Enseignants Principaux"
@@ -392,7 +463,7 @@ function OverviewTab({ year }: { year: AcademicYear }) {
                     ? "warning"
                     : "danger"
               }
-              detail={`${classesWithTimetable} / ${yearClasses.length} EDT validés`}
+              detail={`${classesWithTimetable} / ${yearClasses.length} EDT publiés`}
             />
           </div>
         </CardContent>
@@ -733,19 +804,22 @@ function TeachersSubTab({
         return;
       }
       const subj = allSubjects.find((s) => s.id === selectedSubjectId);
+      // SCHED-117: the contextual level/year weekly hours are the default —
+      // the SAME canonical resolution (ADR-018) already used for the
+      // coefficient; 2 remains only the no-context fallback.
+      const resolved = resolveSubjectConfiguration({
+        subject: subj,
+        configurations: subjectConfigurations,
+        academicLevelId: targetClass?.academicLevelId ?? null,
+        academicYearId: targetClass?.academicYearId ?? null,
+      });
       const result = await repos.subjects.assignSubjectToClass({
         classId: targetClass.id,
         subjectId: selectedSubjectId,
         teacherId: assignClassTarget.personnelId,
         teacherName: `${assignClassTarget.firstName} ${assignClassTarget.lastName}`,
-        weeklyHours: 2,
-        // T-345 (ADR-018): the canonical resolver replaces the fallback.
-        coefficient: resolveSubjectConfiguration({
-          subject: subj,
-          configurations: subjectConfigurations,
-          academicLevelId: targetClass?.academicLevelId ?? null,
-          academicYearId: targetClass?.academicYearId ?? null,
-        }).coefficient,
+        weeklyHours: resolved.weeklyHours ?? 2,
+        coefficient: resolved.coefficient,
       });
 
       if (result.ok) {

@@ -678,6 +678,13 @@ export class SupabaseSubjectRepository implements SubjectRepository {
     return sub;
   }
 
+  /** SCHED-117: the tenant-wide assignments stream — the SAME cache
+   *  `observeByClass` filters per class (refreshed on construction and
+   *  after every assign/remove), for the preparation KPIs. */
+  observeAllClassSubjects(): Observable<ClassSubject[]> {
+    return this.classSubjects;
+  }
+
   async assignSubjectToClass(
     input: Omit<ClassSubject, "id">,
   ): Promise<Result<ClassSubject>> {

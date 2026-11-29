@@ -763,18 +763,34 @@ export function validateTimetableMove(
   return all.filter(touches);
 }
 
-/** Input defects must never become a valid schedule through rounding or omission. */
-export function timetableInputViolations(problem: TimetableProblem): TimetableViolation[] {
+/**
+ * Input defects must never become a valid schedule through rounding or omission.
+ *
+ * SCHED-117: the configuration is accepted as NULL — a caller that has not
+ * (yet) observed an active grid (the preparation KPIs on a fresh year) still
+ * gets the curriculum/room/teacher predicates EXACTLY as the generation
+ * gates apply them; ONLY the representability axis is skipped when the grid
+ * is unknown (`pm === null`) — an unknowable check is never fabricated.
+ * Every existing caller passes a configured problem and is byte-identical.
+ */
+export function timetableInputViolations(
+  problem: Omit<TimetableProblem, "configuration"> & { configuration: TimetableConfiguration | null },
+): TimetableViolation[] {
   const issues: TimetableViolation[] = [];
   const add = (kind: string, message: string, refs: TimetableViolation["refs"] = {}) => issues.push({ severity: "hard", kind, message, refs });
   if (problem.requirements.length === 0) add("curriculum_missing", "Aucune matière à planifier pour cette année. Renseignez le programme des classes (matières, heures par semaine et enseignants).");
   if (problem.requirements.length > 0 && !problem.rooms.some(r => r.isActive)) add("room_missing", "Aucune salle active disponible. Ajoutez les salles de l'établissement avant la génération.");
-  const pm = periodMinutesSafe(problem.configuration);
+  const pm = problem.configuration ? periodMinutesSafe(problem.configuration) : null;
   for (const req of problem.requirements) {
     const refs = { classId: req.classId, subjectId: req.subjectId, ...(req.teacherId ? { teacherId: req.teacherId } : {}) };
     if (!req.teacherId || !problem.teachers.some(t => t.id === req.teacherId)) add("teacher_missing", `${req.subjectName} — ${req.className} : aucun enseignant valide affecté. Choisissez l'enseignant de cette matière dans le programme de la classe.`, refs);
-    const periods = req.weeklyHours * 60 / pm;
-    if (!Number.isFinite(req.weeklyHours) || req.weeklyHours <= 0 || Math.abs(periods - Math.round(periods)) > 1e-8) add("weekly_hours_not_representable", `${req.subjectName} — ${req.className} : ${req.weeklyHours} h par semaine ne peuvent pas être réparties exactement en séances de ${pm} minutes. Adaptez la durée des séances ou le volume horaire ; aucun arrondi ne sera appliqué.`, refs);
+    if (pm != null) {
+      const periods = req.weeklyHours * 60 / pm;
+      if (!Number.isFinite(req.weeklyHours) || req.weeklyHours <= 0 || Math.abs(periods - Math.round(periods)) > 1e-8) add("weekly_hours_not_representable", `${req.subjectName} — ${req.className} : ${req.weeklyHours} h par semaine ne peuvent pas être réparties exactement en séances de ${pm} minutes. Adaptez la durée des séances ou le volume horaire ; aucun arrondi ne sera appliqué.`, refs);
+    } else if (!Number.isFinite(req.weeklyHours) || req.weeklyHours <= 0) {
+      // Grid unknown, but a non-positive volume is invalid on ANY grid.
+      add("weekly_hours_not_representable", `${req.subjectName} — ${req.className} : ${req.weeklyHours} h par semaine : volume horaire invalide.`, refs);
+    }
   }
   return issues;
 }

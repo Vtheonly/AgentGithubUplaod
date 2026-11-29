@@ -169,19 +169,22 @@ export function TeachersTab({ canManage }: { canManage: boolean }) {
         return;
       }
       const subj = allSubjects.find((s) => s.id === selectedSubjectId);
+      // SCHED-117: the contextual level/year weekly hours are the default —
+      // the SAME canonical resolution (ADR-018) already used for the
+      // coefficient; 2 remains only the no-context fallback.
+      const resolved = resolveSubjectConfiguration({
+        subject: subj,
+        configurations: subjectConfigurations,
+        academicLevelId: targetClass?.academicLevelId ?? null,
+        academicYearId: targetClass?.academicYearId ?? null,
+      });
       const result = await repos.subjects.assignSubjectToClass({
         classId: targetClass.id,
         subjectId: selectedSubjectId,
         teacherId: assignModalTarget.personnelId,
         teacherName: `${assignModalTarget.firstName} ${assignModalTarget.lastName}`,
-        weeklyHours: 2,
-        // T-345 (ADR-018): the canonical resolver replaces the fallback.
-        coefficient: resolveSubjectConfiguration({
-          subject: subj,
-          configurations: subjectConfigurations,
-          academicLevelId: targetClass?.academicLevelId ?? null,
-          academicYearId: targetClass?.academicYearId ?? null,
-        }).coefficient,
+        weeklyHours: resolved.weeklyHours ?? 2,
+        coefficient: resolved.coefficient,
       });
 
       if (result.ok) {

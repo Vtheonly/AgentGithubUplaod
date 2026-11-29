@@ -31,6 +31,7 @@ import {
   type UnifiedModalProps,
 } from "../../shared/ui/unified-modal";
 import type { AcademicLevel } from "../../domain/model/student";
+import type { Subject } from "../../domain/model/academic";
 
 type Alert = NonNullable<UnifiedModalProps["alert"]>;
 
@@ -66,6 +67,32 @@ export function ClassSubjectsTab({ classId }: { classId: string }) {
     ? allSubjects.filter((s) => s.level === (cls.level as AcademicLevel))
     : allSubjects;
 
+  // SCHED-117: the level's contextual program (ADR-018 configurations) —
+  // displayed in the promised « programme du niveau » empty case so the
+  // clerk sees what the level follows; the SAME rows prefill the modal.
+  const levelProgram = useMemo(() => {
+    if (!cls) return [];
+    return subjectConfigurations
+      .filter(
+        (c) =>
+          c.academicLevelId === cls.academicLevelId &&
+          c.academicYearId === cls.academicYearId &&
+          c.isActive &&
+          c.direction === "general",
+      )
+      .map((c) => {
+        const subject = allSubjects.find((s) => s.id === c.subjectId);
+        return subject
+          ? { subject, weeklyHours: c.weeklyHours, coefficient: c.coefficient }
+          : null;
+      })
+      .filter(
+        (r): r is { subject: Subject; weeklyHours: number | null; coefficient: number } =>
+          r !== null,
+      )
+      .sort((a, b) => a.subject.name.localeCompare(b.subject.name, "fr"));
+  }, [cls, subjectConfigurations, allSubjects]);
+
   // Combine Personnel with category=teacher and registered Teacher profiles
   const eligibleTeachers = useMemo(() => {
     const list: Array<{ id: string; name: string }> = [];
@@ -100,6 +127,16 @@ export function ClassSubjectsTab({ classId }: { classId: string }) {
       });
       return;
     }
+    // SCHED-117: an invalid volume is refused in plain French — never
+    // silently replaced (the old `|| 2` manufacture).
+    if (!Number.isFinite(weeklyHours) || weeklyHours < 1) {
+      setAlert({
+        tone: "warning",
+        title: "Volume horaire invalide",
+        description: "Indiquez au moins 1 heure par semaine.",
+      });
+      return;
+    }
     const teacher = eligibleTeachers.find((t) => t.id === teacherId);
     const selectedSubj = allSubjects.find((s) => s.id === subjectId);
 
@@ -108,9 +145,10 @@ export function ClassSubjectsTab({ classId }: { classId: string }) {
       subjectId,
       teacherId: teacherId || null,
       teacherName: teacher ? teacher.name : null,
-      weeklyHours: weeklyHours || 2,
-      // T-345 (ADR-018): the canonical resolver (configuration context ->
-      // legacy directory -> default) — the old fallback chain is gone.
+      weeklyHours,
+      // SCHED-117: the canonical resolver (configuration context ->
+      // legacy directory -> default) — the same resolution that prefilled
+      // the fields when the subject was selected.
       coefficient:
         coefficient ||
         resolveSubjectConfiguration({
@@ -163,7 +201,9 @@ export function ClassSubjectsTab({ classId }: { classId: string }) {
           <CardDescription>
             {classSubjects.length > 0
               ? `${classSubjects.length} matière(s) assignée(s)`
-              : "Aucune matière assignée — affichage du programme du niveau"}
+              : levelProgram.length > 0
+                ? "Aucune matière assignée — programme du niveau ci-dessous"
+                : "Aucune matière assignée"}
           </CardDescription>
         </div>
         <Button size="sm" onClick={() => setAssignOpen(true)}>
@@ -177,6 +217,37 @@ export function ClassSubjectsTab({ classId }: { classId: string }) {
               title="Aucune assignation enregistrée"
               description="Configurez les matières et les enseignants pour cette classe."
             />
+            {/* SCHED-117: the promised « programme du niveau » — the level's
+                contextual curriculum, the same values the modal prefills. */}
+            {levelProgram.length > 0 && (
+              <div className="rounded-md border border-border overflow-hidden">
+                <div className="bg-muted/30 px-2.5 py-2 text-[11px] font-medium text-muted-foreground">
+                  Programme du niveau — proposé à l’assignation
+                </div>
+                <table className="w-full text-sm">
+                  <thead className="text-[10px] uppercase text-muted-foreground">
+                    <tr>
+                      <th className="text-left p-2">Matière</th>
+                      <th className="text-center p-2">Heures/sem</th>
+                      <th className="text-center p-2">Coef.</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {levelProgram.map((row) => (
+                      <tr key={row.subject.id} className="hover:bg-accent/5">
+                        <td className="p-2 font-medium">{row.subject.name}</td>
+                        <td className="p-2 text-center font-mono">
+                          {row.weeklyHours ?? "—"}
+                        </td>
+                        <td className="p-2 text-center font-mono font-semibold">
+                          {row.coefficient}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         ) : (
           <div className="rounded-md border border-border overflow-hidden">
@@ -262,7 +333,19 @@ export function ClassSubjectsTab({ classId }: { classId: string }) {
               onValueChange={(v) => {
                 setSubjectId(v);
                 const s = allSubjects.find((sub) => sub.id === v);
-                if (s) setCoefficient(s.coefficient);
+                // SCHED-117: prefill heures + coefficient from the contextual
+                // level/year configuration (the canonical resolver); 2 h and
+                // the legacy coefficient remain only the no-context defaults.
+                const resolved = s
+                  ? resolveSubjectConfiguration({
+                      subject: s,
+                      configurations: subjectConfigurations,
+                      academicLevelId: cls?.academicLevelId ?? null,
+                      academicYearId: cls?.academicYearId ?? null,
+                    })
+                  : null;
+                setWeeklyHours(resolved?.weeklyHours ?? 2);
+                setCoefficient(resolved?.coefficient ?? s?.coefficient ?? 1);
               }}
             >
               <SelectTrigger>

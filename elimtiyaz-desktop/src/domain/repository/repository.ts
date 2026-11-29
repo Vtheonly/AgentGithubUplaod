@@ -275,6 +275,14 @@ export interface SubjectRepository {
   observeByLevel(level: string): Observable<Subject[]>;
   observeByClass(classId: string): Observable<ClassSubject[]>;
   /**
+   * SCHED-117: the tenant-wide class-subject assignments stream — the SAME
+   * store `observeByClass` filters per class. The preparation KPIs (the
+   * year-drawer readiness tiles, the timetable empty state) read the whole
+   * year's curriculum through it and `timetablePreparationSummary`, never a
+   * parallel read path.
+   */
+  observeAllClassSubjects(): Observable<ClassSubject[]>;
+  /**
    * T-345 (MATIERE-500/ADR-018): the context-specific subject
    * configurations (subject × year × level × direction) — the single
    * source every surface resolves coefficients/recipes through.

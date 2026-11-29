@@ -160,6 +160,10 @@ export class MockSubjectRepository implements SubjectRepository {
       () => store.classSubjects.filter((cs) => cs.classId === classId),
     );
   }
+  /** SCHED-117: the tenant-wide assignments stream (the shared academic store). */
+  observeAllClassSubjects(): Observable<ClassSubject[]> {
+    return store.classSubjects$;
+  }
   /** T-345 (MATIERE-500/ADR-018): the context configurations. */
   observeConfigurations(): Observable<SubjectConfiguration[]> {
     return store.subjectConfigurations$;
