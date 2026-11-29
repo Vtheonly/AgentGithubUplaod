@@ -1,3 +1,9 @@
+# Session 62 active — 2026-11-29
+
+Owner priority: existing T-530/T-531/T-589 startup/login cohesion and placeholder refinement IN_PROGRESS. See task-registry Session 62. Preserve exact brand logo/engine, authentication, splash duration and global financial/data behavior. Current queue T-637 resumes after this bounded owner priority. Push every completed increment immediately.
+
+---
+
 # Session 61 closeout — 2026-11-29
 
 Owner Dashboard + single Payment/statistics presentation refinement delivered TESTED. Desktop 6138/0/5 (384 files), Website 773/0, both builds/types/lint and real rendered pointer/save/reload/stress matrix GREEN. Each real workbook double-import exact locally; SQL/Desktop/Website 25-family parity. No remote requests. Read handoff-session-61.md and session-61-report.md. Remaining manual packaged/portal/live gates keep status TESTED; T-612/T-587/T-613 engine/year/trigger/debt-basis remains OPEN. **Next bounded task: T-637 OPEN (C-25 shared placement-draft contract), then ARCH-054 ADR, then diagnostics remainder.** Do not repeat completed UI/export work or bulk dedup.
