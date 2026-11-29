@@ -18,6 +18,9 @@ process.chdir(root);
 process.env.VITE_USE_SUPABASE = 'false';
 const baseline = process.argv.find((x) => x.startsWith('--baseline='))?.split('=')[1];
 if (baseline && !/^[a-f0-9]{7,40}$/.test(baseline)) throw new Error('Use a commit SHA for --baseline');
+if (baseline && spawnSync('git', ['cat-file', '-e', `${baseline}^{commit}`], { cwd: root }).status !== 0) {
+  throw new Error('Baseline commit is unavailable: fetch its history before comparing');
+}
 const playwrightModule = process.env.UI_PLAYWRIGHT_MODULE ?? 'playwright';
 const { chromium } = await import(path.isAbsolute(playwrightModule) ? pathToFileURL(playwrightModule).href : playwrightModule);
 const outDir = process.env.UI_EVIDENCE_DIR ?? await mkdtemp(path.join(tmpdir(), 'elimtiyaz-ui-'));
