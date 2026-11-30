@@ -600,3 +600,94 @@ describe("T-528 — the read-only guarantee holds over the extended resolution",
     expect(r1.counts.confirmed_mismatch).toBe(0); // both reg charges resolved
   });
 });
+
+/* ============================================================ */
+/*  Session-70 task 3 — the studentByCode duplicate guard        */
+/*  (§16.1.7 — the IMPORT-109 cross-wiring class dies)            */
+/* ============================================================ */
+
+describe("Session-70 task 3 — the studentByCode duplicate guard (ambiguous codes resolve nobody)", () => {
+  it("a code carried by TWO students: the reg-identity charge degrades to unverified naming both holders — never a silent last-wins attribution", () => {
+    const report = run({
+      parents: [makeParent({ id: "p-1" }), makeParent({ id: "p-2", code: "PAR-2", firstName: "Nadia", lastName: "Belgrimat" })],
+      students: [
+        makeStudent({ id: "stu-a", code: "ELV-2026-0CF277", firstName: "Omar", lastName: "Khelifi", parentId: "p-1" }),
+        makeStudent({ id: "stu-b", code: "ELV-2026-0CF277", firstName: "Lina", lastName: "Belgrimat", parentId: "p-2" }),
+      ],
+      installments: [
+        // BOTH holders carry a wave-1 tuition row — the old last-wins pick
+        // resolved the charge against whichever student iterated last and
+        // claimed a green reconciliation on the WRONG family's evidence.
+        makeInstallment({ id: "ins-a", studentId: "stu-a", parentId: "p-1", category: "tuition", trancheNumber: 1, amountDue: 100_000 }),
+        makeInstallment({ id: "ins-b", studentId: "stu-b", parentId: "p-2", category: "tuition", trancheNumber: 1, amountDue: 100_000 }),
+      ],
+      ledgerEntries: [
+        makeLedgerEntry({
+          id: "led-amb",
+          studentId: null,
+          parentId: "p-1",
+          category: "tuition",
+          amount: 100_000,
+          sourceType: "installment",
+          sourceId: "reg-ELV-2026-0CF277-t1",
+        }),
+      ],
+    });
+    // The honest ambiguous-code finding names BOTH holders…
+    const f = findingById(report, "unverified:charge-ambiguous-code:led-amb");
+    expect(f.explanation).toContain("Omar Khelifi");
+    expect(f.explanation).toContain("Lina Belgrimat");
+    expect(f.explanation).toContain("2 fiches");
+    // …and neither the dangling accusation nor a fabricated reconciliation
+    // appears. (On the pre-guard engine this corpus manufactured a FALSE
+    // CRITICAL « échéance introuvable » — the last-wins pick chose one
+    // holder and the family fence then broke the resolution; with both
+    // holders in ONE family the same pick silently reconciled against the
+    // wrong student's row. Both outcomes were wrong; the guard degrades
+    // honestly instead.)
+    expect(findingsOf(report).some((x) => x.id === "confirmed_mismatch:charge-dangling:led-amb")).toBe(false);
+    expect(findingsOf(report).some((x) => x.id === "reconciled:charge-reg-resolved:led-amb")).toBe(false);
+  });
+
+  it("the UNIQUE-code resolution path is untouched (the by-code control stays byte-stable)", () => {
+    const report = run({
+      parents: [makeParent()],
+      students: [makeStudent({ id: "stu-bycode", code: "ELV-2026-0CF277", firstName: "Omar", lastName: "Khelifi" })],
+      installments: [
+        makeInstallment({ id: "ins-code", studentId: "stu-bycode", category: "tuition", trancheNumber: 1, amountDue: 100_000 }),
+      ],
+      ledgerEntries: [
+        makeLedgerEntry({ id: "led-nocode", studentId: null, category: "tuition", amount: 100_000, sourceType: "installment", sourceId: "reg-ELV-2026-0CF277-t1" }),
+      ],
+    });
+    const f = findingById(report, "reconciled:charge-reg-resolved:led-nocode");
+    expect(f.recordIds.installment).toBe("ins-code");
+  });
+
+  it("a charge carrying its OWN studentId is unaffected by a code collision (the token is never consulted)", () => {
+    const report = run({
+      parents: [makeParent({ id: "p-1" })],
+      students: [
+        makeStudent({ id: "stu-a", code: "ELV-2026-0CF277", firstName: "Omar", lastName: "Khelifi", parentId: "p-1" }),
+        makeStudent({ id: "stu-b", code: "ELV-2026-0CF277", firstName: "Lina", lastName: "Belgrimat", parentId: "p-1" }),
+      ],
+      installments: [
+        makeInstallment({ id: "ins-a", studentId: "stu-a", parentId: "p-1", category: "tuition", trancheNumber: 1, amountDue: 100_000 }),
+      ],
+      ledgerEntries: [
+        makeLedgerEntry({
+          id: "led-stamped",
+          studentId: "stu-a",
+          parentId: "p-1",
+          category: "tuition",
+          amount: 100_000,
+          sourceType: "installment",
+          sourceId: "reg-ELV-2026-0CF277-t1",
+        }),
+      ],
+    });
+    // The charge's own stamp resolves it — no ambiguity finding.
+    expect(findingsOf(report).some((x) => x.id === "unverified:charge-ambiguous-code:led-stamped")).toBe(false);
+    expect(findingById(report, "reconciled:charge-reg-resolved:led-stamped").recordIds.installment).toBe("ins-a");
+  });
+});

@@ -398,6 +398,10 @@ interface AuditContext {
   readonly installmentsByStudent: Map<string, Installment[]>;
   /** Students by identity CODE (ELV-…) — the registration reg-identity's fallback token space (T-528). */
   readonly studentByCode: Map<string, Student>;
+  /** Session-70 task 3 (§16.1.7): every student grouped by identity code (the ambiguity evidence). */
+  readonly studentsByCode: ReadonlyMap<string, readonly Student[]>;
+  /** Session-70 task 3 (§16.1.7): codes carried by MORE THAN ONE loaded student — they resolve NOBODY. */
+  readonly ambiguousStudentCodes: ReadonlySet<string>;
   readonly allocationsByPayment: Map<string, PaymentAllocation[]>;
   readonly displayName: (parentId: string | null) => string | null;
 }
@@ -454,9 +458,24 @@ function buildAuditContext(params: {
   // T-528 (AUDIT-507): students by identity CODE — the registration path's
   // `reg-<code>-t<n>` token carries the student CODE whenever the charge's
   // own studentId is absent, and the code is the resolvable token there.
-  const studentByCode = new Map<string, Student>();
+  // Session-70 task 3 (§16.1.7 — the duplicate guard): a code carried by
+  // MORE THAN ONE loaded student is AMBIGUOUS — it is REMOVED from the
+  // resolvable space (the silent last-wins pick cross-wired the
+  // reg-identity resolution to whichever student iterated last — the
+  // IMPORT-109 BELGRIMAT class); the ambiguous-code finding names the
+  // holders instead.
+  const studentsByCode = new Map<string, Student[]>();
   for (const s of students) {
-    if (s.code) studentByCode.set(s.code, s);
+    if (!s.code) continue;
+    const list = studentsByCode.get(s.code) ?? [];
+    list.push(s);
+    studentsByCode.set(s.code, list);
+  }
+  const studentByCode = new Map<string, Student>();
+  const ambiguousStudentCodes = new Set<string>();
+  for (const [code, list] of studentsByCode) {
+    if (list.length === 1) studentByCode.set(code, list[0]);
+    else ambiguousStudentCodes.add(code);
   }
 
   const allocationsByPayment = new Map<string, PaymentAllocation[]>();
@@ -498,7 +517,8 @@ function buildAuditContext(params: {
     yearPricingConfigs, chargeForms,
     paymentById, installmentById, studentById, parentById, debtByParent,
     ledgerPaymentsBySourceId, ledgerChargesByInstallmentId,
-    installmentsByStudent, studentByCode, allocationsByPayment,
+    installmentsByStudent, studentByCode, studentsByCode, ambiguousStudentCodes,
+    allocationsByPayment,
     displayName: (parentId) =>
       parentId === null
         ? null
@@ -1408,6 +1428,51 @@ function auditChargeJustification(
     if (e.sourceType === "installment") {
       const resolved = resolveChargeInstallment(ctx, e);
       if (!resolved) {
+        // Session-70 task 3 (§16.1.7 — the duplicate guard): when the
+        // charge's reg-identity token is a code carried by MORE THAN ONE
+        // loaded student, the resolution deliberately resolves NOBODY —
+        // the honest posture is UNVERIFIED naming both holders (the
+        // silent last-wins pick attributed the charge to whichever
+        // student iterated last), never a dangling-reference accusation
+        // and never a fabricated reconciliation.
+        const regToken = REG_IDENTITY_RE.exec(e.sourceId)?.groups?.token;
+        if (regToken && !e.studentId && ctx.ambiguousStudentCodes.has(regToken)) {
+          const holders = ctx.studentsByCode.get(regToken) ?? [];
+          const holderNames = holders
+            .map((s) => s.displayName ?? `${s.firstName} ${s.lastName}`)
+            .join(" · ");
+          findings.push(
+            finding("unverified", "warning", `charge-ambiguous-code:${e.id}`, {
+              parentId: e.parentId,
+              parentName,
+              amount: e.amount,
+              recordIds: { ledgerEntry: e.id },
+              sourceRefs: [`ledger:${e.id}`, `source:installment/${e.sourceId}`, `student-code:${regToken}`],
+              title: "Facture à élève ambigu (code partagé par plusieurs fiches)",
+              explanation:
+                `L'écriture de facturation ${e.id} (${dzd(e.amount)}) porte l'identité d'inscription ` +
+                `« ${e.sourceId} » dont le code élève ${regToken} est porté par ${holders.length} fiches chargées ` +
+                `(${holderNames}) — l'audit ne peut pas déterminer laquelle des fiches cette charge concerne ` +
+                `sans risquer de se tromper d'élève. La charge peut être parfaitement légitime : c'est ` +
+                `l'identité qui est ambiguë, pas le montant (non vérifiable, pas une anomalie).`,
+              evidence: [
+                { label: `Écriture ${e.id}`, value: `${dzd(e.amount)} · ${isoDate(e.at)}`, sourceRef: `ledger:${e.id}` },
+                { label: "Code élève en collision", value: `${regToken} — ${holders.length} fiches`, sourceRef: `student-code:${regToken}` },
+                { label: "Fiches concernées", value: holderNames, sourceRef: null },
+              ],
+              calculation: null,
+              possibleCauses: [
+                "Deux élèves ont été créés avec le même code d'identification (doublon de saisie ou d'import).",
+                "Une fusion de familles a laissé deux fiches actives portant le code de l'ancienne.",
+              ],
+              suggestedSteps: [
+                "Régulariser le doublon de code (la fiche élève concernée) puis relancer l'audit.",
+                "Vérifier dans le journal d'audit quelle fiche était visée au moment de la facturation.",
+              ],
+            }),
+          );
+          continue;
+        }
         // Distinguish MISSING DATA (unverified) from a DANGLING reference
         // (confirmed mismatch): when the installments stream itself is
         // empty/unavailable we cannot conclude; when rows exist but this
