@@ -811,6 +811,8 @@ describe("T-575 M — the migrations layout lane + deriveTargetRef", () => {
       "0008_student_import_code_collisions.sql",
       // T-638 / Session 59: the payment-conflict review lifecycle.
       "0009_payment_conflict_reviews.sql",
+      // T-639 / Session 69 (ADR-039): the placement-draft CAS store.
+      "0010_placement_drafts.sql",
     ]);
 
     expect(evaluateMigrationsLayout(["0002_next.sql"]).ok).toBe(false); // the baseline is missing
