@@ -26,6 +26,7 @@ import {
   applyAnalyticsFilters,
   presentCategories,
   deriveOutstandingDebt,
+  shiftIsoYearBack,
   NO_ANALYTICS_FILTERS,
   type AnalyticsFilterState,
 } from "../components/analytics/analytics-derivations";
@@ -567,7 +568,11 @@ export function AnalyticsTab({
               domain: "academic-risk",
               title: "Matrice de risque pédagogique",
               metric: "risk_profiles",
-              sourceValue: riskProfiles.length,
+              // BUG-074: the lineage family counts ONLY GPA < 10 — the
+              // trigger must pass the SAME filtered population (the
+              // « Notes » trigger's predicate), never riskProfiles.length
+              // (the healthy roster was the permanent Écart).
+              sourceValue: riskProfiles.filter((profile) => profile.gpa !== null && profile.gpa < 10).length,
             })} />
           }
           headerActions={
@@ -685,8 +690,16 @@ export function AnalyticsTab({
           headerActions={
             <>
               <InspectTrigger label="Année active" request={inspection({ domain: "revenue", title: `Revenus mensuels ${academicYear}`, metric: "monthly_revenue", sourceValue: currentRevenueTotal })} />
-              {prevAcademicYear && (
-                <InspectTrigger label="Année précédente" request={inspection({ domain: "revenue", title: `Revenus ${prevAcademicYear}`, metric: "previous_year_revenue", sourceValue: prevRevenue.reduce((sum, point) => sum + point.amount, 0) })} />
+              {prevAcademicYear && range && (
+                <InspectTrigger label="Année précédente" request={inspection({ domain: "revenue", title: `Revenus ${prevAcademicYear}`, metric: "previous_year_revenue", sourceValue: prevRevenue.reduce((sum, point) => sum + point.amount, 0), filters: {
+                  // BUG-074: prevRevenue was fetched on the SHIFTED window
+                  // (useAnalyticsData — the same calendar window one year
+                  // back); the request must carry that window or the
+                  // lineage falls back to the CURRENT one (a permanent
+                  // false Écart).
+                  from: shiftIsoYearBack(range.from),
+                  to: shiftIsoYearBack(range.to),
+                } })} />
               )}
             </>
           }
@@ -707,7 +720,7 @@ export function AnalyticsTab({
       content: (
         <AgingCompositionCard
           debtAging={debtAging}
-          headerActions={<InspectTrigger request={inspection({ domain: "debt", title: "Vieillissement des créances (total)", metric: "debt_aging", sourceValue: debtAging.reduce((sum, bucket) => sum + bucket.amount, 0), filters: { scope: "academic-year" } })} />}
+          headerActions={<InspectTrigger request={inspection({ domain: "debt", title: "Vieillissement des créances (total)", metric: "debt_aging", sourceValue: debtAging.reduce((sum, bucket) => sum + bucket.amount, 0), filters: { scope: "academic-year", overdueOnly: true } })} />}
           rowActions={{
             "0_30": <InspectTrigger request={inspection({ domain: "debt", title: "Créances 0–30 j", metric: "debt_aging_0_30", sourceValue: debtAging.find((bucket) => bucket.bucket === "0_30")?.amount ?? 0, filters: { agingBucket: "0_30", scope: "academic-year" } })} />,
             "31_60": <InspectTrigger request={inspection({ domain: "debt", title: "Créances 31–60 j", metric: "debt_aging_31_60", sourceValue: debtAging.find((bucket) => bucket.bucket === "31_60")?.amount ?? 0, filters: { agingBucket: "31_60", scope: "academic-year" } })} />,

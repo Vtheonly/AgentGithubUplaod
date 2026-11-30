@@ -137,6 +137,13 @@ export interface InspectRequest {
     transportDestination?: string;
     transportMode?: "due" | "collected" | "remaining";
     agingBucket?: AgingBucket;
+    /** BUG-074 (Session-68): the aging-card TOTAL basis — only PAST-DUE
+     * rows count (the DATA-046 semantics), without selecting one bucket.
+     * The « Vieillissement des créances (total) » trigger passes this so
+     * the resolution replays the SAME basis its sourceValue (Σ buckets)
+     * was computed on — a difference must be data drift, never a
+     * definitional disagreement. */
+    overdueOnly?: boolean;
     /** T-389: attendance semantics — total records (default) or absences. */
     attendanceMode?: "records" | "absences";
     /** T-389: debt scoping — academic-year window (default) or all years. */
@@ -519,7 +526,7 @@ export function buildResolution(
           ? installment.amountPaid
           : remaining;
       if (amount <= 0) continue;
-      if (f?.agingBucket) {
+      if (f?.agingBucket || f?.overdueOnly) {
         // T-498 (DATA-046 parity): the aging-card computation, mirrored
         // EXACTLY (debtByAgingForRange, supabase-dashboard-repository.ts:388):
         // only PAST-DUE rows age. A not-yet-due future tranche is "à
@@ -530,9 +537,15 @@ export function buildResolution(
         // a PERMANENT false "Écart" on the aging cards (the inspector's
         // own contract: a difference must be data drift, never a
         // definitional disagreement).
+        // BUG-074 (Session-68): the strictly-past guard is hoisted here so
+        // the TOTAL basis is expressible WITHOUT a bucket (`overdueOnly`)
+        // — the « Vieillissement des créances (total) » trigger's
+        // sourceValue is the Σ of the aging card's strictly-past buckets.
         if (!isStrictlyPast(installment.dueDate, now)) continue;
-        const daysOverdue = daysBetweenFloor(installment.dueDate, now.getTime());
-        if (agingBucketFromDays(daysOverdue) !== f.agingBucket) continue;
+        if (f?.agingBucket) {
+          const daysOverdue = daysBetweenFloor(installment.dueDate, now.getTime());
+          if (agingBucketFromDays(daysOverdue) !== f.agingBucket) continue;
+        }
       }
       sumDue += installment.amountDue;
       sumPaid += installment.amountPaid;
@@ -571,6 +584,9 @@ export function buildResolution(
     steps.push(`Périmètre : installments.statut ≠ « paid »${request.domain === "tranche" && f?.trancheNumber ? ` · vague ${f.trancheNumber}` : ""} · ${scopeLabel}${request.domain === "tranche" && mode === "collected" ? " · mode ENCAISSÉ (amountPaid, fonds clarifiés)" : " · mode RESTE DÛ"}.`);
     if (f?.agingBucket) {
       steps.push(`Filtre sénescence : bucket ${AGING_BUCKET_LABELS_FR[f.agingBucket]} (calcul identique à la carte de vieillissement — seules les échéances ÉCHUES vieillissent ; les tranches à échoir sont exclues de tous les buckets, DATA-046).`);
+    }
+    if (f?.overdueOnly && !f?.agingBucket) {
+      steps.push(`Filtre échéances : seules les échéances ÉCHUES sont comptées (les tranches à échoir sont exclues — la base de la carte de vieillissement, DATA-046).`);
     }
     steps.push(`Formule par échéance : reste = max(0, amountDue − amountPaid − amountPending) (INV-4 — les fonds en attente réduisent le reste sans le solder).`);
     steps.push(`Intermédiaires : Σ dû = ${fmt(sumDue)} · Σ payé = ${fmt(sumPaid)} · Σ en attente = ${fmt(sumPending)} DZD.`);
