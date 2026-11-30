@@ -830,3 +830,63 @@ describe("T-587 — the year-attributed price basis (the two-era extension)", ()
     expect(report.findings.some((f) => f.id.includes("price-ok:s-1:"))).toBe(false);
   });
 });
+
+/* ============================================================ */
+/*  Session-70 task 2 — the symmetric FI deviation tolerance      */
+/*  (§16.1.3's first gate repair)                                  */
+/* ============================================================ */
+
+describe("Session-70 task 2 — the symmetric FI deviation tolerance", () => {
+  function fiCorpus(fiAmount: number, gradeLevel: Student["gradeLevel"] = "1ap") {
+    return {
+      parents: [makeParent({ id: "p-1" })],
+      students: [makeStudent({ id: "s-1", parentId: "p-1", gradeLevel })],
+      installments: [
+        makeInstallment({
+          id: "ins-fi", studentId: "s-1", trancheNumber: 0, amountDue: fiAmount,
+          dueDate: "2026-09-15", label: "Frais d'inscription (FI)",
+        }),
+        makeInstallment({ id: "ins-t1", studentId: "s-1", trancheNumber: 1, amountDue: 89_000, dueDate: "2026-09-15" }),
+        makeInstallment({ id: "ins-t2", studentId: "s-1", trancheNumber: 2, amountDue: 65_500, dueDate: "2026-12-15" }),
+        makeInstallment({ id: "ins-t3", studentId: "s-1", trancheNumber: 3, amountDue: 65_500, dueDate: "2027-03-15" }),
+      ],
+      academicYears: YEARS,
+    };
+  }
+
+  it("a moderate FI OVERCHARGE (80 % on a 25 000 grade) is flagged — the old ×2 blind band is gone", () => {
+    // 45 000 vs 25 000: the old gate needed > 75 000 (2× the fee) to fire.
+    const report = run(fiCorpus(45_000));
+    const f = findingById(report, "outlier_review:price-fi:s-1");
+    expect(norm(f.explanation)).toContain("80 % en trop");
+    expect(f.amount).toBe(20_000);
+  });
+
+  it("an FI UNDERCHARGE (60 %) is flagged — the low side was structurally invisible before", () => {
+    // 10 000 vs 25 000: the old |Δ| > 2×expected gate could never fire on
+    // the undercharge side (amountDue >= 0 caps the deviation at 25 000).
+    const report = run(fiCorpus(10_000));
+    const f = findingById(report, "outlier_review:price-fi:s-1");
+    expect(norm(f.explanation)).toContain("60 % en moins");
+    expect(f.amount).toBe(-15_000);
+  });
+
+  it("the autiste fallback margin stays silent by default (23 000 vs 18 000 = 27,8 % < 30 %)", () => {
+    // An autiste student WITHOUT a recorded history entry falls back to the
+    // prescolaire_2 matrix fee (18 000); the real autiste fee is 23 000 —
+    // the default ratio deliberately sits ABOVE that margin.
+    const report = run(fiCorpus(23_000, "prescolaire_2"));
+    expect(findingsOf(report).some((f) => f.id.startsWith("outlier_review:price-fi"))).toBe(false);
+  });
+
+  it("a conforming FI stays silent (25 000 on the 25 000 grade)", () => {
+    const report = run(fiCorpus(25_000));
+    expect(findingsOf(report).some((f) => f.id.startsWith("outlier_review:price-fi"))).toBe(false);
+  });
+
+  it("the tolerance is CONFIGURABLE — a tightened ratio (10 %) flags the autiste-fallback margin", () => {
+    const report = run({ ...fiCorpus(23_000, "prescolaire_2"), thresholds: { fiDeviationRatio: 0.1 } });
+    const f = findingById(report, "outlier_review:price-fi:s-1");
+    expect(norm(f.explanation)).toContain("28 % en trop");
+  });
+});

@@ -209,6 +209,18 @@ export interface WebhookDiagnosticsThresholds {
    * comparisons. Default 1 (DZD has no working sub-unit precision).
    */
   readonly amountToleranceDzd: number;
+  /**
+   * Session-70 task 2 (§16.1.3, the first gate repair): the SYMMETRIC FI
+   * deviation ratio — the FI (frais d'inscription) check fires when the
+   * imported fee deviates from the year's basis by MORE than this ratio of
+   * the expected fee, BOTH ways (over- and under-charge). Default 0.3 —
+   * deliberately ABOVE the autiste-fallback margin (23 000 vs 18 000 =
+   * 27,8 %) so an autiste row without recorded history never false-flags,
+   * and BELOW the real error class (25 000 vs 18 000 = 38,9 %). Replaces
+   * the old ×2 outlier-multiplier gate whose blind band missed every
+   * moderate FI error and every undercharge.
+   */
+  readonly fiDeviationRatio: number;
 }
 
 export const DEFAULT_WEBHOOK_DIAGNOSTICS_THRESHOLDS: WebhookDiagnosticsThresholds =
@@ -217,6 +229,7 @@ export const DEFAULT_WEBHOOK_DIAGNOSTICS_THRESHOLDS: WebhookDiagnosticsThreshold
     quoteOutlierMultiplier: 2,
     trancheConcentrationRatio: 0.5,
     amountToleranceDzd: 1,
+    fiDeviationRatio: 0.3,
   };
 
 /* ================================================================== */
@@ -1911,9 +1924,14 @@ function auditPriceBasis(
       (documentedNote !== undefined && documentedNote !== null);
 
     // FI (tranche 0) rows: the registration fee per grade.
+    // Session-70 task 2 (§16.1.3): the SYMMETRIC deviation gate — fires on
+    // BOTH the overcharge and the undercharge side once the deviation
+    // exceeds the dedicated fiDeviationRatio (default 30 % of the expected
+    // fee); the old ×2 outlier-multiplier blind band is gone.
     const fiImported = fiRows.reduce((s, i) => s + i.amountDue, 0);
     const fiExpected = basis.fi;
-    if (fiRows.length > 0 && Math.abs(fiImported - fiExpected) > Math.max(tol, fiExpected * multiplier)) {
+    const fiTolerance = Math.max(tol, fiExpected * ctx.thresholds.fiDeviationRatio);
+    if (fiRows.length > 0 && Math.abs(fiImported - fiExpected) > fiTolerance) {
       findings.push(
         finding("outlier_review", "warning", idFor(`price-fi:${studentId}`), {
           parentId: student.parentId,
@@ -1921,14 +1939,16 @@ function auditPriceBasis(
           amount: fiImported - fiExpected,
           recordIds: { installment: fiRows[0].id },
           sourceRefs: fiRows.map((i) => `installments:${i.id}`),
-          title: "Frais d'inscription en écart avec la matrice",
+          title: "Frais d'inscription en écart avec la base tarifaire",
           explanation:
-            `Le total FI importé pour l'élève ${studentId} est ${dzd(fiImported)} alors que la matrice officielle ` +
+            `Le total FI importé pour l'élève ${studentId} est ${dzd(fiImported)} alors que la base tarifaire de l'année ` +
             `prévoit ${dzd(fiExpected)} pour le niveau ${basis.gradeLevel} — un écart de ${dzd(fiImported - fiExpected)} ` +
+            `(${Math.round((Math.abs(fiImported - fiExpected) / Math.max(1, fiExpected)) * 100)} % ${fiImported > fiExpected ? "en trop" : "en moins"}) ` +
             `à examiner (le FI est un tarif par niveau, hors remises de scolarité).`,
           evidence: [
             { label: "Total FI importé", value: dzd(fiImported), sourceRef: fiRows.map((i) => `installments:${i.id}`).join(", ") },
-            { label: "FI attendu (matrice)", value: dzd(fiExpected), sourceRef: `price-matrix:${basis.gradeLevel}` },
+            { label: "FI attendu (base tarifaire)", value: dzd(fiExpected), sourceRef: `price-matrix:${basis.gradeLevel}` },
+            { label: "Seuil d'écart (symétrique)", value: `${Math.round(ctx.thresholds.fiDeviationRatio * 100)} % du FI attendu`, sourceRef: null },
             priceBasisEvidence(basis),
           ],
           calculation: `${dzd(fiImported)} − ${dzd(fiExpected)} = ${dzd(fiImported - fiExpected)}`,
