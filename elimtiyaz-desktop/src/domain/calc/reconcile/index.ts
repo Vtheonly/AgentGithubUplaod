@@ -56,6 +56,23 @@ export {
   crossCheckClearedBalance,
   crossCheckParentCredit,
 } from "./cross-checks";
+// Session-71 (§16.1.6 — the dual-reconciler unification): the ONE shared
+// two-form charge→installment resolution, consumed by BOTH the diagnostics
+// engine and `crossCheckInstallments`.
+export {
+  parseRegIdentity,
+  buildStudentIdByCode,
+  buildChargeResolutionIndex,
+  resolveChargeInstallment,
+  groupFormBChargesByInstallment,
+} from "./charge-resolution";
+export type {
+  ChargeInstallmentResolutionForm,
+  ChargeInstallmentResolution,
+  ChargeResolutionInstallment,
+  ChargeResolutionCharge,
+  ChargeResolutionIndex,
+} from "./charge-resolution";
 
 /**
  * Run all reconciliation checks against the ledger.

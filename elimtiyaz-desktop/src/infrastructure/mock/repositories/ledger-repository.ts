@@ -170,8 +170,14 @@ export class MockLedgerRepository implements LedgerRepository {
         category: i.category,
         amountDue: i.amountDue,
         label: i.label,
+        // Session-71 (§16.1.6): the form-B exact-wave match + the identity
+        // code space — the mock's reconciliation now resolves the
+        // registration-flow `reg-…` charges exactly like the diagnostics
+        // engine (the false INSTALLMENT_WITHOUT_LEDGER_ENTRY dies).
+        trancheNumber: i.trancheNumber ?? null,
       })),
       store.ledger,
+      store.students.map((s) => ({ id: s.id, code: s.code })),
     );
     // Cross-check balance sum.
     const accountIds = new Set(store.ledger.map((e) => e.accountId));

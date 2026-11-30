@@ -90,6 +90,14 @@ import {
   resolveAcademicYearForDate,
   type AcademicYearWindow,
 } from "../ledger/debt-aging";
+// Session-71 (§16.1.6 — the dual-reconciler unification): the ONE shared
+// two-form charge→installment resolution, consumed by BOTH this engine
+// AND `crossCheckInstallments` (no second implementation).
+import {
+  buildChargeResolutionIndex,
+  parseRegIdentity,
+  resolveChargeInstallment as sharedResolveChargeInstallment,
+} from "../reconcile/charge-resolution";
 // T-638 / FIN-115 / ADR-038: the ONE canonical payment comparison engine —
 // the near-miss conflict lanes below CONSUME it (no second implementation
 // of the duplicate/conflict rules; the legacy exact-tuple lane (check 3)
@@ -568,68 +576,52 @@ export interface ChargeInstallmentResolution {
 }
 
 /**
- * The registration identity token: `reg-<token>[-transport]-t<n>` or
- * `reg-<token>-fi`. The token is the student CODE or UUID (the 0103
- * substitution keeps either form); `-transport-` marks the transport
- * category; `t<n>` the wave; `fi` the registration fee (wave 0).
- */
-const REG_IDENTITY_RE = /^reg-(?<token>.+?)-(?:transport-)?(?<wave>fi|t[0-9]+)$/;
-
-/**
  * Resolve a `source_type='installment'` charge to its backing installment
  * through the canonical identity forms, in order. Returns null when NO
  * form resolves — the genuine dangling-reference class (the finding the
  * owner demands preserved). PURE: reads the indexes only, mutates nothing.
+ *
+ * Session-71 (§16.1.6): the algorithm lives in the ONE shared module
+ * (`domain/calc/reconcile/charge-resolution.ts`) consumed by BOTH this
+ * engine AND `crossCheckInstallments` — this wrapper adapts the audit
+ * context's indexes to the shared contract (the t-528/t-529 suites pin
+ * the behavior byte-stable).
  */
+/** The per-context shared-index view (memoized — one build per audit). */
+const sharedIndexByCtx = new WeakMap<
+  AuditContext,
+  ReturnType<typeof buildChargeResolutionIndex>
+>();
+
 function resolveChargeInstallment(
   ctx: AuditContext,
   e: LedgerEntry,
 ): ChargeInstallmentResolution | null {
-  // Form A — the direct PK (the bulk-import identity).
-  const byPk = ctx.installmentById.get(e.sourceId);
-  if (byPk) return { installment: byPk, form: "installment-pk" };
-
-  // Form B — the registration business identity.
-  const m = REG_IDENTITY_RE.exec(e.sourceId);
-  if (!m || !m.groups) return null;
-  const waveRaw = m.groups.wave === "fi" ? 0 : Number(m.groups.wave.slice(1));
-  if (!Number.isInteger(waveRaw) || waveRaw < 0 || waveRaw > 3) return null;
-  const trancheNumber = waveRaw as 0 | 1 | 2 | 3;
-
-  // The SUBJECT: the charge's own studentId (the registration always
-  // stamps it), then the token against the students stream by code.
-  let studentId = e.studentId;
-  if (!studentId) {
-    const byCode = ctx.studentByCode.get(m.groups.token);
-    if (byCode) studentId = byCode.id;
+  let index = sharedIndexByCtx.get(ctx);
+  if (!index) {
+    // The code→id view of the duplicate-guarded studentByCode map: the
+    // ambiguous codes already resolve NOBODY in ctx.studentByCode, and
+    // buildStudentIdByCode re-applies the same guard on this projection
+    // (the studentsByCode lists carry every holder; only unambiguous
+    // codes pass).
+    const codeSpace: { id: string; code: string }[] = [];
+    for (const [code, list] of ctx.studentsByCode) {
+      if (list.length === 1) codeSpace.push({ id: list[0].id, code });
+    }
+    // The FULL installment rows (never structural shadows — the resolved
+    // installment must carry every field the checks read, amountDue first:
+    // a shadowed row made the amount check compare against undefined and
+    // silently pass). The full model satisfies the structural contract.
+    index = buildChargeResolutionIndex(ctx.installments, codeSpace);
+    sharedIndexByCtx.set(ctx, index);
   }
-  if (!studentId) return null;
-
-  // The CATEGORY: the charge's own category is authoritative; when the
-  // entry predates per-category stamping, the token's transport marker
-  // decides (the registration's two categories are tuition + transport).
-  const category =
-    e.category ?? (e.sourceId.includes("-transport-") ? "transport" : "tuition");
-
-  const rows = ctx.installmentsByStudent.get(studentId) ?? [];
-  // Exact wave match, inside the SAME family (never cross accounts).
-  const exact = rows.find(
-    (i) =>
-      i.category === category &&
-      i.trancheNumber === trancheNumber &&
-      i.parentId === e.parentId,
-  );
-  if (exact) return { installment: exact, form: "reg-identity" };
-
-  // Guarded fallback: a student with EXACTLY ONE installment of the
-  // charge's category resolves unambiguously even when the wave number
-  // drifts (the full-annual « Année complète » row may carry no wave).
-  const sameCategory = rows.filter(
-    (i) => i.category === category && i.parentId === e.parentId,
-  );
-  if (sameCategory.length === 1) return { installment: sameCategory[0], form: "reg-identity" };
-
-  return null;
+  const resolved = sharedResolveChargeInstallment(index, {
+    sourceId: e.sourceId,
+    studentId: e.studentId,
+    category: e.category,
+    parentId: e.parentId,
+  });
+  return resolved as ChargeInstallmentResolution | null;
 }
 
 /** Finding builder — keeps every construction site uniform. */
@@ -1437,7 +1429,7 @@ function auditChargeJustification(
         // silent last-wins pick attributed the charge to whichever
         // student iterated last), never a dangling-reference accusation
         // and never a fabricated reconciliation.
-        const regToken = REG_IDENTITY_RE.exec(e.sourceId)?.groups?.token;
+        const regToken = parseRegIdentity(e.sourceId)?.token;
         if (regToken && !e.studentId && ctx.ambiguousStudentCodes.has(regToken)) {
           const holders = ctx.studentsByCode.get(regToken) ?? [];
           const holderNames = holders

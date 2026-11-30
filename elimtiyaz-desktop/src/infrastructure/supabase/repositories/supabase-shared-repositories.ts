@@ -3656,6 +3656,12 @@ export class SupabaseLedgerRepository implements LedgerRepository {
         amountPaid: Number(i.amount_paid),
         label: i.label ?? `Tranche ${i.tranche_number ?? 1}`,
         status: i.status,
+        // Session-71 (§16.1.6): the form-B exact-wave match — the
+        // registration-flow `reg-…` charges resolve exactly like the
+        // diagnostics engine (stamped studentId; the students stream is
+        // not projected by read_reconcile_inputs, so unstamped charges
+        // degrade to the documented honest warning).
+        trancheNumber: i.tranche_number ?? null,
       }));
       // Build per-parent summaries via the canonical computeParentSummary.
       const parentSummaries = parentRows.map((p) => {

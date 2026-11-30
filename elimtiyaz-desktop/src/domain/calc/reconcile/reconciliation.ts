@@ -27,6 +27,13 @@ export interface ReconciliationContext {
   readonly ledger: readonly LedgerEntry[];
   readonly payments: readonly Payment[];
   readonly installments: readonly Installment[];
+  /**
+   * Session-71 (§16.1.6): the identity-code space for the form-B charge
+   * resolution — OPTIONAL (absent, the registration charges still resolve
+   * through their OWN stamped studentId; unstamped charges degrade to the
+   * documented honest warning).
+   */
+  readonly students?: readonly { id: string; code: string }[];
 }
 
 /**
@@ -69,7 +76,7 @@ export function reconcileFinancials(ctx: ReconciliationContext): ReconciliationR
     ),
   );
 
-  violations.push(...crossCheckInstallments(ctx.installments, ctx.ledger));
+  violations.push(...crossCheckInstallments(ctx.installments, ctx.ledger, ctx.students));
   violations.push(...crossCheckClearedBalance(ctx.payments, ctx.ledger));
   violations.push(...crossCheckInstallmentPayments(ctx.installments, ctx.ledger));
 

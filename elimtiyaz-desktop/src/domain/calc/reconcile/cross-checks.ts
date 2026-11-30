@@ -26,6 +26,10 @@
 import type { LedgerEntry } from "@/domain/model/ledger";
 import type { ReconciliationViolation } from "@/domain/reconcile-types";
 import { absAmount, amountsApproximatelyEqual } from "../shared/money";
+import {
+  buildChargeResolutionIndex,
+  groupFormBChargesByInstallment,
+} from "./charge-resolution";
 
 /**
  * Verify that every payment in `payments` has a corresponding ledger entry
@@ -95,6 +99,18 @@ export function crossCheckPayments(
 /**
  * Verify that every installment in `installments` has a corresponding
  * ledger charge entry and that the amounts match.
+ *
+ * Session-71 (§16.1.6 — the dual-reconciler unification): a charge entry
+ * may carry EITHER canonical identity (the installments PK, form A, or
+ * the registration `reg-<code>-t<n>` business identity, form B). The PK
+ * space alone turned every legitimate registration-flow charge into a
+ * FALSE `INSTALLMENT_WITHOUT_LEDGER_ENTRY` (the AUDIT-507 class the
+ * diagnostics engine already fixed). The form-B walk uses the SAME
+ * shared resolution module (`charge-resolution.ts`); the OPTIONAL
+ * `students` input carries the identity-code space (duplicate-guarded) —
+ * absent, form B still resolves through the charge's OWN stamped
+ * studentId (the registration always stamps the subject), and unstamped
+ * charges degrade to today's honest warning, never a guess.
  */
 export function crossCheckInstallments(
   installments: ReadonlyArray<{
@@ -104,8 +120,11 @@ export function crossCheckInstallments(
     category: string;
     amountDue: number;
     label: string;
+    /** Form B's exact-wave match (additive — omitted degrades to the guarded fallback). */
+    trancheNumber?: number | null;
   }>,
   ledgerEntries: readonly LedgerEntry[],
+  students?: ReadonlyArray<{ id: string; code: string }>,
 ): ReconciliationViolation[] {
   const out: ReconciliationViolation[] = [];
   // E2.6/BUG-021: same duplicate-detection as the payments lane — the
@@ -126,8 +145,39 @@ export function crossCheckInstallments(
       details: { installmentId: id },
     });
   }
+
+  // Session-71 (§16.1.6): the form-B walk — every non-PK installment
+  // charge, resolved through the SHARED two-form module and grouped by
+  // the resolved installment. A group with length > 1 is the duplicate
+  // class (the Map<string, LedgerEntry[]> contract — no last-wins).
+  const resolutionIndex = buildChargeResolutionIndex(
+    installments.map((i) => ({
+      id: i.id,
+      parentId: i.parentId,
+      studentId: i.studentId,
+      category: i.category,
+      trancheNumber: i.trancheNumber ?? null,
+    })),
+    students,
+  );
+  const formBGroups = groupFormBChargesByInstallment(ledgerEntries, resolutionIndex);
+  for (const [installmentId, entries] of formBGroups) {
+    if (entries.length > 1) {
+      out.push({
+        severity: "error",
+        code: "DUPLICATE_LEDGER_INSTALLMENT_ENTRY",
+        message:
+          `Multiple ledger entries reference installment ${installmentId} — exactly one is expected.`,
+        details: {
+          installmentId,
+          sourceIds: entries.map((e) => e.sourceId).join(", "),
+        },
+      });
+    }
+  }
+
   for (const inst of installments) {
-    const entry = ledgerBySourceId.get(inst.id);
+    const entry = ledgerBySourceId.get(inst.id) ?? formBGroups.get(inst.id)?.[0] ?? null;
     if (!entry) {
       out.push({
         severity: "warning",
