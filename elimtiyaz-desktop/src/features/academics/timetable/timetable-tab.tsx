@@ -20,6 +20,7 @@
 
 import { useMemo, useState, useEffect } from "react";
 import {
+  AlertTriangle,
   CalendarClock,
   CalendarDays,
   DoorOpen,
@@ -61,8 +62,10 @@ import {
   TIMETABLE_GENERATION_STAGE_LABELS_FR,
   TIMETABLE_VERSION_STATUS_LABELS_FR,
   readClassTimetableReports,
+  readGenerationFailure,
   timetableCoveragePercent,
   timetableGenerationProgressPercent,
+  type GenerationFailureReport,
   type Room,
   type TimetableBreak,
   type TimetableDay,
@@ -136,6 +139,14 @@ export function TimetableTab({ onOpenClasses }: { onOpenClasses?: () => void } =
   // (single-class regeneration — the other classes' published/reference
   // schedule is carried over and can never be conflicted with).
   const [genScope, setGenScope] = useState<string>("school");
+  // SCHED-118: the LAST refused generation — the persistent, dismissible
+  // failure report (headline + reasons read from the canonical refusal
+  // message by `readGenerationFailure`). Survives sub-tab switches; the
+  // next successful generation or the Fermer button clears it. The
+  // transient toast alone was the SCHED-114/118 gap.
+  const [lastFailure, setLastFailure] = useState<GenerationFailureReport | null>(
+    null,
+  );
 
   const canManage = can(session, Permission.ManageSchoolYears);
 
@@ -176,12 +187,14 @@ export function TimetableTab({ onOpenClasses }: { onOpenClasses?: () => void } =
   // SCHED-117: the canonical preparation summary — the SAME requirement
   // projection and input-violation predicates the generation gates use
   // (domain/calc/timetable/academic-inputs.ts, the assembly site). Computed
-  // ONLY while the empty state is shown (before the first generation): a
-  // plain derivation over already-observed arrays — deliberately NOT a new
+  // while the empty state is shown (before the first generation) OR while
+  // a refused generation's report is displayed (SCHED-118 — the failure
+  // panel's correction routes derive from the SAME summary): a plain
+  // derivation over already-observed arrays — deliberately NOT a new
   // useMemo consumer of the `?? []` observable expressions (the file's
   // pre-existing exhaustive-deps warning pattern stays at its baseline).
   const preparation =
-    versions.length === 0
+    versions.length === 0 || lastFailure != null
       ? timetablePreparationSummary({
           classes: classes
             .filter((c) => c.academicYearId === yearId && c.isActive)
@@ -202,6 +215,34 @@ export function TimetableTab({ onOpenClasses }: { onOpenClasses?: () => void } =
           configuration,
         })
       : null;
+
+  // SCHED-118: the failure panel's correction routes — derived from the
+  // SAME canonical preparation summary (no second readiness logic): the
+  // configuration grid, the active-rooms catalog, and the classes/program
+  // setup the generation gates actually refuse on.
+  const failureCorrections: Array<{ label: string; onOpen: () => void }> = [];
+  if (lastFailure && preparation) {
+    if (preparation.configurationMissing) {
+      failureCorrections.push({
+        label: "Ouvrir la configuration",
+        onOpen: () => setSubTab("configuration"),
+      });
+    }
+    if (preparation.roomsMissing) {
+      failureCorrections.push({
+        label: "Gérer les salles",
+        onOpen: () => setSubTab("rooms"),
+      });
+    }
+    const classesToComplete =
+      preparation.classesTotal - preparation.classesReady;
+    if (classesToComplete > 0 && onOpenClasses) {
+      failureCorrections.push({
+        label: `Préparer les classes (${classesToComplete} à compléter)`,
+        onOpen: onOpenClasses,
+      });
+    }
+  }
 
   const selectedVersion: TimetableVersion | null = useMemo(() => {
     if (versions.length === 0) return null;
@@ -356,6 +397,9 @@ export function TimetableTab({ onOpenClasses }: { onOpenClasses?: () => void } =
         actor,
       );
       if (result.ok) {
+        // SCHED-118: a successful generation clears the persistent
+        // failure report (the refusal is resolved — the panel must go).
+        setLastFailure(null);
         const stats = result.value.statistics as Record<string, unknown>;
         const placed = Number(stats?.placedPeriods ?? 0);
         const required = Number(stats?.requiredPeriods ?? 0);
@@ -370,11 +414,20 @@ export function TimetableTab({ onOpenClasses }: { onOpenClasses?: () => void } =
         // SCHED-115: the repository's message carries the distinction —
         // « Génération impossible » = Gate 1 proved it; anything else is
         // the solver's bounded-search exhaustion (« Génération incomplète »).
+        // SCHED-118: the canonical reasons move into the PERSISTENT panel
+        // (read verbatim by `readGenerationFailure`); the toast becomes
+        // the short pointer — the transient wall-of-text toast was the
+        // SCHED-114/118 defect.
+        const failure = readGenerationFailure(result.error.message);
+        setLastFailure(failure);
+        const reasonCount = failure.reasons.length;
         toasts.showError(
           result.error.message.startsWith("Génération impossible")
             ? "Génération impossible"
             : "Génération incomplète",
-          result.error.message,
+          reasonCount > 0
+            ? `${reasonCount} raison${reasonCount > 1 ? "s" : ""} — détail dans le panneau « Dernière génération refusée ».`
+            : "Détail dans le panneau « Dernière génération refusée ».",
         );
       }
     } finally {
@@ -495,6 +548,67 @@ export function TimetableTab({ onOpenClasses }: { onOpenClasses?: () => void } =
           </button>
         ))}
       </div>
+
+      {/* ── SCHED-118: the persistent last-generation failure report ── */}
+      {lastFailure && (
+        <Card className="border-status-danger/40">
+          <CardContent className="py-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="h-4 w-4 text-status-danger" />
+                <span className="text-sm font-semibold text-foreground">
+                  Dernière génération refusée
+                </span>
+                {lastFailure.reasons.length > 0 && (
+                  <span className="rounded bg-status-danger/10 px-1.5 py-0.5 text-[10px] font-medium text-status-danger">
+                    {lastFailure.reasons.length} raison
+                    {lastFailure.reasons.length > 1 ? "s" : ""}
+                  </span>
+                )}
+              </div>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => setLastFailure(null)}
+              >
+                Fermer
+              </Button>
+            </div>
+            <p className="mt-2 text-sm font-medium text-foreground">
+              {lastFailure.headline}
+            </p>
+            {lastFailure.reasons.length > 0 && (
+              <ul className="mt-2 max-h-44 space-y-1 overflow-y-auto">
+                {lastFailure.reasons.map((reason, index) => (
+                  <li
+                    key={index}
+                    className="text-xs leading-relaxed text-muted-foreground"
+                  >
+                    • {reason}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {failureCorrections.length > 0 && (
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <span className="text-xs font-medium text-muted-foreground">
+                  Pour corriger :
+                </span>
+                {failureCorrections.map((correction) => (
+                  <Button
+                    key={correction.label}
+                    size="sm"
+                    variant="outline"
+                    onClick={correction.onOpen}
+                  >
+                    {correction.label}
+                  </Button>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {/* ── T-409: REAL generation progress surface ────────────────── */}
       {genProgress && (

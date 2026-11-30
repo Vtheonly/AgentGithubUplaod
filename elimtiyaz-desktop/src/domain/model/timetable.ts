@@ -721,3 +721,45 @@ export function timetableCoveragePercent(
   if (requiredPeriods <= 0) return 0;
   return Math.min(100, Math.round((placedPeriods / requiredPeriods) * 100));
 }
+
+/* ── SCHED-118: the persistent generation-failure reader ─────────────── */
+
+/** The clerk-facing split of one canonical generation-refusal message. */
+export interface GenerationFailureReport {
+  /** The refusal's headline line (e.g. « Génération impossible — … »). */
+  readonly headline: string;
+  /** The numbered reason lines, without their « N. » prefixes. */
+  readonly reasons: readonly string[];
+}
+
+/**
+ * Read one canonical generation-refusal message — Gate 1
+ * (`feasibilityErrorMessage`), Gate 2 (the repositories' bounded-search
+ * exhaustion message) or Gate 3 (`persistedValidationError`) — as the
+ * scannable headline + reasons the persistent failure panel displays.
+ *
+ * PURE PRESENTATION over the canonical message: this re-derives nothing
+ * (no gate logic, no KPIs) — the repositories remain the single source
+ * of the refusal text; the reader only splits their documented
+ * numbered-lines format so the UI stops surfacing it as one transient
+ * wall-of-text toast (SCHED-118).
+ */
+export function readGenerationFailure(
+  message: string,
+): GenerationFailureReport {
+  const lines = message
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+  if (lines.length === 0) {
+    return { headline: "Génération refusée", reasons: [] };
+  }
+  if (lines.length === 1) {
+    // A non-canonical single-line refusal: keep the text as the one
+    // reason under the generic headline (never dropped, never guessed).
+    return { headline: "Génération refusée", reasons: [lines[0]] };
+  }
+  const headline = lines[0].replace(/[\s:]+$/, "");
+  const reasons = lines.slice(1).map((line) => line.replace(/^\d+\.\s*/, ""));
+  return { headline, reasons };
+}
