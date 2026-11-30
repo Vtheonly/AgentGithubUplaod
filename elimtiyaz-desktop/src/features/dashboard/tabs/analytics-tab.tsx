@@ -559,6 +559,8 @@ export function AnalyticsTab({
         <OperationalQueryConsole
           profiles={riskProfiles}
           severeDebtDzd={debtThresholdsActive.severeDebtDzd}
+          subjects={subjects}
+          debtSummaries={debtSummaries}
           selectedCategory={consoleCategory}
           onSelectedCategoryChange={setConsoleCategory}
           riskSummary={riskSummary}

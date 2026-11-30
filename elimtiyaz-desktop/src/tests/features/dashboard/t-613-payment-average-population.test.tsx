@@ -47,16 +47,30 @@ vi.mock("../../../app/providers/repository-provider", () => {
   const empty = () => observable(() => []);
   return {
     useRepositories: () => ({
-      students: { observe: empty },
-      parents: { observe: empty },
+      students: { observe: empty, observeById: () => ({ get: () => null, subscribe: () => () => undefined }) },
+      parents: { observe: empty, observeById: () => ({ get: () => null, subscribe: () => () => undefined }) },
       classes: { observe: empty },
       subjects: { observe: empty },
-      grades: { observeAll: empty },
-      attendance: { observeAll: empty },
-      payments: { observe: () => observable(() => state.payments) },
-      installments: { observe: empty },
+      grades: { observeAll: empty, observeForStudent: empty },
+      attendance: { observeAll: empty, observeByStudent: empty },
+      // Session-71 (T-613/§16.2.5): the modal's targeted on-open fetches —
+      // the parent∪student union over the SAME controlled corpus (the
+      // modal's own scoping predicate stays as defense in depth, so the
+      // populations — and this suite's assertions — are unchanged).
+      payments: {
+        observe: () => observable(() => state.payments),
+        observeByParent: (parentId: string) =>
+          observable(() => state.payments.filter((p) => p.parentId === parentId)),
+        observeByStudent: (studentId: string) =>
+          observable(() => state.payments.filter((p) => p.studentId === studentId)),
+      },
+      installments: {
+        observe: empty,
+        observeByParent: empty,
+        observeByStudent: empty,
+      },
       debt: { observeSummary: empty },
-      ledger: { observe: empty },
+      ledger: { observe: empty, observeByParent: empty },
     }),
   };
 });

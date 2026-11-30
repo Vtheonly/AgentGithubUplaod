@@ -163,8 +163,14 @@ describe("Session-70 task 5 (T-613/§16.2.5) — the locale/formatter unificatio
   });
 
   it("the 2020..2035 sentinel pair is UNIFIED and pinned (the retired 2030 split stays dead)", () => {
-    // The console's all-attendance window.
-    expect(read(CONSOLE)).toContain(`observeAll("2020-01-01", "2035-12-31")`);
+    // The console's attendance window. Session-71 (T-613/§16.2.5) re-pinned:
+    // the whole-table observeAll died with the Student360Modal targeted
+    // on-open fetches — the sentinel dates now ride the STUDENT-SCOPED
+    // observeByStudent call (same window, same unified pair, the why
+    // annotated here).
+    expect(read(CONSOLE)).toContain(
+      `observeByStudent(\n        profile?.studentId ?? "",\n        "2020-01-01",\n        "2035-12-31",\n      )`,
+    );
     // The inspector's default range fallback.
     const inspector = read(INSPECTOR);
     expect(inspector).toContain(`range?.from ?? "2020-01-01"`);

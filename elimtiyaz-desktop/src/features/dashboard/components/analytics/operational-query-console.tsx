@@ -97,6 +97,14 @@ interface Props {
    */
   severeDebtDzd?: number;
   /**
+   * Session-71 (T-613/§16.2.5): the page's already-subscribed subject
+   * catalog — forwarded to the 360° modal (provided = no second
+   * subscription; absent = the modal's own live fallback).
+   */
+  subjects?: readonly Subject[];
+  /** The page's already-subscribed debt summaries (same provided-first rule). */
+  debtSummaries?: readonly DebtSummary[];
+  /**
    * T-503 (UI-335): the OPTIONAL controlled category filter — the
    * diagnostic view's CrossRiskCard quadrants drive it (the card's
    * "Cliquez sur un quadrant pour filtrer la console" promise, finally
@@ -229,56 +237,108 @@ function AlertBox({
 
 function Student360Modal({
   profile,
+  subjects: subjectsProp,
+  debtSummaries: debtSummariesProp,
   onClose,
 }: {
   profile: StudentRiskProfile | null;
+  /**
+   * Session-71 (T-613/§16.2.5): the page's ALREADY-SUBSCRIBED subject
+   * catalog, passed down (provided = no second subscription — the
+   * useInspectionSource idiom); standalone console consumers keep the
+   * live fallback below.
+   */
+  subjects?: readonly Subject[];
+  /** The page's already-subscribed debt summaries (same provided-first rule). */
+  debtSummaries?: readonly DebtSummary[];
   onClose: () => void;
 }) {
   const repos = useRepositories();
   const { openStudent, openParent, navigateToStudent } = usePersonNavigation();
 
-  const students = useObservable(() => repos.students.observe(), []);
-  const parents = useObservable(() => repos.parents.observe(), []);
-  const subjects = useObservable(() => repos.subjects.observe(), []);
+  // Session-71 (T-613/§16.2.5) — the targeted on-open fetches: the modal
+  // NEVER subscribes a whole-table stream. Each observation is scoped to
+  // the dossier's own subject (observeById / observeForStudent /
+  // observeByStudent / the parent-scoped ledger); the payments +
+  // installments ride the parent∪student union, deduped by id —
+  // population-identical to the old whole-table filters (the memos below
+  // keep their own scoping predicates as defense in depth: zero drift).
+  // The empty-id guards ("" when the profile/parent row is not yet
+  // resolved) match ZERO rows — the documented empty-UUID pattern —
+  // never an unscoped read.
+  const student = useObservable<Student | null>(
+    () => repos.students.observeById(profile?.studentId ?? ""),
+    [repos.students, profile?.studentId],
+  );
+  const parent = useObservable<Parent | null>(
+    () => repos.parents.observeById(student?.parentId ?? ""),
+    [repos.parents, student?.parentId],
+  );
+  // The subject catalog: the page's stream when provided (no second
+  // subscription), the live fallback otherwise — NEVER both.
+  const subjectsProvided = subjectsProp !== undefined;
+  const subjectsFallback = useObservable<readonly Subject[]>(
+    () =>
+      subjectsProvided
+        ? { get: () => subjectsProp!, subscribe: () => () => undefined }
+        : repos.subjects.observe(),
+    [subjectsProvided, repos.subjects],
+  );
+  const subjects = subjectsProp ?? subjectsFallback;
   const assessments = useObservable<readonly Assessment[]>(
-    () => repos.grades.observeAll(),
-    [],
+    () => repos.grades.observeForStudent(profile?.studentId ?? ""),
+    [repos.grades, profile?.studentId],
   );
   const attendance = useObservable<readonly AttendanceRecord[]>(
-    () => repos.attendance.observeAll("2020-01-01", "2035-12-31"),
-    [],
+    () =>
+      repos.attendance.observeByStudent(
+        profile?.studentId ?? "",
+        "2020-01-01",
+        "2035-12-31",
+      ),
+    [repos.attendance, profile?.studentId],
   );
-  const payments = useObservable<readonly Payment[]>(
-    () => repos.payments.observe(),
-    [],
+  // The payments population: parent∪student, deduped by id (the old
+  // whole-table filter's `studentId === X || parentId === P` union —
+  // a row served by BOTH streams counts ONCE).
+  const familyPayments = useObservable<readonly Payment[]>(
+    () => repos.payments.observeByParent(profile?.parentId ?? ""),
+    [repos.payments, profile?.parentId],
   );
-  const installments = useObservable<readonly Installment[]>(
-    () => repos.installments.observe(),
-    [],
+  const ownPayments = useObservable<readonly Payment[]>(
+    () => repos.payments.observeByStudent(profile?.studentId ?? ""),
+    [repos.payments, profile?.studentId],
   );
-  const debts = useObservable<readonly DebtSummary[]>(
-    () => repos.debt.observeSummary(),
-    [],
+  const payments = useMemo(() => {
+    const byId = new Map<string, Payment>();
+    for (const p of [...familyPayments, ...ownPayments]) byId.set(p.id, p);
+    return [...byId.values()];
+  }, [familyPayments, ownPayments]);
+  const familyInstallments = useObservable<readonly Installment[]>(
+    () => repos.installments.observeByParent(profile?.parentId ?? ""),
+    [repos.installments, profile?.parentId],
   );
+  const ownInstallments = useObservable<readonly Installment[]>(
+    () => repos.installments.observeByStudent(profile?.studentId ?? ""),
+    [repos.installments, profile?.studentId],
+  );
+  const installments = useMemo(() => {
+    const byId = new Map<string, Installment>();
+    for (const i of [...familyInstallments, ...ownInstallments]) byId.set(i.id, i);
+    return [...byId.values()];
+  }, [familyInstallments, ownInstallments]);
+  const debtsProvided = debtSummariesProp !== undefined;
+  const debtsFallback = useObservable<readonly DebtSummary[]>(
+    () =>
+      debtsProvided
+        ? { get: () => debtSummariesProp!, subscribe: () => () => undefined }
+        : repos.debt.observeSummary(),
+    [debtsProvided, repos.debt],
+  );
+  const debts = debtSummariesProp ?? debtsFallback;
   const ledger = useObservable<readonly LedgerEntry[]>(
-    () => repos.ledger.observe(),
-    [],
-  );
-
-  const student = useMemo<Student | null>(
-    () =>
-      profile
-        ? (students.find((item) => item.id === profile.studentId) ?? null)
-        : null,
-    [students, profile],
-  );
-
-  const parent = useMemo<Parent | null>(
-    () =>
-      student
-        ? (parents.find((item) => item.id === student.parentId) ?? null)
-        : null,
-    [parents, student],
+    () => repos.ledger.observeByParent(student?.parentId ?? ""),
+    [repos.ledger, student?.parentId],
   );
 
   const studentPayments = useMemo(
@@ -896,6 +956,13 @@ function Student360Modal({
 export function OperationalQueryConsole({
   profiles,
   severeDebtDzd,
+  /**
+   * Session-71 (T-613/§16.2.5): the page's already-subscribed subject
+   * catalog + debt summaries, forwarded to the 360° modal (provided =
+   * the modal never opens its own fallback subscription for them).
+   */
+  subjects,
+  debtSummaries,
   selectedCategory,
   onSelectedCategoryChange,
   headerActions,
@@ -1412,6 +1479,8 @@ export function OperationalQueryConsole({
       {selectedProfile !== null && (
         <Student360Modal
           profile={selectedProfile}
+          subjects={subjects}
+          debtSummaries={debtSummaries}
           onClose={() => setSelectedProfile(null)}
         />
       )}
