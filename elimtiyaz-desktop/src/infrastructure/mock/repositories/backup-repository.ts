@@ -63,6 +63,7 @@ import { mockAcademicYearRepository } from "./academic-year-repository";
 import { mockReEnrollmentRepository } from "./re-enrollment-repository";
 import { mockIdentityResolutionRepository } from "./identity-resolution-repository";
 import { mockPaymentConflictReviewRepository } from "./payment-conflict-review-repository";
+import { mockPlacementDraftRepository } from "./mock-placement-draft-repository";
 import { mockAcademicLevelRepository } from "./academic-level-repository";
 import { mockClubRepository } from "./club-repository";
 import {
@@ -293,6 +294,7 @@ export class MockBackupRepository implements BackupRepository {
       reEnrollment: mockReEnrollmentRepository,
       identityResolution: mockIdentityResolutionRepository,
       paymentConflictReviews: mockPaymentConflictReviewRepository,
+      placementDrafts: mockPlacementDraftRepository,
       timetable: mockTimetableRepository,
       academicYears: mockAcademicYearRepository,
       academicLevels: mockAcademicLevelRepository,

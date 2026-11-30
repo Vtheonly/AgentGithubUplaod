@@ -92,6 +92,9 @@ import type { RbacRepository } from "../../domain/repository/rbac-repository";
 import type { TenantSettingsRepository } from "../../domain/repository/tenant-settings-repository";
 import type { IdentityResolutionRepository } from "../../domain/identity/repository";
 import type { PaymentConflictReviewRepository } from "../../domain/repository/payment-conflict-review-repository";
+// T-639 (ADR-039): the placement-draft server store (migration 0010 —
+// staff-shared, revision-fenced, compare-and-swap writes).
+import type { PlacementDraftRepository } from "../../domain/repository/placement-draft-repository";
 
 export interface Repositories {
   readonly auth: AuthRepository;
@@ -132,6 +135,11 @@ export interface Repositories {
    * fingerprints, suppressing resolved findings until the underlying
    * financial data changes. */
   readonly paymentConflictReviews: PaymentConflictReviewRepository;
+  /** T-639 (ADR-039): the Class Placement Studio's staff-shared working
+   * state — the 0010 CAS RPC trio in Supabase mode; the in-memory CAS
+   * mirror in mock mode (the mock mode IS the offline mode — the
+   * device-local cache stays the feature layer's offline cache). */
+  readonly placementDrafts: PlacementDraftRepository;
   /** T-404 (0109/0110): the canonical Automatic Timetable repository. */
   readonly timetable: TimetableRepository;
   readonly academicYears: AcademicYearRepository;

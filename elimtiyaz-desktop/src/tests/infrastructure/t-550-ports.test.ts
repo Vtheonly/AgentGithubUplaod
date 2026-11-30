@@ -3,7 +3,7 @@
  *
  * Three gates, zero runtime change to production code:
  *
- *  1. THE SLOT CENSUS (the runtime half of the exhaustiveness gate): the 56
+ *  1. THE SLOT CENSUS (the runtime half of the exhaustiveness gate): the 58
  *     `Repositories` slots are pinned through a `satisfies readonly (keyof
  *     Repositories)[]` literal — ADDING a slot to `Repositories` without
  *     updating the census fails `npx tsc --noEmit` (the Records stop being
@@ -46,8 +46,9 @@ import { Role } from "../../core/rbac/roles";
 // 1. The slot census — the satisfies-guarded literal + the runtime equality
 // ============================================================================
 
-/** The 56 `Repositories` slots (repository-provider.tsx; 54 + rbac since
- * T-588 + tenantSettings since T-627). */
+/** The 58 `Repositories` slots (repository-provider.tsx; 54 + rbac since
+ * T-588 + tenantSettings since T-627 + paymentConflictReviews since T-638
+ * + placementDrafts since T-639). */
 const REPOSITORY_SLOTS = [
   "auth",
   "rbac", // T-588 — the RBAC matrix persistence seam
@@ -67,6 +68,7 @@ const REPOSITORY_SLOTS = [
   "reEnrollment",
   "identityResolution",
   "paymentConflictReviews",
+  "placementDrafts", // T-639 — the placement-draft CAS seam (migration 0010)
   "timetable",
   "academicYears",
   "academicLevels",
@@ -116,16 +118,16 @@ expectTypeOf<Record<(typeof REPOSITORY_SLOTS)[number], true>>().toEqualTypeOf<
   Record<keyof Repositories, true>
 >();
 
-describe("T-550 — the 57-slot repository census (ARCH-033)", () => {
+describe("T-550 — the 58-slot repository census (ARCH-033)", () => {
   it("the mock composite carries EXACTLY the census slots — no drift, no extras", () => {
     const compositeKeys = Object.keys(mockRepositories).sort();
     const census = [...REPOSITORY_SLOTS].sort();
     expect(compositeKeys).toEqual(census);
   });
 
-  it("the census is pinned at 57 slots (54 + rbac T-588 + tenantSettings T-627 + paymentConflictReviews T-638)", () => {
-    expect(REPOSITORY_SLOTS).toHaveLength(57);
-    expect(Object.keys(mockRepositories)).toHaveLength(57);
+  it("the census is pinned at 58 slots (54 + rbac T-588 + tenantSettings T-627 + paymentConflictReviews T-638 + placementDrafts T-639)", () => {
+    expect(REPOSITORY_SLOTS).toHaveLength(58);
+    expect(Object.keys(mockRepositories)).toHaveLength(58);
   });
 });
 

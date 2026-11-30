@@ -87,6 +87,7 @@ import { mockTimetableRepository } from "./repositories/timetable-repository";
 import { mockRbacRepository } from "./repositories/mock-rbac-repository";
 import { mockTenantSettingsRepository } from "./repositories/mock-tenant-settings-repository";
 import { mockPaymentConflictReviewRepository } from "./repositories/payment-conflict-review-repository";
+import { mockPlacementDraftRepository } from "./repositories/mock-placement-draft-repository";
 
 export const mockRepositories: Repositories = {
   auth: mockAuthRepository,
@@ -116,6 +117,9 @@ export const mockRepositories: Repositories = {
   // T-638 (FIN-115 / ADR-038): the conflict-findings review lifecycle —
   // device-local in mock mode, migration 0009 in Supabase mode.
   paymentConflictReviews: mockPaymentConflictReviewRepository,
+  // T-639 (ADR-039): the placement-draft seam — the in-memory CAS mirror
+  // (the device-local cache stays the feature layer's offline cache).
+  placementDrafts: mockPlacementDraftRepository,
   timetable: mockTimetableRepository,
   academicYears: mockAcademicYearRepository,
   academicLevels: mockAcademicLevelRepository,
