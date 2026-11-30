@@ -1,17 +1,17 @@
 {
-  "_comment": "T-419 (ADR-029): measured full Vitest baseline; last moved Session-70 closeout (the five §16 increments: the T-587 pricing-basis stage, the T-612 FI-tolerance + studentByCode guard, the T-613 Paiement-moyen + locale/formatter unification), 2026-11-30. Previous measured Session-69: 6247 passed/397 files.",
-  "_task": "Desktop 399 files (398 passed / 1 skipped), 6275 passed / 0 failed / 5 existing live skips (Session-69 6247 + the Session-70 tasks 1-3 +16 [t-529 +6/+5, t-511 +2 banner, t-528 +3 — measured precisely by the worktree run of the four touched files at f0c8511e: 95→111] + the tasks 4-5 +12 [t-613-payment-average-population 5 + t-613-analytics-locale-unification 7], all accounted). Renderer + Electron tsc 0; targeted eslint 0 errors (new files warning-free; the pre-existing warning baselines unchanged); build 23.68s; check:migrations +0 (the chain unchanged at 11 files). Full battery in chunks (domain 1225 · infrastructure 1600 · features 1066 · ui/app/core/shared/rbac 388 · cross-platform/integration/performance/security/ai 1996 passed + 5 skips). Layer-2 equivalence GREEN baseline-identical (810/0/10 · 774/0/10/36 · 784/820 · 820/820, canonical 319/319). No SQL/migration/RLS/financial-engine change; Website repo untouched; zero remote Supabase traffic. TESTED pending packaged/rendered signoff + the 0006..0011 live-apply window. See session-70.",
+  "_comment": "T-419 (ADR-029): measured full Vitest baseline; last moved Session-71 closeout (the three §16 increments: the T-612 check-7bis year threading, the T-612 dual-reconciler unification, the T-613 Student360Modal targeted fetches), 2026-12-01. Previous measured Session-70: 6275 passed/398 files.",
+  "_task": "Desktop 401 files (400 passed / 1 skipped), 6303 passed / 0 failed / 5 existing live skips (Session-70 6275 + the Session-71 increments +28 measured: t-529 +9, t-612-charge-resolution +15, t-613-student360-targeted-streams +5 — the domain chunk measured +23 vs the S70 record's 1225, the ±1 being the recorded-vs-measured t-529 count at HEAD [34 measured, 35 recorded], noted honestly). Renderer + Electron tsc 0; targeted eslint 0 errors (new files warning-free; the pre-existing warning baselines unchanged via stash round-trips); build 26.76s; check:migrations +0 (the chain unchanged at 11 files). Full battery in chunks (domain 1248 · infrastructure 1600 · features 1071 · ui/app/core/shared/rbac 388 · cross-platform/integration/performance/security/ai 1996 passed + 5 skips). Layer-2 equivalence GREEN baseline-identical (810/0/10 · 774/0/10/36 · 784/820 · 820/820, canonical 319/319). No SQL/migration/RLS/financial-engine change; Website repo untouched; zero remote Supabase traffic. TESTED pending packaged/rendered signoff + the 0006..0011 live-apply window. See session-71.",
   "testFiles": {
     "failed": 0,
-    "passed": 398,
+    "passed": 400,
     "skipped": 1,
-    "total": 399
+    "total": 401
   },
   "tests": {
     "failed": 0,
-    "passed": 6275,
+    "passed": 6303,
     "skipped": 5,
-    "total": 6280
+    "total": 6308
   },
   "failingFiles": [],
   "equivalence": {

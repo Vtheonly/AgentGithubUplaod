@@ -1,3 +1,21 @@
+# Session71 — three §16 increments COMPLETE (2026-12-01)
+
+**Agent:** Z.ai autonomous engineering agent (GLM) — the owner's autonomous delivery & verification directive. ONE RUN: the registration db8367d4 → task 1 (check-7bis year threading, 1cac4489) → task 2 (the dual-reconciler unification, 6c6dfc09) → task 3 (the Student360Modal targeted fetches, 32437802) → this docs closeout. Base: the clean clone at `f949eb28` (Session-70's HEAD), branch `main`, incremental verified pushes (never force-push). Website repo cloned clean, verified UNTOUCHED.
+
+## Selected tasks (the Session-70 queue head + §16 verified-live defects)
+
+| # | Task ID | Card | Status |
+|---|---|---|---|
+| 1 | T-612 §16.1.1 (the check-7bis lane) | the year threading of the FI-payment compliance | RESOLVED-TESTED (1cac4489) |
+| 2 | T-612 §16.1.6 | the dual-reconciler unification (the shared two-form charge resolution) | RESOLVED-TESTED (6c6dfc09) |
+| 3 | T-613 §16.2.5 | the Student360Modal targeted on-open fetches | RESOLVED-TESTED (32437802) |
+
+## Final state (all gates green, local offline only)
+
+- The full battery 401 files (400 passed / 1 skipped), 6303 passed / 0 failed / 5 existing live skips; Layer-2 equivalence GREEN baseline-identical; renderer + electron tsc 0; build 26.76 s; targeted eslint 0 errors; check:migrations +0.
+- Zero remote Supabase traffic; no SQL/migration/RLS change; the Website repo untouched.
+- TESTED (not VERIFIED): the packaged/rendered passes + the 0006..0011 live-apply window remain owner-gated (OPS-015).
+
 # Session70 — the five §16 increments COMPLETE (2026-11-30)
 
 **Agent:** Z.ai autonomous engineering agent (GLM) — the owner's 2026-11-30 autonomous delivery & verification directive (5 distinct engineering tasks; testing/docs/commits/pushes are components, not tasks). TWO RUNS: the Session-70 first run delivered tasks 1-3 (registration 428dc092 → 9598ed73 → a1672dac → 2b7d2cc2, all pushed); the closeout run (this record) delivered tasks 4-5 + the full lane closeout (e9bc2fcf → cdcae94c → da6a30e2 + this docs set).
