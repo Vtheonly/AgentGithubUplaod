@@ -86,6 +86,8 @@ import {
 // implementation is built here.
 import {
   attributeInstallmentAcademicYear,
+  attributePaymentAcademicYear,
+  resolveAcademicYearForDate,
   type AcademicYearWindow,
 } from "../ledger/debt-aging";
 // T-638 / FIN-115 / ADR-038: the ONE canonical payment comparison engine —
@@ -2178,12 +2180,117 @@ function paymentProvenanceFr(p: Payment): string {
   return "saisie via l'application (comptoir/flux manuel)";
 }
 
+/*  Session-71 (§16.1.1, the check-7bis lane T-587 left untouched):    */
+/*  the FI-payment compliance lanes thread onto the PER-YEAR basis.     */
+/*  Every FI encaissement attributes to its academic year (the INV-18  */
+/*  canonical precedence: the persisted academicYearId, then the       */
+/*  INV-14 collected-date rule); every registration charge to the year */
+/*  of its booking date (ledger entries carry no year id — `at` is the */
+/*  stamp). The reference catalog becomes THAT year's own config       */
+/*  (yearPricingConfigs), with the ACTIVE config DEMOTED to the        */
+/*  documented fallback named in the finding evidence; the per-grade   */
+/*  reference rides the grade AT TIME OF RECORD (the academicHistory   */
+/*  entry of the attributed year — the current grade the documented    */
+/*  fallback). Finding ids stay UNSUFFIXED: payment/entry ids are      */
+/*  unique across years, so the T-587 per-student collision class does */
+/*  not exist here.                                                    */
+/* ================================================================== */
+
+/** One FI row's resolved reference basis (Session-71 — PURE). */
+interface FiReferenceBasis {
+  readonly yearCode: string;
+  readonly config: WebhookDiagnosticsPricingConfig | null;
+  /** True when the YEAR'S OWN config was supplied (not the ACTIVE fallback). */
+  readonly own: boolean;
+  /** Human-readable FR basis label (the « Base tarifaire » evidence line). */
+  readonly basisFr: string;
+  /** The basis evidence line's sourceRef. */
+  readonly basisRef: string;
+}
+
+/**
+ * The FI reference catalog of one attributed year: the year's OWN config
+ * when supplied, else the ACTIVE config as the DOCUMENTED fallback, else
+ * null (the per-row honest-unverified posture — never a silent skip).
+ * PURE.
+ */
+function fiReferenceBasisFor(
+  ctx: AuditContext,
+  yearCode: string,
+): FiReferenceBasis {
+  const own = ctx.yearPricingConfigs[yearCode];
+  if (own) {
+    return {
+      yearCode,
+      config: own,
+      own: true,
+      basisFr: `Tarifs configurés de l'année ${yearCode}`,
+      basisRef: `pricing-config:${yearCode}`,
+    };
+  }
+  return {
+    yearCode,
+    config: ctx.pricingConfig,
+    own: false,
+    basisFr: `Configuration active (repli documenté) — année ${yearCode} attribuée`,
+    basisRef: "pricing-config:active",
+  };
+}
+
+/** The grade of one student for an attributed year — AT TIME OF RECORD. */
+function fiGradeForYear(
+  student: Student | undefined,
+  yearCode: string,
+): { grade: GradeLevel | null; fromHistory: boolean } {
+  if (!student) return { grade: null, fromHistory: false };
+  const history = student.academicHistory?.find((h) => h.academicYear === yearCode);
+  if (history?.gradeCode) return { grade: history.gradeCode, fromHistory: true };
+  return { grade: student.gradeLevel, fromHistory: false };
+}
+
+/** The basis evidence line every check-7bis finding carries (Session-71). */
+function fiBasisEvidence(
+  basis: FiReferenceBasis,
+  grade: GradeLevel | null,
+  gradeFromHistory: boolean,
+): WebhookEvidenceItem {
+  const gradeSource = grade
+    ? gradeFromHistory
+      ? `niveau ${grade} enregistré pour l'année`
+      : `niveau ${grade} actuel (aucun historique pour l'année)`
+    : "niveau indéterminable";
+  return {
+    label: "Base tarifaire",
+    value: `${basis.basisFr} · ${gradeSource}`,
+    sourceRef: basis.basisRef,
+  };
+}
+
+/** The internal tension of ONE catalog (flat vs per-grade) — PURE. */
+function catalogTension(
+  cfg: WebhookDiagnosticsPricingConfig,
+  tol: number,
+): { diverges: boolean; lo: number; hi: number; distinct: number } {
+  const perGradeValues = Object.values(cfg.registrationFeeByGrade ?? {}).filter(
+    (v) => Number.isFinite(v) && v > 0,
+  );
+  const distinctPerGrade = [...new Set(perGradeValues)];
+  const flat = cfg.registrationFee;
+  const diverges = distinctPerGrade.some((v) => Math.abs(v - flat) > tol);
+  const lo = distinctPerGrade.length ? Math.min(...distinctPerGrade) : flat;
+  const hi = distinctPerGrade.length ? Math.max(...distinctPerGrade) : flat;
+  return { diverges, lo, hi, distinct: distinctPerGrade.length };
+}
+
 function auditConfiguredPriceCompliance(
   ctx: AuditContext,
   findings: WebhookDiagnosticFinding[],
 ): void {
-  const cfg = ctx.pricingConfig;
-  if (!cfg) {
+  // Session-71 (§16.1.1): the check runs when ANY catalog is resolvable —
+  // the ACTIVE config (today's sole input) OR at least one year config.
+  // With NEITHER, the honest global degradation stands (byte-stable).
+  const hasYearConfigs = Object.keys(ctx.yearPricingConfigs).length > 0;
+  if (!ctx.pricingConfig && !hasYearConfigs) {
     // Honest degradation — ONE coverage finding, never silent, never spam.
     findings.push(
       finding("unverified", "info", "price-noconfig:catalog", {
@@ -2214,56 +2321,104 @@ function auditConfiguredPriceCompliance(
   }
 
   const tol = ctx.thresholds.amountToleranceDzd;
-  const flat = cfg.registrationFee;
-  const perGrade = cfg.registrationFeeByGrade ?? {};
 
-  // ── (0) The CONFIG-LEVEL tension — the root cause, surfaced ONCE ──────
-  const perGradeValues = Object.values(perGrade).filter((v) => Number.isFinite(v) && v > 0);
-  const distinctPerGrade = [...new Set(perGradeValues)];
-  const flatDiverges = distinctPerGrade.some((v) => Math.abs(v - flat) > tol);
-  if (flatDiverges) {
-    const lo = Math.min(...distinctPerGrade);
-    const hi = Math.max(...distinctPerGrade);
-    findings.push(
-      finding("outlier_review", "info", "price-config-tension:registration-fee", {
-        parentId: null,
-        parentName: null,
-        amount: null,
-        recordIds: {},
-        sourceRefs: ["pricing-config:registrationFee", "pricing-config:registrationFeeByGrade"],
-        title: "Configuration : deux tarifs d'inscription divergents",
-        explanation:
-          `Le catalogue de prix configuré porte DEUX conventions pour les frais d'inscription : un tarif familial ` +
-          `plat de ${dzd(flat)} (colonne « registrationFee » — c'est celui que facture le flux d'inscription ` +
-          `« nouvelle famille ») ET des tarifs par niveau de ${dzd(lo)} à ${dzd(hi)} ` +
-          `(« registrationFeeByGrade » — c'est celui que facture l'import Excel, colonne FI du classeur). ` +
-          `Un même concept possède donc deux prix configurés divergents : chaque encaissement FI conforme à l'un ` +
-          `viole l'autre — les écarts signalés ci-dessous trouvent leur cause racine ICI, dans la configuration, ` +
-          `pas nécessairement dans les écritures. Le modèle documente le tarif plat comme HÉRITÉ (CALC-001) : ` +
-          `trancher la convention autoritaire est une décision de direction.`,
-        evidence: [
-          { label: "Tarif plat configuré (familial)", value: dzd(flat), sourceRef: "pricing-config:registrationFee" },
-          { label: "Tarifs par niveau configurés", value: `${dzd(lo)} – ${dzd(hi)} (${distinctPerGrade.length} valeurs distinctes)`, sourceRef: "pricing-config:registrationFeeByGrade" },
-          { label: "Qui facture quoi", value: "flux d'inscription → tarif plat · import Excel → tarif par niveau", sourceRef: null },
-        ],
-        calculation: `écart plat vs niveaux : ${dzd(lo - flat)} à ${dzd(hi - flat)}`,
-        possibleCauses: [
-          `La scission CALC-001 : la colonne plat « registrationFee » est conservée pour le flux d'inscription tandis que la matrice officielle par niveau (T-425) alimente l'import.`,
-          "Le tarif plat a pu être abaissé (5 000 DZD) sans aligner la grille par niveau (18 000–30 000) — ou l'inverse.",
-        ],
-        suggestedSteps: [
-          "Trancher la convention autoritaire (direction) : tarif plat familial OU tarif par niveau.",
-          "Aligner ensuite la configuration ET les flux d'écriture sur la convention retenue (jamais l'inverse — les écritures passées ne se réécrivent pas sans trace).",
-        ],
-      }),
-    );
+  // ── (0) The ACTIVE CATALOG's own tension — the root cause, ONCE ──────
+  // (byte-stable: the ACTIVE catalog's own statement, independent of the
+  // year threading; each year's OWN catalog gets its own finding below
+  // when actually consulted by a row.)
+  if (ctx.pricingConfig) {
+    const t = catalogTension(ctx.pricingConfig, tol);
+    if (t.diverges) {
+      const flat = ctx.pricingConfig.registrationFee;
+      findings.push(
+        finding("outlier_review", "info", "price-config-tension:registration-fee", {
+          parentId: null,
+          parentName: null,
+          amount: null,
+          recordIds: {},
+          sourceRefs: ["pricing-config:registrationFee", "pricing-config:registrationFeeByGrade"],
+          title: "Configuration : deux tarifs d'inscription divergents",
+          explanation:
+            `Le catalogue de prix configuré porte DEUX conventions pour les frais d'inscription : un tarif familial ` +
+            `plat de ${dzd(flat)} (colonne « registrationFee » — c'est celui que facture le flux d'inscription ` +
+            `« nouvelle famille ») ET des tarifs par niveau de ${dzd(t.lo)} à ${dzd(t.hi)} ` +
+            `(« registrationFeeByGrade » — c'est celui que facture l'import Excel, colonne FI du classeur). ` +
+            `Un même concept possède donc deux prix configurés divergents : chaque encaissement FI conforme à l'un ` +
+            `viole l'autre — les écarts signalés ci-dessous trouvent leur cause racine ICI, dans la configuration, ` +
+            `pas nécessairement dans les écritures. Le modèle documente le tarif plat comme HÉRITÉ (CALC-001) : ` +
+            `trancher la convention autoritaire est une décision de direction.`,
+          evidence: [
+            { label: "Tarif plat configuré (familial)", value: dzd(flat), sourceRef: "pricing-config:registrationFee" },
+            { label: "Tarifs par niveau configurés", value: `${dzd(t.lo)} – ${dzd(t.hi)} (${t.distinct} valeurs distinctes)`, sourceRef: "pricing-config:registrationFeeByGrade" },
+            { label: "Qui facture quoi", value: "flux d'inscription → tarif plat · import Excel → tarif par niveau", sourceRef: null },
+          ],
+          calculation: `écart plat vs niveaux : ${dzd(t.lo - flat)} à ${dzd(t.hi - flat)}`,
+          possibleCauses: [
+            `La scission CALC-001 : la colonne plat « registrationFee » est conservée pour le flux d'inscription tandis que la matrice officielle par niveau (T-425) alimente l'import.`,
+            "Le tarif plat a pu être abaissé (5 000 DZD) sans aligner la grille par niveau (18 000–30 000) — ou l'inverse.",
+          ],
+          suggestedSteps: [
+            "Trancher la convention autoritaire (direction) : tarif plat familial OU tarif par niveau.",
+            "Aligner ensuite la configuration ET les flux d'écriture sur la convention retenue (jamais l'inverse — les écritures passées ne se réécrivent pas sans trace).",
+          ],
+        }),
+      );
+    }
   }
 
-  // ── (i) The FI ENCAISSEMENTS vs BOTH configured references ────────────
+  // The YEAR catalogs actually consulted by a row (the per-year tension
+  // findings derive from this census — never from un-consulted catalogs).
+  const consultedYearConfigs = new Map<string, WebhookDiagnosticsPricingConfig>();
+
+  // ── (i) The FI ENCAISSEMENTS vs the YEAR'S OWN references ────────────
   for (const p of ctx.payments) {
     if (!isFiPayment(p)) continue;
+    // Session-71 (§16.1.1): the canonical INV-18 payment attribution —
+    // persisted academicYearId first, then the INV-14 collected-date rule.
+    const yearCode = attributePaymentAcademicYear(p, ctx.academicYears).code;
+    const basis = fiReferenceBasisFor(ctx, yearCode);
+    if (basis.own && basis.config) consultedYearConfigs.set(yearCode, basis.config);
+    if (!basis.config) {
+      // A row whose year carries NEITHER its own catalog NOR the ACTIVE
+      // fallback — the honest per-row unverified posture, never a silent
+      // skip (the global degradation already ran when NO catalog exists
+      // at all; this is the partial-catalog shape).
+      findings.push(
+        finding("unverified", "info", `price-fi-pay-nobasis:${p.id}`, {
+          parentId: p.parentId,
+          parentName: ctx.displayName(p.parentId),
+          amount: p.amount,
+          recordIds: { payment: p.id, receiptNumber: p.receiptNumber ?? undefined },
+          sourceRefs: [`payments:${p.id}`, `pricing-config:${yearCode}:absent`],
+          title: "Encaissement FI sans catalogue pour son année",
+          explanation:
+            `L'encaissement ${p.receiptNumber} (${dzd(p.amount)}, ${isoDate(p.collectedAt)}) règle des frais ` +
+            `d'inscription rattachés à l'année ${yearCode} — mais AUCUN catalogue de prix n'a été fourni pour ` +
+            `cette année (ni configuration propre à l'année, ni configuration active en repli) : la conformité ` +
+            `du montant ne peut être ni confirmée ni infirmée (non vérifiable).`,
+          evidence: [
+            { label: `Paiement ${p.receiptNumber}`, value: `${dzd(p.amount)} · ${isoDate(p.collectedAt)}`, sourceRef: `payments:${p.id}` },
+            { label: "Année attribuée", value: yearCode, sourceRef: `payments:${p.id}#collectedAt` },
+            { label: "Catalogue de l'année", value: "absent de l'audit", sourceRef: null },
+          ],
+          calculation: null,
+          possibleCauses: [
+            "La configuration de prix de cette année n'a pas été chargée au moment de l'audit.",
+          ],
+          suggestedSteps: [
+            "Recharger la configuration de prix (Paramètres → Tarification) puis relancer l'audit.",
+          ],
+        }),
+      );
+      continue;
+    }
+    const cfg = basis.config;
+    const flat = cfg.registrationFee;
+    const perGrade = cfg.registrationFeeByGrade ?? {};
     const student = p.studentId ? ctx.studentById.get(p.studentId) : undefined;
-    const grade = student?.gradeLevel ?? null;
+    // Session-71: the grade AT TIME OF RECORD (the attributed year's
+    // academic-history entry; the current grade the documented fallback).
+    const { grade, fromHistory: gradeFromHistory } = fiGradeForYear(student, yearCode);
     const gradeFee = grade ? perGrade[grade] : undefined;
     const hasGradeRef = gradeFee != null && Number.isFinite(gradeFee) && gradeFee > 0;
 
@@ -2281,17 +2436,18 @@ function auditConfiguredPriceCompliance(
           parentName: ctx.displayName(p.parentId),
           amount: p.amount,
           recordIds: { payment: p.id, receiptNumber: p.receiptNumber ?? undefined },
-          sourceRefs: [`payments:${p.id}`, `pricing-config:registrationFee`],
+          sourceRefs: [`payments:${p.id}`, `${basis.basisRef}:registrationFee`],
           title: "Encaissement FI conforme au tarif configuré",
           explanation:
             `L'encaissement ${p.receiptNumber} (${dzd(p.amount)}, « ${(p.notes ?? "").slice(0, 60) || "frais d'inscription"} ») ` +
             `correspond au tarif d'inscription configuré${hasGradeRef ? ` (plat ${dzd(flat)} et par niveau ${grade} : ${dzd(gradeFee!)})` : ` (plat ${dzd(flat)})`} — ` +
-            `le montant encaissé est conforme au catalogue.`,
+            `le montant encaissé est conforme au catalogue${basis.own ? ` de l'année ${yearCode}` : ""}.`,
           evidence: [
+            fiBasisEvidence(basis, grade, gradeFromHistory),
             { label: `Paiement ${p.receiptNumber}`, value: `${dzd(p.amount)} · ${isoDate(p.collectedAt)}`, sourceRef: `payments:${p.id}` },
-            { label: "Tarif plat configuré", value: dzd(flat), sourceRef: "pricing-config:registrationFee" },
+            { label: "Tarif plat configuré", value: dzd(flat), sourceRef: `${basis.basisRef}:registrationFee` },
             ...(hasGradeRef
-              ? [{ label: `Tarif par niveau configuré (${grade})`, value: dzd(gradeFee!), sourceRef: `pricing-config:registrationFeeByGrade:${grade}` }]
+              ? [{ label: `Tarif par niveau configuré (${grade})`, value: dzd(gradeFee!), sourceRef: `${basis.basisRef}:registrationFeeByGrade:${grade}` }]
               : []),
           ],
           calculation: `${dzd(p.amount)} = tarif configuré`,
@@ -2319,21 +2475,22 @@ function auditConfiguredPriceCompliance(
           parentName: ctx.displayName(p.parentId),
           amount: delta,
           recordIds: { payment: p.id, receiptNumber: p.receiptNumber ?? undefined },
-          sourceRefs: [`payments:${p.id}`, "pricing-config:registrationFee", `pricing-config:registrationFeeByGrade:${grade ?? "?"}`],
+          sourceRefs: [`payments:${p.id}`, `${basis.basisRef}:registrationFee`, `${basis.basisRef}:registrationFeeByGrade:${grade ?? "?"}`],
           title: "Encaissement FI en écart avec un des tarifs d'inscription configurés",
           explanation:
             `L'encaissement ${p.receiptNumber} (${dzd(p.amount)}, ${isoDate(p.collectedAt)}) règle des frais ` +
             `d'inscription (FI) et suit ${followedRef} — mais il VIOLE ${violatedRef} de ${dzd(delta)}. ` +
-            `Le catalogue configuré porte deux conventions divergentes (tarif plat ${dzd(flat)} vs tarifs par niveau) : ` +
+            `Le catalogue${basis.own ? ` de l'année ${yearCode}` : " actif (repli documenté)"} porte deux conventions divergentes (tarif plat ${dzd(flat)} vs tarifs par niveau) : ` +
             `le montant est conforme à l'une et en écart avec l'autre. L'écart trouve sa cause la plus probable dans ` +
             `la CONFIGURATION elle-même (voir le constat « deux tarifs d'inscription divergents »), pas nécessairement ` +
             `dans l'encaissement — la décision appartient à la direction.`,
           evidence: [
+            fiBasisEvidence(basis, grade, gradeFromHistory),
             { label: `Paiement ${p.receiptNumber}`, value: `${dzd(p.amount)} · ${isoDate(p.collectedAt)} · ${p.method}`, sourceRef: `payments:${p.id}` },
             { label: "Élève concerné", value: studentLabel, sourceRef: p.studentId ? `student:${p.studentId}` : null },
-            { label: "Tarif plat configuré", value: dzd(flat), sourceRef: "pricing-config:registrationFee" },
+            { label: "Tarif plat configuré", value: dzd(flat), sourceRef: `${basis.basisRef}:registrationFee` },
             ...(hasGradeRef
-              ? [{ label: `Tarif par niveau configuré (${grade})`, value: dzd(gradeFee!), sourceRef: `pricing-config:registrationFeeByGrade:${grade}` }]
+              ? [{ label: `Tarif par niveau configuré (${grade})`, value: dzd(gradeFee!), sourceRef: `${basis.basisRef}:registrationFeeByGrade:${grade}` }]
               : []),
             { label: "Écart vs la référence violée", value: `${dzd(p.amount)} − ${dzd(violatedValue)} = ${dzd(delta)}`, sourceRef: null },
             { label: "Provenance", value: paymentProvenanceFr(p), sourceRef: `payments:${p.id}#notes` },
@@ -2362,15 +2519,16 @@ function auditConfiguredPriceCompliance(
           parentName: ctx.displayName(p.parentId),
           amount: p.amount - flat,
           recordIds: { payment: p.id, receiptNumber: p.receiptNumber ?? undefined },
-          sourceRefs: [`payments:${p.id}`, "pricing-config:registrationFee"],
+          sourceRefs: [`payments:${p.id}`, `${basis.basisRef}:registrationFee`],
           title: "Encaissement FI à référence de prix incomplète",
           explanation:
             `L'encaissement ${p.receiptNumber} (${dzd(p.amount)}) règle des frais d'inscription mais ne correspond ` +
             `pas au tarif plat configuré (${dzd(flat)}) et le niveau de l'élève n'est pas déterminable — ` +
             `la référence par niveau ne peut être établie (non vérifiable).`,
           evidence: [
+            fiBasisEvidence(basis, grade, gradeFromHistory),
             { label: `Paiement ${p.receiptNumber}`, value: `${dzd(p.amount)} · ${isoDate(p.collectedAt)}`, sourceRef: `payments:${p.id}` },
-            { label: "Tarif plat configuré", value: dzd(flat), sourceRef: "pricing-config:registrationFee" },
+            { label: "Tarif plat configuré", value: dzd(flat), sourceRef: `${basis.basisRef}:registrationFee` },
             { label: "Niveau de l'élève", value: "indéterminable", sourceRef: null },
           ],
           calculation: `${dzd(p.amount)} vs ${dzd(flat)} (plat) — référence par niveau indisponible`,
@@ -2390,18 +2548,19 @@ function auditConfiguredPriceCompliance(
         parentName: ctx.displayName(p.parentId),
         amount: p.amount - flat,
         recordIds: { payment: p.id, receiptNumber: p.receiptNumber ?? undefined },
-        sourceRefs: [`payments:${p.id}`, "pricing-config:registrationFee", `pricing-config:registrationFeeByGrade:${grade}`],
+        sourceRefs: [`payments:${p.id}`, `${basis.basisRef}:registrationFee`, `${basis.basisRef}:registrationFeeByGrade:${grade}`],
         title: "Encaissement FI non conforme aux tarifs configurés",
         explanation:
           `L'encaissement ${p.receiptNumber} (${dzd(p.amount)}) règle des frais d'inscription mais ne correspond ` +
-          `à AUCUN tarif configuré : ni le tarif plat (${dzd(flat)}), ni le tarif par niveau ${grade} (${dzd(gradeFee)}) — ` +
+          `à AUCUN tarif configuré${basis.own ? ` de l'année ${yearCode}` : ""} : ni le tarif plat (${dzd(flat)}), ni le tarif par niveau ${grade} (${dzd(gradeFee)}) — ` +
           `un écart de ${dzd(p.amount - gradeFee!)} avec le tarif de son niveau. Le montant ne provient d'aucun prix ` +
           `du catalogue : à examiner (saisie, calcul ou majoration non configurée).`,
         evidence: [
+          fiBasisEvidence(basis, grade, gradeFromHistory),
           { label: `Paiement ${p.receiptNumber}`, value: `${dzd(p.amount)} · ${isoDate(p.collectedAt)} · ${p.method}`, sourceRef: `payments:${p.id}` },
           { label: "Élève concerné", value: studentLabel, sourceRef: p.studentId ? `student:${p.studentId}` : null },
-          { label: "Tarif plat configuré", value: dzd(flat), sourceRef: "pricing-config:registrationFee" },
-          { label: `Tarif par niveau configuré (${grade})`, value: dzd(gradeFee!), sourceRef: `pricing-config:registrationFeeByGrade:${grade}` },
+          { label: "Tarif plat configuré", value: dzd(flat), sourceRef: `${basis.basisRef}:registrationFee` },
+          { label: `Tarif par niveau configuré (${grade})`, value: dzd(gradeFee!), sourceRef: `${basis.basisRef}:registrationFeeByGrade:${grade}` },
           { label: "Provenance", value: paymentProvenanceFr(p), sourceRef: `payments:${p.id}#notes` },
         ],
         calculation: `${dzd(p.amount)} vs ${dzd(flat)} (plat) et ${dzd(gradeFee!)} (niveau ${grade}) — écart ${dzd(p.amount - gradeFee!)} avec le tarif de niveau`,
@@ -2419,11 +2578,48 @@ function auditConfiguredPriceCompliance(
     );
   }
 
-  // ── (ii) The registration CHARGES vs the configured references ───────
+  // ── (ii) The registration CHARGES vs the YEAR'S OWN references ───────
   for (const e of ctx.ledgerEntries) {
     if (e.type !== "charge" || !isRegistrationCharge(e)) continue;
+    // Session-71: the charge's year = its BOOKING date's year (ledger
+    // entries carry no academicYearId — `at` is the stamp, INV-14).
+    const yearCode = resolveAcademicYearForDate(e.at, ctx.academicYears);
+    const basis = fiReferenceBasisFor(ctx, yearCode);
+    if (basis.own && basis.config) consultedYearConfigs.set(yearCode, basis.config);
+    if (!basis.config) {
+      findings.push(
+        finding("unverified", "info", `price-fi-charge-nobasis:${e.id}`, {
+          parentId: e.parentId,
+          parentName: ctx.displayName(e.parentId),
+          amount: e.amount,
+          recordIds: { ledgerEntry: e.id },
+          sourceRefs: [`ledger:${e.id}`, `pricing-config:${yearCode}:absent`],
+          title: "Facture d'inscription sans catalogue pour son année",
+          explanation:
+            `La facture d'inscription ${e.id} (${dzd(e.amount)}, ${isoDate(e.at)}) est rattachée à l'année ` +
+            `${yearCode} — mais AUCUN catalogue de prix n'a été fourni pour cette année : la conformité du ` +
+            `montant ne peut être ni confirmée ni infirmée (non vérifiable).`,
+          evidence: [
+            { label: `Écriture ${e.id}`, value: `${dzd(e.amount)} · ${isoDate(e.at)}`, sourceRef: `ledger:${e.id}` },
+            { label: "Année attribuée", value: yearCode, sourceRef: `ledger:${e.id}#at` },
+            { label: "Catalogue de l'année", value: "absent de l'audit", sourceRef: null },
+          ],
+          calculation: null,
+          possibleCauses: [
+            "La configuration de prix de cette année n'a pas été chargée au moment de l'audit.",
+          ],
+          suggestedSteps: [
+            "Recharger la configuration de prix (Paramètres → Tarification) puis relancer l'audit.",
+          ],
+        }),
+      );
+      continue;
+    }
+    const cfg = basis.config;
+    const flat = cfg.registrationFee;
+    const perGrade = cfg.registrationFeeByGrade ?? {};
     const student = e.studentId ? ctx.studentById.get(e.studentId) : undefined;
-    const grade = student?.gradeLevel ?? null;
+    const { grade, fromHistory: gradeFromHistory } = fiGradeForYear(student, yearCode);
     const gradeFee = grade ? perGrade[grade] : undefined;
     const hasGradeRef = gradeFee != null && Number.isFinite(gradeFee) && gradeFee > 0;
 
@@ -2440,15 +2636,16 @@ function auditConfiguredPriceCompliance(
           parentName: ctx.displayName(e.parentId),
           amount: e.amount,
           recordIds: { ledgerEntry: e.id },
-          sourceRefs: [`ledger:${e.id}`, `source:${e.sourceType}/${e.sourceId}`, "pricing-config:registrationFee"],
+          sourceRefs: [`ledger:${e.id}`, `source:${e.sourceType}/${e.sourceId}`, `${basis.basisRef}:registrationFee`],
           title: "Facture d'inscription conforme au tarif configuré",
           explanation:
             `La facture d'inscription ${e.id} (« ${(e.description ?? "").slice(0, 60)} », ${dzd(e.amount)}) correspond ` +
-            `au tarif configuré (${isFamilyLevel || matchFlat ? `plat familial : ${dzd(flat)}` : `par niveau ${grade} : ${dzd(gradeFee!)}`}) — ` +
+            `au tarif configuré (${isFamilyLevel || matchFlat ? `plat familial : ${dzd(flat)}` : `par niveau ${grade} : ${dzd(gradeFee!)}`})${basis.own ? ` de l'année ${yearCode}` : ""} — ` +
             `le montant facturé est conforme au catalogue.`,
           evidence: [
+            fiBasisEvidence(basis, grade, gradeFromHistory),
             { label: `Écriture ${e.id}`, value: `${dzd(e.amount)} · ${isoDate(e.at)}`, sourceRef: `ledger:${e.id}` },
-            { label: "Tarif configuré appliqué", value: isFamilyLevel || matchFlat ? `plat familial ${dzd(flat)}` : `par niveau ${grade} : ${dzd(gradeFee!)}`, sourceRef: isFamilyLevel || matchFlat ? "pricing-config:registrationFee" : `pricing-config:registrationFeeByGrade:${grade}` },
+            { label: "Tarif configuré appliqué", value: isFamilyLevel || matchFlat ? `plat familial ${dzd(flat)}` : `par niveau ${grade} : ${dzd(gradeFee!)}`, sourceRef: isFamilyLevel || matchFlat ? `${basis.basisRef}:registrationFee` : `${basis.basisRef}:registrationFeeByGrade:${grade}` },
           ],
           calculation: `${dzd(e.amount)} = tarif configuré`,
           suggestedSteps: [],
@@ -2463,18 +2660,19 @@ function auditConfiguredPriceCompliance(
         parentName: ctx.displayName(e.parentId),
         amount: e.amount - flat,
         recordIds: { ledgerEntry: e.id },
-        sourceRefs: [`ledger:${e.id}`, `source:${e.sourceType}/${e.sourceId}`, "pricing-config:registrationFee"],
+        sourceRefs: [`ledger:${e.id}`, `source:${e.sourceType}/${e.sourceId}`, `${basis.basisRef}:registrationFee`],
         title: "Facture d'inscription en écart avec le tarif configuré",
         explanation:
           `La facture d'inscription ${e.id} (« ${(e.description ?? "").slice(0, 60)} », ${dzd(e.amount)}) ne correspond ` +
           `pas au tarif plat configuré (${dzd(flat)})${hasGradeRef && !isFamilyLevel ? ` ni au tarif par niveau ${grade} (${dzd(gradeFee)})` : ""} — ` +
           `un écart de ${dzd(e.amount - flat)} avec le tarif familial configuré à examiner.`,
         evidence: [
+          fiBasisEvidence(basis, grade, gradeFromHistory),
           { label: `Écriture ${e.id}`, value: `${dzd(e.amount)} · ${isoDate(e.at)}`, sourceRef: `ledger:${e.id}` },
           { label: "Description", value: e.description ?? "—", sourceRef: `ledger:${e.id}#description` },
-          { label: "Tarif plat configuré", value: dzd(flat), sourceRef: "pricing-config:registrationFee" },
+          { label: "Tarif plat configuré", value: dzd(flat), sourceRef: `${basis.basisRef}:registrationFee` },
           ...(hasGradeRef && !isFamilyLevel
-            ? [{ label: `Tarif par niveau configuré (${grade})`, value: dzd(gradeFee!), sourceRef: `pricing-config:registrationFeeByGrade:${grade}` }]
+            ? [{ label: `Tarif par niveau configuré (${grade})`, value: dzd(gradeFee!), sourceRef: `${basis.basisRef}:registrationFeeByGrade:${grade}` }]
             : []),
         ],
         calculation: `${dzd(e.amount)} − ${dzd(flat)} = ${dzd(e.amount - flat)} d'écart avec le tarif plat configuré`,
@@ -2485,6 +2683,43 @@ function auditConfiguredPriceCompliance(
         suggestedSteps: [
           "Vérifier le tarif convenu avec la famille (devis/paiement d'acompte).",
           "Documenter le prix négocié dans la configuration, ou régulariser via le flux d'ajustement existant.",
+        ],
+      }),
+    );
+  }
+
+  // ── (iii) The YEAR catalogs' own tensions — one finding per consulted  ─
+  // year config that diverges internally (never for un-consulted years).
+  for (const [yearCode, cfg] of consultedYearConfigs) {
+    const t = catalogTension(cfg, tol);
+    if (!t.diverges) continue;
+    const flat = cfg.registrationFee;
+    findings.push(
+      finding("outlier_review", "info", `price-config-tension:registration-fee:${yearCode}`, {
+        parentId: null,
+        parentName: null,
+        amount: null,
+        recordIds: {},
+        sourceRefs: [`pricing-config:${yearCode}:registrationFee`, `pricing-config:${yearCode}:registrationFeeByGrade`],
+        title: `Configuration ${yearCode} : deux tarifs d'inscription divergents`,
+        explanation:
+          `Le catalogue de prix de l'année ${yearCode} porte DEUX conventions pour les frais d'inscription : un tarif ` +
+          `familial plat de ${dzd(flat)} ET des tarifs par niveau de ${dzd(t.lo)} à ${dzd(t.hi)} — deux prix ` +
+          `configurés divergents pour un même concept : chaque encaissement FI de cette année conforme à l'un viole ` +
+          `l'autre. Les écarts signalés pour ${yearCode} trouvent leur cause racine ICI, dans la configuration de ` +
+          `cette année, pas nécessairement dans les écritures.`,
+        evidence: [
+          { label: "Année concernée", value: yearCode, sourceRef: `pricing-config:${yearCode}` },
+          { label: "Tarif plat configuré (familial)", value: dzd(flat), sourceRef: `pricing-config:${yearCode}:registrationFee` },
+          { label: "Tarifs par niveau configurés", value: `${dzd(t.lo)} – ${dzd(t.hi)} (${t.distinct} valeurs distinctes)`, sourceRef: `pricing-config:${yearCode}:registrationFeeByGrade` },
+        ],
+        calculation: `écart plat vs niveaux : ${dzd(t.lo - flat)} à ${dzd(t.hi - flat)}`,
+        possibleCauses: [
+          `La scission CALC-001 appliquée à l'année ${yearCode} : le plat « registrationFee » et la grille par niveau n'ont pas été alignés.`,
+        ],
+        suggestedSteps: [
+          "Trancher la convention autoritaire (direction) : tarif plat familial OU tarif par niveau.",
+          "Aligner ensuite la configuration de cette année sur la convention retenue.",
         ],
       }),
     );

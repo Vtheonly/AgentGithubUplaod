@@ -890,3 +890,220 @@ describe("Session-70 task 2 — the symmetric FI deviation tolerance", () => {
     expect(norm(f.explanation)).toContain("28 % en trop");
   });
 });
+
+/* ============================================================ */
+/*  Session-71 task 1 — the check-7bis year threading            */
+/*  (the ACTIVE-config FI-payment compliance lane onto the       */
+/*  per-year basis — the lane T-587 left untouched)              */
+/* ============================================================ */
+
+describe("Session-71 task 1 — the check-7bis year threading (§16.1.1's remaining lane)", () => {
+  /** A 2025-2026 FI encaissement in its year's OWN agreeing catalog. */
+  function historicalFiPayment(overrides: Partial<Payment> = {}): Payment {
+    return makePayment({
+      id: "pay-fi-hist",
+      receiptNumber: "IMP-11111111-2222-3333-4444-555555555555-FI",
+      parentId: "p-1",
+      studentId: "s-1",
+      amount: 18_000,
+      category: "tuition",
+      notes: "Frais d'inscription (FI) — import Excel",
+      collectedAt: "2025-10-15",
+      ...overrides,
+    });
+  }
+
+  it("RED: a 2025-2026 FI of 18 000 reconciles against ITS year's catalog — the ACTIVE 2026-2027 grid no longer manufactures a false violation", () => {
+    const report = run({
+      parents: [makeParent({ id: "p-1" })],
+      students: [makeStudent({ id: "s-1", parentId: "p-1", gradeLevel: "1ap" })],
+      payments: [historicalFiPayment()],
+      academicYears: YEARS,
+      // The year's OWN catalog: an agreeing flat + per-grade grid.
+      yearPricingConfigs: {
+        "2025-2026": { registrationFee: 18_000, registrationFeeByGrade: { "1ap": 18_000 } },
+      },
+      // The ACTIVE catalog is the 2026-2027 shape (flat 5 000 / 1ap 25 000).
+      pricingConfig: LIVE_CONFIG,
+    });
+    // BEFORE the threading: 18 000 vs flat 5 000 AND 1ap 25 000 (the ACTIVE
+    // grid) → matches NEITHER → the false configured-price violation.
+    expect(
+      report.findings.find((f) => f.id === "confirmed_mismatch:price-fi-pay-violation:pay-fi-hist"),
+    ).toBeUndefined();
+    // AFTER: judged against the 2025-2026 catalog → BOTH references match.
+    const f = findingById(report, "reconciled:price-fi-pay-ok:pay-fi-hist");
+    expect(norm(f.explanation)).toContain("18 000 DZD");
+  });
+
+  it("the reconciled historical FI names ITS year's catalog as the basis (the « Base tarifaire » evidence line)", () => {
+    const report = run({
+      parents: [makeParent({ id: "p-1" })],
+      students: [makeStudent({ id: "s-1", parentId: "p-1", gradeLevel: "1ap" })],
+      payments: [historicalFiPayment()],
+      academicYears: YEARS,
+      yearPricingConfigs: {
+        "2025-2026": { registrationFee: 18_000, registrationFeeByGrade: { "1ap": 18_000 } },
+      },
+      pricingConfig: LIVE_CONFIG,
+    });
+    const f = findingById(report, "reconciled:price-fi-pay-ok:pay-fi-hist");
+    const basis = f.evidence.find((e) => e.label === "Base tarifaire");
+    expect(basis).toBeDefined();
+    expect(norm(basis?.value ?? "")).toContain("2025-2026");
+    expect(norm(basis?.value ?? "")).toContain("Tarifs configurés");
+  });
+
+  it("RED: the grade AT TIME OF RECORD prices the historical FI — not the student's CURRENT grade", () => {
+    const report = run({
+      parents: [makeParent({ id: "p-1" })],
+      students: [
+        makeStudent({
+          id: "s-1",
+          parentId: "p-1",
+          gradeLevel: "5ap", // the CURRENT grade — 30 000 in the year grid
+          academicHistory: [historyEntry("2026-2027", "1ap", null)], // the recorded grade: 1ap
+        }),
+      ],
+      payments: [
+        makePayment({
+          id: "pay-fi-grade",
+          receiptNumber: "REC-2026-000009",
+          parentId: "p-1",
+          studentId: "s-1",
+          amount: 25_000,
+          notes: "Frais d'inscription (FI)",
+          collectedAt: "2026-10-01",
+        }),
+      ],
+      academicYears: YEARS,
+      yearPricingConfigs: {
+        "2026-2027": { registrationFee: 5_000, registrationFeeByGrade: { "1ap": 25_000, "5ap": 30_000 } },
+      },
+      pricingConfig: LIVE_CONFIG,
+    });
+    // BEFORE: the CURRENT grade (5ap → 30 000) is the reference → 25 000
+    // matches NEITHER the flat 5 000 nor 5ap 30 000 → the false violation.
+    expect(
+      report.findings.find((f) => f.id === "confirmed_mismatch:price-fi-pay-violation:pay-fi-grade"),
+    ).toBeUndefined();
+    // AFTER: the RECORDED 2026-2027 grade (1ap → 25 000) is the reference →
+    // the divergence class (follows the grade, violates the flat) naming the
+    // year's own catalog as the basis.
+    const f = findingById(report, "outlier_review:price-fi-pay:pay-fi-grade");
+    const grade = f.evidence.find((e) => norm(e.label).includes("Tarif par niveau configuré (1ap)"));
+    expect(norm(grade?.value ?? "")).toBe("25 000 DZD");
+    const basis = f.evidence.find((e) => e.label === "Base tarifaire");
+    expect(norm(basis?.value ?? "")).toContain("2026-2027");
+    expect(norm(basis?.value ?? "")).toContain("enregistré pour l'année");
+  });
+
+  it("a registration CHARGE reconciles against the year of its booking date — not the ACTIVE catalog", () => {
+    const report = run({
+      parents: [makeParent({ id: "p-mersel" })],
+      ledgerEntries: [
+        makeLedgerEntry({
+          id: "led-fee-hist",
+          parentId: "p-mersel",
+          studentId: null,
+          category: "other",
+          amount: 18_000, // the 2025-2026 flat — NOT the ACTIVE 5 000
+          sourceType: "manual_entry",
+          sourceId: "reg-PAR-1-fee",
+          description: "Frais d'inscription 2025 (nouvelle famille)",
+          metadata: { type: "registration_fee" },
+          at: "2025-10-01",
+        }),
+      ],
+      academicYears: YEARS,
+      yearPricingConfigs: {
+        "2025-2026": { registrationFee: 18_000, registrationFeeByGrade: { "1ap": 18_000 } },
+      },
+      pricingConfig: LIVE_CONFIG,
+    });
+    // BEFORE: judged against the ACTIVE flat 5 000 → the outlier with a
+    // 13 000 delta. AFTER: reconciled against the 2025-2026 flat.
+    expect(
+      report.findings.find((f) => f.id === "outlier_review:price-fi-charge:led-fee-hist"),
+    ).toBeUndefined();
+    const f = findingById(report, "reconciled:price-fi-charge-ok:led-fee-hist");
+    expect(norm(f.explanation)).toContain("18 000 DZD");
+  });
+
+  it("a year WITHOUT its own catalog keeps the DOCUMENTED ACTIVE-config fallback — named in the evidence", () => {
+    const report = run({
+      parents: [makeParent({ id: "p-1" })],
+      students: [makeStudent({ id: "s-1", parentId: "p-1", gradeLevel: "1ap" })],
+      payments: [
+        makePayment({
+          id: "pay-fi-fallback",
+          receiptNumber: "REC-2024-000001",
+          parentId: "p-1",
+          studentId: "s-1",
+          amount: 25_000,
+          notes: "Frais d'inscription (FI)",
+          collectedAt: "2024-10-15", // → 2024-2025: no own catalog in yearPricingConfigs
+        }),
+      ],
+      academicYears: YEARS,
+      yearPricingConfigs: {
+        "2025-2026": { registrationFee: 18_000, registrationFeeByGrade: { "1ap": 18_000 } },
+      },
+      pricingConfig: LIVE_CONFIG,
+    });
+    // The ACTIVE grid stays the reference for the un-configured year — the
+    // 25 000/1ap payment follows the grade convention, violates the flat.
+    const f = findingById(report, "outlier_review:price-fi-pay:pay-fi-fallback");
+    const basis = f.evidence.find((e) => e.label === "Base tarifaire");
+    expect(basis).toBeDefined();
+    expect(norm(basis?.value ?? "")).toContain("2024-2025");
+    expect(norm(basis?.value ?? "")).toContain("Configuration active");
+    expect(norm(basis?.value ?? "")).toContain("repli");
+  });
+
+  it("a year config consulted by an FI row gains its OWN tension finding when it diverges internally", () => {
+    const report = run({
+      parents: [makeParent({ id: "p-1" })],
+      students: [makeStudent({ id: "s-1", parentId: "p-1", gradeLevel: "1ap" })],
+      payments: [historicalFiPayment()],
+      academicYears: YEARS,
+      yearPricingConfigs: {
+        "2025-2026": { registrationFee: 5_000, registrationFeeByGrade: { "1ap": 25_000 } }, // diverging
+      },
+      pricingConfig: { registrationFee: 5_000, registrationFeeByGrade: { "1ap": 5_000 } }, // agreeing
+    });
+    const f = findingById(report, "outlier_review:price-config-tension:registration-fee:2025-2026");
+    expect(f.severity).toBe("info");
+    expect(norm(f.explanation)).toContain("2025-2026");
+    expect(norm(f.explanation)).toContain("deux prix configurés divergents");
+  });
+
+  it("no year-suffixed tension finding when only the ACTIVE fallback is consulted", () => {
+    const report = run({
+      parents: [makeParent({ id: "p-1" })],
+      students: [makeStudent({ id: "s-1", parentId: "p-1", gradeLevel: "1ap" })],
+      payments: [historicalFiPayment()], // 2025-2026 — no own catalog
+      academicYears: YEARS,
+      pricingConfig: LIVE_CONFIG,
+    });
+    expect(
+      report.findings.find((f) => /price-config-tension:registration-fee:/.test(f.id)),
+    ).toBeUndefined();
+  });
+
+  it("an FI row in a year with NEITHER its own catalog NOR an ACTIVE catalog degrades to the honest per-row unverified posture", () => {
+    const report = run({
+      parents: [makeParent({ id: "p-1" })],
+      students: [makeStudent({ id: "s-1", parentId: "p-1", gradeLevel: "1ap" })],
+      payments: [historicalFiPayment()],
+      academicYears: YEARS,
+      yearPricingConfigs: {
+        "2026-2027": { registrationFee: 5_000, registrationFeeByGrade: { "1ap": 25_000 } },
+      },
+      // NO pricingConfig: the 2025-2026 row has NO basis at all.
+    });
+    const f = findingById(report, "unverified:price-fi-pay-nobasis:pay-fi-hist");
+    expect(norm(f.explanation)).toContain("non vérifiable");
+    expect(norm(f.explanation)).toContain("2025-2026");
+  });
+});
