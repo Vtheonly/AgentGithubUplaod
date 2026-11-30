@@ -43,6 +43,24 @@ import {
   GRADE_LEVEL_LABELS_FR,
   LEVEL_LABELS_FR,
 } from "../../../../domain/model/student";
+// Session-70 task 5 (T-613 / §16.2.5): the ONE canonical money formatter.
+import { formatDzdPlain } from "../../../../core/format/currency";
+
+/**
+ * Session-70 task 5 (T-613 / §16.2.5): the ONE money-formatting path for
+ * the engine's string surfaces (preset titles, risk reasons). The
+ * grouping delegates to the canonical `formatDzdPlain` (NaN-safe by
+ * inheritance — the C-27 "unguarded dzd()" residual closed), then the
+ * family's locale-stable scrub applies (NBSP/NNBSP → plain spaces —
+ * the §15.3 rule). The créance reason line previously formatted through
+ * a raw fr-FR locale call — emitting the U+202F narrow no-break space,
+ * the §15.29/BUG-057 class — while the presets scrubbed their own
+ * fr-DZ call: two locales and two conventions in one file. Both now
+ * ride this single scrubbed path (no second implementation; pinned by
+ * t-613-analytics-locale-unification — the file carries NO raw locale
+ * call).
+ */
+const dzd = (n: number) => formatDzdPlain(n).replace(/[\u00a0\u202f]/gu, " ");
 
 export type RiskCategory =
   | "triple_critical" // Low GPA + High Absences + Debt
@@ -114,7 +132,6 @@ export function operationalPresetsFor(
   severeDebtDzd: number,
   thresholds: RiskProfileThresholds = DEFAULT_RISK_PROFILE_THRESHOLDS,
 ): OperationalQueryPreset[] {
-  const dzd = (n: number) => n.toLocaleString("fr-DZ").replace(/[\u00a0\u202f]/gu, " ");
   return [
     {
       id: "triple_critical",
@@ -292,9 +309,7 @@ export function evaluateStudentRiskProfiles(params: {
         daysOverdue >= thresholds.criticalDaysOverdue
       ) {
         score += 20;
-        reasons.push(
-          `Créance ${debtAmount.toLocaleString("fr-FR")} DA (${daysOverdue}j)`,
-        );
+        reasons.push(`Créance ${dzd(debtAmount)} DA (${daysOverdue}j)`);
       } else {
         score += 10;
       }

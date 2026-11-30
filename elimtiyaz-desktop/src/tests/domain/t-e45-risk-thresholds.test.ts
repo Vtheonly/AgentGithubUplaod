@@ -264,14 +264,17 @@ describe("E4.5 — the pinned-output comparison: DEFAULT thresholds = the pre-E4
     expect(c.riskScore).toBe(10);
     expect(c.primaryRiskReason).toBe("Profil régulier");
 
-    // D: TRIPLE critical — 40 + 25 + 12 + 20 = 97. (The debt reason formats
-    //    through toLocaleString("fr-FR") — the NBSP grouping, built the same
-    //    way the engine builds it.)
+    // D: TRIPLE critical — 40 + 25 + 12 + 20 = 97. (Re-pinned by
+    //    Session-70 task 5 / §16.2.5: the debt reason now rides the ONE
+    //    canonical scrubbed path — the grouping comes from formatDzdPlain
+    //    with NBSP/NNBSP normalized to a plain space, so the pinned bytes
+    //    changed from the U+202F grouping to "50 000" with a plain space;
+    //    the derivation values are unchanged.)
     const d = p.get("stu-d")!;
     expect(d.riskCategory).toBe("triple_critical");
     expect(d.riskScore).toBe(97);
     expect(d.primaryRiskReason).toBe(
-      `Moyenne 5.00/20 (< 10) · Assiduité 50% · 4 absences injustifiées · Créance ${(50_000).toLocaleString("fr-FR")} DA (45j)`,
+      "Moyenne 5.00/20 (< 10) · Assiduité 50% · 4 absences injustifiées · Créance 50 000 DA (45j)",
     );
 
     // E: healthy — zero score, the regular-profile reason.
