@@ -1,0 +1,92 @@
+{
+  "session": 68,
+  "date": "2026-11-30",
+  "agent": "Z.ai autonomous engineering agent (GLM)",
+  "base": "fa48582c (the Session-67 closeout)",
+  "tasks": [
+    {
+      "id": "SCHED-118",
+      "status": "RESOLVED-TESTED",
+      "registration": "b7f3f4b",
+      "fix": "1e22ffe",
+      "red_to_green": "15/15 failing on the pre-change tree -> 15/15 green",
+      "neighborhood": "timetable 14 files / 183 tests green"
+    },
+    {
+      "id": "BUG-074 (bounded T-613 increment)",
+      "status": "RESOLVED-TESTED",
+      "registration": "a82cf59",
+      "fix": "3c9d8d1",
+      "red_to_green": "4 failing + 3 preserved pins green on the pre-change tree -> 7/7 green",
+      "neighborhood": "inspector 5 files / 63 tests green"
+    },
+    {
+      "id": "T-637",
+      "status": "DELIVERED (ADR-039)",
+      "commit": "021910f",
+      "follow_up": "T-639 registered (the implementation plan inside the ADR)"
+    },
+    {
+      "id": "ARCH-054",
+      "status": "DECISION DELIVERED (ADR-040)",
+      "commit": "ad95ca6",
+      "follow_up": "migration 0011 + the owner-review annex"
+    },
+    {
+      "id": "the lane closeout increment",
+      "status": "EXECUTED-TESTED",
+      "commit": "this closeout",
+      "legs": "local offline census + wire smoke + full battery + baseline move + Layer-2 equivalence"
+    }
+  ],
+  "gates": {
+    "tsc_renderer": 0,
+    "tsc_electron": 0,
+    "eslint": "0 errors; new files warning-free; timetable-tab 13 / analytics-tab 3 pre-existing warnings re-verified against the stashed trees",
+    "build": [
+      "22.75s (task 1)",
+      "23.84s (task 2)"
+    ],
+    "check_migrations": "+0",
+    "full_battery": {
+      "files_total": 394,
+      "files_passed": 393,
+      "files_skipped": 1,
+      "tests_total": 6219,
+      "tests_passed": 6214,
+      "tests_failed": 0,
+      "tests_skipped": 5,
+      "chunks": [
+        "domain 71/1211",
+        "infrastructure 133/1582",
+        "features 103/1037",
+        "ui+app+core+shared+rbac 33/388",
+        "cross-platform+integration+performance+security+ai 54 files (1996 passed + 5 skips)"
+      ]
+    },
+    "layer2_equivalence": {
+      "desktopRunner": "810/0/10",
+      "mirrorRunner": "774/0/10/36",
+      "tier4": "784/820 equivalent, 36 skipped, 0 discrepancies",
+      "sanity": "820/820 equivalent, canonical 319/319"
+    },
+    "local_offline_census": {
+      "tables": 100,
+      "functions": 162,
+      "policies": 245,
+      "indexes": 516,
+      "fks": 226,
+      "permissions": 95,
+      "rolePermissions": 186,
+      "systemSettings": 54
+    },
+    "wire_smoke": "green (collect_and_allocate_payment, REC sequence, compute_parent_summary, RLS tenant isolation)"
+  },
+  "boundaries": {
+    "sql_migration_rls_changes": "none",
+    "remote_supabase_traffic": "zero (OPS-015/G2 honored)",
+    "website_repo": "untouched (no shared contract changed)",
+    "dedup_backlog": "untouched",
+    "tested_not_verified": "the rendered/packaged matrix remains the owner-gated residual (Docker/packaged Electron unavailable in this environment)"
+  }
+}

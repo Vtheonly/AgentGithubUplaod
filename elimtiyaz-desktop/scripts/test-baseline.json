@@ -1,17 +1,17 @@
 {
-  "_comment": "T-419 (ADR-029): measured full Vitest baseline; last moved Session67 SCHED-117 contextual-hours setup reachability (T-404/T-409/T-410/T-441 continuation), 2026-11-30. Previous measured Session66: 6175 passed/389 files.",
-  "_task": "Desktop 391 files (390 passed / 1 skipped), 6192 passed / 0 failed / 5 existing live skips (Session66 6175 + SCHED-117 +17/+2 files, all accounted). Renderer + Electron tsc 0; targeted eslint 0 errors (new files warning-free; timetable-tab 13 / drawer 2 pre-existing warnings unchanged); build 25.34s; check:migrations +0. Full battery run in chunks (domain/core/cross-platform 2695 · infrastructure 1582 incl. the t-591 unbounded-read guard re-verified green after the allowlist window re-alignment · features/performance/app 1046 · security/shared/integration 375+5 skips · ai/ui/rbac 494). Layer-2 equivalence GREEN baseline-identical (810/0/10 · 774/0/10/36 · 784/820 · 820/820, canonical 319/319). No SQL/migration/RLS/financial changes; no remote Supabase traffic. Website repo untouched (no shared contract changed). TESTED pending packaged/rendered signoff. See session-67-report.md and evidence/session-67/final-summary.json.",
+  "_comment": "T-419 (ADR-029): measured full Vitest baseline; last moved Session-68 SCHED-118 + BUG-074 (the persistent generation-diagnostics surface + the inspector trigger-seam increment), 2026-11-30. Previous measured Session67: 6192 passed/391 files.",
+  "_task": "Desktop 394 files (393 passed / 1 skipped), 6214 passed / 0 failed / 5 existing live skips (Session67 6192 + SCHED-118 +15/+2 files + BUG-074 +7/+1 file, all accounted). Renderer + Electron tsc 0; targeted eslint 0 errors (new files warning-free; timetable-tab 13 / analytics-tab 3 pre-existing warnings unchanged); builds 22.75s + 23.84s; check:migrations +0. Full battery run in chunks (domain 71/1211 · infrastructure 133/1582 · features 103/1037 · ui/app/core/shared/rbac 33/388 · cross-platform/integration/performance/security/ai 54 files: 1996 passed + 5 skips). Layer-2 equivalence GREEN baseline-identical (810/0/10 · 774/0/10/36 · 784/820 · 820/820, canonical 319/319). Local offline chain census GREEN on every axis (tables 100 · functions 162 · policies 245 · indexes 516 · fks 226 · permissions 95 · rolePermissions 186 · systemSettings 54) + the wire smoke green (collect_and_allocate_payment, receipt numbers, RLS tenant isolation). No SQL/migration/RLS/financial changes; no remote Supabase traffic. Website repo untouched. TESTED pending packaged/rendered signoff. See session-68-report.md and evidence/session-68/final-summary.json.",
   "testFiles": {
     "failed": 0,
-    "passed": 390,
+    "passed": 393,
     "skipped": 1,
-    "total": 391
+    "total": 394
   },
   "tests": {
     "failed": 0,
-    "passed": 6192,
+    "passed": 6214,
     "skipped": 5,
-    "total": 6197
+    "total": 6219
   },
   "failingFiles": [],
   "equivalence": {
