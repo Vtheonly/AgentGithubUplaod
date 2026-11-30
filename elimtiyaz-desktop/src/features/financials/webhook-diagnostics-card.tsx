@@ -88,6 +88,8 @@ import {
   type WebhookDiagnosticFinding,
   type WebhookDiagnosticsPricingConfig,
 } from "../../domain/calc/payment/webhook-diagnostics";
+// T-587: the canonical academic-year window (the INV-18a attribution input).
+import type { AcademicYearWindow } from "../../domain/calc/ledger/debt-aging";
 // T-638: the review lifecycle — the persisted decisions + the evidence
 // fingerprint + the suppression predicate (all pure, all tested).
 import {
@@ -169,6 +171,10 @@ export interface WebhookDiagnosticsCardProps {
   readonly students: readonly Student[];
   /** T-529: the ACTIVE configured price catalog (the pricing repository's observe stream) — the configured-price compliance checks. */
   readonly pricingConfig?: WebhookDiagnosticsPricingConfig | null;
+  /** T-587 (§16.1.2): the academic-year windows (the INV-18a attribution input). */
+  readonly academicYears?: readonly AcademicYearWindow[];
+  /** T-587 (§16.1.2): the per-year configured price catalogs, keyed by year code (listConfigs + readForYear). */
+  readonly yearPricingConfigs?: Readonly<Record<string, WebhookDiagnosticsPricingConfig>>;
   /** Opens the family's financial dossier (the page's person navigation). */
   readonly onOpenParent: (parentId: string) => void;
   /** Opens the payment detail drawer when a finding implicates a payment. */
@@ -198,6 +204,8 @@ export function WebhookDiagnosticsCard({
   parents,
   students,
   pricingConfig,
+  academicYears,
+  yearPricingConfigs,
   onOpenParent,
   onOpenPayment,
   conflictReviews,
@@ -215,6 +223,8 @@ export function WebhookDiagnosticsCard({
         parents,
         students,
         pricingConfig,
+        academicYears,
+        yearPricingConfigs,
       }),
     [
       payments,
@@ -225,6 +235,8 @@ export function WebhookDiagnosticsCard({
       parents,
       students,
       pricingConfig,
+      academicYears,
+      yearPricingConfigs,
     ],
   );
 
@@ -364,6 +376,25 @@ export function WebhookDiagnosticsCard({
             <CardDescription className="text-xs text-muted-foreground">
               Paiements à vérifier, avec les éléments nécessaires pour décider.
             </CardDescription>
+            {/* T-587 (§16.1.2): the price-basis banner — ONE plain-French line
+                naming which year was priced against which basis (the year's
+                own configured tariffs, or the official matrix when the year
+                has no configuration). No jargon, no raw ids. */}
+            {report.coverage.priceBasis.length > 0 && (
+              <p
+                className="mt-1 text-xs text-muted-foreground"
+                data-testid="webhook-price-basis-banner"
+              >
+                Base tarifaire :{" "}
+                {report.coverage.priceBasis
+                  .map((y) =>
+                    `${y.year} (${y.basis === "config" ? "tarifs de l'année" : "matrice officielle"})`,
+                  )
+                  .join(" · ")}
+                {report.coverage.priceBasis.some((y) => y.autisteStudents > 0) &&
+                  ` — ${report.coverage.priceBasis.reduce((s, y) => s + y.autisteStudents, 0)} élève(s) en programme d'intégration`}
+              </p>
+            )}
             <details className="mt-2 text-xs text-muted-foreground" data-testid="audit-coverage">
               <summary className="cursor-pointer w-fit rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Périmètre du contrôle</summary>
               <p className="mt-2 max-w-3xl leading-relaxed">

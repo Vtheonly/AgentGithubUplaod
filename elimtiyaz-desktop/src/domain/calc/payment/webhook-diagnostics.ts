@@ -76,9 +76,18 @@ import { installmentRemaining } from "./queries";
 import { computeParentSummary } from "../ledger/balance";
 import {
   REAL_TUITION_BY_GRADE,
+  REAL_TUITION_AUTISTE,
+  REAL_FI_AUTISTE,
   realFiForGrade,
   type RealTuitionSchedule,
 } from "../pricing/school-price-matrix";
+// T-587 (§16.1.2): the canonical academic-year attribution (INV-18a) — the
+// price audits partition per attributed year; NO second attribution
+// implementation is built here.
+import {
+  attributeInstallmentAcademicYear,
+  type AcademicYearWindow,
+} from "../ledger/debt-aging";
 // T-638 / FIN-115 / ADR-038: the ONE canonical payment comparison engine —
 // the near-miss conflict lanes below CONSUME it (no second implementation
 // of the duplicate/conflict rules; the legacy exact-tuple lane (check 3)
@@ -235,6 +244,15 @@ export interface WebhookDiagnosticsPricingConfig {
 /*  Report shape                                                       */
 /* ================================================================== */
 
+export interface WebhookPriceBasisYearCoverage {
+  /** The attributed academic-year code (e.g. "2026-2027"). */
+  readonly year: string;
+  /** "config" = the year's own pricing configuration was supplied and consulted; "matrice" = the documented flat-matrix fallback. */
+  readonly basis: "config" | "matrice";
+  /** How many student year-groups were priced on the AUTISTE schedule. */
+  readonly autisteStudents: number;
+}
+
 export interface WebhookDiagnosticsCoverage {
   readonly payments: number;
   readonly ledgerEntries: number;
@@ -245,6 +263,12 @@ export interface WebhookDiagnosticsCoverage {
   readonly pricingConfig: boolean;
   /** T-529 (AUDIT-509): the charge identity-form census (A/B/C/D + other). */
   readonly chargeForms: Readonly<Record<ChargeSourceForm, number>>;
+  /**
+   * T-587 (§16.1.2): the per-year price-basis census — which academic years
+   * were audited against which basis (the year's own config vs the documented
+   * flat-matrix fallback). Drives the card's « Base tarifaire » banner.
+   */
+  readonly priceBasis: readonly WebhookPriceBasisYearCoverage[];
 }
 
 /** The charge source identity forms (the all-origins census). */
@@ -342,6 +366,10 @@ interface AuditContext {
   readonly debtSummaries: readonly DebtSummary[];
   /** T-529: the configured price catalog (null = not supplied). */
   readonly pricingConfig: WebhookDiagnosticsPricingConfig | null;
+  /** T-587 (§16.1.2): the academic-year windows (the INV-18a attribution input). */
+  readonly academicYears: readonly AcademicYearWindow[];
+  /** T-587 (§16.1.2): the per-year configured price catalogs, keyed by year code. */
+  readonly yearPricingConfigs: Readonly<Record<string, WebhookDiagnosticsPricingConfig>>;
   /** T-529 (AUDIT-509): the charge identity-form census (all-origins proof). */
   readonly chargeForms: Record<ChargeSourceForm, number>;
   // Indexes
@@ -370,12 +398,15 @@ function buildAuditContext(params: {
   parents: readonly Parent[];
   students: readonly Student[];
   pricingConfig: WebhookDiagnosticsPricingConfig | null;
+  academicYears: readonly AcademicYearWindow[];
+  yearPricingConfigs: Readonly<Record<string, WebhookDiagnosticsPricingConfig>>;
   nowMs: number;
   thresholds: WebhookDiagnosticsThresholds;
 }): AuditContext {
   const {
     payments, installments, ledgerEntries, allocations, debtSummaries,
-    parents, students, pricingConfig, nowMs, thresholds,
+    parents, students, pricingConfig, academicYears, yearPricingConfigs,
+    nowMs, thresholds,
   } = params;
 
   const paymentById = new Map(payments.map((p) => [p.id, p]));
@@ -450,7 +481,8 @@ function buildAuditContext(params: {
 
   return {
     nowMs, thresholds, payments, installments, ledgerEntries, allocations,
-    parents, students, debtSummaries, pricingConfig, chargeForms,
+    parents, students, debtSummaries, pricingConfig, academicYears,
+    yearPricingConfigs, chargeForms,
     paymentById, installmentById, studentById, parentById, debtByParent,
     ledgerPaymentsBySourceId, ledgerChargesByInstallmentId,
     installmentsByStudent, studentByCode, allocationsByPayment,
@@ -1621,21 +1653,83 @@ function auditAdjustmentsAndRefunds(
 }
 
 /* ================================================================== */
-/*  Configured-price resolution (T-529 / AUDIT-510) — the CONFIG        */
-/*  preferred, the T-425 official matrix the fallback                  */
+/*  Year-attributed price-basis resolution (T-587 / §16.1.2) — the      */
+/*  year's OWN config preferred, the AUTISTE schedule for the           */
+/*  recorded integration track, the flat T-425 matrix the DOCUMENTED     */
+/*  last resort. The grade is read AT TIME OF RECORD.                   */
 /* ================================================================== */
 
 /**
- * The tuition schedule for a grade — the ACTIVE config's grid preferred
- * (the owner's mandate: "the prices defined in the application's
- * configuration"), the T-425 official matrix the fallback when no config
- * was supplied. PURE.
+ * Parity with the import engine's `isAutisteTrack` classe check
+ * (niveau-mapper.ts) — the audit never GUESSES the track: it reads the
+ * RECORDED class name of the attributed year's history entry.
  */
-function tuitionScheduleFor(
-  ctx: AuditContext,
+function isAutisteClassName(className: string | null | undefined): boolean {
+  return String(className ?? "").trim().toUpperCase() === "AUTISTE";
+}
+
+/** The configured per-grade registration fee of one year's config (undefined = not configured). */
+function registrationFeeFromConfig(
+  config: WebhookDiagnosticsPricingConfig | undefined,
   gradeLevel: GradeLevel,
-): RealTuitionSchedule | undefined {
-  const configured = ctx.pricingConfig?.tuitionByGradeLevel?.[gradeLevel];
+): number | undefined {
+  const configured = config?.registrationFeeByGrade?.[gradeLevel];
+  if (configured != null && Number.isFinite(configured) && configured > 0) return configured;
+  return undefined;
+}
+
+/** One student-year's resolved price basis (PURE — evidence-based, never guessed). */
+interface YearPriceBasis {
+  readonly yearCode: string;
+  /** The grade the year's rows are priced against — AT TIME OF RECORD when the history knows it. */
+  readonly gradeLevel: GradeLevel;
+  /** TRUE when the grade came from the recorded academic history (not the current grade). */
+  readonly gradeFromHistory: boolean;
+  /** TRUE when the recorded class name says AUTISTE (the integration program). */
+  readonly autiste: boolean;
+  readonly schedule: RealTuitionSchedule | undefined;
+  readonly fi: number;
+  /** Human-readable FR basis label for the findings' evidence. */
+  readonly basisFr: string;
+  /** The evidence sourceRef of the basis line. */
+  readonly basisRef: string;
+}
+
+/**
+ * T-587 (§16.1.2): the price basis of ONE student's attributed year —
+ *   1. the AUTISTE integration schedule when the year's RECORDED class
+ *      name says AUTISTE (parity with `etatRealScheduleFor`, the import
+ *      engine's adapter — REAL_TUITION_AUTISTE / REAL_FI_AUTISTE);
+ *   2. the YEAR'S OWN configured grid (yearPricingConfigs[year]);
+ *   3. the flat T-425 2026/27 matrix — the DOCUMENTED last resort.
+ * The grade comes from the year's academic-history entry (the grade at
+ * time of record); the student's CURRENT grade is the documented fallback
+ * when no history row exists. PURE.
+ */
+function yearPriceBasisFor(
+  ctx: AuditContext,
+  student: Student,
+  yearCode: string,
+): YearPriceBasis {
+  const history = student.academicHistory?.find((h) => h.academicYear === yearCode);
+  const gradeLevel = history?.gradeCode ?? student.gradeLevel;
+  const gradeFromHistory = history !== undefined;
+  const autiste = history ? isAutisteClassName(history.className) : false;
+  const yearConfig = ctx.yearPricingConfigs[yearCode];
+
+  if (autiste) {
+    return {
+      yearCode,
+      gradeLevel,
+      gradeFromHistory,
+      autiste: true,
+      schedule: REAL_TUITION_AUTISTE,
+      fi: REAL_FI_AUTISTE,
+      basisFr: `Programme d'intégration (autisme) — ${yearCode}`,
+      basisRef: `price-matrix:AUTISTE:${yearCode}`,
+    };
+  }
+  const configured = yearConfig?.tuitionByGradeLevel?.[gradeLevel];
   if (
     configured &&
     Number.isFinite(configured.annualAmount) &&
@@ -1643,23 +1737,43 @@ function tuitionScheduleFor(
     configured.installments.length === 3
   ) {
     return {
-      scolarite: configured.annualAmount,
-      v2: configured.installments[0],
-      tranche3: configured.installments[1],
-      tranche4: configured.installments[2],
+      yearCode,
+      gradeLevel,
+      gradeFromHistory,
+      autiste: false,
+      schedule: {
+        scolarite: configured.annualAmount,
+        v2: configured.installments[0],
+        tranche3: configured.installments[1],
+        tranche4: configured.installments[2],
+      },
+      fi: registrationFeeFromConfig(yearConfig, gradeLevel) ?? realFiForGrade(gradeLevel, false),
+      basisFr: `Tarifs configurés de l'année ${yearCode}`,
+      basisRef: `pricing-config:${yearCode}`,
     };
   }
-  return REAL_TUITION_BY_GRADE[gradeLevel];
+  return {
+    yearCode,
+    gradeLevel,
+    gradeFromHistory,
+    autiste: false,
+    schedule: REAL_TUITION_BY_GRADE[gradeLevel],
+    fi: registrationFeeFromConfig(yearConfig, gradeLevel) ?? realFiForGrade(gradeLevel, false),
+    basisFr: `Matrice officielle 2026/27 (repli) — ${yearCode}`,
+    basisRef: `price-matrix:${gradeLevel}`,
+  };
 }
 
-/**
- * The per-grade registration fee — the config's `registrationFeeByGrade`
- * preferred, the T-425 matrix (`realFiForGrade`) the fallback. PURE.
- */
-function registrationFeeFor(ctx: AuditContext, gradeLevel: GradeLevel): number {
-  const configured = ctx.pricingConfig?.registrationFeeByGrade?.[gradeLevel];
-  if (configured != null && Number.isFinite(configured) && configured > 0) return configured;
-  return realFiForGrade(gradeLevel, false);
+/** The basis evidence line every price finding carries (T-587). */
+function priceBasisEvidence(basis: YearPriceBasis): WebhookEvidenceItem {
+  const gradeSource = basis.gradeFromHistory
+    ? `niveau ${basis.gradeLevel} enregistré pour l'année`
+    : `niveau actuel ${basis.gradeLevel} (aucun historique pour l'année)`;
+  return {
+    label: "Base tarifaire",
+    value: `${basis.basisFr} · ${gradeSource}`,
+    sourceRef: basis.basisRef,
+  };
 }
 
 /* ================================================================== */
@@ -1676,6 +1790,7 @@ function registrationFeeFor(ctx: AuditContext, gradeLevel: GradeLevel): number {
 function auditPriceBasis(
   ctx: AuditContext,
   findings: WebhookDiagnosticFinding[],
+  priceBasisCensus: Map<string, { basis: "config" | "matrice"; autisteStudents: number }>,
 ): void {
   const tol = ctx.thresholds.amountToleranceDzd;
   const multiplier = ctx.thresholds.quoteOutlierMultiplier;
@@ -1686,16 +1801,45 @@ function auditPriceBasis(
     const tuitionRows = rows.filter((i) => i.category === "tuition");
     if (tuitionRows.length === 0) continue;
 
-    const waveRows = tuitionRows.filter(
-      (i): i is Installment & { trancheNumber: 1 | 2 | 3 } =>
-        i.trancheNumber === 1 || i.trancheNumber === 2 || i.trancheNumber === 3,
-    );
-    const fiRows = tuitionRows.filter((i) => i.trancheNumber === 0);
+    // ── T-587 (§16.1.2): partition per ATTRIBUTED academic year ──────
+    // The canonical INV-18a precedence (persisted academicYearId, then
+    // the due-date rule) — each year's rows are priced against THAT
+    // year's own basis. The pooled multi-year comparison (every year's
+    // tranches summed against one expected annual) produced false
+    // outliers and silent no-verdict bands; it dies here.
+    const byYear = new Map<
+      string,
+      {
+        waveRows: (Installment & { trancheNumber: 1 | 2 | 3 })[];
+        fiRows: Installment[];
+        yearRows: Installment[];
+      }
+    >();
+    for (const row of tuitionRows) {
+      const yearCode = attributeInstallmentAcademicYear(row, ctx.academicYears).code;
+      const bucket = byYear.get(yearCode) ?? {
+        waveRows: [],
+        fiRows: [],
+        yearRows: [],
+      };
+      if (row.trancheNumber === 1 || row.trancheNumber === 2 || row.trancheNumber === 3) {
+        bucket.waveRows.push(row as Installment & { trancheNumber: 1 | 2 | 3 });
+      } else if (row.trancheNumber === 0) {
+        bucket.fiRows.push(row);
+      }
+      bucket.yearRows.push(row);
+      byYear.set(yearCode, bucket);
+    }
+    // A single-year student keeps the historical finding ids byte-stable;
+    // a multi-year student carries the year code in every price id.
 
-    // ── Expected schedule from the price matrix ─────────────────────
+    for (const [yearCode, { waveRows, fiRows, yearRows }] of byYear) {
+    const idFor = (base: string) =>
+      byYear.size > 1 ? `${base}:${yearCode}` : base;
+    // ── Expected schedule from the year's price basis ────────────────
     if (!student) {
       findings.push(
-        finding("unverified", "info", `price-nostudent:${studentId}`, {
+        finding("unverified", "info", idFor(`price-nostudent:${studentId}`), {
           parentId: rows[0]?.parentId ?? null,
           parentName,
           amount: waveRows.reduce((s, i) => s + i.amountDue, 0),
@@ -1719,10 +1863,18 @@ function auditPriceBasis(
       continue;
     }
 
-    const schedule = tuitionScheduleFor(ctx, student.gradeLevel);
+    const basis = yearPriceBasisFor(ctx, student, yearCode);
+    const yearCensus = priceBasisCensus.get(yearCode) ?? {
+      basis: (ctx.yearPricingConfigs[yearCode] ? "config" : "matrice") as "config" | "matrice",
+      autisteStudents: 0,
+    };
+    if (basis.autiste) yearCensus.autisteStudents += 1;
+    priceBasisCensus.set(yearCode, yearCensus);
+
+    const schedule = basis.schedule;
     if (!schedule) {
       findings.push(
-        finding("unverified", "info", `price-nograde:${studentId}`, {
+        finding("unverified", "info", idFor(`price-nograde:${studentId}`), {
           parentId: student.parentId,
           parentName: ctx.displayName(student.parentId),
           amount: waveRows.reduce((s, i) => s + i.amountDue, 0),
@@ -1730,10 +1882,10 @@ function auditPriceBasis(
           sourceRefs: [`student:${studentId}`],
           title: "Base de prix invérifiable (niveau hors matrice)",
           explanation:
-            `L'élève ${studentId} porte le niveau « ${student.gradeLevel} » qui n'a pas d'entrée dans la matrice ` +
+            `L'élève ${studentId} porte le niveau « ${basis.gradeLevel} » qui n'a pas d'entrée dans la matrice ` +
             `de prix officielle — aucune base de comparaison disponible (non vérifiable, pas une anomalie).`,
           evidence: [
-            { label: "Niveau de l'élève", value: student.gradeLevel, sourceRef: `student:${studentId}#gradeLevel` },
+            { label: "Niveau de l'élève", value: basis.gradeLevel, sourceRef: `student:${studentId}#gradeLevel` },
             { label: "Total importé (tranches)", value: dzd(waveRows.reduce((s, i) => s + i.amountDue, 0)), sourceRef: null },
           ],
           calculation: null,
@@ -1751,19 +1903,19 @@ function auditPriceBasis(
     // Documented negotiated schedule — the legitimate-exception class
     // (issue #30 scenario 8: a documented negotiated price must NOT be
     // automatically classified as invalid).
-    const documentedNote = tuitionRows.find(
+    const documentedNote = yearRows.find(
       (i) => (i.customScheduleNote && i.customScheduleNote.trim().length > 0) || i.isCustomSchedule || i.customSchedule,
     )?.customScheduleNote;
     const isDocumented =
-      tuitionRows.some((i) => i.isCustomSchedule || i.customSchedule) ||
+      yearRows.some((i) => i.isCustomSchedule || i.customSchedule) ||
       (documentedNote !== undefined && documentedNote !== null);
 
     // FI (tranche 0) rows: the registration fee per grade.
     const fiImported = fiRows.reduce((s, i) => s + i.amountDue, 0);
-    const fiExpected = registrationFeeFor(ctx, student.gradeLevel);
+    const fiExpected = basis.fi;
     if (fiRows.length > 0 && Math.abs(fiImported - fiExpected) > Math.max(tol, fiExpected * multiplier)) {
       findings.push(
-        finding("outlier_review", "warning", `price-fi:${studentId}`, {
+        finding("outlier_review", "warning", idFor(`price-fi:${studentId}`), {
           parentId: student.parentId,
           parentName: ctx.displayName(student.parentId),
           amount: fiImported - fiExpected,
@@ -1772,11 +1924,12 @@ function auditPriceBasis(
           title: "Frais d'inscription en écart avec la matrice",
           explanation:
             `Le total FI importé pour l'élève ${studentId} est ${dzd(fiImported)} alors que la matrice officielle ` +
-            `prévoit ${dzd(fiExpected)} pour le niveau ${student.gradeLevel} — un écart de ${dzd(fiImported - fiExpected)} ` +
+            `prévoit ${dzd(fiExpected)} pour le niveau ${basis.gradeLevel} — un écart de ${dzd(fiImported - fiExpected)} ` +
             `à examiner (le FI est un tarif par niveau, hors remises de scolarité).`,
           evidence: [
             { label: "Total FI importé", value: dzd(fiImported), sourceRef: fiRows.map((i) => `installments:${i.id}`).join(", ") },
-            { label: "FI attendu (matrice)", value: dzd(fiExpected), sourceRef: `price-matrix:${student.gradeLevel}` },
+            { label: "FI attendu (matrice)", value: dzd(fiExpected), sourceRef: `price-matrix:${basis.gradeLevel}` },
+            priceBasisEvidence(basis),
           ],
           calculation: `${dzd(fiImported)} − ${dzd(fiExpected)} = ${dzd(fiImported - fiExpected)}`,
           suggestedSteps: [
@@ -1787,9 +1940,13 @@ function auditPriceBasis(
       );
     }
 
+    // A year with ONLY FI rows carries no annual-tuition verdict (nothing
+    // to compare) — never a fabricated conformance claim (T-587).
+    if (waveRows.length === 0) continue;
+
     if (isDocumented) {
       findings.push(
-        finding("reconciled", "ok", `price-documented:${studentId}`, {
+        finding("reconciled", "ok", idFor(`price-documented:${studentId}`), {
           parentId: student.parentId,
           parentName: ctx.displayName(student.parentId),
           amount: importedAnnual,
@@ -1802,8 +1959,9 @@ function auditPriceBasis(
             `(« ${documentedNote || "échéancier personnalisé"} ») — une exception négociée légitime, pas une anomalie.`,
           evidence: [
             { label: "Total importé (tranches)", value: dzd(importedAnnual), sourceRef: null },
-            { label: "Attendu (matrice)", value: dzd(expectedAnnual), sourceRef: `price-matrix:${student.gradeLevel}` },
+            { label: "Attendu (matrice)", value: dzd(expectedAnnual), sourceRef: `price-matrix:${basis.gradeLevel}` },
             { label: "Note d'échéancier", value: documentedNote || "échéancier personnalisé", sourceRef: null },
+            priceBasisEvidence(basis),
           ],
           calculation: `${dzd(importedAnnual)} vs ${dzd(expectedAnnual)} — écart documenté : ${dzd(importedAnnual - expectedAnnual)}`,
           suggestedSteps: [],
@@ -1834,7 +1992,7 @@ function auditPriceBasis(
         }
       }
       findings.push(
-        finding("outlier_review", "warning", `price-outlier:${studentId}`, {
+        finding("outlier_review", "warning", idFor(`price-outlier:${studentId}`), {
           parentId: student.parentId,
           parentName: ctx.displayName(student.parentId),
           amount: delta,
@@ -1843,13 +2001,13 @@ function auditPriceBasis(
           title: "Devis annuel importé en écart majeur avec la matrice de prix",
           explanation:
             `Le total de scolarité importé pour l'élève ${studentId} (${dzd(importedAnnual)}) dépasse le multiple ` +
-            `configuré (${multiplier}×) du total attendu de la matrice officielle pour le niveau ${student.gradeLevel} ` +
+            `configuré (${multiplier}×) du total attendu de la matrice officielle pour le niveau ${basis.gradeLevel} ` +
             `(${dzd(expectedAnnual)}) — un écart de ${dzd(delta)}.${concentrationNote} L'écart peut être une faute de ` +
             `frappe dans le classeur source, une référence de cellule erronée, OU un prix négocié exceptionnel légitime — ` +
             `le système ne doit jamais supposer silencieusement qu'il est correct.`,
           evidence: [
             { label: "Total importé (tranches 1-3)", value: dzd(importedAnnual), sourceRef: waveRows.map((i) => `installments:${i.id}`).join(", ") },
-            { label: "Total attendu (matrice officielle)", value: dzd(expectedAnnual), sourceRef: `price-matrix:${student.gradeLevel}` },
+            { label: "Total attendu (matrice officielle)", value: dzd(expectedAnnual), sourceRef: `price-matrix:${basis.gradeLevel}` },
             { label: "Écart (delta)", value: dzd(delta), sourceRef: null },
             ...(lastWave
               ? [
@@ -1857,6 +2015,7 @@ function auditPriceBasis(
                 ]
               : []),
             { label: "Seuil d'écart configurable", value: `${multiplier}× le total attendu`, sourceRef: null },
+            priceBasisEvidence(basis),
           ],
           calculation: `${dzd(importedAnnual)} − ${dzd(expectedAnnual)} = ${dzd(delta)} (>${multiplier}× ${dzd(expectedAnnual)})${lastWave ? ` · tranche finale ${dzd(lastWave.amountDue)} vs ${dzd(expectedLast)}` : ""}`,
           suggestedSteps: [
@@ -1871,7 +2030,7 @@ function auditPriceBasis(
       // Match (or documented-below via remises — under-billing carries its
       // own adjustment entries audited elsewhere).
       findings.push(
-        finding("reconciled", "ok", `price-ok:${studentId}`, {
+        finding("reconciled", "ok", idFor(`price-ok:${studentId}`), {
           parentId: student.parentId,
           parentName: ctx.displayName(student.parentId),
           amount: importedAnnual,
@@ -1880,11 +2039,12 @@ function auditPriceBasis(
           title: "Scolarité conforme à la matrice de prix",
           explanation:
             `Le total de scolarité importé pour l'élève ${studentId} (${dzd(importedAnnual)}) correspond au total ` +
-            `attendu de la matrice officielle pour le niveau ${student.gradeLevel} (${dzd(expectedAnnual)}) — ` +
+            `attendu de la matrice officielle pour le niveau ${basis.gradeLevel} (${dzd(expectedAnnual)}) — ` +
             `la base de prix est établie et le montant tracé.`,
           evidence: [
             { label: "Total importé (tranches 1-3)", value: dzd(importedAnnual), sourceRef: null },
-            { label: "Total attendu (matrice)", value: dzd(expectedAnnual), sourceRef: `price-matrix:${student.gradeLevel}` },
+            { label: "Total attendu (matrice)", value: dzd(expectedAnnual), sourceRef: `price-matrix:${basis.gradeLevel}` },
+            priceBasisEvidence(basis),
           ],
           calculation: `${dzd(importedAnnual)} vs ${dzd(expectedAnnual)} — écart ${dzd(importedAnnual - expectedAnnual)}`,
           suggestedSteps: [],
@@ -1893,6 +2053,7 @@ function auditPriceBasis(
     }
     // Between (expected, multiplier×expected): within the configurable
     // tolerance band — no finding (material only above the multiplier).
+    }
   }
 }
 
@@ -2725,6 +2886,19 @@ export function runWebhookDiagnostics(params: {
    * spam) and the price basis falls back to the T-425 official matrix.
    */
   readonly pricingConfig?: WebhookDiagnosticsPricingConfig | null;
+  /**
+   * T-587 (§16.1.2): the academic-year windows — the INV-18a attribution
+   * input (persisted academicYearId resolution + the due-date fallback
+   * bounds). Optional; absent, years derive from the due dates alone.
+   */
+  readonly academicYears?: readonly AcademicYearWindow[];
+  /**
+   * T-587 (§16.1.2): the per-year configured price catalogs keyed by
+   * academic-year code (the caller loads them through listConfigs +
+   * readForYear). The year's OWN config is the price basis of its rows;
+   * years without an entry fall back to the DOCUMENTED flat matrix.
+   */
+  readonly yearPricingConfigs?: Readonly<Record<string, WebhookDiagnosticsPricingConfig>>;
   /** The audit clock — ISO string or epoch ms. Defaults to Date.now(). */
   readonly now?: string | number;
   readonly thresholds?: Partial<WebhookDiagnosticsThresholds>;
@@ -2749,11 +2923,19 @@ export function runWebhookDiagnostics(params: {
     parents: params.parents,
     students: params.students,
     pricingConfig: params.pricingConfig ?? null,
+    academicYears: params.academicYears ?? [],
+    yearPricingConfigs: params.yearPricingConfigs ?? {},
     nowMs,
     thresholds,
   });
 
   const findings: WebhookDiagnosticFinding[] = [];
+  // T-587: the per-year price-basis census (the « Base tarifaire » banner's
+  // data — filled by the price audit as it attributes each student-year).
+  const priceBasisCensus = new Map<
+    string,
+    { basis: "config" | "matrice"; autisteStudents: number }
+  >();
 
   auditPaymentLedgerConsistency(ctx, findings);
   auditDateSemantics(ctx, findings);
@@ -2766,7 +2948,7 @@ export function runWebhookDiagnostics(params: {
   auditOrphanLedgerEntries(ctx, findings);
   auditChargeJustification(ctx, findings);
   auditAdjustmentsAndRefunds(ctx, findings);
-  auditPriceBasis(ctx, findings);
+  auditPriceBasis(ctx, findings, priceBasisCensus);
   auditConfiguredPriceCompliance(ctx, findings);
   auditAllocations(ctx, findings);
   auditInstallmentSatisfaction(ctx, findings);
@@ -2811,6 +2993,9 @@ export function runWebhookDiagnostics(params: {
       parents: ctx.parents.length,
       pricingConfig: ctx.pricingConfig !== null,
       chargeForms: ctx.chargeForms,
+      priceBasis: [...priceBasisCensus.entries()]
+        .map(([year, v]) => ({ year, basis: v.basis, autisteStudents: v.autisteStudents }))
+        .sort((a, b) => (a.year < b.year ? 1 : a.year > b.year ? -1 : 0)),
     },
     counts,
     findings,

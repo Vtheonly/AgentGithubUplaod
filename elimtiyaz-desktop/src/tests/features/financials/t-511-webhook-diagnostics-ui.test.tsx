@@ -414,3 +414,37 @@ describe("T-511 wiring census — the section is wired to the real data path", (
     expect(src).not.toMatch(/\.(bulkAppend|appendMany|markPaid|allocatePayment|collect)\(/);
   });
 });
+
+/* ── T-587 (§16.1.2): the « Base tarifaire » banner ─────────────────── */
+
+describe("T-587 UI — the price-basis banner", () => {
+  it("names each audited year and its basis in one plain-French line", () => {
+    const { getByTestId } = renderCard({
+      parents: [makeParent({ id: "p-1" })],
+      students: [makeStudent({ id: "s-1", gradeLevel: "1ap" })],
+      installments: [
+        makeInstallment({ id: "ins-a1", studentId: "s-1", trancheNumber: 1, amountDue: 89_000, dueDate: "2026-09-15" }),
+        makeInstallment({ id: "ins-a2", studentId: "s-1", trancheNumber: 2, amountDue: 65_500, dueDate: "2026-12-15" }),
+        makeInstallment({ id: "ins-a3", studentId: "s-1", trancheNumber: 3, amountDue: 65_500, dueDate: "2027-03-15" }),
+      ],
+      academicYears: [
+        { code: "2026-2027", startDate: "2026-09-01", endDate: "2027-06-30", id: "ay-1" },
+      ],
+      yearPricingConfigs: {
+        "2026-2027": {
+          registrationFee: 5_000,
+          registrationFeeByGrade: { "1ap": 25_000 },
+          tuitionByGradeLevel: { "1ap": { annualAmount: 220_000, installments: [89_000, 65_500, 65_500] } },
+        },
+      },
+    });
+    const banner = getByTestId("webhook-price-basis-banner");
+    expect(banner.textContent).toContain("Base tarifaire :");
+    expect(banner.textContent).toContain("2026-2027 (tarifs de l'année)");
+  });
+
+  it("stays hidden when no priced year exists (no noise on an empty corpus)", () => {
+    const { queryByTestId } = renderCard({});
+    expect(queryByTestId("webhook-price-basis-banner")).toBeNull();
+  });
+});

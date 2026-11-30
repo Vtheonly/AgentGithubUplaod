@@ -369,8 +369,8 @@ describe("T-511 scenario 4 — ledger, payments, installments and allocations al
     const student = makeStudent({ id: "s-1", gradeLevel: "1ap" });
     const schedule = REAL_TUITION_BY_GRADE["1ap"];
     const installments = [
-      makeInstallment({ id: "ins-1", amountDue: schedule.v2, amountPaid: schedule.v2, status: "paid", paidDate: "2026-09-20", trancheNumber: 1, studentId: "s-1" }),
-      makeInstallment({ id: "ins-2", amountDue: schedule.tranche3, amountPaid: schedule.tranche3, status: "paid", paidDate: "2026-09-20", trancheNumber: 2, studentId: "s-1" }),
+      makeInstallment({ id: "ins-1", amountDue: schedule.v2, amountPaid: schedule.v2, status: "paid", paidDate: "2026-09-20", dueDate: "2026-09-15", trancheNumber: 1, studentId: "s-1" }),
+      makeInstallment({ id: "ins-2", amountDue: schedule.tranche3, amountPaid: schedule.tranche3, status: "paid", paidDate: "2026-09-20", dueDate: "2026-12-15", trancheNumber: 2, studentId: "s-1" }),
       makeInstallment({ id: "ins-3", amountDue: schedule.tranche4, amountPaid: 0, status: "unpaid", dueDate: "2027-03-15", trancheNumber: 3, studentId: "s-1" }),
     ];
     const charges = installments.map((i, idx) =>

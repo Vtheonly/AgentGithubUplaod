@@ -33,6 +33,8 @@ import {
   type WebhookDiagnosticsReport,
   type WebhookDiagnosticsPricingConfig,
 } from "../../../domain/calc/payment/webhook-diagnostics";
+import type { AcademicYearWindow } from "../../../domain/calc/ledger/debt-aging";
+import type { AcademicHistoryEntry } from "../../../domain/model/academic";
 import type {
   Installment,
   Payment,
@@ -76,6 +78,8 @@ function makeStudent(overrides: Partial<Student> = {}): Student {
     level: overrides.level ?? "primaire",
     gradeYear: 1,
     gradeLevel: overrides.gradeLevel ?? "1ap",
+    // T-587: the grade-at-time-of-record input (the per-year price basis).
+    academicHistory: overrides.academicHistory,
     isActive: true,
   } as unknown as Student;
 }
@@ -178,9 +182,40 @@ function run(params: Partial<Parameters<typeof runWebhookDiagnostics>[0]>): Webh
     parents: params.parents ?? [],
     students: params.students ?? [],
     pricingConfig: params.pricingConfig,
+    academicYears: params.academicYears,
+    yearPricingConfigs: params.yearPricingConfigs,
     now: NOW,
     thresholds: params.thresholds,
   });
+}
+
+/** T-587: one academic-year window (the INV-18a attribution input). */
+const YEARS: readonly AcademicYearWindow[] = [
+  { code: "2024-2025", startDate: "2024-09-01", endDate: "2025-06-30", id: "ay-2425" },
+  { code: "2025-2026", startDate: "2025-09-01", endDate: "2026-06-30", id: "ay-2526" },
+  { code: "2026-2027", startDate: "2026-09-01", endDate: "2027-06-30", id: "ay-2627" },
+];
+
+/** T-587: one recorded academic-history entry (the grade at time of record). */
+function historyEntry(
+  year: string,
+  gradeCode: Student["gradeLevel"],
+  className: string | null,
+): AcademicHistoryEntry {
+  return {
+    studentId: "s-1",
+    academicYear: year,
+    cycle: "primaire",
+    level: "primaire",
+    gradeCode,
+    gradeYear: 1,
+    classId: null,
+    className,
+    gpa: 10,
+    rank: null,
+    decision: "promoted",
+    narrative: null,
+  };
 }
 
 function norm(s: string | null): string {
@@ -591,10 +626,15 @@ describe("T-529 G — the read-only charter + determinism", () => {
         makeInstallment({ id: "ins-t2", studentId: "s-1", category: "tuition", label: "Tranche 2", trancheNumber: 2, amountDue: 65_500 }),
         makeInstallment({ id: "ins-t3", studentId: "s-1", category: "tuition", label: "Tranche 3", trancheNumber: 3, amountDue: 65_500 }),
       ],
-      pricingConfig: {
-        registrationFee: 5_000,
-        registrationFeeByGrade: { "1ap": 25_000 },
-        tuitionByGradeLevel: { "1ap": { annualAmount: 400_000, installments: [160_000, 120_000, 120_000] } },
+      // T-587: the config-first basis is now the YEAR'S OWN configuration
+      // (the rows attribute to 2025-2026 through their due dates) — the
+      // ACTIVE-config passthrough no longer drives historical price audits.
+      yearPricingConfigs: {
+        "2025-2026": {
+          registrationFee: 5_000,
+          registrationFeeByGrade: { "1ap": 25_000 },
+          tuitionByGradeLevel: { "1ap": { annualAmount: 400_000, installments: [160_000, 120_000, 120_000] } },
+        },
       },
     });
     // The CONFIG's 400,000 drives the outlier math (not the matrix's 220,000 —
@@ -603,5 +643,190 @@ describe("T-529 G — the read-only charter + determinism", () => {
     const ok = report.findings.find((f) => f.id === "reconciled:price-ok:s-1");
     expect(ok).toBeDefined();
     expect(norm(ok!.explanation)).toContain("400 000 DZD");
+    // The basis evidence names the year's own configuration.
+    const basisLine = ok!.evidence.find((e) => e.label === "Base tarifaire");
+    expect(basisLine).toBeDefined();
+    expect(basisLine!.value).toContain("Tarifs configurés de l'année 2025-2026");
+  });
+});
+
+/* ============================================================ */
+/*  T-587 — the year-attributed price basis (§16.1.2, the        */
+/*  Session-70 pricing-basis stage)                               */
+/* ============================================================ */
+
+describe("T-587 — the year-attributed price basis (the two-era extension)", () => {
+  const CONFIG_2526: WebhookDiagnosticsPricingConfig = {
+    registrationFee: 5_000,
+    registrationFeeByGrade: { "1ap": 25_000 },
+    tuitionByGradeLevel: { "1ap": { annualAmount: 200_000, installments: [80_000, 60_000, 60_000] } },
+  };
+  const CONFIG_2627: WebhookDiagnosticsPricingConfig = {
+    registrationFee: 5_000,
+    registrationFeeByGrade: { "1ap": 25_000 },
+    tuitionByGradeLevel: { "1ap": { annualAmount: 220_000, installments: [89_000, 65_500, 65_500] } },
+  };
+
+  it("two eras each conforming to THEIR OWN config both reconcile — the pooled silent band dies", () => {
+    const report = run({
+      parents: [makeParent({ id: "p-1" })],
+      students: [makeStudent({ id: "s-1", parentId: "p-1", gradeLevel: "1ap" })],
+      installments: [
+        // 2025-2026: 80 000 + 60 000 + 60 000 = 200 000 (that year's config).
+        makeInstallment({ id: "ins-a1", studentId: "s-1", trancheNumber: 1, amountDue: 80_000, dueDate: "2025-09-15" }),
+        makeInstallment({ id: "ins-a2", studentId: "s-1", trancheNumber: 2, amountDue: 60_000, dueDate: "2025-12-15" }),
+        makeInstallment({ id: "ins-a3", studentId: "s-1", trancheNumber: 3, amountDue: 60_000, dueDate: "2026-03-15" }),
+        // 2026-2027: 89 000 + 65 500 + 65 500 = 220 000 (that year's config).
+        makeInstallment({ id: "ins-b1", studentId: "s-1", trancheNumber: 1, amountDue: 89_000, dueDate: "2026-09-15" }),
+        makeInstallment({ id: "ins-b2", studentId: "s-1", trancheNumber: 2, amountDue: 65_500, dueDate: "2026-12-15" }),
+        makeInstallment({ id: "ins-b3", studentId: "s-1", trancheNumber: 3, amountDue: 65_500, dueDate: "2027-03-15" }),
+      ],
+      academicYears: YEARS,
+      yearPricingConfigs: { "2025-2026": CONFIG_2526, "2026-2027": CONFIG_2627 },
+    });
+    // The pooled engine compared 420 000 against ONE expected annual and
+    // produced NO per-year verdict at all (the silent band). Now each year
+    // carries its own conformance claim with its own expected total.
+    const ok2526 = findingById(report, "reconciled:price-ok:s-1:2025-2026");
+    const ok2627 = findingById(report, "reconciled:price-ok:s-1:2026-2027");
+    expect(norm(ok2526.explanation)).toContain("200 000 DZD");
+    expect(norm(ok2627.explanation)).toContain("220 000 DZD");
+    expect(findingsOf(report).some((f) => f.id.startsWith("outlier_review:price-outlier"))).toBe(false);
+    // The banner census: both years on their own configuration.
+    expect(report.coverage.priceBasis).toEqual([
+      { year: "2026-2027", basis: "config", autisteStudents: 0 },
+      { year: "2025-2026", basis: "config", autisteStudents: 0 },
+    ]);
+  });
+
+  it("three pooled years no longer manufacture a false outlier — each year reconciles on its own basis", () => {
+    const report = run({
+      parents: [makeParent({ id: "p-1" })],
+      students: [makeStudent({ id: "s-1", parentId: "p-1", gradeLevel: "1ap" })],
+      installments: [
+        makeInstallment({ id: "ins-a1", studentId: "s-1", trancheNumber: 1, amountDue: 80_000, dueDate: "2025-09-15" }),
+        makeInstallment({ id: "ins-a2", studentId: "s-1", trancheNumber: 2, amountDue: 60_000, dueDate: "2025-12-15" }),
+        makeInstallment({ id: "ins-a3", studentId: "s-1", trancheNumber: 3, amountDue: 60_000, dueDate: "2026-03-15" }),
+        makeInstallment({ id: "ins-b1", studentId: "s-1", trancheNumber: 1, amountDue: 89_000, dueDate: "2026-09-15" }),
+        makeInstallment({ id: "ins-b2", studentId: "s-1", trancheNumber: 2, amountDue: 65_500, dueDate: "2026-12-15" }),
+        makeInstallment({ id: "ins-b3", studentId: "s-1", trancheNumber: 3, amountDue: 65_500, dueDate: "2027-03-15" }),
+        // 2024-2025: 75 000 + 45 000 + 40 000 = 160 000 (that year's config).
+        makeInstallment({ id: "ins-c1", studentId: "s-1", trancheNumber: 1, amountDue: 75_000, dueDate: "2024-09-15" }),
+        makeInstallment({ id: "ins-c2", studentId: "s-1", trancheNumber: 2, amountDue: 45_000, dueDate: "2024-12-15" }),
+        makeInstallment({ id: "ins-c3", studentId: "s-1", trancheNumber: 3, amountDue: 40_000, dueDate: "2025-03-15" }),
+      ],
+      academicYears: YEARS,
+      yearPricingConfigs: {
+        "2024-2025": {
+          registrationFee: 5_000,
+          registrationFeeByGrade: { "1ap": 25_000 },
+          tuitionByGradeLevel: { "1ap": { annualAmount: 160_000, installments: [75_000, 45_000, 40_000] } },
+        },
+        "2025-2026": CONFIG_2526,
+        "2026-2027": CONFIG_2627,
+      },
+    });
+    // The pooled sum (580 000 > 2× 220 000) used to fire ONE misleading
+    // outlier blaming the whole corpus; now every year reconciles.
+    expect(findingsOf(report).some((f) => f.id.startsWith("outlier_review:price-outlier"))).toBe(false);
+    expect(report.coverage.priceBasis.map((y) => y.year)).toEqual(["2026-2027", "2025-2026", "2024-2025"]);
+    expect(findingsOf(report).filter((f) => f.id.startsWith("reconciled:price-ok:s-1:")).length).toBe(3);
+  });
+
+  it("the AUTISTE branch is live: the integration program reconciles against REAL_TUITION_AUTISTE, never the grade matrix", () => {
+    const report = run({
+      parents: [makeParent({ id: "p-1" })],
+      students: [
+        makeStudent({
+          id: "s-1",
+          parentId: "p-1",
+          gradeLevel: "prescolaire_2",
+          academicHistory: [historyEntry("2026-2027", "prescolaire_2", "AUTISTE")],
+        }),
+      ],
+      installments: [
+        // The import engine's autiste schedule: 100 000 + 75 000 + 75 000 = 250 000
+        // (etatRealScheduleFor parity) + FI 23 000.
+        makeInstallment({ id: "ins-au1", studentId: "s-1", trancheNumber: 1, amountDue: 100_000, dueDate: "2026-09-15" }),
+        makeInstallment({ id: "ins-au2", studentId: "s-1", trancheNumber: 2, amountDue: 75_000, dueDate: "2026-12-15" }),
+        makeInstallment({ id: "ins-au3", studentId: "s-1", trancheNumber: 3, amountDue: 75_000, dueDate: "2027-03-15" }),
+        makeInstallment({ id: "ins-fi", studentId: "s-1", trancheNumber: 0, amountDue: 23_000, dueDate: "2026-09-15", label: "Frais d'inscription (FI)" }),
+      ],
+      academicYears: YEARS,
+    });
+    const ok = findingById(report, "reconciled:price-ok:s-1");
+    expect(norm(ok.explanation)).toContain("250 000 DZD");
+    const basisLine = ok.evidence.find((e) => e.label === "Base tarifaire");
+    expect(basisLine!.value).toContain("Programme d'intégration (autisme)");
+    // The FI row reconciles against REAL_FI_AUTISTE (23 000), not the
+    // prescolaire_2 matrix fee — no price-fi outlier.
+    expect(findingsOf(report).some((f) => f.id.startsWith("outlier_review:price-fi"))).toBe(false);
+    expect(report.coverage.priceBasis).toEqual([
+      { year: "2026-2027", basis: "matrice", autisteStudents: 1 },
+    ]);
+  });
+
+  it("the grade AT TIME OF RECORD prices the historical year (not the student's current grade)", () => {
+    const report = run({
+      parents: [makeParent({ id: "p-1" })],
+      students: [
+        makeStudent({
+          id: "s-1",
+          parentId: "p-1",
+          gradeLevel: "3ap", // promoted since — the CURRENT grade
+          academicHistory: [historyEntry("2025-2026", "2ap", "2AP")], // the recorded 2025-2026 grade
+        }),
+      ],
+      installments: [
+        // 2025-2026 rows at the 2ap matrix: 97 000 + 71 500 + 71 500 = 240 000.
+        makeInstallment({ id: "ins-a1", studentId: "s-1", trancheNumber: 1, amountDue: 97_000, dueDate: "2025-09-15" }),
+        makeInstallment({ id: "ins-a2", studentId: "s-1", trancheNumber: 2, amountDue: 71_500, dueDate: "2025-12-15" }),
+        makeInstallment({ id: "ins-a3", studentId: "s-1", trancheNumber: 3, amountDue: 71_500, dueDate: "2026-03-15" }),
+      ],
+      academicYears: YEARS,
+    });
+    const ok = findingById(report, "reconciled:price-ok:s-1");
+    // The 2025-2026 audit cites the 2ap expectation (240 000), never the
+    // current 3ap grade's 255 000.
+    expect(norm(ok.explanation)).toContain("240 000 DZD");
+    expect(norm(ok.explanation)).not.toContain("255 000");
+    const basisLine = ok.evidence.find((e) => e.label === "Base tarifaire");
+    expect(basisLine!.value).toContain("niveau 2ap enregistré pour l'année");
+  });
+
+  it("a year without its own configuration falls back to the DOCUMENTED flat matrix — named in the evidence and the census", () => {
+    const report = run({
+      parents: [makeParent({ id: "p-1" })],
+      students: [makeStudent({ id: "s-1", parentId: "p-1", gradeLevel: "1ap" })],
+      installments: [
+        makeInstallment({ id: "ins-b1", studentId: "s-1", trancheNumber: 1, amountDue: 89_000, dueDate: "2026-09-15" }),
+        makeInstallment({ id: "ins-b2", studentId: "s-1", trancheNumber: 2, amountDue: 65_500, dueDate: "2026-12-15" }),
+        makeInstallment({ id: "ins-b3", studentId: "s-1", trancheNumber: 3, amountDue: 65_500, dueDate: "2027-03-15" }),
+      ],
+      academicYears: YEARS,
+      // No 2026-2027 entry: the documented flat-matrix last resort applies.
+    });
+    const ok = findingById(report, "reconciled:price-ok:s-1");
+    expect(norm(ok.explanation)).toContain("220 000 DZD");
+    const basisLine = ok.evidence.find((e) => e.label === "Base tarifaire");
+    expect(basisLine!.value).toContain("Matrice officielle 2026/27 (repli)");
+    expect(report.coverage.priceBasis).toEqual([
+      { year: "2026-2027", basis: "matrice", autisteStudents: 0 },
+    ]);
+  });
+
+  it("a single-year student keeps the unsuffixed historical finding ids (byte-stable)", () => {
+    const report = run({
+      parents: [makeParent({ id: "p-1" })],
+      students: [makeStudent({ id: "s-1", parentId: "p-1", gradeLevel: "1ap" })],
+      installments: [
+        makeInstallment({ id: "ins-b1", studentId: "s-1", trancheNumber: 1, amountDue: 89_000, dueDate: "2026-09-15" }),
+        makeInstallment({ id: "ins-b2", studentId: "s-1", trancheNumber: 2, amountDue: 65_500, dueDate: "2026-12-15" }),
+        makeInstallment({ id: "ins-b3", studentId: "s-1", trancheNumber: 3, amountDue: 65_500, dueDate: "2027-03-15" }),
+      ],
+      academicYears: YEARS,
+    });
+    expect(report.findings.some((f) => f.id === "reconciled:price-ok:s-1")).toBe(true);
+    expect(report.findings.some((f) => f.id.includes("price-ok:s-1:"))).toBe(false);
   });
 });

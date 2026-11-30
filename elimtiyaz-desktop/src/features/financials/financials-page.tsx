@@ -98,7 +98,10 @@ import {
   paymentConflictEvidenceHash,
   type PaymentConflictResolution,
 } from "../../domain/repository/payment-conflict-review-repository";
-import type { WebhookDiagnosticFinding } from "../../domain/calc/payment/webhook-diagnostics";
+import type {
+  WebhookDiagnosticFinding,
+  WebhookDiagnosticsPricingConfig,
+} from "../../domain/calc/payment/webhook-diagnostics";
 import { CrossServiceMatrix } from "./cross-service-matrix";
 import { CashFlowRadar } from "./cash-flow-radar";
 import { PayrollFundingCard } from "./payroll-funding-card";
@@ -239,6 +242,57 @@ export function FinancialsPage() {
   // (repos.pricing.observe() is the ACTIVE config per ADR-025; the engine
   // degrades honestly to ONE unverified coverage finding when absent).
   const pricingConfig = useObservable(() => repos.pricing.observe(), []);
+  // T-587 (§16.1.2): the academic-year windows (the INV-18a attribution
+  // input) + the PER-YEAR price catalogs — each year's rows are audited
+  // against THAT year's own configuration (listConfigs + readForYear, the
+  // same one-fetch pattern the debt-aging year history applies; failures
+  // degrade to the documented matrix fallback, never a fabricated config).
+  const academicYearsRaw = useObservable(() => repos.academicYears.observeAll(), []);
+  const academicYears = useMemo(
+    () =>
+      (academicYearsRaw ?? []).map((y) => ({
+        code: y.code,
+        startDate: y.startDate,
+        endDate: y.endDate,
+        id: y.id,
+      })),
+    [academicYearsRaw],
+  );
+  const [yearPricingConfigs, setYearPricingConfigs] = useState<
+    Record<string, WebhookDiagnosticsPricingConfig>
+  >({});
+  useEffect(() => {
+    let cancelled = false;
+    repos.pricing
+      .listConfigs()
+      .then((result) => {
+        if (!result.ok || cancelled) return;
+        return Promise.all(
+          result.value.map((summary) =>
+            repos.pricing
+              .readForYear(summary.academicYearId)
+              .then((yearResult) =>
+                yearResult.ok ? { code: summary.academicYearCode, config: yearResult.value } : null,
+              )
+              .catch(() => null),
+          ),
+        );
+      })
+      .then((pairs) => {
+        if (cancelled || !pairs) return;
+        const map: Record<string, WebhookDiagnosticsPricingConfig> = {};
+        for (const pair of pairs) {
+          if (pair) map[pair.code] = pair.config;
+        }
+        setYearPricingConfigs(map);
+      })
+      .catch(() => {
+        /* honest degradation: the documented matrix fallback per year */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [repos.pricing]);
   const payrollPersonnel = useObservable(
     () =>
       repos.personnel?.observe?.() ?? {
@@ -615,6 +669,8 @@ export function FinancialsPage() {
               parents={parents}
               students={students}
               pricingConfig={pricingConfig}
+              academicYears={academicYears}
+              yearPricingConfigs={yearPricingConfigs}
               onOpenParent={(parentId) => openParent(parentId)}
               onOpenPayment={(paymentId) => setPaymentDetailId(paymentId)}
               conflictReviews={conflictReviews}
