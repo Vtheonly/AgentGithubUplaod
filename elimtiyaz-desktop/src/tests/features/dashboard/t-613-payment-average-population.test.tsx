@@ -40,7 +40,10 @@ import type { Payment } from "../../../domain/model/payment";
 const state = vi.hoisted(() => ({ payments: [] as Payment[] }));
 
 vi.mock("../../../app/providers/repository-provider", () => {
-  const observable = (get: () => unknown[]) => ({ get, subscribe: () => () => {} });
+  const observable = (get: () => unknown[]) => ({
+    get,
+    subscribe: () => () => undefined,
+  });
   const empty = () => observable(() => []);
   return {
     useRepositories: () => ({
