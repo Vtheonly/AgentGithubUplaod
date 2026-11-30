@@ -1,3 +1,26 @@
+# Session70 — the §16 pricing-basis stage + four bounded increments (2026-11-30)
+
+**Agent:** Z.ai autonomous engineering agent (GLM) — the owner's 2026-11-30 autonomous delivery & verification directive (5 distinct engineering tasks; testing/docs/commits/pushes are components, not tasks).
+
+**Base:** clean clone of `main` at `f0c8511e` (the Session-69 closeout); branch `main`; incremental verified pushes (never force-push). Website repo cloned clean at `6d22754`, expected untouched (no shared contract change).
+
+## Selected tasks (the Session-69 queue head + §16 verified-live defects)
+
+| # | Task ID | Card | Status |
+|---|---|---|---|
+| 1 | T-587 (Session-70 task 1) | the pricing-basis stage: year-attributed basis, autiste branch, grade-at-record, « Base tarifaire » banner, t-529 two-era extension | IN_PROGRESS (registered) |
+| 2 | Session-70 task 2 (T-612 bounded) | the symmetric FI deviation tolerance (§16.1.3 first gate) | IN_PROGRESS (registered) |
+| 3 | Session-70 task 3 (T-612 hygiene) | the `studentByCode` duplicate guard (§16.1.7) | IN_PROGRESS (registered) |
+| 4 | Session-70 task 4 (T-613 bounded) | the « Paiement moyen » population fix (§16.2.5) | IN_PROGRESS (registered) |
+| 5 | Session-70 task 5 (T-613 bounded) | the analytics locale/formatter unification (§16.2.5) | IN_PROGRESS (registered) |
+
+## Session-opening gates (fresh clean clone)
+
+- `npx tsc --noEmit` 0 (renderer). The diagnostics neighborhood (t-511/t-528/t-529/t-638 domain + UI): 6 files / 126 passed / 0 failed.
+- The full battery (5 chunks) runs at close; the clone is the Session-69 verified SHA (397 files / 6247 / 0 / 5 at closeout).
+
+---
+
 # Session69 final state — 2026-11-30
 
 The owner's 5-task mandate delivered TESTED (T-639 + ARCH-054 + the ARCH-052 pinning + the verification lane + the closeout lane; commits bbc9a60e/ab6d53a3/57659546/d2f334c4/9dae46cb/8d8523ea/d1cdaf27/1a4428b6 + this closeout, all pushed immediately). T-639: ADR-039 executed end-to-end — migration 0010_placement_drafts (the CAS RPC trio with the dedicated SQLSTATE P0401, the manage_school_years gate INSIDE, the audited saves, RLS with NO write policies and NO table write grants — the RPCs are the only write lane) + the PlacementDraftRepository seam (both twins; the 58th census slot) + the studio rewire (the server-first restore, the Garder/Recharger conflict, the one-time migration import, the coalescing pump, the CAS clears; finalizePlacements untouched). ARCH-054: ADR-040 executed — migration 0011_rbac_default_matrix_vocabulary (the four narrow-only translations; the two audited pairs view_students/assign_tasks REJECTED by rule 3(b) — T-234's CRM lock and the task-management scope would have been silently widened; the dormant-catalog retirement; overrides untouched; catalog 95→71, grants 186→120, super_admin = the 71 desktop codes). ARCH-052's mock-aging lane: VERIFIED-CONFORMANT and PINNED (the registered divergence is not reproducible — the as-of balance filter + T-353 scoping already implement DATA-046; 4 regression controls). Gates: the full battery 397 files (396/1 skipped), 6247 passed / 0 failed / 5 existing live skips (the baseline moved); Layer-2 equivalence GREEN baseline-identical; both tsc 0; build 23.00 s; full lint 0 errors / 1390 warnings; check:migrations +2 (0010+0011 — the chain 11 files); the local offline census green on every axis (catalog 71 · grants 120 · tables 101 · functions 165) + the wire smoke green. No financial-path change; the Website repo untouched; zero remote Supabase traffic. **Next: the T-587/T-612 pricing-basis stage (the §16 remainder's first bounded card), then the §16 remainder; the owner-gated window applies 0006–0011 together + the packaged passes; the owner decision in unknowns.md (the 0001 teacher view_roster/view_academics grants).** Do not silently last-write-win a placement draft, add placement_drafts write grants, reintroduce a legacy permission code, or touch tenant_role_overrides from a migration.
