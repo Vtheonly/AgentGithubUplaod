@@ -363,11 +363,22 @@ function Student360Modal({
     [studentInstallments],
   );
 
-  const paidTotal = studentPayments
-    .filter((payment) => payment.status === "paid")
-    .reduce((sum, payment) => sum + payment.amount, 0);
-  const paymentCount = studentPayments.length;
-  const averagePayment = paymentCount > 0 ? paidTotal / paymentCount : 0;
+  // Session-70 task 4 (T-613 / §16.2.5): the average and the
+  // « X paiement(s) réel(s) » label ride the SAME paid population as
+  // « Total payé ». The previous `paymentCount` divided by ALL payments
+  // (pending/refunded/cancelled included) — an average no real population
+  // produces (2 paid × 50 000 + 1 pending 30 000 → « 33 333 DA »). The
+  // payment-methods summary and the 15-payment list below keep the
+  // all-payments population (each row carries its honest status label).
+  const paidPayments = studentPayments.filter(
+    (payment) => payment.status === "paid",
+  );
+  const paidTotal = paidPayments.reduce(
+    (sum, payment) => sum + payment.amount,
+    0,
+  );
+  const paidCount = paidPayments.length;
+  const averagePayment = paidCount > 0 ? paidTotal / paidCount : 0;
 
   const paymentMethods = useMemo(() => {
     const counts = new Map<string, number>();
@@ -709,7 +720,7 @@ function Student360Modal({
             <SectionCard
               icon={CreditCard}
               title="Historique des paiements"
-              description={`${paymentCount} paiement(s) réel(s) liés à cet élève ou à sa famille`}
+              description={`${paidCount} paiement(s) réel(s) liés à cet élève ou à sa famille`}
             >
               <div className="grid grid-cols-3 gap-2 text-xs">
                 <Info
