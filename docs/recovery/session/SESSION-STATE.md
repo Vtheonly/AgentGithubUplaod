@@ -1,23 +1,25 @@
-# Session70 — the §16 pricing-basis stage + four bounded increments (2026-11-30)
+# Session70 — the five §16 increments COMPLETE (2026-11-30)
 
-**Agent:** Z.ai autonomous engineering agent (GLM) — the owner's 2026-11-30 autonomous delivery & verification directive (5 distinct engineering tasks; testing/docs/commits/pushes are components, not tasks).
+**Agent:** Z.ai autonomous engineering agent (GLM) — the owner's 2026-11-30 autonomous delivery & verification directive (5 distinct engineering tasks; testing/docs/commits/pushes are components, not tasks). TWO RUNS: the Session-70 first run delivered tasks 1-3 (registration 428dc092 → 9598ed73 → a1672dac → 2b7d2cc2, all pushed); the closeout run (this record) delivered tasks 4-5 + the full lane closeout (e9bc2fcf → cdcae94c → da6a30e2 + this docs set).
 
-**Base:** clean clone of `main` at `f0c8511e` (the Session-69 closeout); branch `main`; incremental verified pushes (never force-push). Website repo cloned clean at `6d22754`, expected untouched (no shared contract change).
+**Base:** the first run's clean clone at `f0c8511e`; the closeout run re-cloned clean at `2b7d2cc2` (the first run's HEAD), branch `main`, incremental verified pushes (never force-push). Website repo cloned clean at `6d22754`, verified UNTOUCHED (no shared contract change).
 
 ## Selected tasks (the Session-69 queue head + §16 verified-live defects)
 
 | # | Task ID | Card | Status |
 |---|---|---|---|
-| 1 | T-587 (Session-70 task 1) | the pricing-basis stage: year-attributed basis, autiste branch, grade-at-record, « Base tarifaire » banner, t-529 two-era extension | IN_PROGRESS (registered) |
-| 2 | Session-70 task 2 (T-612 bounded) | the symmetric FI deviation tolerance (§16.1.3 first gate) | IN_PROGRESS (registered) |
-| 3 | Session-70 task 3 (T-612 hygiene) | the `studentByCode` duplicate guard (§16.1.7) | IN_PROGRESS (registered) |
-| 4 | Session-70 task 4 (T-613 bounded) | the « Paiement moyen » population fix (§16.2.5) | IN_PROGRESS (registered) |
-| 5 | Session-70 task 5 (T-613 bounded) | the analytics locale/formatter unification (§16.2.5) | IN_PROGRESS (registered) |
+| 1 | T-587 (Session-70 task 1) | the pricing-basis stage: year-attributed basis, autiste branch, grade-at-record, « Base tarifaire » banner, t-529 two-era extension | **RESOLVED-TESTED** (9598ed73) |
+| 2 | Session-70 task 2 (T-612 bounded) | the symmetric FI deviation tolerance (§16.1.3 first gate) | **RESOLVED-TESTED** (a1672dac) |
+| 3 | Session-70 task 3 (T-612 hygiene) | the `studentByCode` duplicate guard (§16.1.7) | **RESOLVED-TESTED** (2b7d2cc2) |
+| 4 | Session-70 task 4 (T-613 bounded) | the « Paiement moyen » population fix (§16.2.5) | **RESOLVED-TESTED** (e9bc2fcf + da6a30e2) |
+| 5 | Session-70 task 5 (T-613 bounded) | the analytics locale/formatter unification (§16.2.5) | **RESOLVED-TESTED** (cdcae94c) |
 
-## Session-opening gates (fresh clean clone)
+## Session gates (the closeout run's measurements)
 
-- `npx tsc --noEmit` 0 (renderer). The diagnostics neighborhood (t-511/t-528/t-529/t-638 domain + UI): 6 files / 126 passed / 0 failed.
-- The full battery (5 chunks) runs at close; the clone is the Session-69 verified SHA (397 files / 6247 / 0 / 5 at closeout).
+- `npx tsc --noEmit` 0 (renderer) · `npx tsc -p electron/tsconfig.json --noEmit` 0.
+- The full battery in 5 chunks: **399 files (398 passed / 1 skipped), 6275 passed / 0 failed / 5 existing live skips** — the registered baseline move (S69 6247 + tasks 1-3 +16 + tasks 4-5 +12; the tasks 1-3 delta measured by the worktree run of their four touched files at f0c8511e: 95 → 111).
+- Layer-2 equivalence GREEN baseline-identical (810/0/10 · 774/0/10/36 · 784/820 · 820/820, canonical 319/319) · `vite build` 23.68 s · targeted eslint 0 errors (new files warning-free) · `check:migrations` +0.
+- RED proofs on record for all five cards (the git-stash round-trips; tasks 4-5's captured verbatim in the closeout commit bodies).
 
 ---
 
