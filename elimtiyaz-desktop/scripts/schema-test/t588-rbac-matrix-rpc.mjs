@@ -56,7 +56,12 @@ const mBefore = before.rows[0].m;
 const teacherBefore = mBefore.teacher ?? [];
 check("read_rbac_effective_matrix returns every role", Object.keys(mBefore).length === 11,
   Object.keys(mBefore).join(","));
-check("teacher baseline carries a legacy-catalog grant (view_students)", teacherBefore.includes("view_students"));
+// ARCH-054 / 0011 re-pin: the default matrix now speaks ONE vocabulary —
+// the legacy catalog codes are retired; the baseline pin uses a canonical
+// default grant the matrix does not list (view_academics).
+check("teacher baseline carries a canonical default grant (view_academics)", teacherBefore.includes("view_academics"));
+check("teacher baseline carries NO legacy codes (the 0011 one-vocabulary state)",
+  !teacherBefore.includes("view_students") && !teacherBefore.includes("push_homework"));
 check("teacher baseline carries manage_clubs? (expected false pre-save)", !teacherBefore.includes("manage_clubs"));
 const teacherHasUseAi = teacherBefore.includes("use_ai");
 check("teacher baseline has use_ai (expected true)", teacherHasUseAi, String(teacherHasUseAi));
@@ -78,7 +83,9 @@ const after = await c.query("select read_rbac_effective_matrix() as m");
 const teacherAfter = after.rows[0].m.teacher;
 check("grant applied (manage_clubs now effective)", teacherAfter.includes("manage_clubs"));
 check("deny applied (use_ai no longer effective)", !teacherAfter.includes("use_ai"));
-check("legacy unlisted code untouched (view_students still effective)", teacherAfter.includes("view_students"));
+// ARCH-054 / 0011 re-pin: the unlisted-code-untouched contract now pins a
+// canonical code the payload does not list (view_academics).
+check("unlisted canonical code untouched (view_academics still effective)", teacherAfter.includes("view_academics"));
 check("default-equal code needs no override row (view_roster effective via default)", teacherAfter.includes("view_roster"));
 
 // 4. the overrides table under RLS (select policy)

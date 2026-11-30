@@ -375,8 +375,16 @@ async function main() {
   }, 2000).unref();
 }
 
-main().catch((e) => {
-  console.error("local-pg: FATAL —", e.message);
-  if (process.env.LOCAL_PG_DEBUG) console.error(e.stack);
-  process.exit(1);
-});
+// T-639/ARCH-054 (Session 69): the script only RUNS when invoked
+// directly — importing it (for splitSql) must stay side-effect free.
+const isDirectRun =
+  import.meta.url === new URL(`file://${process.argv[1]}`).href ||
+  (process.argv[1] && import.meta.url.endsWith(process.argv[1].split("/").pop()) &&
+   process.argv[1].includes("local-pg"));
+if (process.argv[1] && (process.argv[1].endsWith("local-pg.mjs") || process.argv[1].includes("local-pg.mjs"))) {
+  main().catch((e) => {
+    console.error("local-pg: FATAL —", e.message);
+    if (process.env.LOCAL_PG_DEBUG) console.error(e.stack);
+    process.exit(1);
+  });
+}

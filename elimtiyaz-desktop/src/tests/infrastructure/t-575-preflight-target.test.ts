@@ -813,6 +813,9 @@ describe("T-575 M — the migrations layout lane + deriveTargetRef", () => {
       "0009_payment_conflict_reviews.sql",
       // T-639 / Session 69 (ADR-039): the placement-draft CAS store.
       "0010_placement_drafts.sql",
+      // ARCH-054 / Session 69 (ADR-040): the RBAC one-vocabulary
+      // reconciliation.
+      "0011_rbac_default_matrix_vocabulary.sql",
     ]);
 
     expect(evaluateMigrationsLayout(["0002_next.sql"]).ok).toBe(false); // the baseline is missing
