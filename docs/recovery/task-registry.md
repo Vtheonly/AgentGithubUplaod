@@ -7484,6 +7484,12 @@ The owner explicitly requests at least five tasks. Base main `804180a2678ec74d88
 
 **Next:** ARCH-054 reconciliation ADR, then T-612/T-587 and T-613's remaining year/trigger/debt-basis work; T-632 export increment is complete.
 
+**Session-68 resolution (2026-11-30): the architecture decision DELIVERED — ADR-039** (`docs/decisions/ADR-039-placement-draft-shared-write-concurrency.md`). The card's acceptance was the reviewed decision with exact read/write ownership, conflict examples, French failure wording, canonical repository/API seams and a bounded implementation/test plan — all delivered: drafts are STAFF-SHARED per (tenant, year, grade) — the v1 key shape's own contract — with ONE escalated product check recorded (user-private variant changes only the read filter); revision-fenced compare-and-swap writes (`upsert_placement_draft` with `p_expected_revision`, fail-loud mismatch carrying the stored revision+owner); the conflict surfaced in French (« Ce brouillon a été modifié par {nom} le {date}. Garder votre version ou recharger la sienne ? » — never silent last-write-win); offline = localStorage demoted to the offline cache of the server draft (the C-25 boundary rule preserved); the one-time idempotent migration import (server-wins, local-offered); migration `0010_placement_drafts` + RLS (tenant-isolated, the manage_school_years gate INSIDE the RPC, no SECURITY DEFINER tenant bypass) + the `PlacementDraftRepository` seam (both twins) + `finalizePlacements` untouched + `write_audit_log` on every save. The bounded implementation/test plan (persona matrix, CAS matrix, stale-restore, migration import, offline sync, t-532/t-370 regressions) is the follow-up task — registered, not started. Status: the DECISION is RESOLVED-TESTED (documentation deliverable, evidence = the ADR's file:line citations re-read at HEAD); the implementation remains OPEN.
+
+## T-639 — Execute ADR-039: the placement-draft server store, CAS RPCs, and studio rewire
+
+**Status:** OPEN (registered 2026-11-30 by the Session-68 ADR-039 delivery — the bounded implementation/test plan is specified IN the ADR; execute it as the next placement-lane task).
+
 
 ## T-638 — Payment conflict & similarity detection: import preview, financial auditor, investigation workflow
 
