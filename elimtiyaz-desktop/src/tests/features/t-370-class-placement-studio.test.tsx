@@ -50,6 +50,9 @@ import {
   mockRepositories,
 } from "../../app/providers/repository-provider";
 import type { Repositories } from "../../app/providers/repository-provider";
+// T-639: a FRESH in-memory placement-draft twin per harness — the
+// singleton's memory would leak drafts across tests.
+import { MockPlacementDraftRepository } from "../../infrastructure/mock/repositories/mock-placement-draft-repository";
 import { AuthProvider } from "../../app/providers/auth-provider";
 import { ToastProvider } from "../../app/providers/toast-provider";
 import type { Result } from "../../core/result";
@@ -593,6 +596,7 @@ function renderStudioHarness(
   const repositories = {
     ...mockRepositories,
     classPlacement: placement,
+    placementDrafts: new MockPlacementDraftRepository(),
     auth: new FixedSessionAuthRepository(
       session,
     ) as unknown as Repositories["auth"],

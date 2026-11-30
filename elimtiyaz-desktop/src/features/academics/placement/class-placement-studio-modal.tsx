@@ -243,7 +243,9 @@ export function ClassPlacementStudioModal({
 
         {/* UI-346 (T-532, GitHub issue #32 §4 — the "Free List"): the
             reprise banner — a restored draft is NEVER mistaken for fresh
-            state (its age and size are stated, one click discards it). */}
+            state (its age and size are stated, one click discards it).
+            T-639 (ADR-039): the shared-draft trail — who saved it and when
+            (plain French, real names, no raw ids). */}
         {studio.restoredDraftInfo && (
           <div className="flex items-center justify-between gap-2 rounded-md border border-primary/30 bg-primary/5 px-3 py-1.5 text-xs">
             <span className="flex items-center gap-1.5 text-primary min-w-0">
@@ -251,7 +253,8 @@ export function ClassPlacementStudioModal({
               <span className="truncate">
                 Session reprise — {studio.restoredDraftInfo.assignmentCount} affectation(s) et{" "}
                 {studio.restoredDraftInfo.draftSectionCount} section(s) en cours restaurées
-                (enregistrée le {new Date(studio.restoredDraftInfo.savedAt).toLocaleString("fr-FR")}).
+                (enregistrée{studio.restoredDraftInfo.ownerName ? ` par ${studio.restoredDraftInfo.ownerName}` : ""}{" "}
+                le {new Date(studio.restoredDraftInfo.savedAt).toLocaleString("fr-FR")}).
               </span>
             </span>
             <Button
@@ -265,6 +268,49 @@ export function ClassPlacementStudioModal({
             >
               <RotateCcw className="h-3 w-3" /> Reprendre à zéro
             </Button>
+          </div>
+        )}
+
+        {/* T-639 (ADR-039): the shared-draft CONFLICT — another clerk's
+            revision fences the local one. Two plain-French choices, nothing
+            discarded silently; no raw ids, no revision numbers. */}
+        {studio.draftConflict && (
+          <div
+            role="alertdialog"
+            aria-modal="false"
+            aria-label="Brouillon modifié par un autre agent"
+            className="rounded-md border border-status-warning/50 bg-status-warning/10 px-3 py-2 text-xs"
+          >
+            <p className="flex items-start gap-1.5 text-foreground">
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-status-warning mt-0.5" />
+              <span>
+                Ce brouillon a été modifié
+                {studio.draftConflict.conflict.ownerName
+                  ? ` par ${studio.draftConflict.conflict.ownerName}`
+                  : ""}
+                {studio.draftConflict.conflict.savedAt
+                  ? ` le ${new Date(studio.draftConflict.conflict.savedAt).toLocaleString("fr-FR")}`
+                  : ""}
+                . Garder votre version (remplacer) ou recharger la sienne ?
+              </span>
+            </p>
+            <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7"
+                onClick={() => void studio.reloadPlacementDraftFromServer()}
+              >
+                <RotateCcw className="h-3 w-3" /> Recharger la sienne
+              </Button>
+              <Button
+                size="sm"
+                className="h-7"
+                onClick={() => void studio.keepLocalPlacementDraft()}
+              >
+                Garder votre version (remplacer)
+              </Button>
+            </div>
           </div>
         )}
 

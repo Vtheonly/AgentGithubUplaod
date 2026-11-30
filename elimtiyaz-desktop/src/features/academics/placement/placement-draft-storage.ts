@@ -28,24 +28,18 @@
 import { z } from "zod";
 import { GRADE_LEVELS, type GradeLevel } from "../../../domain/model/student";
 import type { ClassDraft } from "../../../domain/calc/academics/class-placement";
+// T-639 (ADR-039): the payload type is the DOMAIN contract's (one schema —
+// the zod validator below is its runtime half; no second shape).
+import type { PlacementDraftPayload } from "../../../domain/repository/placement-draft-repository";
 
 export const PLACEMENT_DRAFT_STORAGE_PREFIX = "el-imtiyaz:placement-draft:";
 
 /** The draft's serialization version — a mismatch discards the draft. */
 export const PLACEMENT_DRAFT_VERSION = 1;
 
-/** The persisted working state (Map objects serialized as entry arrays). */
-export interface PersistedPlacementDraft {
-  readonly version: number;
-  readonly targetYearCode: string;
-  readonly targetGradeLevel: GradeLevel;
-  readonly assignedMap: ReadonlyArray<readonly [string, string | null]>;
-  readonly customClassDrafts: readonly ClassDraft[];
-  readonly modifiedClassPatches: ReadonlyArray<
-    readonly [string, Partial<ClassDraft>]
-  >;
-  readonly savedAt: string;
-}
+/** The persisted working state (Map objects serialized as entry arrays) —
+ * the T-628 v1 shape, typed by the domain contract. */
+export type PersistedPlacementDraft = PlacementDraftPayload;
 
 export function placementDraftKey(
   tenant: string,

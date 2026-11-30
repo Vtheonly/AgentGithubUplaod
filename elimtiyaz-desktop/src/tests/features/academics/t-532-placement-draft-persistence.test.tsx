@@ -70,6 +70,10 @@ import {
   clearPlacementDraft,
   PLACEMENT_DRAFT_VERSION,
 } from "../../../features/academics/placement/placement-draft-storage";
+// T-639: a FRESH in-memory placement-draft twin per harness — the
+// singleton's memory would leak drafts across tests (localStorage is
+// cleared between tests; the server-side store must be too).
+import { MockPlacementDraftRepository } from "../../../infrastructure/mock/repositories/mock-placement-draft-repository";
 
 /* ------------------------------------------------------------------ */
 /* Fixtures (the t-370 harness pattern).                               */
@@ -178,6 +182,7 @@ function renderStudioHarness(
   const repositories = {
     ...mockRepositories,
     classPlacement: placement,
+    placementDrafts: new MockPlacementDraftRepository(),
     auth: new FixedSessionAuthRepository(
       session,
     ) as unknown as Repositories["auth"],

@@ -34,12 +34,33 @@ import {
   clearPlacementDraft,
   PLACEMENT_DRAFT_VERSION,
 } from "../placement/placement-draft-storage";
+// T-639 (ADR-039): the draft's server home — the 0010 CAS seam. The
+// localStorage layer below becomes the OFFLINE CACHE of the server draft
+// (saves write locally first — work is never lost — then sync with the
+// revision fence; a mismatch surfaces the Garder/Recharger choice,
+// never a silent last-write-win).
+import type {
+  PlacementDraftConflict,
+  PlacementDraftPayload,
+} from "../../../domain/repository/placement-draft-repository";
 
 /** What the hook exposes about a restored draft (the UI-346 reprise banner). */
 export interface RestoredPlacementDraftInfo {
   readonly savedAt: string;
+  /** T-639 (ADR-039): the saving clerk's name (the shared-draft trail). */
+  readonly ownerName: string | null;
   readonly assignmentCount: number;
   readonly draftSectionCount: number;
+}
+
+/** The ADR-039 conflict choice surfaced to the UI: the stored revision's
+ * evidence + the LOCAL payload « Garder » would push (the modal's two
+ * buttons; nothing is discarded silently — the local copy rides the
+ * conflict until the clerk chooses). */
+export interface PlacementDraftConflictChoice {
+  readonly conflict: PlacementDraftConflict;
+  /** What « Garder votre version » pushes over the stored revision. */
+  readonly localPayload: PlacementDraftPayload;
 }
 
 export function useClassPlacementStudio(initialGradeLevel: GradeLevel = "1ap") {
@@ -97,6 +118,12 @@ export function useClassPlacementStudio(initialGradeLevel: GradeLevel = "1ap") {
   // target grade so concurrent contexts never collide. The restore is
   // RE-VALIDATED against the live data (below); finalize and the explicit
   // reset CLEAR the draft (a completed workflow leaves nothing stale).
+  //
+  // T-639 (ADR-039): the draft is now STAFF-SHARED and SERVER-PERSISTED
+  // (the 0010 CAS seam). This localStorage layer is the OFFLINE CACHE of
+  // the server draft: saves write locally FIRST (work is never lost),
+  // then sync with the revision fence; a revision mismatch surfaces the
+  // Garder/Recharger conflict choice — never a silent last-write-win.
   // ------------------------------------------------------------------
   const tenantKey = session?.tenantId ?? "default";
   const draftKey = useMemo(
@@ -120,64 +147,403 @@ export function useClassPlacementStudio(initialGradeLevel: GradeLevel = "1ap") {
   const [restoredDraftInfo, setRestoredDraftInfo] =
     useState<RestoredPlacementDraftInfo | null>(null);
 
-  // The RESTORE — runs on every context (key) change: a draft for the new
-  // context replaces the in-memory state; NO draft means a FRESH session
-  // for that context (the previous context's leftovers never bleed in —
-  // its work was persisted under its own key at its last mutation).
+  // T-639: the server-side revision fence + the serialized sync queue +
+  // the restore epoch (a context switch cancels the in-flight restore).
+  const draftRevisionRef = useRef(0);
+  const restoreEpochRef = useRef(0);
+  /** The work-content of the last payload known to be on the server (or
+   * freshly restored): an unchanged re-save skips the server round-trip
+   * (a remount must not bump the revision or spam the audit trail). */
+  const lastSyncedWorkRef = useRef<string | null>(null);
+  /** The ADR-039 conflict choice (the modal's data). */
+  const [draftConflict, setDraftConflict] =
+    useState<PlacementDraftConflictChoice | null>(null);
+
+  /** The draft's WORK CONTENT (everything but savedAt — the identity of a
+   * draft for divergence/skip decisions). */
+  const workContent = (p: PlacementDraftPayload): string =>
+    JSON.stringify([
+      p.assignedMap,
+      p.customClassDrafts,
+      p.modifiedClassPatches,
+    ]);
+
+  const hasDraftWork = (p: PlacementDraftPayload | null): p is PlacementDraftPayload =>
+    !!p &&
+    (p.assignedMap.length > 0 ||
+      p.customClassDrafts.length > 0 ||
+      p.modifiedClassPatches.length > 0);
+
+  /** The pending server-sync operation (the LATEST one wins — a rapid
+   * mutation burst coalesces into a single in-flight round-trip; a clear
+   * supersedes a pending save and vice versa). */
+  const pendingSyncOpRef = useRef<
+    | {
+        kind: "upsert";
+        key: string;
+        year: string;
+        grade: GradeLevel;
+        payload: PlacementDraftPayload;
+        content: string;
+      }
+    | {
+        kind: "clear";
+        key: string;
+        year: string;
+        grade: GradeLevel;
+        expected: number;
+      }
+    | null
+  >(null);
+  const syncInFlightRef = useRef(false);
+
+  /** THE COALESCING PUMP — exactly one server round-trip in flight; the
+   * latest pending op runs next with the revision the previous round-trip
+   * learned (a rapid burst of mutations can never race two creates into a
+   * spurious create/create conflict). A op for a SUPERSEDED context (the
+   * key changed before the pump reached it) is dropped — the new context's
+   * own restore owns its state. The pump STOPS on a surfaced conflict (the
+   * clerk must choose; further saves would keep conflicting). */
+  const pumpDraftSync = useCallback((): void => {
+    if (syncInFlightRef.current) return; // the running pump picks the pending op up
+    syncInFlightRef.current = true;
+    const pump = async (): Promise<void> => {
+      try {
+        for (;;) {
+          const op = pendingSyncOpRef.current;
+          pendingSyncOpRef.current = null;
+          if (!op) break;
+          if (draftKeyRef.current !== op.key) continue; // superseded context
+          if (op.kind === "upsert") {
+            const r = await repos.placementDrafts.upsert(
+              op.year,
+              op.grade,
+              draftRevisionRef.current,
+              op.payload,
+            );
+            if (draftKeyRef.current !== op.key) continue;
+            if (r.ok && r.value.kind === "saved") {
+              draftRevisionRef.current = r.value.revision;
+              lastSyncedWorkRef.current = op.content;
+            } else if (r.ok && r.value.kind === "conflict") {
+              setDraftConflict({ conflict: r.value.conflict, localPayload: op.payload });
+              break; // the clerk must choose
+            }
+            // Err (offline): the work is safe in the local cache; the next
+            // save (or the reconnect restore) retries the sync.
+          } else {
+            if (op.expected <= 0) continue; // nothing was ever synced
+            const r = await repos.placementDrafts.clear(op.year, op.grade, op.expected);
+            if (draftKeyRef.current !== op.key) continue;
+            if (r.ok && r.value.kind === "conflict") {
+              // A stale clear never clobbers a newer draft — retry once
+              // with the stored revision (the deliberate finalize/reset
+              // intent), then surface honestly if it still fences.
+              const retry = await repos.placementDrafts.clear(
+                op.year,
+                op.grade,
+                r.value.conflict.storedRevision,
+              );
+              if (draftKeyRef.current !== op.key) continue;
+              if (retry.ok && retry.value.kind === "conflict") {
+                toast.showInfo(
+                  "Brouillon non effacé",
+                  "Ce brouillon a été modifié par un autre agent après votre action ; il n'a pas été effacé.",
+                );
+              }
+            }
+          }
+        }
+      } finally {
+        syncInFlightRef.current = false;
+      }
+    };
+    void pump();
+  }, [repos, toast]);
+
+  // The RESTORE — runs on every context (key) change: the SERVER draft is
+  // the truth (ADR-039); the localStorage draft is the offline cache and
+  // the one-time migration source. A draft for the new context replaces
+  // the in-memory state; NO draft means a FRESH session for that context.
   useEffect(() => {
+    const epoch = ++restoreEpochRef.current;
     draftReadyRef.current = false;
-    const draft = readPlacementDraft(draftKey);
-    const hasWork =
-      !!draft &&
-      (draft.assignedMap.length > 0 ||
-        draft.customClassDrafts.length > 0 ||
-        draft.modifiedClassPatches.length > 0);
-    if (draft && hasWork) {
-      setAssignedMap(new Map(draft.assignedMap));
-      setCustomClassDrafts(draft.customClassDrafts.map((d) => ({ ...d })));
-      setModifiedClassPatches(new Map(draft.modifiedClassPatches));
+    setDraftConflict(null);
+    const key = draftKey;
+    const year = targetYearCode;
+    const grade = targetGradeLevel;
+    const local = readPlacementDraft(key);
+
+    const applyDraft = (
+      payload: PlacementDraftPayload,
+      info: { savedAt: string; ownerName: string | null },
+    ) => {
+      setAssignedMap(new Map(payload.assignedMap));
+      setCustomClassDrafts(payload.customClassDrafts.map((d) => ({ ...d })));
+      setModifiedClassPatches(new Map(payload.modifiedClassPatches));
       setRestoredDraftInfo({
-        savedAt: draft.savedAt,
-        assignmentCount: draft.assignedMap.filter(([, cId]) => cId !== null).length,
-        draftSectionCount: draft.customClassDrafts.length,
+        savedAt: info.savedAt,
+        ownerName: info.ownerName,
+        assignmentCount: payload.assignedMap.filter(([, cId]) => cId !== null).length,
+        draftSectionCount: payload.customClassDrafts.length,
       });
       setPendingValidation(true);
-    } else {
+    };
+
+    const applyFresh = () => {
       setAssignedMap(new Map());
       setCustomClassDrafts([]);
       setModifiedClassPatches(new Map());
       setRestoredDraftInfo(null);
       setPendingValidation(false);
-    }
-    draftReadyRef.current = true;
+    };
+
+    const run = async () => {
+      // Nothing to revalidate until a draft actually lands.
+      setPendingValidation(false);
+      const r = await repos.placementDrafts.read(year, grade);
+      if (epoch !== restoreEpochRef.current) return; // a newer context won
+
+      if (r.ok && r.value) {
+        // The server draft is the truth.
+        const server = r.value;
+        draftRevisionRef.current = server.revision;
+        lastSyncedWorkRef.current = workContent(server.payload);
+        if (hasDraftWork(local) && workContent(local) !== lastSyncedWorkRef.current) {
+          // ADR-039 rule 8: the server draft WINS the display; the local
+          // copy is OFFERED through the conflict wording (nothing is
+          // discarded silently).
+          applyDraft(server.payload, {
+            savedAt: server.savedAt,
+            ownerName: server.ownerName,
+          });
+          setDraftConflict({
+            conflict: {
+              storedRevision: server.revision,
+              ownerName: server.ownerName,
+              savedAt: server.savedAt,
+            },
+            localPayload: local,
+          });
+        } else {
+          applyDraft(server.payload, {
+            savedAt: server.savedAt,
+            ownerName: server.ownerName,
+          });
+        }
+      } else if (r.ok && hasDraftWork(local)) {
+        // No server draft + a local one: the ONE-TIME MIGRATION IMPORT
+        // (ADR-039 rule 8) — the localStorage draft becomes revision 1.
+        // Idempotent by construction: once imported, the server draft
+        // exists and this path never runs again for the context.
+        const imported = await repos.placementDrafts.upsert(
+          year,
+          grade,
+          0,
+          local,
+        );
+        if (epoch !== restoreEpochRef.current) return;
+        if (imported.ok && imported.value.kind === "saved") {
+          draftRevisionRef.current = imported.value.revision;
+          lastSyncedWorkRef.current = workContent(local);
+          applyDraft(local, {
+            savedAt: local.savedAt,
+            ownerName: session?.displayName ?? null,
+          });
+        } else if (imported.ok && imported.value.kind === "conflict") {
+          // Another clerk created the draft concurrently — re-read and
+          // offer the same choice.
+          const again = await repos.placementDrafts.read(year, grade);
+          if (epoch !== restoreEpochRef.current) return;
+          if (again.ok && again.value) {
+            draftRevisionRef.current = again.value.revision;
+            lastSyncedWorkRef.current = workContent(again.value.payload);
+            applyDraft(again.value.payload, {
+              savedAt: again.value.savedAt,
+              ownerName: again.value.ownerName,
+            });
+            setDraftConflict({
+              conflict: {
+                storedRevision: again.value.revision,
+                ownerName: again.value.ownerName,
+                savedAt: again.value.savedAt,
+              },
+              localPayload: local,
+            });
+          } else {
+            draftRevisionRef.current = 0;
+            lastSyncedWorkRef.current = null;
+            applyDraft(local, {
+              savedAt: local.savedAt,
+              ownerName: session?.displayName ?? null,
+            });
+          }
+        } else {
+          // The import failed (offline / no write permission): the local
+          // draft remains the working state as the offline cache — the
+          // revision is unknown (0) and the first save retries the sync.
+          draftRevisionRef.current = 0;
+          lastSyncedWorkRef.current = null;
+          applyDraft(local, {
+            savedAt: local.savedAt,
+            ownerName: session?.displayName ?? null,
+          });
+        }
+      } else if (!r.ok && hasDraftWork(local)) {
+        // The read failed (offline): the offline cache restores the work
+        // (ADR-039 rule 7 — a local draft that never synced stays
+        // readable; the revision is unknown, so the reconnect sync either
+        // creates or conflicts, never blindly overwrites).
+        draftRevisionRef.current = 0;
+        lastSyncedWorkRef.current = null;
+        applyDraft(local, {
+          savedAt: local.savedAt,
+          ownerName: session?.displayName ?? null,
+        });
+      } else {
+        draftRevisionRef.current = 0;
+        lastSyncedWorkRef.current = null;
+        applyFresh();
+      }
+      draftReadyRef.current = true;
+    };
+
+    void run();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draftKey]);
 
-  // The SAVE — every state mutation persists the working draft under the
-  // CURRENT context key; an emptied state (post-finalize / post-reset)
-  // CLEARS the draft instead of writing an empty husk.
+  // The SAVE — every state mutation persists the working draft LOCAL-FIRST
+  // (work is never lost), then syncs the server draft through the revision
+  // fence; an emptied state (post-finalize / post-reset) CLEARS the draft
+  // instead of writing an empty husk. An UNCHANGED re-save (the restore
+  // itself re-fires this effect) skips the server round-trip.
   useEffect(() => {
     if (!draftReadyRef.current) return;
     const key = draftKeyRef.current;
+    const year = targetYearCode;
+    const grade = targetGradeLevel;
     const hasWork =
       assignedMap.size > 0 ||
       customClassDrafts.length > 0 ||
       modifiedClassPatches.size > 0;
     if (!hasWork) {
       clearPlacementDraft(key);
+      lastSyncedWorkRef.current = null;
+      const expected = draftRevisionRef.current;
+      draftRevisionRef.current = 0;
+      pendingSyncOpRef.current = {
+        kind: "clear",
+        key,
+        year,
+        grade,
+        expected,
+      };
+      pumpDraftSync();
       return;
     }
-    writePlacementDraft(key, {
+    const payload: PlacementDraftPayload = {
       version: PLACEMENT_DRAFT_VERSION,
-      targetYearCode,
-      targetGradeLevel,
+      targetYearCode: year,
+      targetGradeLevel: grade,
       assignedMap: Array.from(assignedMap.entries()),
       customClassDrafts,
       modifiedClassPatches: Array.from(modifiedClassPatches.entries()),
       savedAt: new Date().toISOString(),
-    });
+    };
+    writePlacementDraft(key, payload); // LOCAL-FIRST — never lost
+    const content = workContent(payload);
+    if (content === lastSyncedWorkRef.current) return; // unchanged re-save
+    pendingSyncOpRef.current = {
+      kind: "upsert",
+      key,
+      year,
+      grade,
+      payload,
+      content,
+    };
+    pumpDraftSync();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [assignedMap, customClassDrafts, modifiedClassPatches]);
+
+  // T-639: the conflict CHOICES — Garder (overwrite the stored revision
+  // with the local working state; ownership switches) and Recharger
+  // (discard the local state, load the stored draft). Both re-validate
+  // through the SAME restore pipeline (a chosen draft is exactly as
+  // untrusted as any other restored source).
+  const keepLocalPlacementDraft = useCallback(async () => {
+    const choice = draftConflict;
+    if (!choice) return;
+    const year = targetYearCode;
+    const grade = targetGradeLevel;
+    const payload = choice.localPayload;
+    const r = await repos.placementDrafts.upsert(
+      year,
+      grade,
+      choice.conflict.storedRevision,
+      payload,
+    );
+    if (!r.ok) {
+      toast.showError(
+        "Brouillon non conservé",
+        "La version du serveur n'a pas pu être remplacée. Votre travail reste enregistré sur cet appareil.",
+      );
+      return;
+    }
+    if (r.value.kind === "conflict") {
+      // The stored revision moved again — re-surface with the new evidence.
+      setDraftConflict({ conflict: r.value.conflict, localPayload: payload });
+      return;
+    }
+    draftRevisionRef.current = r.value.revision;
+    lastSyncedWorkRef.current = workContent(payload);
+    setDraftConflict(null);
+    // Adopt the kept local state through the same validated pipeline.
+    setAssignedMap(new Map(payload.assignedMap));
+    setCustomClassDrafts(payload.customClassDrafts.map((d) => ({ ...d })));
+    setModifiedClassPatches(new Map(payload.modifiedClassPatches));
+    setRestoredDraftInfo({
+      savedAt: payload.savedAt,
+      ownerName: session?.displayName ?? null,
+      assignmentCount: payload.assignedMap.filter(([, cId]) => cId !== null).length,
+      draftSectionCount: payload.customClassDrafts.length,
+    });
+    setPendingValidation(true);
+    writePlacementDraft(draftKeyRef.current, payload);
+    toast.showInfo(
+      "Votre version conservée",
+      "Votre brouillon a remplacé celui de l'autre agent.",
+    );
+  }, [draftConflict, targetYearCode, targetGradeLevel, repos, toast, session]);
+
+  const reloadPlacementDraftFromServer = useCallback(async () => {
+    const choice = draftConflict;
+    if (!choice) return;
+    setDraftConflict(null);
+    const year = targetYearCode;
+    const grade = targetGradeLevel;
+    const r = await repos.placementDrafts.read(year, grade);
+    if (!r.ok || !r.value) {
+      toast.showInfo(
+        "Brouillon rechargé",
+        "Aucun brouillon du serveur n'a pu être lu ; votre travail local reste enregistré sur cet appareil.",
+      );
+      return;
+    }
+    const server = r.value;
+    draftRevisionRef.current = server.revision;
+    lastSyncedWorkRef.current = workContent(server.payload);
+    setAssignedMap(new Map(server.payload.assignedMap));
+    setCustomClassDrafts(server.payload.customClassDrafts.map((d) => ({ ...d })));
+    setModifiedClassPatches(new Map(server.payload.modifiedClassPatches));
+    setRestoredDraftInfo({
+      savedAt: server.savedAt,
+      ownerName: server.ownerName,
+      assignmentCount: server.payload.assignedMap.filter(([, cId]) => cId !== null).length,
+      draftSectionCount: server.payload.customClassDrafts.length,
+    });
+    setPendingValidation(true);
+    writePlacementDraft(draftKeyRef.current, server.payload);
+  }, [draftConflict, targetYearCode, targetGradeLevel, repos, toast]);
 
   // Target academic year entity (if exists)
   const targetYearEntity = useMemo(
@@ -546,13 +912,24 @@ export function useClassPlacementStudio(initialGradeLevel: GradeLevel = "1ap") {
     setModifiedClassPatches(new Map());
     setRestoredDraftInfo(null);
     // UI-346: a deliberate reset DISCARDS the persisted draft — the
-    // operator explicitly chose to start this context over.
-    clearPlacementDraft(draftKeyRef.current);
+    // operator explicitly chose to start this context over. T-639: the
+    // server draft clears through the SAME CAS discipline (a stale clear
+    // never clobbers a newer draft; the honest toast says so).
+    const key = draftKeyRef.current;
+    const year = targetYearCode;
+    const grade = targetGradeLevel;
+    const expected = draftRevisionRef.current;
+    clearPlacementDraft(key);
+    lastSyncedWorkRef.current = null;
+    draftRevisionRef.current = 0;
+    pendingSyncOpRef.current = { kind: "clear", key, year, grade, expected };
+    pumpDraftSync();
     toast.showInfo(
       "Session réinitialisée",
       "Toutes les affectations temporaires ont été réinitialisées.",
     );
-  }, [toast]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [targetYearCode, targetGradeLevel, repos, toast]);
 
   // Final commit to repository
   const finalizePlacements = useCallback(async () => {
@@ -668,7 +1045,16 @@ export function useClassPlacementStudio(initialGradeLevel: GradeLevel = "1ap") {
       setRestoredDraftInfo(null);
       // UI-346: a FINALIZED workflow leaves no stale draft behind — the
       // committed constitution is now the server's truth (students.class_id).
-      clearPlacementDraft(draftKeyRef.current);
+      // T-639: the server draft clears through the SAME CAS discipline.
+      const key = draftKeyRef.current;
+      const year = targetYearCode;
+      const grade = targetGradeLevel;
+      const expected = draftRevisionRef.current;
+      clearPlacementDraft(key);
+      lastSyncedWorkRef.current = null;
+      draftRevisionRef.current = 0;
+      pendingSyncOpRef.current = { kind: "clear", key, year, grade, expected };
+      pumpDraftSync();
     } finally {
       setIsSubmitting(false);
     }
@@ -683,6 +1069,7 @@ export function useClassPlacementStudio(initialGradeLevel: GradeLevel = "1ap") {
     modifiedClassPatches,
     repos,
     toast,
+    pumpDraftSync,
   ]);
 
   return {
@@ -713,8 +1100,17 @@ export function useClassPlacementStudio(initialGradeLevel: GradeLevel = "1ap") {
     finalizePlacements,
     isSubmitting,
     /** UI-346 (T-532): non-null right after a draft restore — the reprise
-     * banner's data (the draft's age + the restored work's size). */
+     * banner's data (the draft's age + the owner + the restored work's
+     * size). */
     restoredDraftInfo,
+    /** T-639 (ADR-039): non-null while another clerk's revision fences the
+     * local one — the Garder/Recharger conflict choice's data. */
+    draftConflict,
+    /** T-639: « Garder votre version » — overwrite the stored revision with
+     * the local working state (ownership switches to the overwriter). */
+    keepLocalPlacementDraft,
+    /** T-639: « Recharger la sienne » — discard the local working state and
+     * load the stored draft (through the same re-validating pipeline). */
+    reloadPlacementDraftFromServer,
   };
 }
-// TEMP DEBUG
