@@ -602,6 +602,14 @@ export class RepositoryStorageAdapter extends StorageAdapter {
       this.pendingLedgerEntries = [];
     }
     // Flush payments.
+    // T-640 (hoisted): the students whose NEW payments are landing in this
+    // flush — their tranche schedule legitimately re-pools (the waterfall
+    // redistributes the richer pool), so the installment stream must NOT
+    // report the schedule shift as a workbook conflict: the money and the
+    // ledger AGREE with the workbook. Only a tranche change WITHOUT new
+    // landed payments (a pure schedule/amountDue change, or a non-landing
+    // conflicting cell) is a finding.
+    const newlyPaidStudentIds = new Set<string>();
     if (this.pendingPayments.length > 0 && this.deps.payments) {
       try {
         // T-421 (IMPORT-116): CROSS-RUN dedup — imported payment rows carry
@@ -653,6 +661,8 @@ export class RepositoryStorageAdapter extends StorageAdapter {
           // FIRST WINS — the DB's own chunk-by-chunk semantics.
           if (seenReceipts.has(receipt)) return false;
           seenReceipts.add(receipt);
+          const studentOfReceipt = /^IMP-(.+?)-[A-Z0-9_]+$/.exec(receipt);
+          if (studentOfReceipt) newlyPaidStudentIds.add(studentOfReceipt[1]);
           return true;
         });
         paymentsAttempted = newPendingPayments.length;
@@ -729,18 +739,33 @@ export class RepositoryStorageAdapter extends StorageAdapter {
                   this.reconciliationLabels.get(
                     `${input.parentId}|${input.studentId}|${input.category}|${input.trancheNumber}`,
                   );
-                // Skip when the payment stream already carries this exact
-                // fact (same student, same amounts) — ONE message per changed
-                // cell, not three.
-                const alreadyReportedByPayment = this.reconciliationFindings.some(
+                // Skip when the payment stream already reported a changed
+                // cell for the SAME student — the waterfall re-pools every
+                // tranche of that student, so one changed cell would
+                // otherwise emit a burst of tranche copies. ONE message per
+                // changed fact; the tranche stream speaks only for facts
+                // the payment stream cannot see.
+                const studentIdOf = (f: ReconciliationFinding): string | null => {
+                  const imp = /^IMP-(.+?)-[A-Z0-9_]+$/.exec(f.identityKey);
+                  if (imp) return imp[1];
+                  const led = /^bulk_import\|(.+):/.exec(f.identityKey);
+                  if (led) return led[1];
+                  const parts = f.identityKey.split("|");
+                  return parts.length >= 2 ? parts[1] : null;
+                };
+                const alreadyReportedForThisStudent = this.reconciliationFindings.some(
                   (f) =>
-                    f.stream === "payment" &&
-                    labels != null &&
-                    f.studentLabel === labels.studentLabel &&
-                    Math.abs(f.incomingAmount - Math.abs(input.amountPaid)) <= 1 &&
-                    Math.abs(f.registeredAmount - Math.abs(registered?.amountPaid ?? 0)) <= 1,
+                    (f.stream === "payment" || f.stream === "ledger") &&
+                    studentIdOf(f) === input.studentId,
                 );
-                if (!alreadyReportedByPayment) {
+                // T-640: a NEW payment landing for this student re-pools the
+                // schedule by design — the ledger agrees with the workbook,
+                // so the schedule shift is NOT a conflict. (The tranche
+                // view's refresh after additional payments is the registered
+                // follow-up lane — the money is correct, the payment landed.)
+                const scheduleRePooledByNewPayments =
+                  input.studentId != null && newlyPaidStudentIds.has(input.studentId);
+                if (!alreadyReportedForThisStudent && !scheduleRePooledByNewPayments) {
                   this.reconciliationFindings.push(
                     makeReconciliationFinding({
                       stream: "installment",
