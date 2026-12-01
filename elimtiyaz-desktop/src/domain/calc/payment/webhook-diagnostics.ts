@@ -403,6 +403,13 @@ interface AuditContext {
   readonly debtByParent: Map<string, DebtSummary>;
   /** type="payment" AND sourceType="payment" entries grouped by sourceId. */
   readonly ledgerPaymentsBySourceId: Map<string, LedgerEntry[]>;
+  /**
+   * G-DETECT-1 (§16.3): type="payment" AND sourceType="bulk_import" entries
+   * grouped by sourceId — the import stems (`{studentId}:{FIELD}`, the sid()
+   * convention). These are the ledger twins of the import-form payment rows
+   * (receipt `IMP-{studentId}-{field}`, the T-421 deterministic convention).
+   */
+  readonly ledgerPaymentsByImportStem: Map<string, LedgerEntry[]>;
   /** type="charge" AND sourceType="installment" entries grouped by sourceId. */
   readonly ledgerChargesByInstallmentId: Map<string, LedgerEntry[]>;
   readonly installmentsByStudent: Map<string, Installment[]>;
@@ -443,12 +450,21 @@ function buildAuditContext(params: {
   const debtByParent = new Map(debtSummaries.map((d) => [d.parentId, d]));
 
   const ledgerPaymentsBySourceId = new Map<string, LedgerEntry[]>();
+  const ledgerPaymentsByImportStem = new Map<string, LedgerEntry[]>();
   const ledgerChargesByInstallmentId = new Map<string, LedgerEntry[]>();
   for (const e of ledgerEntries) {
     if (e.type === "payment" && e.sourceType === "payment") {
       const list = ledgerPaymentsBySourceId.get(e.sourceId) ?? [];
       list.push(e);
       ledgerPaymentsBySourceId.set(e.sourceId, list);
+    }
+    // G-DETECT-1 (§16.3): the import stems — the bulk_import payment
+    // entries, keyed by their `{studentId}:{FIELD}` sourceId (the twin
+    // lookup space of the import-form payment rows).
+    if (e.type === "payment" && e.sourceType === "bulk_import") {
+      const list = ledgerPaymentsByImportStem.get(e.sourceId) ?? [];
+      list.push(e);
+      ledgerPaymentsByImportStem.set(e.sourceId, list);
     }
     if (e.type === "charge" && e.sourceType === "installment") {
       const list = ledgerChargesByInstallmentId.get(e.sourceId) ?? [];
@@ -526,7 +542,7 @@ function buildAuditContext(params: {
     parents, students, debtSummaries, pricingConfig, academicYears,
     yearPricingConfigs, chargeForms,
     paymentById, installmentById, studentById, parentById, debtByParent,
-    ledgerPaymentsBySourceId, ledgerChargesByInstallmentId,
+    ledgerPaymentsBySourceId, ledgerPaymentsByImportStem, ledgerChargesByInstallmentId,
     installmentsByStudent, studentByCode, studentsByCode, ambiguousStudentCodes,
     allocationsByPayment,
     displayName: (parentId) =>
@@ -641,6 +657,46 @@ function finding(
 }
 
 /* ================================================================== */
+/*  G-DETECT-1 (§16.3) — the import-form payment identity               */
+/*  The T-421 deterministic import receipt convention: a payment row    */
+/*  created by the Excel import carries receipt `IMP-{studentId}-{field}`*/
+/*  (repository-adapter.ts, the payments flush). Its ledger twin is the  */
+/*  form-C bulk_import payment entry whose stem is `{studentId}:{field}`*/
+/*  (the sid() convention — the same (student, field) pair). The field  */
+/*  constants are dash-free (FI, V2, V2_ALT, T1..T3, PSYn, ORTHn,       */
+/*  SEPTEMBRE, DECEMBRE, MARS, REGLEMENTS_DETTES, COURS_SUP, LIVRES,    */
+/*  CLUB, SORTIES) — the receipt's LAST dash separates the field.       */
+/* ================================================================== */
+
+/**
+ * The import stem of an import-form payment — `{studentId}:{field}` — or
+ * null when the receipt is not an import receipt (the documented T-421
+ * convention is the ONLY import receipt shape; anything else is resolved
+ * through the canonical sourceType="payment" form alone).
+ */
+function importPaymentStem(p: Payment): string | null {
+  const receipt = p.receiptNumber;
+  if (receipt === null || !receipt.startsWith("IMP-")) return null;
+  const rest = receipt.slice("IMP-".length);
+  const idx = rest.lastIndexOf("-");
+  if (idx <= 0 || idx === rest.length - 1) return null; // malformed — not resolvable
+  return `${rest.slice(0, idx)}:${rest.slice(idx + 1)}`;
+}
+
+/** The human label of a duplicate-check subject (a studentId or an import stem). */
+function importSubjectLabel(ctx: AuditContext, subject: string): string {
+  const s = ctx.studentById.get(subject);
+  if (s) return `${s.firstName} ${s.lastName} (${s.code})`;
+  const idx = subject.lastIndexOf(":");
+  if (idx > 0 && idx < subject.length - 1) {
+    const student = ctx.studentById.get(subject.slice(0, idx));
+    const field = subject.slice(idx + 1);
+    if (student) return `${student.firstName} ${student.lastName} (${student.code}) — champ d'import ${field}`;
+  }
+  return subject;
+}
+
+/* ================================================================== */
 /*  Check 1 — Payment ↔ ledger consistency (issue #30 Example D)       */
 /*  The persisted ledger entry must describe the SAME transaction as   */
 /*  the payment record: amount, status, customer identity, receipt.    */
@@ -652,7 +708,17 @@ function auditPaymentLedgerConsistency(
 ): void {
   const tol = ctx.thresholds.amountToleranceDzd;
   for (const p of ctx.payments) {
-    const entries = ctx.ledgerPaymentsBySourceId.get(p.id) ?? [];
+    let entries = ctx.ledgerPaymentsBySourceId.get(p.id) ?? [];
+    // G-DETECT-1 (§16.3, the import twin): the import-form payment (receipt
+    // `IMP-{studentId}-{field}`) is ledgered by its form-C twin — the
+    // bulk_import payment entry whose stem is `{studentId}:{field}`.
+    // Resolve that form when the canonical sourceType="payment" twin is
+    // absent; NO twin in EITHER form keeps the genuine pay-no-ledger
+    // finding (a partial import write — the ledger half never landed).
+    if (entries.length === 0) {
+      const stem = importPaymentStem(p);
+      if (stem !== null) entries = ctx.ledgerPaymentsByImportStem.get(stem) ?? [];
+    }
 
     // (a) Partial processing: the event persisted a payment but NO ledger
     //     entry ever landed (the money is recorded twice-removed: visible
@@ -672,11 +738,11 @@ function auditPaymentLedgerConsistency(
           explanation:
             `Le paiement ${p.receiptNumber} (${dzd(p.amount)}, statut « ${p.status} ») est enregistré ` +
             `dans la table des paiements mais AUCUNE écriture de grand livre de type « paiement » ne référence ` +
-            `sa source (${p.id}). Le montant est donc invisible pour tout solde dérivé du grand livre — ` +
-            `un traitement partiel de l'événement (l'écriture financière n'a jamais atterri).`,
+            `sa source (${p.id}) — ni par le reçu d'import IMP correspondant. Le montant est donc invisible pour tout ` +
+            `solde dérivé du grand livre — un traitement partiel de l'événement (l'écriture financière n'a jamais atterri).`,
           evidence: [
             { label: `Paiement ${p.receiptNumber}`, value: `${dzd(p.amount)} · ${p.status} · ${isoDate(p.collectedAt)}`, sourceRef: `payments:${p.id}` },
-            { label: "Écritures de grand livre liées (sourceType=payment)", value: "0 trouvée", sourceRef: null },
+            { label: "Écritures de grand livre liées (source paiement ou reçu d'import)", value: "0 trouvée", sourceRef: null },
           ],
           calculation: null,
           suggestedSteps: [
@@ -873,6 +939,16 @@ function auditDateSemantics(
   const graceMs = ctx.thresholds.futureDateGraceDays * 86_400_000;
 
   for (const p of ctx.payments) {
+    // G-DETECT-1 (§16.3, the import anchor projection): an import-form
+    // payment (IMP receipt) carries the documented PERIOD-ANCHOR date, not
+    // a claimed collection timestamp — the anchor (Sept/Dec/Mar of the
+    // academic year) legitimately lies in the future while the workbook's
+    // money is real and collected. The « espèces ne peuvent pas être
+    // encaissées à une date future » claim is FALSE for these rows by the
+    // import's own documented convention, so the lane exempts them. The
+    // as-of-balance skew a future date could cause stays protected by the
+    // recon lane (the t-511 pin's non-import row keeps the finding).
+    if (importPaymentStem(p) !== null) continue;
     const isCollected = p.status === "paid" || p.status === "partial";
     if (!isCollected) continue; // pending = scheduled/uncleared — not a collected claim
     const collectedMs = Date.parse(p.collectedAt);
@@ -1023,10 +1099,16 @@ function auditDuplicates(
     // Partition by SUBJECT — the student whose obligation the payment
     // settles. Null studentIds are UNVERIFIABLE subjects: they form their
     // own bucket and never count as sibling evidence.
+    // G-DETECT-1 (§16.3): an import-form payment's obligation identity is
+    // (student, FIELD) — the stem. Two DISTINCT fields are two DISTINCT
+    // deterministic events (the (sourceType, sourceId) uniqueness contract
+    // already forbids a same-stem duplicate, and each payment's own
+    // reconciled finding carries its twin traceability); the SAME field
+    // twice with distinct receipts stays the genuine duplicate it is.
     const NULL_SUBJECT = "\u0000unverified-subject";
     const bySubject = new Map<string, Payment[]>();
     for (const p of group) {
-      const subject = p.studentId ?? NULL_SUBJECT;
+      const subject = importPaymentStem(p) ?? p.studentId ?? NULL_SUBJECT;
       const list = bySubject.get(subject) ?? [];
       list.push(p);
       bySubject.set(subject, list);
@@ -1036,8 +1118,11 @@ function auditDuplicates(
     // — the legitimate pattern (identical per-grade pricing, one collection
     // day, distinct receipts). Reconciled, with the explanation of WHY
     // identical tuples are expected — never a duplicate warning.
+    // (The distinctness predicate rides the TRUE student ids — an
+    // import-form group of one student's two fields is NOT a sibling set.)
+    const distinctKnownStudents = new Set(group.map((p) => p.studentId));
     const allDistinctKnownStudents =
-      group.every((p) => p.studentId !== null) && bySubject.size === group.length;
+      group.every((p) => p.studentId !== null) && distinctKnownStudents.size === group.length;
     if (allDistinctKnownStudents) {
       const sample = group[0];
       const studentNames = group.map((p) => {
@@ -1087,10 +1172,7 @@ function auditDuplicates(
       const subjectLabel =
         subject === NULL_SUBJECT
           ? "élève non renseigné (sujet invérifiable)"
-          : (() => {
-              const s = ctx.studentById.get(subject);
-              return s ? `${s.firstName} ${s.lastName} (${s.code})` : subject;
-            })();
+          : importSubjectLabel(ctx, subject);
       findings.push(
         finding("duplicate_event", "warning", `dup-tuple:${sample.id}`, {
           parentId: sample.parentId,
