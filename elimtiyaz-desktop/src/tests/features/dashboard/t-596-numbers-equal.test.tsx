@@ -86,17 +86,31 @@ const YEAR = "2026-2027";
 // Excluded rows proving the scoping:
 //   C: fully-paid (status "paid" — never in the outstanding basis)
 //   E: last year's due date (outside the 2026-2027 window)
+// TEST-508 (Session 72): the time-relative facts ride the RUN's clock — the
+// monthly-revenue pin holds on every run date (the old fixture hardcoded
+// November 2026 and failed on the first month boundary), and INS_B stays
+// « à échoir » (its old fixed 2026-12-15 due date would flip overdue on that
+// date). The remaining horizon is the fixture's YEAR (2026-2027) — it
+// crosses over in Sept 2027 (recorded in the problem registry, not silently
+// fixed: the corpus's year semantics are the owner's decision point).
+const NOW = new Date();
+const THIS_MONTH = `${NOW.getUTCFullYear()}-${String(NOW.getUTCMonth() + 1).padStart(2, "0")}`;
+const FUTURE_DUE = (() => {
+  const d = new Date(NOW.getTime() + 30 * 86_400_000);
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
+})();
+
 const INS_A = { id: "ins-a", parent_id: "p1", due_date: "2026-09-15", amount_due: 100_000, amount_paid: 30_000, amount_pending: 5_000, status: "unpaid" };
-const INS_B = { id: "ins-b", parent_id: "p1", due_date: "2026-12-15", amount_due: 80_000, amount_paid: 0, amount_pending: 0, status: "unpaid" };
+const INS_B = { id: "ins-b", parent_id: "p1", due_date: FUTURE_DUE, amount_due: 80_000, amount_paid: 0, amount_pending: 0, status: "unpaid" };
 const INS_C = { id: "ins-c", parent_id: "p2", due_date: "2026-10-01", amount_due: 50_000, amount_paid: 50_000, amount_pending: 0, status: "paid" };
 const INS_D = { id: "ins-d", parent_id: "p3", due_date: "2026-11-01", amount_due: 200_000, amount_paid: 0, amount_pending: 0, status: "unpaid" };
 const INS_E = { id: "ins-e", parent_id: "p4", due_date: "2025-12-15", amount_due: 70_000, amount_paid: 0, amount_pending: 0, status: "unpaid" };
 
 // Paid payments (the repo's collection read filters status="paid"):
-//   1+2: this month (November 2026) → the monthly revenue
+//   1+2: the run's CURRENT month → the monthly revenue (TEST-508)
 //   3:   August 2026 → the cumulative total only
-const PAY_1 = { id: "pay-1", amount: 30_000, collected_at: "2026-11-05T10:00:00Z", status: "paid" };
-const PAY_2 = { id: "pay-2", amount: 25_000, collected_at: "2026-11-20T14:30:00Z", status: "paid" };
+const PAY_1 = { id: "pay-1", amount: 30_000, collected_at: `${THIS_MONTH}-05T10:00:00Z`, status: "paid" };
+const PAY_2 = { id: "pay-2", amount: 25_000, collected_at: `${THIS_MONTH}-20T14:30:00Z`, status: "paid" };
 const PAY_3 = { id: "pay-3", amount: 40_000, collected_at: "2026-08-10T09:00:00Z", status: "paid" };
 
 function domainInstallment(row: typeof INS_A): Installment {
