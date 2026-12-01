@@ -27,7 +27,7 @@
  * finance hub derives through the domain functions (never a private
  * reduce on a different basis).
  */
-import { describe, it, expect, beforeAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -169,13 +169,25 @@ function section15Basis(rows: readonly Row[]): number {
     );
 }
 
+// TEST-505 class (registered Session 73, pristine-main attribution): the
+// fixtures are anchored to November 2026 (the "this month" revenue pair, the
+// overdue-vs-à-échoir due dates) while monthlyRevenue/overdueAmount default
+// to the REAL clock — the suite passed while "now" was November 2026 and
+// broke deterministically at the December rollover. The clock is PINNED to
+// the fixture's own month so the corpus stays valid forever.
 beforeAll(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-11-15T12:00:00Z"));
   class ResizeObserverStub {
     observe() {}
     unobserve() {}
     disconnect() {}
   }
   (globalThis as Record<string, unknown>).ResizeObserver = ResizeObserverStub;
+});
+
+afterAll(() => {
+  vi.useRealTimers();
 });
 
 describe("T-596 — the numbers-equal acceptance gate (D-U2: ONE engine, both surfaces)", () => {
