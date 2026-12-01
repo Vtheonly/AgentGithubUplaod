@@ -86,7 +86,8 @@ function makeLedgerClient(mode: "ok" | "chunkError" | "throw" | "rpcFails", rpcF
       // later pages with). This harness's DB is empty — an empty page ends
       // the pagination immediately, the preflight returns an empty set, and
       // the flush proceeds to the THROWING upsert this test exists to probe.
-      if (cols === "id, source_type, source_id") {
+      // T-640: the amount twin reads the same shape + `amount`.
+      if (cols === "id, source_type, source_id" || cols === "id, source_type, source_id, amount") {
         const limit = () => Promise.resolve({ data: [], error: null });
         const order = () => ({ limit });
         return {

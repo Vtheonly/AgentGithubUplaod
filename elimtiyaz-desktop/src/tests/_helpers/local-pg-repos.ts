@@ -460,6 +460,29 @@ export class PgLedgerRepo implements LedgerRepository {
     return keys;
   }
 
+  /** The T-640 amount twin — same pagination, key → SIGNED amount. */
+  async listImportLedgerSourceAmounts(): Promise<Map<string, number>> {
+    const tenantId = this.ctx.tenantId;
+    const amounts = new Map<string, number>();
+    let lastId: string | null = null;
+    for (;;) {
+      const { rows }: { rows: Array<{ id: string; source_type: string | null; source_id: string | null; amount: string | number }> } = await this.ctx.client.query(
+        `select id, source_type, source_id, amount from ledger_entries
+         where tenant_id = $1 and ($2::uuid is null or id > $2)
+         order by id asc limit 1000`,
+        [tenantId, lastId],
+      );
+      for (const r of rows) {
+        if (r.source_type != null && r.source_id != null) {
+          amounts.set(`${r.source_type}|${r.source_id}`, Number(r.amount));
+        }
+      }
+      if (rows.length < 1000) break;
+      lastId = rows[rows.length - 1].id;
+    }
+    return amounts;
+  }
+
   async reverse(_originalId: string, _reason: string, _actorId: string, _actorName: string): Promise<Result<LedgerEntry>> {
     return Err(Errors.server("not implemented in the T-626 local-pg repo"));
   }
@@ -574,6 +597,25 @@ export class PgPaymentRepo implements PaymentRepository {
       lastId = rows[rows.length - 1].id;
     }
     return numbers;
+  }
+
+  /** The T-640 amount twin — same pagination, receipt → amount. */
+  async listImportPaymentAmounts(): Promise<Map<string, number>> {
+    const tenantId = this.ctx.tenantId;
+    const amounts = new Map<string, number>();
+    let lastId: string | null = null;
+    for (;;) {
+      const { rows }: { rows: Array<{ id: string; payment_number: string; amount: string | number }> } = await this.ctx.client.query(
+        `select id, payment_number, amount from payments
+         where tenant_id = $1 and ($2::uuid is null or id > $2)
+         order by id asc limit 1000`,
+        [tenantId, lastId],
+      );
+      for (const r of rows) amounts.set(r.payment_number, Number(r.amount));
+      if (rows.length < 1000) break;
+      lastId = rows[rows.length - 1].id;
+    }
+    return amounts;
   }
 
   async collect(input: CollectPaymentInput, collectedBy: string): Promise<Result<Payment>> {
@@ -767,6 +809,37 @@ export class PgInstallmentRepo implements InstallmentRepository {
       lastId = rows[rows.length - 1].id;
     }
     return keys;
+  }
+
+  /** The T-640 amount twin — same pagination + key, → {amountDue, amountPaid}. */
+  async listImportInstallmentAmounts(): Promise<Map<string, { amountDue: number; amountPaid: number }>> {
+    const tenantId = this.ctx.tenantId;
+    const amounts = new Map<string, { amountDue: number; amountPaid: number }>();
+    let lastId: string | null = null;
+    for (;;) {
+      const { rows }: { rows: Array<{ id: string; parent_id: string | null; student_id: string | null; category: string | null; tranche_number: number | null; academic_year_id: string | null; amount_due: string | number; amount_paid: string | number }> } = await this.ctx.client.query(
+        `select id, parent_id, student_id, category, tranche_number, academic_year_id, amount_due, amount_paid from installments
+         where tenant_id = $1 and ($2::uuid is null or id > $2)
+         order by id asc limit 1000`,
+        [tenantId, lastId],
+      );
+      for (const r of rows) {
+        if (
+          r.parent_id != null &&
+          r.student_id != null &&
+          r.category != null &&
+          r.tranche_number != null
+        ) {
+          amounts.set(
+            `${r.parent_id}|${r.student_id}|${r.category}|${r.tranche_number}|${r.academic_year_id ?? ""}`,
+            { amountDue: Number(r.amount_due), amountPaid: Number(r.amount_paid) },
+          );
+        }
+      }
+      if (rows.length < 1000) break;
+      lastId = rows[rows.length - 1].id;
+    }
+    return amounts;
   }
 
   async importInstallment(input: ImportInstallmentInput): Promise<Result<Installment>> {

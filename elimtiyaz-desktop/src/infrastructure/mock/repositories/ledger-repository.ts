@@ -114,6 +114,24 @@ export class MockLedgerRepository implements LedgerRepository {
     return keys;
   }
 
+  /**
+   * T-640 (the multi-version workbook reconciliation, mock parity with
+   * SupabaseLedgerRepository.listImportLedgerSourceAmounts): the SAME
+   * `sourceType|sourceId` keys → the entry's SIGNED amount, so the import
+   * flush can classify an already-present identity as the idempotent
+   * no-op or as a CONFLICT (the workbook's corrected/additional amount —
+   * surfaced in French + recorded for review, never silently dropped).
+   */
+  async listImportLedgerSourceAmounts(): Promise<Map<string, number>> {
+    const amounts = new Map<string, number>();
+    for (const e of store.ledger) {
+      if (e.sourceType != null && e.sourceId != null) {
+        amounts.set(`${e.sourceType}|${e.sourceId}`, e.amount);
+      }
+    }
+    return amounts;
+  }
+
   async reverse(originalId: string, reason: string, actorId: string, actorName: string): Promise<Result<LedgerEntry>> {
     await delay(120);
     const original = store.ledger.find((e) => e.id === originalId);

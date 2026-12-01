@@ -468,6 +468,18 @@ export interface PaymentRepository {
    */
   listImportPaymentNumbers?(): Promise<Set<string>>;
   /**
+   * T-640 (the multi-version workbook reconciliation): the AMOUNT twin of
+   * `listImportPaymentNumbers` — payment_number → amount for every
+   * imported payment currently in the database. The import flush uses it
+   * to classify an already-present identity as the idempotent no-op
+   * (`existing_same`) or as a CONFLICT (`existing_conflict` — the
+   * workbook's corrected/additional amount vs the registered books),
+   * which must be surfaced in plain French and recorded for review
+   * instead of silently dropped. Optional; without it the flush keeps the
+   * legacy identity-only behavior (drop, no verdict).
+   */
+  listImportPaymentAmounts?(): Promise<Map<string, number>>;
+  /**
    * Refund a payment (T-014 / BUSINESS-003 — canonical §7.2 contract).
    *
    * `reason` is MANDATORY (≥3 chars, user-provided — mirrored from the
@@ -669,6 +681,16 @@ export interface InstallmentRepository {
    * callers without it fall back to writing.
    */
   listImportInstallmentIdentities?(): Promise<Set<string>>;
+  /**
+   * T-640 (the multi-version workbook reconciliation): the AMOUNT twin of
+   * `listImportInstallmentIdentities` — the SAME 6-part identity key →
+   * {amountDue, amountPaid}. A re-imported tranche whose paid amount
+   * changed (the workbook's corrected or additionally-paid tranche) is a
+   * CONFLICT to surface and record for review, never a silent drop and
+   * never an automatic overwrite. Optional; without it the flush keeps
+   * the legacy identity-only behavior.
+   */
+  listImportInstallmentAmounts?(): Promise<Map<string, { amountDue: number; amountPaid: number }>>;
   /**
    * T-439 (DATA-055): resolve a due date to the tenant's academic-year
    * id — the SAME INV-14 window resolver the write path stamps with
@@ -1303,6 +1325,16 @@ export interface LedgerRepository {
    * the observe()-cache keys (the legacy IMPORT-107 behavior).
    */
   listImportLedgerSourceKeys?(): Promise<Set<string>>;
+  /**
+   * T-640 (the multi-version workbook reconciliation): the AMOUNT twin of
+   * `listImportLedgerSourceKeys` — the SAME `sourceType|sourceId` key →
+   * the entry's signed amount. A re-imported workbook row whose ledger
+   * amount changed (a corrected or additionally-paid tranche) is a
+   * CONFLICT to surface in plain French and record for review — never a
+   * silent drop, never an automatic overwrite. Optional; without it the
+   * flush keeps the legacy identity-only behavior (drop, no verdict).
+   */
+  listImportLedgerSourceAmounts?(): Promise<Map<string, number>>;
   /** Reverse a prior entry by ID. Returns the new reversal entry. */
   reverse(originalId: string, reason: string, actorId: string, actorName: string): Promise<Result<LedgerEntry>>;
   /** Compute the full parent ledger summary (computed via replay — never stored). */

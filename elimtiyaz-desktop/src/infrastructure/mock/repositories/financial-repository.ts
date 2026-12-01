@@ -292,6 +292,24 @@ export class MockPaymentRepository implements PaymentRepository {
     }
     return numbers;
   }
+
+  /**
+   * T-640 (the multi-version workbook reconciliation, mock parity with
+   * SupabasePaymentRepository.listImportPaymentAmounts): receipt number →
+   * amount for every imported payment in the store, so the import flush
+   * can classify an already-present receipt as the idempotent no-op or as
+   * a CONFLICT (the workbook's corrected/additional amount — surfaced in
+   * French + recorded for review, never silently dropped).
+   */
+  async listImportPaymentAmounts(): Promise<Map<string, number>> {
+    const amounts = new Map<string, number>();
+    for (const p of store.payments) {
+      if (p.receiptNumber && p.receiptNumber.startsWith("IMP-")) {
+        amounts.set(p.receiptNumber, p.amount);
+      }
+    }
+    return amounts;
+  }
   refund(id: string, reason: string, actorId: string, actorName?: string): Promise<Result<Payment>> {
     return refundPayment(ctx, id, reason, actorId, actorName);
   }
@@ -840,6 +858,28 @@ export class MockInstallmentRepository implements InstallmentRepository {
       }
     }
     return keys;
+  }
+
+  /**
+   * T-640 (the multi-version workbook reconciliation, mock parity with
+   * SupabaseInstallmentRepository.listImportInstallmentAmounts): the SAME
+   * year-scoped identity keys → {amountDue, amountPaid}, so the import
+   * flush can classify an already-present tranche as the idempotent no-op
+   * or as a CONFLICT (the workbook's corrected/additionally-paid tranche —
+   * surfaced in French + recorded for review, never silently dropped,
+   * never overwritten).
+   */
+  async listImportInstallmentAmounts(): Promise<Map<string, { amountDue: number; amountPaid: number }>> {
+    const amounts = new Map<string, { amountDue: number; amountPaid: number }>();
+    for (const inst of store.installments) {
+      if (inst.id.startsWith("imp-")) {
+        amounts.set(
+          `${inst.parentId}|${inst.studentId}|${inst.category}|${inst.trancheNumber}|${inst.academicYearId ?? ""}`,
+          { amountDue: inst.amountDue, amountPaid: inst.amountPaid },
+        );
+      }
+    }
+    return amounts;
   }
 }
 

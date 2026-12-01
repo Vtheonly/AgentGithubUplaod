@@ -225,6 +225,59 @@ export class ImportEngine {
           );
         }
         if (!options.dryRun) await this.storage.commitTransaction();
+        // T-640 (the multi-version workbook reconciliation): the commit
+        // classified every pending financial row whose identity already
+        // existed — surface each conflict as a plain-French import warning
+        // (BEFORE the reporters run, so the JSON/Excel reports and the run
+        // audit carry them) and pin the per-run reconciliation summary on
+        // the context. The idempotent same-amount no-ops stay silent by
+        // contract (IMPORT-107); a review-record save failure gets its own
+        // explicit warning — never silently dropped.
+        if (!options.dryRun) {
+          const findings =
+            typeof this.storage.getReconciliationFindings === "function"
+              ? this.storage.getReconciliationFindings()
+              : [];
+          const existingSame =
+            typeof (this.storage as unknown as {
+              getReconciliationExistingSameCount?: () => number;
+            }).getReconciliationExistingSameCount === "function"
+              ? (this.storage as unknown as {
+                  getReconciliationExistingSameCount: () => number;
+                }).getReconciliationExistingSameCount()
+              : 0;
+          const reviewFailures =
+            typeof (this.storage as unknown as {
+              getReconciliationReviewFailures?: () => readonly string[];
+            }).getReconciliationReviewFailures === "function"
+              ? (this.storage as unknown as {
+                  getReconciliationReviewFailures: () => readonly string[];
+                }).getReconciliationReviewFailures()
+              : [];
+          if (findings.length > 0 || existingSame > 0 || reviewFailures.length > 0) {
+            ctx.reconciliation = {
+              existingSame,
+              conflicts: findings.length,
+              findings,
+            };
+          }
+          for (const finding of findings) {
+            ctx.addWarning({
+              sheet: null,
+              rule: "reconcile:conflict",
+              message: finding.message,
+            });
+          }
+          for (const failed of reviewFailures) {
+            ctx.addWarning({
+              sheet: null,
+              rule: "reconcile:review_unsaved",
+              message:
+                `Constat d'import non enregistré dans la file de révision (échec d'écriture) — ` +
+                `${failed} Ouvrez le rapport d'import pour le conserver.`,
+            });
+          }
+        }
       } catch (e) {
         if (!options.dryRun) {
           // IMPORT-114 (T-420): the rollback is best-effort and its failure

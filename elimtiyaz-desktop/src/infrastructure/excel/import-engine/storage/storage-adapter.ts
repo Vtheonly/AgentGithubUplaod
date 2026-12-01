@@ -14,6 +14,7 @@
  */
 import type { ImportSchema, ImportRecord, UpsertResult, ImportIssue, SheetResult, RunStats } from "../types";
 import type { ImportContext } from "../import-context";
+import type { ReconciliationFinding } from "../reconciliation/commit-reconciliation";
 
 /**
  * PERF-503 (T-417): one row of a batch upsert request.
@@ -180,6 +181,17 @@ export abstract class StorageAdapter {
    * (fully in-memory, transactional) may omit it. Null before any rollback.
    */
   getRollbackOutcome?(): RollbackOutcome | null;
+
+  /**
+   * T-640 (the multi-version workbook reconciliation): the conflicts the
+   * LAST commitTransaction classified — pending financial rows whose
+   * canonical identity already existed in the books with a DIFFERENT
+   * amount (the workbook's corrected / additionally-paid tranches). The
+   * engine surfaces each finding as a plain-French import warning after
+   * the commit; the books are never auto-overwritten. Optional — adapters
+   * without the reconciliation preflight may omit it (no findings).
+   */
+  getReconciliationFindings?(): readonly ReconciliationFinding[];
 
   /** Close any open resources. */
   abstract close(): Promise<void>;

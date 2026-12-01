@@ -212,6 +212,11 @@ export function ExcelImportModal({
         // qualified with (the SAME sourceSystem the analysis used).
         entityMatchSourceSystem: fileName ? `xlsx:${fileName}` : undefined,
         entityMatcher,
+        // T-640 (the multi-version workbook reconciliation): surfaced
+        // same-identity-different-amount conflicts are recorded in the
+        // EXISTING review workflow (payment_conflict_reviews, origin
+        // `import`) so workers find them in-app, not only in report files.
+        conflictReviews: repos.paymentConflictReviews,
       });
       engineMatcherRef.current = entityMatcher;
       engineRef.current = new ImportEngine({
@@ -1143,6 +1148,12 @@ export function ExcelImportModal({
             <p className="text-sm text-muted-foreground mt-1">
               {commitCtx.stats.rowsImported} inséré(s), {commitCtx.stats.rowsUpdated} mis à jour, {commitCtx.stats.rowsSkipped} ignoré(s) en {commitCtx.durationMs ?? 0} ms.
             </p>
+            {commitCtx.reconciliation && commitCtx.reconciliation.conflicts > 0 && (
+              <p className="text-sm text-status-warning mt-2">
+                {commitCtx.reconciliation.conflicts} montant(s) différent(s) entre ce classeur et le
+                registre conservé — à examiner (détail dans les avertissements du rapport).
+              </p>
+            )}
           </div>
 
           {/* Skip errors — the actual reason rows were dropped */}

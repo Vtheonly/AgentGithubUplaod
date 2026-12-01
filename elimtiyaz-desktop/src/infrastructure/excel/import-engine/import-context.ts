@@ -13,6 +13,23 @@
 import { generateRunId } from "./utils/id";
 import { fileChecksum } from "./utils/checksum";
 import type { ImportIssue, ImportOptions, ImportSource, RunStats, SheetResult } from "./types";
+import type { ReconciliationFinding } from "./reconciliation/commit-reconciliation";
+
+/**
+ * T-640 — the commit-time reconciliation summary: what the flush did with
+ * the pending financial rows whose canonical identity already existed in
+ * the books. `conflicts` counts the surfaced same-identity-different-amount
+ * findings (each carries a plain-French warning + a review record); the
+ * idempotent `existing_same` no-ops stay silent by contract (IMPORT-107).
+ */
+export interface ImportReconciliationSummary {
+  /** Same-identity, SAME-amount rows — the documented idempotent no-op. */
+  readonly existingSame: number;
+  /** Same-identity, DIFFERENT-amount rows — surfaced for human review. */
+  readonly conflicts: number;
+  /** The surfaced findings (French messages; support identities inside). */
+  readonly findings: readonly ReconciliationFinding[];
+}
 
 export class ImportContext {
   readonly runId: string;
@@ -39,6 +56,8 @@ export class ImportContext {
   errors: ImportIssue[] = [];
   warnings: ImportIssue[] = [];
   durationMs: number | null = null;
+  /** T-640 — the commit-time reconciliation outcome (null = not a commit run). */
+  reconciliation: ImportReconciliationSummary | null = null;
 
   /**
    * Generated reports (only populated for non-dry-run imports).
@@ -117,6 +136,21 @@ export class ImportContext {
       sheetResults: this.sheetResults,
       errors: this.errors,
       warnings: this.warnings,
+      reconciliation: this.reconciliation
+        ? {
+            existingSame: this.reconciliation.existingSame,
+            conflicts: this.reconciliation.conflicts,
+            findings: this.reconciliation.findings.map((f) => ({
+              stream: f.stream,
+              label: f.label,
+              parentLabel: f.parentLabel,
+              studentLabel: f.studentLabel,
+              incomingAmount: f.incomingAmount,
+              registeredAmount: f.registeredAmount,
+              message: f.message,
+            })),
+          }
+        : null,
     };
   }
 }

@@ -56,6 +56,22 @@ import {
   findEtatStudentInFamily,
   numOrZero as sharedNumOrZero,
 } from "../etat-identity";
+// T-640 (the T-625/T-626 follow-up): the commit-time reconciliation
+// verdicts — a pending financial row whose canonical identity already
+// exists in the books with a DIFFERENT amount (the workbook's corrected
+// or additionally-paid tranche) is surfaced as a plain-French finding +
+// a payment_conflict_reviews record, never silently dropped (the
+// previous behavior) and never auto-overwritten (ADR-038 contract #5).
+import {
+  classifyReconciliationAmount,
+  makeReconciliationFinding,
+  reconciliationEvidenceHash,
+  reconciliationFindingKey,
+  type ReconciliationFinding,
+} from "../reconciliation/commit-reconciliation";
+import type {
+  PaymentConflictReviewRepository,
+} from "../../../../domain/repository/payment-conflict-review-repository";
 import {
   mapExcelDestinationToCanonical
 } from "../mappers/destination-mapper";
@@ -129,6 +145,16 @@ export interface RepositoryStorageAdapterDeps {
    * absent the LEGACY unqualified id is used (the pre-T-439 shape).
    */
   readonly entityMatchSourceSystem?: string;
+  /**
+   * T-640: the persisted review lane for surfaced import conflicts — when
+   * provided, every `existing_conflict` finding is recorded as a
+   * `payment_conflict_reviews` row (origin `import`, resolution `deferred`
+   * = « preuves insuffisantes — à réexaminer », with the evidence
+   * fingerprint) so the worker finds it in the EXISTING T-638 review
+   * workflow instead of only in a report file. The record NEVER modifies
+   * a financial row (the 0009 safety contract).
+   */
+  readonly conflictReviews?: PaymentConflictReviewRepository;
 }
 
 /**
@@ -232,6 +258,20 @@ export class RepositoryStorageAdapter extends StorageAdapter {
   private createdParentIds: string[] = [];
   /** Progress callback — called after each row is processed. */
   progressCallback: ((processed: number, total: number, currentRow: string) => void) | null = null;
+  /**
+   * T-640 — the reconciliation state of the CURRENT run: the surfaced
+   * conflicts (same identity, different amount), the human labels for
+   * every buffered financial identity (family + student names for the
+   * plain-French messages — never raw ids in clerk-facing text), the
+   * idempotent no-op count and any review-record save failures.
+   */
+  private reconciliationFindings: ReconciliationFinding[] = [];
+  private reconciliationExistingSame = 0;
+  private readonly reconciliationLabels = new Map<
+    string,
+    { parentLabel: string; studentLabel: string | null }
+  >();
+  private reconciliationReviewFailures: string[] = [];
 
   constructor(deps: RepositoryStorageAdapterDeps) {
     super();
@@ -256,14 +296,77 @@ export class RepositoryStorageAdapter extends StorageAdapter {
     this.createdStudentIds = [];
     this.createdParentIds = [];
     this.lastRollbackOutcome = null;
+    // T-640: the reconciliation state is per-run.
+    this.reconciliationFindings = [];
+    this.reconciliationExistingSame = 0;
+    this.reconciliationLabels.clear();
+    this.reconciliationReviewFailures = [];
   }
 
   async commitTransaction(): Promise<void> {
     // BULK IMPORT SPEED FIX: Flush all pending writes in bulk.
     await this.flushPendingBatches();
+    // T-640: record the surfaced reconciliation conflicts in the EXISTING
+    // review workflow (payment_conflict_reviews, origin `import`) so the
+    // worker finds them in-app — not only in a report file. Resolution
+    // `deferred` = « preuves insuffisantes — à réexaminer »: the honest
+    // state for a same-identity-different-amount pair the DATA alone
+    // cannot adjudicate (correction vs additional payment). The record
+    // NEVER modifies a financial row (the 0009 safety contract); a save
+    // failure is counted and surfaced as its own warning — the landed
+    // import is NOT rolled back for it (the books are correct; only the
+    // review reminder failed to persist).
+    if (this.reconciliationFindings.length > 0 && this.deps.conflictReviews) {
+      for (const finding of this.reconciliationFindings) {
+        try {
+          const saved = await this.deps.conflictReviews.saveReview({
+            tenantId: this.deps.tenantId,
+            findingKey: reconciliationFindingKey(finding),
+            origin: "import",
+            conflictClass: "conflicting_information",
+            resolution: "deferred",
+            evidenceHash: reconciliationEvidenceHash(finding),
+            paymentIds: [],
+            note: finding.message,
+            resolvedBy: this.deps.actorId ?? null,
+            resolvedByName: this.deps.actorName ?? null,
+          });
+          if (!saved.ok) {
+            this.reconciliationReviewFailures.push(finding.message);
+          }
+        } catch {
+          this.reconciliationReviewFailures.push(finding.message);
+        }
+      }
+    }
     // The run succeeded — the created parents/students are now permanent.
     this.createdStudentIds = [];
     this.createdParentIds = [];
+  }
+
+  /**
+   * T-640 — the conflicts the LAST commitTransaction classified (same
+   * canonical identity, different amount: the workbook's corrected or
+   * additionally-paid tranches). Read by the engine AFTER the commit so
+   * each finding becomes an import warning in plain French (and rides
+   * the JSON/Excel reports + the run audit).
+   */
+  getReconciliationFindings(): readonly ReconciliationFinding[] {
+    return [...this.reconciliationFindings];
+  }
+
+  /** T-640 — how many dropped rows were the documented idempotent no-op. */
+  getReconciliationExistingSameCount(): number {
+    return this.reconciliationExistingSame;
+  }
+
+  /**
+   * T-640 — the French messages whose review record could not be saved
+   * (the surfaced warning is still delivered; only the in-app reminder
+   * failed). Surfaced by the engine as their own warnings.
+   */
+  getReconciliationReviewFailures(): readonly string[] {
+    return [...this.reconciliationReviewFailures];
   }
 
   /**
@@ -322,6 +425,17 @@ export class RepositoryStorageAdapter extends StorageAdapter {
     let dbLedgerKeys: Set<string>;
     let existingPaymentNumbers: Set<string>;
     let existingInstallmentIdentities: Set<string>;
+    // T-640: the AMOUNT twins of the three preflight reads — when the
+    // repository exposes them, every identity the filter drops is
+    // CLASSIFIED (same amount = the documented no-op; different amount =
+    // a conflict to surface in French + record for review). A MISSING
+    // twin (the legacy pre-T-640 contract) keeps the identity-only
+    // behavior. A FAILING twin aborts the flush exactly like its key
+    // twin (fail-closed — proceeding without the amounts would silently
+    // resurrect the drop-without-verdict defect this preflight closes).
+    let ledgerAmounts: Map<string, number> | null = null;
+    let paymentAmounts: Map<string, number> | null = null;
+    let installmentAmounts: Map<string, { amountDue: number; amountPaid: number }> | null = null;
     try {
       [dbLedgerKeys, existingPaymentNumbers, existingInstallmentIdentities] =
         await Promise.all([
@@ -335,6 +449,17 @@ export class RepositoryStorageAdapter extends StorageAdapter {
             ? this.deps.installments.listImportInstallmentIdentities()
             : Promise.resolve(new Set<string>()),
         ]);
+      [ledgerAmounts, paymentAmounts, installmentAmounts] = await Promise.all([
+        typeof this.deps.ledger?.listImportLedgerSourceAmounts === "function"
+          ? this.deps.ledger.listImportLedgerSourceAmounts()
+          : Promise.resolve(null),
+        typeof this.deps.payments?.listImportPaymentAmounts === "function"
+          ? this.deps.payments.listImportPaymentAmounts()
+          : Promise.resolve(null),
+        typeof this.deps.installments?.listImportInstallmentAmounts === "function"
+          ? this.deps.installments.listImportInstallmentAmounts()
+          : Promise.resolve(null),
+      ]);
     } catch (e) {
       throw new Error(
         `Échec de la vérification préalable (preflight) — ${e instanceof Error ? e.message : String(e)}. ` +
@@ -393,6 +518,37 @@ export class RepositoryStorageAdapter extends StorageAdapter {
       let newLedgerEntries = this.pendingLedgerEntries.filter(
         (e) => e.sourceType == null || e.sourceId == null || !existingLedgerKeys.has(`${e.sourceType}|${e.sourceId}`),
       );
+      // T-640: classify every DROPPED ledger row against the registered
+      // amount — the silently-swallowed corrected workbook version is the
+      // defect this closes. Payment-type entries are ALSO carried by the
+      // payments stream (same cell, same amount); to keep ONE French
+      // message per changed fact, the payment stream is the primary
+      // reporter and only NON-payment entries (the charges: DEVIS_ANNUEL,
+      // DETTES, …) report here.
+      for (const e of this.pendingLedgerEntries) {
+        if (e.sourceType == null || e.sourceId == null) continue;
+        const key = `${e.sourceType}|${e.sourceId}`;
+        if (!existingLedgerKeys.has(key)) continue;
+        if (e.type === "payment") continue; // the payments stream reports it
+        if (!ledgerAmounts) continue; // the legacy contract — no verdict (byte-identical drop)
+        const verdict = classifyReconciliationAmount(e.amount, ledgerAmounts.get(key));
+        if (verdict === "existing_conflict") {
+          const labels = this.reconciliationLabels.get(key);
+          this.reconciliationFindings.push(
+            makeReconciliationFinding({
+              stream: "ledger",
+              identityKey: key,
+              label: e.description || "Écriture du classeur",
+              parentLabel: labels?.parentLabel ?? "Famille concernée",
+              studentLabel: labels?.studentLabel ?? null,
+              incomingAmount: e.amount,
+              registeredAmount: ledgerAmounts.get(key) ?? 0,
+            }),
+          );
+        } else if (verdict === "existing_same") {
+          this.reconciliationExistingSame++;
+        }
+      }
       // T-420 (IMPORT-115, 2026-09-27): WITHIN-BATCH dedup — the same
       // workbook can carry TWO rows for the same student (the real
       // 2027-2026.xlsx has two same-family same-name pairs: the second row
@@ -458,7 +614,37 @@ export class RepositoryStorageAdapter extends StorageAdapter {
         const newPendingPayments = this.pendingPayments.filter(({ input }) => {
           const receipt = input.receiptNumber ?? null;
           if (receipt == null) return true; // server-allocated number — always new
-          if (existingPaymentNumbers.has(receipt)) return false; // already in the DB
+          if (existingPaymentNumbers.has(receipt)) {
+            // T-640: the dropped receipt is CLASSIFIED — the same receipt
+            // with a different amount is the corrected/additionally-paid
+            // tranche, surfaced as a French finding + a review record
+            // (never a silent drop, never an overwrite). Without the
+            // amount twin (the legacy contract) the drop stays verdictless
+            // — byte-identical to the pre-T-640 behavior.
+            if (paymentAmounts) {
+              const verdict = classifyReconciliationAmount(
+                input.amount,
+                paymentAmounts.get(receipt),
+              );
+              if (verdict === "existing_conflict") {
+                const labels = this.reconciliationLabels.get(receipt);
+                this.reconciliationFindings.push(
+                  makeReconciliationFinding({
+                    stream: "payment",
+                    identityKey: receipt,
+                    label: input.notes || "Paiement du classeur",
+                    parentLabel: labels?.parentLabel ?? "Famille concernée",
+                    studentLabel: labels?.studentLabel ?? null,
+                    incomingAmount: input.amount,
+                    registeredAmount: paymentAmounts.get(receipt) ?? 0,
+                  }),
+                );
+              } else if (verdict === "existing_same") {
+                this.reconciliationExistingSame++;
+              }
+            }
+            return false; // already in the DB
+          }
           // T-420 (IMPORT-115): WITHIN-BATCH dedup — the same-name merge
           // rows that duplicate the ledger sourceIds duplicate the
           // receiptNumbers; a chunk carrying both copies dies with an
@@ -526,7 +712,55 @@ export class RepositoryStorageAdapter extends StorageAdapter {
             yearKey === undefined
               ? `${input.parentId}|${input.studentId}|${input.category}|${input.trancheNumber}`
               : `${input.parentId}|${input.studentId}|${input.category}|${input.trancheNumber}|${yearKey ?? ""}`;
-          if (existingInstallmentIdentities.has(key)) continue; // already in the DB
+          if (existingInstallmentIdentities.has(key)) {
+            // T-640: the dropped tranche is CLASSIFIED. The payment stream
+            // already reports a changed PAYMENT cell; the tranche finding
+            // adds only what it alone can see — a changed EXPECTED amount
+            // (amountDue) or a paid amount no payment finding carries.
+            // Without the amount twin (the legacy contract) the drop stays
+            // verdictless — byte-identical to the pre-T-640 behavior.
+            const registered = installmentAmounts?.get(key);
+            if (installmentAmounts) {
+              const paidVerdict = classifyReconciliationAmount(input.amountPaid, registered?.amountPaid);
+              const dueVerdict = classifyReconciliationAmount(input.amountDue, registered?.amountDue);
+              if (paidVerdict === "existing_conflict" || dueVerdict === "existing_conflict") {
+                const labels =
+                  this.reconciliationLabels.get(key) ??
+                  this.reconciliationLabels.get(
+                    `${input.parentId}|${input.studentId}|${input.category}|${input.trancheNumber}`,
+                  );
+                // Skip when the payment stream already carries this exact
+                // fact (same student, same amounts) — ONE message per changed
+                // cell, not three.
+                const alreadyReportedByPayment = this.reconciliationFindings.some(
+                  (f) =>
+                    f.stream === "payment" &&
+                    labels != null &&
+                    f.studentLabel === labels.studentLabel &&
+                    Math.abs(f.incomingAmount - Math.abs(input.amountPaid)) <= 1 &&
+                    Math.abs(f.registeredAmount - Math.abs(registered?.amountPaid ?? 0)) <= 1,
+                );
+                if (!alreadyReportedByPayment) {
+                  this.reconciliationFindings.push(
+                    makeReconciliationFinding({
+                      stream: "installment",
+                      identityKey: key,
+                      label: input.label || "Tranche du classeur",
+                      parentLabel: labels?.parentLabel ?? "Famille concernée",
+                      studentLabel: labels?.studentLabel ?? null,
+                      incomingAmount: input.amountPaid,
+                      registeredAmount: registered?.amountPaid ?? 0,
+                    }),
+                  );
+                } else {
+                  this.reconciliationExistingSame++;
+                }
+              } else if (paidVerdict === "existing_same" && dueVerdict === "existing_same") {
+                this.reconciliationExistingSame++;
+              }
+            }
+            continue; // already in the DB
+          }
           // T-420 (IMPORT-115): WITHIN-BATCH dedup. FIRST WINS.
           if (seenTrancheKeys.has(key)) continue;
           seenTrancheKeys.add(key);
@@ -1015,15 +1249,35 @@ export class RepositoryStorageAdapter extends StorageAdapter {
       }
 
       // ── deferred financial buffers (BULK IMPORT SPEED FIX, unchanged) ─
+      // T-640: register this row's HUMAN labels under every financial
+      // identity it buffers — the flush's French findings name the family
+      // and the student, never raw ids (the clerk-language mandate).
+      const reconcileParentLabel = parent.displayName ?? `Famille ${parent.lastName}`;
+      const reconcileStudentLabel =
+        (record.nom as string | undefined)?.trim() || resolvedStudent?.displayName || null;
+      const registerLabel = (key: string): void => {
+        if (!this.reconciliationLabels.has(key)) {
+          this.reconciliationLabels.set(key, {
+            parentLabel: reconcileParentLabel,
+            studentLabel: reconcileStudentLabel,
+          });
+        }
+      };
       let ledgerEntries: LedgerEntry[] = [];
       if (this.deps.ledger && studentId) {
         ledgerEntries = this.buildFinancialEntries(record, parent.id, studentId, runId);
         this.pendingLedgerEntries.push(...ledgerEntries);
+        for (const e of ledgerEntries) {
+          if (e.sourceType != null && e.sourceId != null) {
+            registerLabel(`${e.sourceType}|${e.sourceId}`);
+          }
+        }
       }
       let paymentRows: Payment[] = [];
       if (this.deps.payments && studentId) {
         paymentRows = this.buildPaymentRows(record, parent.id, studentId, runId);
         for (const p of paymentRows) {
+          if (p.receiptNumber) registerLabel(p.receiptNumber);
           this.pendingPayments.push({
             input: {
               parentId: p.parentId,
@@ -1051,6 +1305,7 @@ export class RepositoryStorageAdapter extends StorageAdapter {
           // match a label regex, silently collapsing every tuition
           // installment onto tranche 1 (the T-105 C3 regression).
           const trancheNum = Number(/-T(\d)$/.exec(inst.id)?.[1] ?? "1") as 0 | 1 | 2 | 3;
+          registerLabel(`${inst.parentId}|${inst.studentId ?? studentId}|${inst.category}|${trancheNum}`);
           this.pendingInstallments.push({
             parentId: inst.parentId,
             studentId: inst.studentId ?? studentId,

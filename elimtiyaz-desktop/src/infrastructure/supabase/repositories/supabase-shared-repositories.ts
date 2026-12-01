@@ -2942,6 +2942,39 @@ export class SupabasePaymentRepository implements PaymentRepository {
     return new Set(rows.map((r) => r.payment_number));
   }
 
+  /**
+   * T-640 (the multi-version workbook reconciliation): the AMOUNT twin of
+   * `listImportPaymentNumbers` — same keyset pagination, payment_number →
+   * amount, so the import flush can classify an already-present receipt as
+   * `existing_same` (no-op) or `existing_conflict` (the workbook's
+   * corrected/additional amount — surfaced in French + recorded for
+   * review, never silently dropped, never overwritten). Fail-closed like
+   * its key twin.
+   */
+  async listImportPaymentAmounts(): Promise<Map<string, number>> {
+    const tenantId = requireTenantId();
+    const rows = await paginateImportPreflight<{ id: string; payment_number: string; amount: number }>(
+      (lastId) =>
+        (lastId
+          ? this.client
+              .from("payments")
+              .select("id, payment_number, amount")
+              .eq("tenant_id", tenantId)
+              .gt("id", lastId)
+          : this.client
+              .from("payments")
+              .select("id, payment_number, amount")
+              .eq("tenant_id", tenantId)
+        )
+          .order("id", { ascending: true })
+          .limit(1000) as unknown as Promise<{ data: { id: string; payment_number: string; amount: number }[] | null; error: { message: string } | null }>,
+      "listImportPaymentAmounts",
+    );
+    const amounts = new Map<string, number>();
+    for (const r of rows) amounts.set(r.payment_number, Number(r.amount));
+    return amounts;
+  }
+
   async adjust(
     parentId: string,
     amount: number,
@@ -3466,6 +3499,51 @@ export class SupabaseLedgerRepository implements LedgerRepository {
       }
     }
     return keys;
+  }
+
+  /**
+   * T-640 (the multi-version workbook reconciliation): the AMOUNT twin of
+   * `listImportLedgerSourceKeys` — same keyset pagination, same key
+   * format, plus the SIGNED amount so the import flush can classify an
+   * already-present identity as `existing_same` (no-op) or
+   * `existing_conflict` (the workbook's corrected/additional amount —
+   * surfaced in French + recorded for review, never silently dropped,
+   * never overwritten). Fail-closed exactly like its key twin.
+   */
+  async listImportLedgerSourceAmounts(): Promise<Map<string, number>> {
+    const tenantId = requireTenantId();
+    const rows = await paginateImportPreflight<{
+      id: string;
+      source_type: string | null;
+      source_id: string | null;
+      amount: number;
+    }>(
+      (lastId) =>
+        (lastId
+          ? this.client
+              .from("ledger_entries")
+              .select("id, source_type, source_id, amount")
+              .eq("tenant_id", tenantId)
+              .gt("id", lastId)
+          : this.client
+              .from("ledger_entries")
+              .select("id, source_type, source_id, amount")
+              .eq("tenant_id", tenantId)
+        )
+          .order("id", { ascending: true })
+          .limit(1000) as unknown as Promise<{
+          data: { id: string; source_type: string | null; source_id: string | null; amount: number }[] | null;
+          error: { message: string } | null;
+        }>,
+      "listImportLedgerSourceAmounts",
+    );
+    const amounts = new Map<string, number>();
+    for (const row of rows) {
+      if (row.source_type != null && row.source_id != null) {
+        amounts.set(`${row.source_type}|${row.source_id}`, Number(row.amount));
+      }
+    }
+    return amounts;
   }
 
   async reverse(originalId: string, reason: string, actorId: string, actorName: string): Promise<Result<LedgerEntry>> {
@@ -4352,6 +4430,71 @@ export class SupabaseInstallmentRepository implements InstallmentRepository {
       }
     }
     return keys;
+  }
+
+  /**
+   * T-640 (the multi-version workbook reconciliation): the AMOUNT twin of
+   * `listImportInstallmentIdentities` — the SAME year-scoped 6-part key →
+   * {amountDue, amountPaid}. A re-imported tranche whose paid amount
+   * changed (the workbook's corrected or additionally-paid tranche) is a
+   * CONFLICT to surface and record for review — never a silent drop,
+   * never an automatic overwrite. Fail-closed like its key twin.
+   */
+  async listImportInstallmentAmounts(): Promise<Map<string, { amountDue: number; amountPaid: number }>> {
+    const tenantId = requireTenantId();
+    const rows = await paginateImportPreflight<{
+      id: string;
+      parent_id: string | null;
+      student_id: string | null;
+      category: string | null;
+      tranche_number: number | null;
+      academic_year_id: string | null;
+      amount_due: number;
+      amount_paid: number;
+    }>(
+      (lastId) =>
+        (lastId
+          ? this.client
+              .from("installments")
+              .select("id, parent_id, student_id, category, tranche_number, academic_year_id, amount_due, amount_paid")
+              .eq("tenant_id", tenantId)
+              .gt("id", lastId)
+          : this.client
+              .from("installments")
+              .select("id, parent_id, student_id, category, tranche_number, academic_year_id, amount_due, amount_paid")
+              .eq("tenant_id", tenantId)
+        )
+          .order("id", { ascending: true })
+          .limit(1000) as unknown as Promise<{
+          data: {
+            id: string;
+            parent_id: string | null;
+            student_id: string | null;
+            category: string | null;
+            tranche_number: number | null;
+            academic_year_id: string | null;
+            amount_due: number;
+            amount_paid: number;
+          }[] | null;
+          error: { message: string } | null;
+        }>,
+      "listImportInstallmentAmounts",
+    );
+    const amounts = new Map<string, { amountDue: number; amountPaid: number }>();
+    for (const row of rows) {
+      if (
+        row.parent_id != null &&
+        row.student_id != null &&
+        row.category != null &&
+        row.tranche_number != null
+      ) {
+        amounts.set(
+          `${row.parent_id}|${row.student_id}|${row.category}|${row.tranche_number}|${row.academic_year_id ?? ""}`,
+          { amountDue: Number(row.amount_due), amountPaid: Number(row.amount_paid) },
+        );
+      }
+    }
+    return amounts;
   }
   async importInstallment(input: ImportInstallmentInput): Promise<Result<Installment>> {
     try {
