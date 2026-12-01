@@ -1,3 +1,20 @@
+# Session73 — the G-DETECT-4 acceptance-gate census COMPLETE (2026-12-01)
+
+**Agent:** Z.ai autonomous engineering agent (GLM) — the owner's autonomous delivery & verification directive. ONE RUN: the registration 8c36a66 → the gate census suite + the baseline move 41127cf → this docs closeout. Base: the clean clone at `1f8118f` (Session-72's HEAD), branch `main`, incremental verified pushes (never force-push). Website repo cloned clean, verified UNTOUCHED.
+
+## Selected tasks (the Session-72 closeout's queue head — the fourth acceptance gate)
+
+| # | Task ID | Card | Status |
+|---|---|---|---|
+| 1 | G-DETECT-4 (§16.3) + T-613's light-theme remainder | the light theme + exports acceptance gate (the full-light inspector/console census + the ≥100-row WinAnsi-safe exports) | RESOLVED-TESTED (41127cf) |
+
+## Final state (the gate green, local offline only)
+
+- The full battery in 4 chunks 405 files (404 passed / 1 skipped), **6345 passed / 0 failed / 5 existing live skips** (S72 6332 + 13 measured — the new gate suite); Layer-2 equivalence GREEN baseline-identical; both tsc 0; build 23.29 s; targeted eslint 0 errors 0 warnings (the new file warning-free); check:migrations +0; the measured baseline moved to 405/6345.
+- ZERO production-code change (a test-only census increment); no SQL/migration/RLS change; the Website repo untouched; zero remote Supabase traffic.
+- TESTED (not VERIFIED): the packaged/rendered passes + the 0006..0011 live-apply window remain owner-gated (OPS-015).
+- **ALL FOUR §16 acceptance gates (G-DETECT-1..4) are complete at the local offline level** — the §16 remainder is now the bounded `read_reconcile_inputs` students-projection increment + the owner-gated window.
+
 # Session72 — the G-DETECT-1/2/3 acceptance gates COMPLETE (2026-12-01)
 
 **Agent:** Z.ai autonomous engineering agent (GLM) — the owner's autonomous delivery & verification directive. ONE RUN: the registration 2ae165b4 → the G-DETECT engine + three gate suites abebd8b7 → the TEST-508 defuse 84092afc → this docs closeout. Base: the clean clone at `9361f42f` (Session-71's HEAD), branch `main`, incremental verified pushes (never force-push). Website repo cloned clean, verified UNTOUCHED.
