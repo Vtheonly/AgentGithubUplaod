@@ -1,17 +1,17 @@
 {
-  "_comment": "T-419 (ADR-029): measured full Vitest baseline; last moved Session-71 closeout (the three §16 increments: the T-612 check-7bis year threading, the T-612 dual-reconciler unification, the T-613 Student360Modal targeted fetches), 2026-12-01. Previous measured Session-70: 6275 passed/398 files.",
-  "_task": "Desktop 401 files (400 passed / 1 skipped), 6303 passed / 0 failed / 5 existing live skips (Session-70 6275 + the Session-71 increments +28 measured: t-529 +9, t-612-charge-resolution +15, t-613-student360-targeted-streams +5 — the domain chunk measured +23 vs the S70 record's 1225, the ±1 being the recorded-vs-measured t-529 count at HEAD [34 measured, 35 recorded], noted honestly). Renderer + Electron tsc 0; targeted eslint 0 errors (new files warning-free; the pre-existing warning baselines unchanged via stash round-trips); build 26.76s; check:migrations +0 (the chain unchanged at 11 files). Full battery in chunks (domain 1248 · infrastructure 1600 · features 1071 · ui/app/core/shared/rbac 388 · cross-platform/integration/performance/security/ai 1996 passed + 5 skips). Layer-2 equivalence GREEN baseline-identical (810/0/10 · 774/0/10/36 · 784/820 · 820/820, canonical 319/319). No SQL/migration/RLS/financial-engine change; Website repo untouched; zero remote Supabase traffic. TESTED pending packaged/rendered signoff + the 0006..0011 live-apply window. See session-71.",
+  "_comment": "T-419 (ADR-029): measured full Vitest baseline; last moved Session-73 closeout (the G-DETECT-4 acceptance-gate census: ONE new gate suite, +13 controls), 2026-12-01. Previous measured Session-72: 6332 passed/404 files.",
+  "_task": "Desktop 405 files (404 passed / 1 skipped), 6345 passed / 0 failed / 5 existing live skips (Session-72 6332 + the Session-73 increment +13 measured: g-detect-4-light-theme-exports [NEW, 13 controls — the theme axis + the ≥100-row exports axis]; exact accounting, zero drift). Renderer + Electron tsc 0; targeted eslint 0 errors 0 warnings (the new file warning-free); build 23.29s; check:migrations +0 (the chain unchanged at 11 files). Full battery in chunks (domain/core/app/shared 1323 · infrastructure/performance 1606 · features/ui 1302 · cross-platform/integration/security/rbac/ai 2114 passed + 5 skips). Layer-2 equivalence GREEN baseline-identical (810/0/10 · 774/0/10/36 · 784/820 · 820/820, canonical 319/319). No SQL/migration/RLS/financial-engine change — a test-only increment over the untouched production tree; Website repo untouched; zero remote Supabase traffic. TESTED pending packaged/rendered signoff + the 0006..0011 live-apply window. See session-73.",
   "testFiles": {
     "failed": 0,
-    "passed": 400,
+    "passed": 404,
     "skipped": 1,
-    "total": 401
+    "total": 405
   },
   "tests": {
     "failed": 0,
-    "passed": 6303,
+    "passed": 6345,
     "skipped": 5,
-    "total": 6308
+    "total": 6350
   },
   "failingFiles": [],
   "equivalence": {
