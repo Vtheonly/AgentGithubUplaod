@@ -1,3 +1,23 @@
+# Session72 — the G-DETECT-1/2/3 acceptance gates COMPLETE (2026-12-01)
+
+**Agent:** Z.ai autonomous engineering agent (GLM) — the owner's autonomous delivery & verification directive. ONE RUN: the registration 2ae165b4 → the G-DETECT engine + three gate suites abebd8b7 → the TEST-508 defuse 84092afc → this docs closeout. Base: the clean clone at `9361f42f` (Session-71's HEAD), branch `main`, incremental verified pushes (never force-push). Website repo cloned clean, verified UNTOUCHED.
+
+## Selected tasks (the Session-71 closeout's queue head — the four G-DETECT acceptance gates, first three this session)
+
+| # | Task ID | Card | Status |
+|---|---|---|---|
+| 1 | G-DETECT-1 (§16.3) | zero false-positive findings per real workbook INDIVIDUALLY | RESOLVED-TESTED (abebd8b7) |
+| 2 | G-DETECT-2 (§16.3) | the adversarial planted-error corpus 100 % detected, correct attribution | RESOLVED-TESTED (abebd8b7) |
+| 3 | G-DETECT-3 (§16.3) | the canonical-bases census — verify + close | RESOLVED-TESTED (abebd8b7) |
+| 4 | G-DETECT-4 (§16.3, QUEUED) | the light theme + exports pass (+ T-613's light-theme remainder) | QUEUED → the Session-73 queue head |
+| + | TEST-508 (discovered) | the t-596 month-boundary time bomb | RESOLVED-TESTED (84092afc) |
+
+## Final state (all gates green, local offline only)
+
+- The full battery in 4 chunks 404 files (403 passed / 1 skipped), **6332 passed / 0 failed / 5 existing live skips** (S71 6303 + 29 measured — the three new gate suites); tsc 0; build 26.01 s; targeted eslint 0 errors (the new files warning-free); check:migrations +0.
+- Zero remote Supabase traffic; no SQL/migration/RLS change; no payment-conflict.ts change (the explored near-miss guard REVERTED — the t-638 preview pin proved distinct source cells can be the SAME obligation, V2+SEPTEMBRE = tranche 1 twice); the Website repo untouched.
+- TESTED (not VERIFIED): the packaged/rendered passes + the 0006..0011 live-apply window remain owner-gated (OPS-015); no Layer-2 rerun (no shared contract changed).
+
 # Session71 — three §16 increments COMPLETE (2026-12-01)
 
 **Agent:** Z.ai autonomous engineering agent (GLM) — the owner's autonomous delivery & verification directive. ONE RUN: the registration db8367d4 → task 1 (check-7bis year threading, 1cac4489) → task 2 (the dual-reconciler unification, 6c6dfc09) → task 3 (the Student360Modal targeted fetches, 32437802) → this docs closeout. Base: the clean clone at `f949eb28` (Session-70's HEAD), branch `main`, incremental verified pushes (never force-push). Website repo cloned clean, verified UNTOUCHED.
