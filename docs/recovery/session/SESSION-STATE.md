@@ -1,3 +1,34 @@
+# Session 74 — T-640: the multi-version Excel import reconciliation COMPLETE (2026-12-01)
+
+**Agent:** Z.ai autonomous engineering agent (GLM) — the owner's autonomous delivery & verification directive. ONE RUN: the registration `67f4f57` → leg 1 (the commit-time reconciliation verdicts + the unit suite, `a4b800f`) → leg 2 (the E2E multi-version suite + the registries, `37e78c9`) → TEST-506 (the t-596 November time-bomb the battery surfaced, `1fd544a`) → this docs closeout. Base: the clean clone at `2ae165b` (Session-72's registration HEAD), branch `main`, incremental verified pushes. Website repo cloned clean, verified UNTOUCHED (no shared contract changed).
+
+## Selected task (the owner's 2026-12-01 T-625/T-626 follow-up mandate)
+
+| # | Task ID | Card | Status |
+|---|---|---|---|
+| 1 | T-640 / IMPORT-121 | The multi-version Excel import reconciliation: commit-time verdicts + the permanent E2E suite | RESOLVED-TESTED |
+| 2 | TEST-506 | The t-596 numbers-equal November time-bomb (battery-discovered, pristine-main attribution; converged with the parallel TEST-508) | DUPLICATE — resolved by TEST-508 |
+| 3 | IMPORT-122 | The tranche-schedule view lags after an additional-payment import | REGISTERED OPEN (the bounded follow-up) |
+
+## The one-line state
+
+The import commit path now CLASSIFIES every already-present financial identity by amount (`existing_same` silent no-op vs `existing_conflict` surfaced in plain French + recorded in the EXISTING payment_conflict_reviews lane — never auto-overwritten per ADR-038); the repository seam carries the amount twins in all three repository layers (fail-closed); the permanent 11-test E2E suite pins the owner's full multi-version scenario matrix against the T-625 local offline Postgres with an independent first-wins oracle matching the DB to the dinar; the full battery 6 313/1/5 with the one failure being the pre-existing t-596 time-bomb (verified at pristine main; independently fixed by the parallel Session-72's TEST-508 — the convergence recorded); zero remote egress; no SQL/RLS change; the Website repo untouched.
+
+## Verification summary
+
+tsc (renderer + electron) 0 · vite build 24.02 s · check:migrations +0 · t-640 unit 16/16 · t-640 E2E 11/11 · the import neighborhood 51/51 + T-626 5/5 + the mock layer 37/37 · the full battery 6 313 passed / 1 failed (TEST-506, pre-existing at `2ae165b`) / 5 skipped — after the fix 3/3. Evidence: `Investigation Archive/Session Reports/session-73-report.md` + `docs/recovery/change-log.md` (the Session-73 entry).
+
+## Handoff
+
+`Investigation Archive/Handoffs/handoff-session-73.md` — the queue head: IMPORT-122 (the post-flush tranche refresh) → the backup/restore workstation legs → the resumed G-DETECT-1..4 gates.
+
+
+---
+
+---
+
+---
+
 # Session73 — the G-DETECT-4 acceptance-gate census COMPLETE (2026-12-01)
 
 **Agent:** Z.ai autonomous engineering agent (GLM) — the owner's autonomous delivery & verification directive. ONE RUN: the registration 8c36a66 → the gate census suite + the baseline move 41127cf → this docs closeout. Base: the clean clone at `1f8118f` (Session-72's HEAD), branch `main`, incremental verified pushes (never force-push). Website repo cloned clean, verified UNTOUCHED.
