@@ -141,6 +141,22 @@ export function crossCheckInstallments(
     students,
   );
   const chargeGroups = groupChargesByInstallment(ledgerEntries, resolutionIndex);
+  // Preserve the independent repeated-source check even when a broken
+  // owner/reference prevents resolving the obligation. Never double-count
+  // the groups already checked through their resolved identity below.
+  const resolvedSources = new Set([...chargeGroups.values()].flatMap((entries) => entries.map((e) => e.sourceId)));
+  const reversedIds = new Set(ledgerEntries.flatMap((e) => e.reversesId ? [e.reversesId] : []));
+  const unresolvedCounts = new Map<string, number>();
+  for (const e of ledgerEntries) {
+    if (e.type !== "charge" || e.sourceType !== "installment" || resolvedSources.has(e.sourceId) || e.reversesId || reversedIds.has(e.id)) continue;
+    unresolvedCounts.set(e.sourceId, (unresolvedCounts.get(e.sourceId) ?? 0) + 1);
+  }
+  for (const [sourceId, count] of unresolvedCounts) {
+    if (count > 1) out.push({ severity: "error", code: "DUPLICATE_LEDGER_INSTALLMENT_ENTRY",
+      message: `Multiple ledger entries reference installment ${sourceId} — exactly one is expected.`,
+      details: { installmentId: sourceId },
+    });
+  }
   for (const [installmentId, entries] of chargeGroups) {
     if (entries.length > 1) {
       out.push({

@@ -31,13 +31,14 @@ import { ImportEngine } from "../../infrastructure/excel/import-engine";
 import { RepositoryStorageAdapter } from "../../infrastructure/excel/import-engine/storage/repository-adapter";
 import { splitFullName } from "../../infrastructure/excel/import-engine/mappers/name-splitter";
 import { computeParentSummary } from "../../domain/calc/ledger/balance";
+import { runWebhookDiagnostics } from "../../domain/calc/payment/webhook-diagnostics";
 import type { LedgerEntry } from "../../domain/model/ledger";
 import type { PaymentCategory } from "../../domain/model/payment";
 import { buildResolution } from "../../features/dashboard/components/analytics/data-inspector-lineage";
 import { inspectorPdf, inspectorExportSheets } from "../../features/dashboard/components/analytics/inspector-export";
 import { extractText } from "../_helpers/pdf-text";
 import { selectRevenuePayments } from "../../domain/calc/payment/revenue-report";
-import { mapPaymentRow } from "../../infrastructure/supabase/repositories/supabase-shared-repositories";
+import { mapPaymentRow, mapInstallmentRow } from "../../infrastructure/supabase/repositories/supabase-shared-repositories";
 
 import {
   PgParentRepo,
@@ -51,6 +52,29 @@ import {
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+
+
+const mapAuditLedgerRow = (e: Record<string, unknown>) => ({
+          id: String(e.id),
+          tenantId: String(e.tenant_id),
+          parentId: String(e.parent_id),
+          studentId: e.student_id == null ? null : String(e.student_id),
+          accountId: String(e.account_id),
+          type: String(e.entry_type) as LedgerEntry["type"],
+          amount: Number(e.amount),
+          category: (e.category ?? "tuition") as PaymentCategory,
+          description: String(e.description ?? ""),
+          sourceType: (e.source_type as LedgerEntry["sourceType"]) ?? null,
+          sourceId: e.source_id == null ? "" : String(e.source_id),
+          method: (e.method as LedgerEntry["method"]) ?? null,
+          receiptNumber: e.receipt_number == null ? null : String(e.receipt_number),
+          paymentStatus: (e.payment_status as LedgerEntry["paymentStatus"]) ?? null,
+          reversesId: e.reverses_id == null ? null : String(e.reverses_id),
+          actorId: e.actor_id == null ? "" : String(e.actor_id),
+          actorName: e.actor_name == null ? "" : String(e.actor_name),
+          at: new Date((e.at ?? e.entry_date) as string | Date).toISOString(),
+          metadata: (e.metadata as LedgerEntry["metadata"]) ?? {},
+        });
 
 // ── The workbook (the forensic evidence under Excel/) ──────────────────────
 const REPO_ROOT = path.resolve(__dirname, "../../..");
@@ -418,6 +442,32 @@ describeOrSkip("Real Excel import + re-import against the LOCAL OFFLINE PostgreS
     console.info(`Real inspector exports: ${paid.length} payments, complete PDF receipt census and exact Excel row/amount population.`);
   }, IMPORT_TIMEOUT);
 
+  it("AUDITOR: the full persisted workbook yields only evidence-supported findings", async () => {
+    const parents = await new PgParentRepo(ctx).search("");
+    const students = await new PgStudentRepo(ctx).search("");
+    expect(parents.ok && students.ok).toBe(true);
+    if (!parents.ok || !students.ok) throw new Error("Audit identity reads failed");
+    const paymentRows = (await client.query("select * from payments where tenant_id=$1", [tenantId])).rows;
+    const installmentRows = (await client.query("select * from installments where tenant_id=$1", [tenantId])).rows;
+    const ledgerRows = (await client.query("select * from ledger_entries where tenant_id=$1", [tenantId])).rows;
+    const report = runWebhookDiagnostics({ parents: parents.value, students: students.value,
+      // pg returns Date instances; PostgREST supplies ISO strings to the
+      // production mappers. Preserve that actual wire contract here.
+      payments: paymentRows.map((r) => mapPaymentRow(JSON.parse(JSON.stringify(r)))),
+      installments: installmentRows.map((r) => mapInstallmentRow(JSON.parse(JSON.stringify(r)))),
+      ledgerEntries: ledgerRows.map(mapAuditLedgerRow), allocations: [], debtSummaries: [],
+    });
+    expect(report.counts.confirmed_mismatch).toBe(0);
+    expect(report.counts.duplicate_event).toBe(0);
+    expect(report.counts.unjustified_amount).toBe(0);
+    expect(report.findings.filter((f) => f.category === "outlier_review").map((f) => f.parentName)).toEqual([
+      expect.stringContaining("BENADOUDA"), expect.stringContaining("OUAGED"),
+    ]);
+    expect(report.findings.find((f) => f.parentName?.includes("TASLGHOUA") && f.id.includes("price-carried-debt")))
+      .toMatchObject({ category: "reconciled", amount: 394_000 });
+    console.info("Persisted local SQL Auditor census", JSON.stringify(report.counts));
+  }, IMPORT_TIMEOUT);
+
   it("TOTALS PARITY: the canonical TS engine ↔ the SQL compute_parent_summary RPC (desktop = backend)", async () => {
     // Sample parents across the corpus.
     const { rows: sample } = await client.query(
@@ -442,27 +492,7 @@ describeOrSkip("Real Excel import + re-import against the LOCAL OFFLINE PostgreS
         [tenantId, p.id],
       );
       const ts = computeParentSummary(
-        entries.map((e: Record<string, unknown>) => ({
-          id: String(e.id),
-          tenantId: String(e.tenant_id),
-          parentId: String(e.parent_id),
-          studentId: e.student_id == null ? null : String(e.student_id),
-          accountId: String(e.account_id),
-          type: String(e.entry_type) as LedgerEntry["type"],
-          amount: Number(e.amount),
-          category: (e.category ?? "tuition") as PaymentCategory,
-          description: String(e.description ?? ""),
-          sourceType: (e.source_type as LedgerEntry["sourceType"]) ?? null,
-          sourceId: e.source_id == null ? "" : String(e.source_id),
-          method: (e.method as LedgerEntry["method"]) ?? null,
-          receiptNumber: e.receipt_number == null ? null : String(e.receipt_number),
-          paymentStatus: (e.payment_status as LedgerEntry["paymentStatus"]) ?? null,
-          reversesId: e.reverses_id == null ? null : String(e.reverses_id),
-          actorId: e.actor_id == null ? "" : String(e.actor_id),
-          actorName: e.actor_name == null ? "" : String(e.actor_name),
-          at: new Date((e.at ?? e.entry_date) as string | Date).toISOString(),
-          metadata: (e.metadata as LedgerEntry["metadata"]) ?? {},
-        })),
+        entries.map(mapAuditLedgerRow),
         String(p.id),
         "", // parentName — display-only for the summary totals
         new Map(), // no overdue map — the totals comparison is the target

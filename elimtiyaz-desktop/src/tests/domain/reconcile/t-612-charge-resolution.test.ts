@@ -256,6 +256,10 @@ describe("B — crossCheckInstallments gains the form-B space (the false warning
 });
 
 describe("AUDIT-512 — identity compatibility and ambiguity", () => {
+  it("a repeated unresolved source remains detectable without a guessed obligation", () => {
+    const ledger = [makeLedgerEntry({ id: "a", sourceId: "missing" }), makeLedgerEntry({ id: "b", sourceId: "missing" })];
+    expect(crossCheckInstallments([], ledger).filter((v) => v.code === "DUPLICATE_LEDGER_INSTALLMENT_ENTRY")).toHaveLength(1);
+  });
   it.each([
     { parentId: "another-family" },
     { studentId: "another-child" },
