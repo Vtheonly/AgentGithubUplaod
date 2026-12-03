@@ -45,6 +45,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { Client } from "pg";
 import ExcelJS from "exceljs";
+import { installmentRemaining } from "../../domain/calc/payment/queries";
 import { ImportEngine } from "../../infrastructure/excel/import-engine";
 import { RepositoryStorageAdapter } from "../../infrastructure/excel/import-engine/storage/repository-adapter";
 import type { ReconciliationFinding } from "../../infrastructure/excel/import-engine/reconciliation/commit-reconciliation";
@@ -693,6 +694,19 @@ describeOrSkip("Real multi-version Excel import + reconciliation against the LOC
     expect(Number(coverage.rows[0].due)).toBe(260000);
     expect(Number(coverage.rows[0].paid)).toBe(145000);
     expect(Number(coverage.rows[0].remaining)).toBe(115000);
+    const { rows: trancheRows } = await client1.query(`select i.* from installments i
+      join students s on s.id=i.student_id where i.tenant_id=$1 and s.display_name='AMRANI Karim'`, [tenant1]);
+    const desktopRemaining = trancheRows.reduce((sum, row) => sum + installmentRemaining({
+      amountDue: Number(row.amount_due), amountPaid: Number(row.amount_paid), amountPending: Number(row.amount_pending),
+    }), 0);
+    expect(desktopRemaining).toBe(115000);
+    const portalSource = path.resolve(REPO_ROOT, "../../elimtiyaz-website/src/lib/canonical/portal-derive.ts");
+    if (fs.existsSync(portalSource)) {
+      const portal = await import(/* @vite-ignore */ portalSource);
+      const websiteRemaining = trancheRows.reduce((sum, row) => sum + portal.installmentRemainingAmount(row), 0);
+      expect(websiteRemaining).toBe(desktopRemaining);
+      console.info(`T-641 refreshed tranche parity SQL/Desktop/Website: ${websiteRemaining} DZD remaining.`);
+    } else console.info("T-641 refreshed tranche Website parity NOT RUN: sibling checkout unavailable.");
   }, IMPORT_TIMEOUT);
 
   it("(c) the OLDER version after the NEWER one loses NOTHING and duplicates NOTHING", async () => {
