@@ -7,7 +7,7 @@
  * `Excel/2027-2026.xlsx` (pinned 558,443 B) — runs the FULL detector
  * (`runWebhookDiagnostics` over the imported streams) plus the import
  * inspector's finance-rule warnings, and the combined census contains ZERO
- * false-positive findings: every finding is either a recorded TRUE anomaly
+ * false-positive findings: every finding is either a recorded source-review question
  * of the real data (the allowlist) or an honest-degradation finding (the
  * no-catalog coverage finding + the no-DebtSummary posture). No
  * combined-run masking — each workbook imports into its OWN fresh
@@ -32,14 +32,14 @@ import {
 // per real financial workbook, INDIVIDUALLY. The census below is MEASURED
 // (every number below was produced by this suite against the pinned workbook
 // bytes) and every remaining finding is classified:
-//   - outlier_review  → the workbook's OWN true devis anomalies;
+//   - outlier_review  → the workbook's own unresolved quote questions;
 //   - unverified      → the honest-degradation classes ONLY (the no-catalog
 //                       coverage finding + the no-DebtSummary server-balance
 //                       posture) — never an accusation;
-//   - finance:*       → the import inspector's recorded true anomalies
+//   - finance:*       → the import inspector's source questions (independently classified in evidence)
 //                       (the S47 family + the devis outliers).
 // Anything OUTSIDE these classes — confirmed_mismatch, duplicate_event,
-// unjustified_amount, date_semantic_conflict — is a FALSE positive and fails
+// unjustified_amount, date_semantic_conflict — is an unexpected finding requiring investigation and fails
 // the gate. RED proof: on the pre-G-DETECT-1 engine this suite failed with
 // confirmed_mismatch 891 (OLD) / 2 198 (NEW) pay-no-ledger findings and
 // duplicate_event 114 / 182 dup-tuple findings (the git-stash round-trip).
@@ -102,7 +102,7 @@ function assertZeroFalsePositives(
   expect(report.counts.unjustified_amount, `${opts.label} unjustified_amount`).toBe(0);
   expect(report.counts.date_semantic_conflict, `${opts.label} date_semantic_conflict (import anchors are projections)`).toBe(0);
 
-  // The TRUE anomalies: exactly the recorded devis outliers, by family name.
+  // The source-review questions: exactly the independently inspected quote outliers, by family name.
   const outliers = report.findings.filter((f) => f.category === "outlier_review");
   expect(outliers.map((f) => f.parentName ?? ""), `${opts.label} outlier allowlist`).toEqual(opts.outlierParents);
 
@@ -139,7 +139,7 @@ describe.skipIf(!OLD_XLSX_PATH)("G-DETECT-1 — Suivis clients 2026_2027.xlsx AL
     await writeAuditorEvidence(OLD_XLSX_PATH!, bundle, report);
     assertZeroFalsePositives(report, {
       label: "[OLD]",
-      // The measured TRUE devis outlier of the real workbook (BENHASSEL).
+      // The measured source quote question of the real workbook (BENHASSEL).
       outlierParents: ["Famille BENHASSEL — 0560988717"],
       // 253 recon-nosrv (no DebtSummary supplied — the honest posture) + 1 price-noconfig.
       unverifiedTotal: 254,
@@ -150,7 +150,7 @@ describe.skipIf(!OLD_XLSX_PATH)("G-DETECT-1 — Suivis clients 2026_2027.xlsx AL
     expect(JSON.stringify(again.counts)).toBe(JSON.stringify(report.counts));
   }, TEST_TIMEOUT_MS);
 
-  it("the import inspector's finance warnings are the recorded TRUE anomalies only (bounded, named)", () => {
+  it("the import inspector's finance warnings are the recorded source-review questions only (bounded, named)", () => {
     const census = financeWarningCensus(bundle);
     // The measured census: ONE devis outlier on the real workbook.
     expect(census).toEqual({ "finance:devis_outlier": 1 });
@@ -179,7 +179,7 @@ describe.skipIf(!NEW_XLSX_PATH)("G-DETECT-1 — 2027-2026.xlsx ALONE (zero false
     await writeAuditorEvidence(NEW_XLSX_PATH!, bundle, report);
     assertZeroFalsePositives(report, {
       label: "[NEW]",
-      // The measured TRUE devis outliers of the real workbook.
+      // The measured source quote questions of the real workbook.
       outlierParents: [
         "Famille BENADOUDA — 0558025362",
         "Famille OUAGED — 0793358127",
@@ -196,7 +196,7 @@ describe.skipIf(!NEW_XLSX_PATH)("G-DETECT-1 — 2027-2026.xlsx ALONE (zero false
     expect(censusOf(again)).toEqual(censusOf(report));
   }, TEST_TIMEOUT_MS);
 
-  it("the import inspector's finance warnings are the recorded TRUE anomalies only (the S47 family)", () => {
+  it("the import inspector's finance warnings are the recorded source-review questions only (the S47 family)", () => {
     const census = financeWarningCensus(bundle);
     expect(census).toEqual({
       "finance:creance_invariant": 1,

@@ -445,3 +445,10 @@ excluded from pair candidates (already corrected); cross-family pairs are never 
 the certainty is an explanatory indicator, never a proof (worded so in every finding);
 candidate generation is anchor-pruned (same amount / shared receipt / shared source cell /
 shared known obligation) so large families compute no dead pairs.
+
+
+## Auditor evidence safeguards (Session 76, T-612/T-613)
+
+The read-only Auditor resolves a charge through compatible identity evidence and exactly one obligation candidate. Several year/wave candidates remain unverified; no array-order, matching-amount or receipt similarity guess establishes the link. Active charges through different canonical aliases of the same obligation are reviewed together; reversed originals are not active duplicates. Repeated unresolved source identities retain their separate duplicate signal.
+
+Carried debt is distinct from this year's agreed price. A unique same-run DETTES/DEVIS_ANNUEL source pair may explain a schedule only with exact, same-subject/family and single-year decomposition. It does not establish the carried debt's original year or authorize a write. Automatic Excel alignment notes record an algorithmic adjustment, not a negotiated agreement. Source arithmetic inconsistencies and potential financial losses are separate assertions: an erroneous cached receivable formula does not by itself prove money lost.

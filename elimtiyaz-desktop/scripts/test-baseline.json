@@ -1,17 +1,17 @@
 {
-  "_comment": "T-419 (ADR-029): measured full Vitest baseline; Session-75 / T-641 closeout, 2026-12-03. Previous recorded 6345; includes the already-delivered T-640 +27 and this session T-641 +23.",
-  "_task": "T-641 / IMPORT-122: 408 files (407 passed / 1 skipped), 6395 passed / 0 failed / 5 existing live skips; full vitest run 368.16s. Accounting: S73 6345 + T640 27 + T641 23 (16 new derivation/repository, 6 commit lifecycle, 1 SQL interrupted-refresh recovery). Both tsc 0; Desktop build 26.05s; full lint 0 errors / 1397 warnings; migrations +0. Actual workbook local PostgreSQL 5/5; 356222800 DZD charge oracle exact; SQL/Desktop/Website 25-family parity and affected tranche remaining 115000 DZD exact. Website 775 tests + lint/build green. Equivalence baseline-identical via node --import tsx (default CLI Unix socket restricted): 810/0/10, 774/0/10/36, tier4 784/820 zero discrepancies, sanity 820/820 and canonical 319/319. No SQL/RLS change or remote traffic; TESTED pending packaged/rendered/live checks. See Session 75 report and handoff.",
+  "_comment": "T-419/ADR-029 measured baseline: Session76 T-612/T-613 Auditor continuation, 2026-12-03; prior6395 +21 measured controls.",
+  "_task": "T-612/T-613; AUDIT-512/513. Full409 files (408 passed/1 skipped),6416 passed/0 failed/5 existing live skips,366.81s. +7 resolver, +5 pricing, +5 projection, +3 UI, +1 whole-persisted-Auditor. See Session76 report/handoff for exact offline SQL, workbook and cross-app evidence; TESTED pending operational checks.",
   "testFiles": {
     "failed": 0,
-    "passed": 407,
+    "passed": 408,
     "skipped": 1,
-    "total": 408
+    "total": 409
   },
   "tests": {
     "failed": 0,
-    "passed": 6395,
+    "passed": 6416,
     "skipped": 5,
-    "total": 6400
+    "total": 6421
   },
   "failingFiles": [],
   "equivalence": {

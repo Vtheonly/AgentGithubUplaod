@@ -120,3 +120,8 @@ The staff query contract is the 0111 RPC `compute_debt_aging_summary` (gated: su
 ### Import coverage refresh (T-641, 2026-12-03)
 
 `InstallmentRepository.refreshImportCoverage` is the import-only refresh of existing importer-owned coverage. It reads persisted receipts and stored obligations, delegates to the reference `allocatePaymentToInstallments` through `infrastructure/excel/import-engine/reconciliation/refresh-import-coverage.ts`, and never accepts incoming workbook amounts. `ETAT_SCHEDULE_PAYMENT_CELLS`/`etatSchedulePaymentPool` in `etat-identity.ts` define the SAME pool for initial import and refresh. The Supabase twin performs tenant/student-scoped paginated reads and revision-guarded coverage-only updates; mock and local PostgreSQL twins use the same derivation. All read-side clients continue to consume the authoritative installments columns. Manual/pending/custom histories and missing academic-year evidence require review; no obligation/date/year stamp is rewritten.
+
+
+### Session 76 Auditor identity projection clarification (T-612 / AUDIT-512)
+
+The two charge-identity forms share `domain/calc/reconcile/charge-resolution.ts` (candidate compatibility, unique resolution and active-charge grouping), consumed by both the main Auditor and repository reconciliation. The canonical `read_reconcile_inputs` reader additionally projects minimal live student codes after migration 0012; clients use tenant-scoped keyset fallback when the older reader omits them. No financial-write authority moved and no new grant/RLS policy was introduced.

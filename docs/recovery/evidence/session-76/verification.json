@@ -1,0 +1,180 @@
+{
+  "date": "2026-12-03",
+  "scope": "T-612/T-613 bounded Auditor continuation; AUDIT-512/513",
+  "status": "TESTED",
+  "implementationCommits": [
+    "4b4e9dd",
+    "37f9a31"
+  ],
+  "desktop": {
+    "command": "npx vitest run --maxWorkers=4 --minWorkers=1",
+    "files": 409,
+    "passedFiles": 408,
+    "skippedFiles": 1,
+    "passed": 6416,
+    "failed": 0,
+    "skipped": 5,
+    "durationSeconds": 366.81,
+    "baselineBefore": 6395,
+    "addedControls": 21,
+    "typecheck": "npx tsc --noEmit: exit0 (final serialized retry); tsc -b build also passed",
+    "electronTypecheck": "passed",
+    "buildSeconds": 27.75,
+    "lintErrors": 0,
+    "lintWarnings": 1398
+  },
+  "website": {
+    "sourceChanged": false,
+    "commit": "6d22754",
+    "testsPassed": 775,
+    "failed": 0,
+    "lint": "passed",
+    "typecheck": "passed",
+    "build": "passed"
+  },
+  "offlineSql": {
+    "projectionPersonaChecks": 16,
+    "projectionRows": 1501,
+    "realWorkbookTests": 6,
+    "multiversionTests": 12,
+    "fullPersistedAuditor": {
+      "confirmed_mismatch": 0,
+      "duplicate_event": 0,
+      "unjustified_amount": 0,
+      "outlier_review": 2,
+      "date_semantic_conflict": 0,
+      "unverified": 742,
+      "reconciled": 2391
+    },
+    "chargeOracleDzd": 356222800,
+    "rawWorkbookChargeSumDzd": 356882800,
+    "documentedMergeGapDzd": 660000,
+    "sqlDesktopWebsiteFamilies": 25,
+    "exportedPayments": 2198,
+    "remoteDatabaseCalls": 0,
+    "rlsWeakened": false,
+    "migrationAuthored": "0012_reconcile_student_identities.sql",
+    "migrationAppliedRemotely": false
+  },
+  "equivalence": {
+    "launcher": "node --import tsx; original tsx CLI failed with Unix-socket EPERM",
+    "desktop": {
+      "passed": 810,
+      "failed": 0,
+      "expectedErrors": 10,
+      "total": 820
+    },
+    "mirror": {
+      "passed": 774,
+      "failed": 0,
+      "expectedErrors": 10,
+      "reportedSkips": 36,
+      "total": 820
+    },
+    "tier4": {
+      "equivalent": 784,
+      "skipped": 36,
+      "discrepancies": 0
+    },
+    "sanity": {
+      "equivalent": 820,
+      "total": 820,
+      "canonicalVerified": 319,
+      "canonicalDefined": 319,
+      "discrepancies": 0
+    }
+  },
+  "beforeAfter": {
+    "oldWorkbook": {
+      "beforeGenerated": 1119,
+      "afterGenerated": 1119
+    },
+    "newWorkbook": {
+      "beforeGenerated": 3133,
+      "beforeReconciled": 2388,
+      "beforeOutliers": 3,
+      "afterGenerated": 3135,
+      "afterReconciled": 2391,
+      "afterOutliers": 2
+    },
+    "confirmedPreFixFalsePositive": "TASLGHOUA NAILA row814:394000 DZD prior debt mistaken for current annual-price inflation",
+    "independentSourceError": {
+      "student": "BERDAI MAROUAN",
+      "sheet": "ETAT 20262027",
+      "row": 840,
+      "formula": "L839-P839",
+      "expectedFromRow840": 191000,
+      "cachedReceivable": 99000,
+      "sourceDiscrepancyDzd": -92000,
+      "provenFinancialLossDzd": null
+    }
+  },
+  "workbooks": [
+    {
+      "workbook": "2027-2026.xlsx",
+      "sha256": "b293b22bef41aa3df833d015c09d89021b28b519f324e0a63921553084f479ca",
+      "totalGenerated": 3135,
+      "reconciled": 2391,
+      "requiringVerification": 744,
+      "byRule": {
+        "dup-siblings": 162,
+        "charge-justified": 1143,
+        "adj-justified": 1,
+        "price-ok": 1082,
+        "price-outlier": 2,
+        "price-carried-debt": 3,
+        "price-noconfig": 1,
+        "recon-nosrv": 741
+      },
+      "classifications": {
+        "true_positive": 1,
+        "false_positive": 0,
+        "ambiguous": 747,
+        "legitimate_irregularity": 0,
+        "duplicate_finding": 2,
+        "historical_or_resolved": 0,
+        "detection_engine_defect": 0
+      }
+    },
+    {
+      "workbook": "Suivis clients  2026_2027.xlsx",
+      "sha256": "9decf3f7e7461b45bdc195dc74c180be8b1a3e897b2497dcb4add921bfc905c7",
+      "totalGenerated": 1119,
+      "reconciled": 864,
+      "requiringVerification": 255,
+      "byRule": {
+        "dup-siblings": 92,
+        "charge-justified": 392,
+        "price-ok": 380,
+        "price-outlier": 1,
+        "price-noconfig": 1,
+        "recon-nosrv": 253
+      },
+      "classifications": {
+        "true_positive": 0,
+        "false_positive": 0,
+        "ambiguous": 255,
+        "legitimate_irregularity": 0,
+        "duplicate_finding": 1,
+        "historical_or_resolved": 0,
+        "detection_engine_defect": 0
+      }
+    }
+  ],
+  "limits": {
+    "browserRendered": "NOT RUN: Chromium launcher points to missing binary; headless-browser downloads blocked with gateway errors",
+    "packagedWindows": "NOT RUN",
+    "productionFindingsAdjudication": "NOT RUN: remote reads not authorized for this test loop; original agreed terms/receipts still missing",
+    "nativeKotlin": "NOT RUN",
+    "overallT612T613Closed": false
+  },
+  "verificationFailuresHandled": [
+    "Five red charge-resolution controls reproduced pre-fix; three UI red controls reproduced pre-fix.",
+    "Prior-debt and automatic-alignment-note red controls reproduced.",
+    "G-DETECT-1 old allowlist rejected corrected TASLGHOUA classification; independently checked original cells before changing expected case.",
+    "Local PG shared state file caused readiness race; changed to per-instance TCP and reran successfully.",
+    "New pg-backed Auditor fixture initially passed Date objects to PostgREST mappers; normalized to actual JSON/ISO wire contract.",
+    "First final census:1 failed/6413 passed; repeated unresolved-source regression repaired without weakening assertion. Final full run6416/0/5.",
+    "Concurrent redundant standalone tsc killed137; final serialized npx tsc --noEmit retry passed exit0."
+  ]
+}
