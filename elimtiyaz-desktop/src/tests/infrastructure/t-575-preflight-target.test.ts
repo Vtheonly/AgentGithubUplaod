@@ -817,6 +817,7 @@ describe("T-575 M — the migrations layout lane + deriveTargetRef", () => {
       // reconciliation.
       "0011_rbac_default_matrix_vocabulary.sql",
       "0012_reconcile_student_identities.sql",
+      "0013_registration_installment_sync_identity.sql",
     ]);
 
     expect(evaluateMigrationsLayout(["0002_next.sql"]).ok).toBe(false); // the baseline is missing

@@ -1,3 +1,13 @@
+# Session 78 CLOSEOUT — T-642 backend + T-643 offline harness TESTED (2026-12-03)
+
+Pushed implementation165b190 (FI registration retry identity, new migration0013) and15937f5 (local PostgreSQL lifecycle isolation). Registrationfc510a7. T-640/SYNC-305 and the student projection were already present at session open; no duplicate implementation.
+
+Final disjoint coverage:411 files,6425 passed/0 unresolved failures/5 existing skips. The core sweep initially had one stale migration inventory assertion; updated to include0013 and its whole52-test file reran green. SQL suites concurrently21/21; real two-server harness regression1/1; sync/import neighborhood78/78; persona/1501-student RLS matrix16/16. Charge oracle356222800 DZD exact,2198 payments exported completely,25-family SQL/Desktop/actual Website parity exact. Website775/775; both app builds/types/lint; Layer-2 zero discrepancies,820/820 sanity and319/319 canonical. See Session-78 report for exact commands, counts and launcher workaround.
+
+**Next:** T-642 migration deployment in the deferred0006–0013 window BEFORE lifting the client refreshed-FI exclusion; T-612 rendered Auditor acceptance and Windows package checks/source-document adjudication. No remote DB traffic, historical financial repair or RLS change. TESTED maximum; SYNC-306 client enablement remains OPEN. Do not reimplement0012 student projection. T-643 concurrency blocker is repaired.
+
+---
+
 # Session 78 ACTIVE — T-643 offline harness lifecycle isolation (2026-12-03)
 
 T-642 backend fix pushed at 165b190; local workbook9/9 + neighborhood78/78 + persona16/16 + exact SQL/Desktop/Website parity. Baseline completed6421/0/5; final core battery running. T-643 now IN_PROGRESS before code: per-port lifecycle state, ownership-safe cleanup, compatible default stop and a real two-server stop/isolation regression. This directly fixes TEST-509, which interrupted the required offline workbook verification. No remote traffic.
