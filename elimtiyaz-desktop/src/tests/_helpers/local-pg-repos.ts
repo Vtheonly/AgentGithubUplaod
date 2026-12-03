@@ -1,3 +1,4 @@
+import { deriveImportCoverage } from "../../infrastructure/excel/import-engine/reconciliation/refresh-import-coverage";
 /**
  * T-626 — the Postgres-backed repository set for the local offline
  * database (`scripts/schema-test`, the T-625 harness).
@@ -840,6 +841,35 @@ export class PgInstallmentRepo implements InstallmentRepository {
       lastId = rows[rows.length - 1].id;
     }
     return amounts;
+  }
+
+  async refreshImportCoverage(studentId: string, actorId?: string, actorName?: string): Promise<Result<number>> {
+    try {
+      const { rows } = await this.ctx.client.query(
+        "select * from installments where tenant_id=$1 and student_id=$2 and source_type='bulk_import' order by id",
+        [this.ctx.tenantId, studentId]);
+      const { rows: payments } = await this.ctx.client.query(
+        "select * from payments where tenant_id=$1 and student_id=$2 order by id", [this.ctx.tenantId, studentId]);
+      const before = rows.map((r) => mapInstallmentRow(r as never));
+      const updates = await deriveImportCoverage({ installments: before, payments: payments.map((r) => mapPaymentRow(r as never)) },
+        (date) => this.resolveImportAcademicYearId(date));
+      for (const row of updates) {
+        const original = before.find((i) => i.id === row.id)!;
+        const result = await this.ctx.client.query(
+          `update installments set amount_paid=$3, status=$4, paid_date=$5, updated_at=now()
+           where tenant_id=$1 and id=$2 and student_id=$6 and source_type='bulk_import'
+             and amount_due=$7 and amount_paid=$8 and amount_pending=$9 and updated_at=$10 returning id`,
+          [this.ctx.tenantId, row.id, row.amountPaid, row.status, row.paidDate, studentId,
+            original.amountDue, original.amountPaid, original.amountPending, rows.find((i) => i.id === row.id)!.updated_at]);
+        if (result.rows.length !== 1) throw new Error("Échéancier modifié pendant l'import ; réessayez après vérification.");
+        await this.ctx.client.query(`select write_audit_log(p_tenant_id=>$1, p_action=>$2, p_entity_type=>$3,
+          p_entity_id=>$4, p_actor_id=>$5, p_actor_name=>$6, p_before_json=>$7, p_after_json=>$8, p_note=>$9)`,
+          [this.ctx.tenantId, "installment.import_coverage_refreshed", "installment", row.id,
+            actorId ?? this.ctx.profileId, actorName ?? "Excel Import", JSON.stringify({ amountPaid: original.amountPaid }),
+            JSON.stringify({ amountPaid: row.amountPaid }), "Répartition des paiements importés enregistrés ; montant dû conservé."]);
+      }
+      return Ok(updates.length);
+    } catch (e) { return pgErr(e); }
   }
 
   async importInstallment(input: ImportInstallmentInput): Promise<Result<Installment>> {

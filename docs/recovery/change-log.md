@@ -5489,3 +5489,12 @@ Session 61 T-596/T-586/T-613 presentation repairs: raw attribution/status keys m
 - Tests: +4 (the pinning suite). The dashboard neighborhood 30 files / 368 tests green; tsc 0.
 - Verification: the features chunk re-run 105 files / 1052 passed (the full battery's other chunks unaffected — the change is one new test file, zero source changes: 397 files / 6247 passed / 5 skips overall, the baseline moved); tsc 0.
 - Boundaries: the mock repository byte-untouched; no financial-path change; no SQL/RLS change; zero remote traffic.
+
+
+## 2026-12-03 — Session 75, T-641 / IMPORT-122 implementation
+
+The bulk import preflight skipped existing tranche identities even when new receipts landed. The local PostgreSQL regression measured 145,000 DZD recorded but only 105,000 DZD attributed to the schedule. The import now refreshes existing imported coverage from persisted receipts and original stored obligations through the canonical allocator, after the financial batches succeed. Writes change only paid/status/settlement date and timestamp, compare the original row revision, and produce an audit. The initial-import pool definition is shared (therapy/books/extra courses excluded). Older or partial workbook versions cannot reduce coverage or overwrite corrections. Partial-refresh retries do not double-allocate.
+
+Executed focused evidence: 22 commit-lifecycle checks + 16 derivation/repository checks + 12 multi-version local PostgreSQL checks + 5 actual-workbook local PostgreSQL checks; workbook charges 356,222,800 DZD exact, all recorded payment columns exact, 25-family SQL/Desktop/actual sibling Website parity; Website 775 tests, lint and build pass; renderer/Electron typechecks pass; migration guard 11 files, +0. Full Desktop final verification is recorded in the closeout entry. The default equivalence launcher hit this environment's Unix-socket EPERM in the tsx CLI; executing the same five programs with `node --import tsx` succeeded: Desktop 810/0/10 expected error cases; mirror 774/0/10/36 reported skips; tier4 784/820, zero discrepancies; sanity 820/820 and 319/319 canonical expectations. Zero remote Supabase requests; no schema/RLS or Website source changes.
+
+Explicit boundary: mixed manual/pending/custom schedules and un-attributed years are preserved for review, not guessed. The existing T-640 mock backup/sync snapshot follow-up remains open. No UI screen was changed. Packaged/rendered/live checks remain pending; maximum final status TESTED.

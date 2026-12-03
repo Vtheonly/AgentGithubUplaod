@@ -7700,7 +7700,11 @@ Coordinated sequence: (1) reproduce and repair canonical problem assembly/scopin
 
 ## T-641 — Refresh imported tranche coverage after landed additional payments (IMPORT-122)
 
-**Status:** IN_PROGRESS (Session 75, 2026-12-03; registered before application changes).
+**Status:** IMPLEMENTED (Session 75, 2026-12-03; registered before application changes in de36a12). Focused local evidence: the original regression was RED (105,000 vs 145,000 DZD), then the multi-version suite GREEN; recovery after the second tranche write fails also GREEN (12/12). T-640 commit lifecycle 22/22; T-641 derivation + actual mock/production-Supabase seam tests 16/16; actual-workbook local PostgreSQL import/re-import 5/5 (356,222,800 DZD charge oracle; SQL/Desktop/actual sibling Website 25-family parity). Renderer/Electron typechecks 0; Website 775/775 + lint/build green; migration guard +0. Final Desktop build/full census in progress before closeout.
+
+**Implemented:** a persisted-evidence-only coverage seam on all repository twins; the existing canonical allocator and the shared initial-import payment pool; stable import ordering rather than random DB UUID ties; tenant/student reads with keyset pagination and guarded coverage-only writes; per-row audit; retry after partial coverage writes; no refresh after failed financial batches. Older/subset workbooks preserve richer stored coverage. Changed payment/charge cells remain conflicts and never overwrite the books.
+
+**Safety boundary:** only importer-owned, year-attributed, cleared-payment schedules are automatically refreshed. Manual receipts, pending/custom schedules, unknown years, mismatched ownership or a projected reduction require review and leave the schedule unchanged. Existing NULL-year identical re-imports retain their former no-write behavior; new additions without attributable years fail honestly. Full mixed manual/import allocation reconstruction and the pre-existing mock sync-payload/backup cycle remain follow-up work.
 
 **Problem:** IMPORT-122 — bulk import creates new payments but skips existing tranche identities, leaving their paid/remaining amounts stale.
 

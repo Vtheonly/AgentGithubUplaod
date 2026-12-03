@@ -52,6 +52,8 @@ import {
   buildEtatStudentInput,
   etatAcademicPeriodAnchors,
   etatRealScheduleFor,
+  etatSchedulePaymentPool,
+  ETAT_SCHEDULE_PAYMENT_CELLS,
   extractEtatPhone,
   findEtatStudentInFamily,
   numOrZero as sharedNumOrZero,
@@ -661,8 +663,10 @@ export class RepositoryStorageAdapter extends StorageAdapter {
           // FIRST WINS — the DB's own chunk-by-chunk semantics.
           if (seenReceipts.has(receipt)) return false;
           seenReceipts.add(receipt);
-          const studentOfReceipt = /^IMP-(.+?)-[A-Z0-9_]+$/.exec(receipt);
-          if (studentOfReceipt) newlyPaidStudentIds.add(studentOfReceipt[1]);
+          const studentOfReceipt = /^IMP-(.+?)-([A-Z0-9_]+)$/.exec(receipt);
+          if (studentOfReceipt && ETAT_SCHEDULE_PAYMENT_CELLS.some(([field]) => field === studentOfReceipt[2])) {
+            newlyPaidStudentIds.add(studentOfReceipt[1]);
+          }
           return true;
         });
         paymentsAttempted = newPendingPayments.length;
@@ -690,7 +694,8 @@ export class RepositoryStorageAdapter extends StorageAdapter {
             }
           } else {
             for (const { input, collectedBy } of newPendingPayments) {
-              await this.deps.payments.collect(input, collectedBy);
+              const result = await this.deps.payments.collect(input, collectedBy);
+              if (!result.ok) throw new Error(result.error.message);
               paymentsLanded++;
             }
           }
@@ -702,6 +707,10 @@ export class RepositoryStorageAdapter extends StorageAdapter {
       }
       this.pendingPayments = [];
     }
+    // T-641: only students with an EXISTING schedule can need a coverage
+    // refresh. A mismatch also retries a previously interrupted refresh:
+    // all receipts may already exist, so "new this run" alone is unsafe.
+    const coverageRefreshStudents = new Set<string>();
     // Flush installments.
     if (this.pendingInstallments.length > 0 && this.deps.installments) {
       try {
@@ -723,6 +732,11 @@ export class RepositoryStorageAdapter extends StorageAdapter {
               ? `${input.parentId}|${input.studentId}|${input.category}|${input.trancheNumber}`
               : `${input.parentId}|${input.studentId}|${input.category}|${input.trancheNumber}|${yearKey ?? ""}`;
           if (existingInstallmentIdentities.has(key)) {
+            const current = installmentAmounts?.get(key);
+            if (input.studentId && (newlyPaidStudentIds.has(input.studentId) ||
+                (current && yearKey != null && current.amountPaid !== input.amountPaid))) {
+              coverageRefreshStudents.add(input.studentId);
+            }
             // T-640: the dropped tranche is CLASSIFIED. The payment stream
             // already reports a changed PAYMENT cell; the tranche finding
             // adds only what it alone can see — a changed EXPECTED amount
@@ -765,7 +779,12 @@ export class RepositoryStorageAdapter extends StorageAdapter {
                 // follow-up lane — the money is correct, the payment landed.)
                 const scheduleRePooledByNewPayments =
                   input.studentId != null && newlyPaidStudentIds.has(input.studentId);
-                if (!alreadyReportedForThisStudent && !scheduleRePooledByNewPayments) {
+                // Older/partial workbooks may omit already-recorded payments.
+                // That is not a correction to the authoritative schedule.
+                // Actual changed cells still report in the payment lane.
+                const coveredByRecordedPayments = !!this.deps.installments?.refreshImportCoverage &&
+                  dueVerdict === "existing_same" && registered != null && input.amountPaid <= registered.amountPaid;
+                if (!alreadyReportedForThisStudent && !scheduleRePooledByNewPayments && !coveredByRecordedPayments) {
                   this.reconciliationFindings.push(
                     makeReconciliationFinding({
                       stream: "installment",
@@ -831,6 +850,22 @@ export class RepositoryStorageAdapter extends StorageAdapter {
       }
       this.pendingInstallments = [];
     }
+    let coverageRefreshAttempted = false;
+    // Every financial batch must succeed before refreshing derived coverage.
+    // The repository re-reads PERSISTED receipts and obligations; incoming
+    // conflicts/removed cells cannot alter these inputs (ADR-038).
+    if (failures.length === 0 && this.deps.installments?.refreshImportCoverage) {
+      for (const studentId of coverageRefreshStudents) {
+        try {
+          coverageRefreshAttempted = true;
+          const result = await this.deps.installments.refreshImportCoverage(studentId, this.deps.actorId, this.deps.actorName);
+          if (!result.ok) throw new Error(result.error.message);
+        } catch (e) {
+          failures.push(`mise à jour de l'échéancier : ${formatErrorMessage(e)}`);
+          break;
+        }
+      }
+    }
     if (failures.length > 0) {
       // T-421 (IMPORT-118): the honest end-state sentence. The old
       // unconditional "le lot a été annulé (aucune écriture partielle)" was
@@ -843,8 +878,9 @@ export class RepositoryStorageAdapter extends StorageAdapter {
       // them. When rows landed, the message now says exactly that.
       const landedTotal = ledgerLanded + paymentsLanded + installmentsLanded;
       const stateSentence =
-        landedTotal > 0
+        landedTotal > 0 || coverageRefreshAttempted
           ? `ATTENTION : ÉTAT PARTIEL — ${ledgerLanded} écriture(s) du journal, ${paymentsLanded} paiement(s) et ${installmentsLanded} tranche(s) de cet import SONT DÉJÀ ÉCRITS en base (blocs commités indépendamment ; les écritures financières sont immuables côté application et le rollback ne peut PAS les annuler). ` +
+            (coverageRefreshAttempted ? "La mise à jour des échéanciers a également été tentée ; certaines tranches peuvent déjà être actualisées. " : "") +
             `Sur ${ledgerAttempted} / ${paymentsAttempted} / ${installmentsAttempted} tentées. Ne relancez pas l'import avant d'avoir inspecté/nettoyé ces lignes.`
           : "Aucune ligne financière n'a été écrite (le premier bloc a échoué avant toute insertion) — l'état de la base est intact.";
       throw new Error(
@@ -2566,11 +2602,6 @@ export class RepositoryStorageAdapter extends StorageAdapter {
     // exactly) where the straight mapping matched 236/1,138.
     // T-425: the payment POOL is unchanged (the waterfall semantics —
     // DATA-041's fix); only the tranche STRUCTURE it fills changed.
-    const tuitionTranchePaid: readonly [number, number, number] = [
-      numOrZero(record.v2) + numOrZero(record.septembre),   // the V1 column
-      numOrZero(record.v2Alt) + numOrZero(record.decembre), // the 2V column
-      numOrZero(record.v3) + numOrZero(record.mars),        // the v3 column
-    ];
     const tuitionLabels: readonly [string, string, string] = [
       "Tranche 1 — Scolarité (V1)",
       "Tranche 2 — Scolarité (2V)",
@@ -2588,12 +2619,6 @@ export class RepositoryStorageAdapter extends StorageAdapter {
       transportSchedule[2],
       transportSchedule[3],
     ];
-    const transportTranchePaid: [number, number, number] = [
-      numOrZero(record.t1),
-      numOrZero(record.t2),
-      numOrZero(record.t3),
-    ];
-
     let results: Installment[] = [];
 
     const buildInstallment = (
@@ -2769,13 +2794,7 @@ export class RepositoryStorageAdapter extends StorageAdapter {
     // Tranches 1..3. The pool's TOTAL is byte-identical to the pre-T-425
     // sum (the same columns, regrouped) — the waterfall oracle's
     // Σremaining = the workbook's TOTAL*CREANCE is preserved.
-    const paymentPool = Math.round(
-      numOrZero(record.fi) +
-      tuitionTranchePaid[0] + tuitionTranchePaid[1] + tuitionTranchePaid[2] +
-      numOrZero(record.ratrapage) +
-      transportTranchePaid[0] + transportTranchePaid[1] + transportTranchePaid[2] +
-      numOrZero(record.reglementsDettes),
-    );
+    const paymentPool = etatSchedulePaymentPool(record);
     if (paymentPool > 0 && results.length > 0) {
       const allocation = allocatePaymentToInstallments(results, paymentPool, null);
       const byId = new Map(allocation.allocations.map((a) => [a.installmentId, a]));

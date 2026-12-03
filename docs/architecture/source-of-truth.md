@@ -115,3 +115,8 @@ The staff query contract is the 0111 RPC `compute_debt_aging_summary` (gated: su
 ### Student import identity collision guard (T-634 / ADR-037)
 
 `upsert_student_from_import` remains the one canonical writer for imports and batch registration. A six-hex code is a candidate: migration 0008 resolves a code owned by another parent into a stable available alternate inside the same transaction. Same-family updates/name fallback remain; existing rows are not rewritten. All clients keep the existing RPC contract. Local-offline TESTED; live apply pending.
+
+
+### Import coverage refresh (T-641, 2026-12-03)
+
+`InstallmentRepository.refreshImportCoverage` is the import-only refresh of existing importer-owned coverage. It reads persisted receipts and stored obligations, delegates to the reference `allocatePaymentToInstallments` through `infrastructure/excel/import-engine/reconciliation/refresh-import-coverage.ts`, and never accepts incoming workbook amounts. `ETAT_SCHEDULE_PAYMENT_CELLS`/`etatSchedulePaymentPool` in `etat-identity.ts` define the SAME pool for initial import and refresh. The Supabase twin performs tenant/student-scoped paginated reads and revision-guarded coverage-only updates; mock and local PostgreSQL twins use the same derivation. All read-side clients continue to consume the authoritative installments columns. Manual/pending/custom histories and missing academic-year evidence require review; no obligation/date/year stamp is rewritten.

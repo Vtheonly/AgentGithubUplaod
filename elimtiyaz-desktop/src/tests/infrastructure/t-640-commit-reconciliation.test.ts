@@ -619,3 +619,92 @@ describe("T-640 / RECONCILE-6 — repositories without the amount twins keep the
     expect(a.getReconciliationExistingSameCount()).toBe(0);
   });
 });
+
+// T-641 extends the existing commit harness; all financial fixtures stay the
+// same so these gates exercise the actual flush, not a second implementation.
+describe("T-641 / IMPORT-122 commit coverage lifecycle", () => {
+  const existing = () => new Map([["par-1|stu-1|tuition|1|year-26", { amountDue: 30000, amountPaid: 10000 }]]);
+  it("refreshes an existing schedule once after successfully landed new payments", async () => {
+    const calls: string[] = [];
+    const installments = Object.assign(new DbInstallmentStub(existing()), {
+      async resolveImportAcademicYearId() { return "year-26"; },
+      async refreshImportCoverage(studentId: string) { calls.push(studentId); return Ok(1); },
+    });
+    await flushWith(adapter(new DbLedgerStub([]), new DbPaymentStub(new Map()), installments), {
+      payments: [{ input: paymentInput("IMP-stu-1-V3", 5000), collectedBy: "staff-1" }],
+      installments: [installmentInput(1, 30000, 15000), installmentInput(1, 30000, 15000)],
+    });
+    expect(calls).toEqual(["stu-1"]);
+    expect(installments.imported).toEqual([]); // existing obligations never rewritten from the workbook
+  });
+  it("does not refresh when the payment bulk fails", async () => {
+    let called = false;
+    const installments = Object.assign(new DbInstallmentStub(existing()), {
+      async resolveImportAcademicYearId() { return "year-26"; },
+      async refreshImportCoverage() { called = true; return Ok(1); },
+    });
+    const payments = new DbPaymentStub(new Map());
+    payments.bulkCollect = async () => Err(Errors.server("paiement refusé"));
+    await expect(flushWith(adapter(new DbLedgerStub([]), payments, installments), {
+      payments: [{ input: paymentInput("IMP-stu-1-V3", 5000), collectedBy: "staff-1" }],
+      installments: [installmentInput(1, 30000, 15000)],
+    })).rejects.toThrow(/paiement refusé/);
+    expect(called).toBe(false);
+  });
+  it("retries a failed coverage refresh even when every receipt already exists", async () => {
+    let calls = 0;
+    const installments = Object.assign(new DbInstallmentStub(existing()), {
+      async resolveImportAcademicYearId() { return "year-26"; },
+      async refreshImportCoverage() { calls++; return calls === 1 ? Err(Errors.server("connexion perdue")) : Ok(1); },
+    });
+    const payments = new DbPaymentStub(new Map([["IMP-stu-1-V3", 5000]]));
+    const run = () => flushWith(adapter(new DbLedgerStub([]), payments, installments), {
+      payments: [{ input: paymentInput("IMP-stu-1-V3", 5000), collectedBy: "staff-1" }],
+      installments: [installmentInput(1, 30000, 15000)],
+    });
+    await expect(run()).rejects.toThrow(/ÉTAT PARTIEL/);
+    await run();
+    expect(calls).toBe(2);
+    expect(payments.collected).toEqual([]);
+  });
+  it("an identical schedule with no new receipt needs no refresh read", async () => {
+    let called = false;
+    const installments = Object.assign(new DbInstallmentStub(existing()), {
+      async resolveImportAcademicYearId() { return "year-26"; },
+      async refreshImportCoverage() { called = true; return Ok(0); },
+    });
+    await flushWith(adapter(new DbLedgerStub([]), new DbPaymentStub(new Map()), installments), {
+      installments: [installmentInput(1, 30000, 10000)],
+    });
+    expect(called).toBe(false);
+  });
+  it("therapy-only additions do not trigger a tuition refresh", async () => {
+    let called = false;
+    const installments = Object.assign(new DbInstallmentStub(existing()), {
+      async resolveImportAcademicYearId() { return "year-26"; },
+      async refreshImportCoverage() { called = true; return Ok(0); },
+    });
+    await flushWith(adapter(new DbLedgerStub([]), new DbPaymentStub(new Map()), installments), {
+      payments: [{ input: paymentInput("IMP-stu-1-PSY1", 5000), collectedBy: "staff-1" }],
+      installments: [installmentInput(1, 30000, 10000)],
+    });
+    expect(called).toBe(false);
+  });
+  it("a failing single-row payment fallback prevents the refresh", async () => {
+    let called = false;
+    const installments = Object.assign(new DbInstallmentStub(existing()), {
+      async resolveImportAcademicYearId() { return "year-26"; },
+      async refreshImportCoverage() { called = true; return Ok(1); },
+    });
+    const payments = new DbPaymentStub(new Map());
+    // The old repository contract without a bulk method.
+    Object.defineProperty(payments, "bulkCollect", { value: undefined });
+    payments.collect = async () => Err(Errors.server("paiement refusé"));
+    await expect(flushWith(adapter(new DbLedgerStub([]), payments, installments), {
+      payments: [{ input: paymentInput("IMP-stu-1-V3", 5000), collectedBy: "staff-1" }],
+      installments: [installmentInput(1, 30000, 15000)],
+    })).rejects.toThrow(/paiement refusé/);
+    expect(called).toBe(false);
+  });
+
+});

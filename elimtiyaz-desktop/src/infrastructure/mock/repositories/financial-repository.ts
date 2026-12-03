@@ -1,3 +1,4 @@
+import { deriveImportCoverage } from "../../excel/import-engine/reconciliation/refresh-import-coverage";
 /**
  * Mock financial repositories — Payment, Installment, Debt, Expense.
  *
@@ -429,6 +430,25 @@ export class MockInstallmentRepository implements InstallmentRepository {
    * re-imports hit the same record while a continuing student's NEXT-YEAR
    * tranches mint their own rows (the mock-side DATA-054).
    */
+  async refreshImportCoverage(studentId: string, actorId?: string, actorName?: string): Promise<Result<number>> {
+    try {
+      const installments = store.installments.filter((i) => i.studentId === studentId && i.id.startsWith("imp-"));
+      const payments = store.payments.filter((p) => p.studentId === studentId);
+      const updates = await deriveImportCoverage({ installments, payments }, (date) => this.resolveImportAcademicYearId(date));
+      for (const row of updates) {
+        const index = store.installments.findIndex((i) => i.id === row.id);
+        const original = store.installments[index];
+        store.installments[index] = row;
+        appendAudit({ action: "installment.import_coverage_refreshed", entityType: "installment", entityId: row.id,
+          actorId: actorId ?? "excel-import", actorName: actorName ?? "Excel Import",
+          diff: { before: { amountPaid: original.amountPaid }, after: { amountPaid: row.amountPaid } },
+          note: "Répartition des paiements importés enregistrés ; montant dû conservé." });
+      }
+      if (updates.length) store.notifyInstallments();
+      return Ok(updates.length);
+    } catch (e) { return Err(Errors.unknown(e as Error)); }
+  }
+
   async importInstallment(input: ImportInstallmentInput): Promise<Result<Installment>> {
     await delay(120);
     const yearId = await this.resolveImportAcademicYearId(input.dueDate);

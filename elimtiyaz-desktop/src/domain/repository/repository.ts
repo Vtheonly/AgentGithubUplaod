@@ -691,6 +691,11 @@ export interface InstallmentRepository {
    * the legacy identity-only behavior.
    */
   listImportInstallmentAmounts?(): Promise<Map<string, { amountDue: number; amountPaid: number }>>;
+  /** T-641: refresh only existing import-owned coverage from persisted paid
+   * receipts, preserving obligations/year/metadata. Returns updated row count.
+   * Fail closed on reads, mixed/manual histories or concurrent row changes.
+   * No workbook amounts enter this seam. Optional for legacy repositories. */
+  refreshImportCoverage?(studentId: string, actorId?: string, actorName?: string): Promise<Result<number>>;
   /**
    * T-439 (DATA-055): resolve a due date to the tenant's academic-year
    * id — the SAME INV-14 window resolver the write path stamps with

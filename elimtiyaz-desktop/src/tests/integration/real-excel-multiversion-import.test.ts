@@ -682,6 +682,17 @@ describeOrSkip("Real multi-version Excel import + reconciliation against the LOC
       [tenant1],
     );
     expect(Number(karimV3.rows[0].total)).toBe(40000);
+    // T-641 / IMPORT-122: later corrections and older versions must not
+    // undo the additional 40,000 that genuinely landed.
+    const coverage = await client1.query(
+      `select sum(i.amount_due)::float8 due, sum(i.amount_paid)::float8 paid,
+              sum(greatest(0, i.amount_due-i.amount_paid-i.amount_pending))::float8 remaining
+       from installments i join students s on s.id=i.student_id
+       where i.tenant_id=$1 and s.display_name='AMRANI Karim'`, [tenant1],
+    );
+    expect(Number(coverage.rows[0].due)).toBe(260000);
+    expect(Number(coverage.rows[0].paid)).toBe(145000);
+    expect(Number(coverage.rows[0].remaining)).toBe(115000);
   }, IMPORT_TIMEOUT);
 
   it("(c) the OLDER version after the NEWER one loses NOTHING and duplicates NOTHING", async () => {
@@ -837,4 +848,45 @@ describeOrSkip("Real multi-version Excel import + reconciliation against the LOC
       expect(ab[key] ?? 0, `${key}: union oracle ${expected} vs [A,B] ${ab[key] ?? 0}`).toBe(expected);
     }
   }, IMPORT_TIMEOUT);
+
+  it("T-641: an interrupted coverage update recovers from persisted receipts without duplicate allocation", async () => {
+    const variant = withOverrides(BASE.filter((r) => r.nom === "OUKACI Yanis"), { "OUKACI Yanis": { V3: 180000 } });
+    let writes = 0;
+    const interruptedClient = new Proxy(client1, {
+      get(target, key) {
+        if (key === "query") return (...args: unknown[]) => {
+          if (typeof args[0] === "string" && args[0].startsWith("update installments set amount_paid=")) {
+            writes++;
+            if (writes === 2) throw new Error("connexion perdue après la première tranche (simulé)");
+          }
+          return Reflect.apply(target.query, target, args);
+        };
+        const value = Reflect.get(target, key);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+    await expect(importRows({ ...ctx1, client: interruptedClient }, variant, "coverage-interrupted"))
+      .rejects.toThrow(/ÉTAT PARTIEL/);
+    expect(writes).toBe(2);
+    // The payment is already immutable; a re-import must finish the view,
+    // not allocate the same 180,000 a second time.
+    await importRows(ctx1, variant, "coverage-recovery");
+    await importRows(ctx1, variant, "coverage-recovery-again");
+    const { rows } = await client1.query(
+      `select sum(i.amount_due)::float8 due, sum(i.amount_paid)::float8 paid
+       from installments i join students s on s.id=i.student_id
+       where i.tenant_id=$1 and s.display_name='OUKACI Yanis'`, [tenant1]);
+    expect(Number(rows[0].due)).toBe(250000);
+    expect(Number(rows[0].paid)).toBe(250000);
+    const money = await client1.query(`select count(*)::int n, sum(amount)::float8 total
+      from payments where tenant_id=$1 and student_id in
+      (select id from students where tenant_id=$1 and display_name='OUKACI Yanis')`, [tenant1]);
+    expect(money.rows[0].n).toBe(3);
+    expect(Number(money.rows[0].total)).toBe(250000);
+    const audit = await client1.query(`select count(*)::int n from audit_logs
+      where tenant_id=$1 and action='installment.import_coverage_refreshed'`, [tenant1]);
+    expect(audit.rows[0].n).toBeGreaterThan(0);
+    await expectNoDuplicateIdentities(tenant1);
+  }, IMPORT_TIMEOUT);
+
 });

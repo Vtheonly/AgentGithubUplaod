@@ -223,6 +223,19 @@ export interface EtatPaymentSpec {
   readonly period: 0 | 1 | 2 | null;
 }
 
+/** T-641: the existing T-424 schedule pool, shared by initial import and
+ * persisted-coverage refresh. Therapy/books/COURS_SUP never settle tuition. */
+export const ETAT_SCHEDULE_PAYMENT_CELLS = [
+  ["FI", "fi"], ["V2", "v2"], ["V2_ALT", "v2Alt"], ["V3", "v3"],
+  ["SEPTEMBRE", "septembre"], ["DECEMBRE", "decembre"], ["MARS", "mars"],
+  ["RATRAPAGE", "ratrapage"], ["T1", "t1"], ["T2", "t2"], ["T3", "t3"],
+  ["REGLEMENTS_DETTES", "reglementsDettes"],
+] as const;
+
+export function etatSchedulePaymentPool(record: ImportRecord): number {
+  return Math.round(ETAT_SCHEDULE_PAYMENT_CELLS.reduce((sum, [, key]) => sum + numOrZero(record[key]), 0));
+}
+
 /**
  * The ONE payment-spec table for an ETAT row — every workbook column that
  * becomes a payment, with its category, description, expected amount and

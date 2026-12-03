@@ -1,3 +1,4 @@
+import { deriveImportCoverage } from "../../excel/import-engine/reconciliation/refresh-import-coverage";
 /**
  * Supabase-backed repositories for the shared entities (Parent, Student,
  * Payment, LedgerEntry).
@@ -4496,6 +4497,50 @@ export class SupabaseInstallmentRepository implements InstallmentRepository {
     }
     return amounts;
   }
+  async refreshImportCoverage(studentId: string, actorId?: string, actorName?: string): Promise<Result<number>> {
+    try {
+      const tenantId = requireTenantId();
+      const rows = await paginateImportPreflight<InstallmentRow>(async (lastId) => {
+        let q = this.client.from("installments").select("*")
+          .eq("tenant_id", tenantId).eq("student_id", studentId).eq("source_type", "bulk_import");
+        if (lastId) q = q.gt("id", lastId);
+        const { data, error } = await q.order("id", { ascending: true }).limit(1000);
+        return { data: data as InstallmentRow[] | null, error };
+      }, "refreshImportCoverage.installments");
+      const payments = await paginateImportPreflight<PaymentRow>(async (lastId) => {
+        let q = this.client.from("payments").select("*")
+          .eq("tenant_id", tenantId).eq("student_id", studentId);
+        if (lastId) q = q.gt("id", lastId);
+        const { data, error } = await q.order("id", { ascending: true }).limit(1000);
+        return { data: data as PaymentRow[] | null, error };
+      }, "refreshImportCoverage.payments");
+      const before = rows.map(mapInstallmentRow);
+      const updates = await deriveImportCoverage({ installments: before, payments: payments.map(mapPaymentRow) },
+        (date) => this.resolveImportAcademicYearId(date));
+      let written = 0;
+      for (const row of updates) {
+        const original = before.find((i) => i.id === row.id)!;
+        const { data, error } = await this.client.from("installments")
+          .update({ amount_paid: row.amountPaid, status: row.status, paid_date: row.paidDate,
+            updated_at: new Date().toISOString() })
+          .eq("tenant_id", tenantId).eq("student_id", studentId).eq("id", row.id)
+          .eq("source_type", "bulk_import").eq("amount_due", original.amountDue)
+          .eq("amount_paid", original.amountPaid).eq("amount_pending", original.amountPending)
+          .eq("updated_at", rows.find((i) => i.id === row.id)!.updated_at)
+          .select("*").single();
+        if (error) throw error;
+        const refreshed = mapInstallmentRow(data as InstallmentRow);
+        this.cache.update((list) => [refreshed, ...list.filter((i) => i.id !== refreshed.id)]);
+        await writeAuditMirror(this.client, { action: "installment.import_coverage_refreshed",
+          entityType: "installment", entityId: row.id, actorId, actorName,
+          before: { amountPaid: original.amountPaid }, after: { amountPaid: row.amountPaid },
+          note: "Répartition des paiements importés enregistrés ; montant dû conservé." });
+        written++;
+      }
+      return Ok(written);
+    } catch (e) { return Err(Errors.unknown(e as Error)); }
+  }
+
   async importInstallment(input: ImportInstallmentInput): Promise<Result<Installment>> {
     try {
       const tenantId = requireTenantId();
