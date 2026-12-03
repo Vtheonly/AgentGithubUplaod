@@ -231,6 +231,13 @@ export class RepositoryStorageAdapter extends StorageAdapter {
   private readonly deps: RepositoryStorageAdapterDeps;
   private readonly rowsByRun: Map<string, InsertedRow[]> = new Map();
   private readonly runs: Map<string, RunAuditEntry> = new Map();
+  /**
+   * SYNC-305 (T-640 workstation continuation, Session 77): per-run
+   * snapshots of the schedules the flush's coverage refresh re-derived —
+   * read back from the canonical repository stream so the sync queue can
+   * carry the STORE state (never the workbook's pre-refresh amounts).
+   */
+  private readonly coverageRefreshedByRun = new Map<string, Array<{ kind: "installment"; entity: Installment }>>();
   private initialized = false;
   /** The runId of the import currently in progress — used to tag errors. */
   private currentRunId: string | null = null;
@@ -860,6 +867,11 @@ export class RepositoryStorageAdapter extends StorageAdapter {
           coverageRefreshAttempted = true;
           const result = await this.deps.installments.refreshImportCoverage(studentId, this.deps.actorId, this.deps.actorName);
           if (!result.ok) throw new Error(result.error.message);
+          // SYNC-305: the refreshed STORE schedule is snapshotted for the
+          // sync-queue enqueue seam — the queued payload for a refreshed
+          // tranche must be the post-refresh stored state, never the
+          // workbook's pre-refresh amounts.
+          this.recordCoverageRefreshed(studentId);
         } catch (e) {
           failures.push(`mise à jour de l'échéancier : ${formatErrorMessage(e)}`);
           break;
@@ -1566,6 +1578,7 @@ export class RepositoryStorageAdapter extends StorageAdapter {
   async close(): Promise<void> {
     this.rowsByRun.clear();
     this.runs.clear();
+    this.coverageRefreshedByRun.clear();
   }
 
   /** Return every record inserted during the given run — used by the sync queue. */
@@ -1583,6 +1596,60 @@ export class RepositoryStorageAdapter extends StorageAdapter {
       checksum: r.checksum,
       entities: r.entities,
     }));
+  }
+
+  /**
+   * SYNC-305: the run's coverage-refreshed schedule snapshots — read back
+   * from the canonical repository stream AFTER `refreshImportCoverage`
+   * (T-641) re-derived the stored coverage. Consumed by the sync-enqueue
+   * seam (`buildImportSyncBatchInputs`) so the queue's LAST write per
+   * tranche is the refreshed STORE state.
+   */
+  async listCoverageRefreshedForRun(
+    runId: string,
+  ): Promise<ReadonlyArray<{ kind: "installment"; entity: Installment }>> {
+    return this.coverageRefreshedByRun.get(runId) ?? [];
+  }
+
+  /**
+   * SYNC-305: snapshot the student's import-owned schedule from the
+   * canonical repository stream after a successful coverage refresh,
+   * keyed by the CURRENT run. Only rows whose identity the server push
+   * path can derive are recorded — `imp-` import rows whose label carries
+   * the canonical "Tranche N" wave number (the `upsert_installment_from_import`
+   * identity-2 lookup key). The registration row ("Frais d'inscription
+   * (FI)", tranche 0) has NO label-derivable tranche — re-pushing it would
+   * INSERT a server duplicate (a pre-existing RPC characteristic, the
+   * registered follow-up) — so it keeps its original queued snapshot,
+   * exactly as before this seam.
+   */
+  private recordCoverageRefreshed(studentId: string): void {
+    const runId = this.currentRunId;
+    const installments = this.deps.installments;
+    if (!runId || !installments) return;
+    try {
+      const obs = installments.observeByStudent(studentId);
+      const rows = typeof obs.get === "function" ? obs.get() : [];
+      const eligible = rows.filter(
+        (row) =>
+          typeof row.id === "string" &&
+          row.id.startsWith("imp-") &&
+          /Tranche\s+\d+/.test(row.label ?? ""),
+      );
+      if (eligible.length === 0) return;
+      const list = this.coverageRefreshedByRun.get(runId) ?? [];
+      for (const row of eligible) {
+        // The freshest read per tranche wins inside the run (a repeated
+        // refresh of the same student keeps the LAST snapshot).
+        const idx = list.findIndex((e) => e.entity.id === row.id);
+        if (idx >= 0) list[idx] = { kind: "installment", entity: row };
+        else list.push({ kind: "installment", entity: row });
+      }
+      this.coverageRefreshedByRun.set(runId, list);
+    } catch {
+      // The queue read-back is an ENHANCEMENT — it must never fail the
+      // flush that already refreshed the stored coverage.
+    }
   }
 
   /**

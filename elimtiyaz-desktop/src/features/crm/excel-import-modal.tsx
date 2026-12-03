@@ -75,6 +75,12 @@ import {
 } from "../../domain/calc/payment/payment-conflict";
 import { paymentCategoryLabelFr, type PaymentCategory } from "../../domain/model/payment";
 import { formatDzd } from "../../core/format/currency";
+// T-640 workstation continuation (Session 77 / SYNC-305): the mock-mode
+// enqueue loop lives in the sync layer now — the EXACT production loop,
+// testable without React, with the queued schedule snapshots reconciled
+// against the STORE's post-refresh coverage (never the pre-refresh
+// workbook amounts).
+import { buildImportSyncBatchInputs } from "../../infrastructure/sync/import-sync-enqueue";
 
 /**
  * Trigger a browser download for an in-memory report. The bytes were
@@ -471,33 +477,16 @@ export function ExcelImportModal({
       let enqueuedForSync = 0;
       if (!isSupabaseMode) {
         // Mock mode — enqueue sync entries so they're pushed when Supabase
-        // comes online later.
-        const storageForSync = engine.getStorage();
-        const allRecords = typeof storageForSync.listInsertedForRun === "function"
-          ? await storageForSync.listInsertedForRun(ctx.runId)
-          : [];
-        const batchInputs: Array<{
-          entity: "parent" | "student" | "ledger_entry" | "payment" | "installment";
-          operation: "insert";
-          payload: Record<string, unknown>;
-          isMock: false;
-          sourceFile: string;
-          importRunId: string;
-        }> = [];
-        for (const rec of allRecords) {
-          const entities = rec.entities ?? [];
-          if (entities.length === 0) continue;
-          for (const { kind, entity } of entities) {
-            batchInputs.push({
-              entity: kind as "parent" | "student" | "ledger_entry" | "payment" | "installment",
-              operation: "insert",
-              payload: entity as unknown as Record<string, unknown>,
-              isMock: false,
-              sourceFile: fileName,
-              importRunId: ctx.runId,
-            });
-          }
-        }
+        // comes online later. SYNC-305: the seam (extracted from this
+        // component) appends the run's COVERAGE-REFRESHED schedule
+        // snapshots read back from the store, so the queue's last write
+        // per tranche is the refreshed stored coverage — never the
+        // workbook's pre-refresh amounts.
+        const batchInputs = await buildImportSyncBatchInputs(
+          engine.getStorage(),
+          ctx.runId,
+          fileName,
+        );
         if (batchInputs.length > 0) {
           await sync.enqueueBatch(batchInputs);
           enqueuedForSync = batchInputs.length;
