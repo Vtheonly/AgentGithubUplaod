@@ -1,6 +1,10 @@
-# SESSION STATE — Session 75 (2026-12-03)
+# SESSION STATE — Session 75 CLOSEOUT (2026-12-03)
 
-Agent: Codex. Base: cfb63c8, clean main; Website clean main. Scope: T-641 / IMPORT-122, registered IN_PROGRESS. All database execution local offline. No production configuration or accounts changed.
+Agent: Codex. Base: hub cfb63c8, Website 6d22754, both clean main at open. T-641 / IMPORT-122 RESOLVED-TESTED. Registration de36a12; implementation 3648b71; SQL/Desktop/actual Website tranche evidence 73422a0.
+
+Final Desktop 6,395/0/5, 408 files (407 passed / 1 skipped). Both typechecks 0; build 26.05 s; full lint 0 errors, 1,397 warnings; migrations +0. Website 775 tests + lint/build pass. Real workbook oracles exact (356,222,800 DZD charges), 25-family SQL/Desktop/Website parity, both workbooks individually G-DETECT-1 green, affected remaining 115,000 DZD across SQL/Desktop/Website. Equivalence zero discrepancies, 820/820 sanity and 319/319 canonical.
+
+All DB execution local offline; no production config/account/schema/RLS mutation. No UI screen changed. TESTED maximum pending packaged/rendered/live checks. Next T-640 backup/restore + repeated-sync and queued-payload proof, then students projection. Full evidence and safety boundaries in Session 75 report and handoff.
 
 ---
 

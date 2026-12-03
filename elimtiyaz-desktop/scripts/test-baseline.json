@@ -1,17 +1,17 @@
 {
-  "_comment": "T-419 (ADR-029): measured full Vitest baseline; last moved Session-73 closeout (the G-DETECT-4 acceptance-gate census: ONE new gate suite, +13 controls), 2026-12-01. Previous measured Session-72: 6332 passed/404 files.",
-  "_task": "Desktop 405 files (404 passed / 1 skipped), 6345 passed / 0 failed / 5 existing live skips (Session-72 6332 + the Session-73 increment +13 measured: g-detect-4-light-theme-exports [NEW, 13 controls — the theme axis + the ≥100-row exports axis]; exact accounting, zero drift). Renderer + Electron tsc 0; targeted eslint 0 errors 0 warnings (the new file warning-free); build 23.29s; check:migrations +0 (the chain unchanged at 11 files). Full battery in chunks (domain/core/app/shared 1323 · infrastructure/performance 1606 · features/ui 1302 · cross-platform/integration/security/rbac/ai 2114 passed + 5 skips). Layer-2 equivalence GREEN baseline-identical (810/0/10 · 774/0/10/36 · 784/820 · 820/820, canonical 319/319). No SQL/migration/RLS/financial-engine change — a test-only increment over the untouched production tree; Website repo untouched; zero remote Supabase traffic. TESTED pending packaged/rendered signoff + the 0006..0011 live-apply window. See session-73.",
+  "_comment": "T-419 (ADR-029): measured full Vitest baseline; Session-75 / T-641 closeout, 2026-12-03. Previous recorded 6345; includes the already-delivered T-640 +27 and this session T-641 +23.",
+  "_task": "T-641 / IMPORT-122: 408 files (407 passed / 1 skipped), 6395 passed / 0 failed / 5 existing live skips; full vitest run 368.16s. Accounting: S73 6345 + T640 27 + T641 23 (16 new derivation/repository, 6 commit lifecycle, 1 SQL interrupted-refresh recovery). Both tsc 0; Desktop build 26.05s; full lint 0 errors / 1397 warnings; migrations +0. Actual workbook local PostgreSQL 5/5; 356222800 DZD charge oracle exact; SQL/Desktop/Website 25-family parity and affected tranche remaining 115000 DZD exact. Website 775 tests + lint/build green. Equivalence baseline-identical via node --import tsx (default CLI Unix socket restricted): 810/0/10, 774/0/10/36, tier4 784/820 zero discrepancies, sanity 820/820 and canonical 319/319. No SQL/RLS change or remote traffic; TESTED pending packaged/rendered/live checks. See Session 75 report and handoff.",
   "testFiles": {
     "failed": 0,
-    "passed": 404,
+    "passed": 407,
     "skipped": 1,
-    "total": 405
+    "total": 408
   },
   "tests": {
     "failed": 0,
-    "passed": 6345,
+    "passed": 6395,
     "skipped": 5,
-    "total": 6350
+    "total": 6400
   },
   "failingFiles": [],
   "equivalence": {

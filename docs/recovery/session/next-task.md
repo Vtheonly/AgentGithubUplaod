@@ -1,8 +1,12 @@
-# Session-75 OPEN — T-641 / IMPORT-122 (2026-12-03)
+# Session-75 CLOSEOUT — T-641 / IMPORT-122 RESOLVED-TESTED (2026-12-03)
 
-Registered IN_PROGRESS before application changes. Repair stale imported tranche coverage after genuinely landed additional payments; derive from persisted evidence, preserve obligations/conflicts/year scope and prove retry idempotency. Local offline database only. Both repositories start clean on main; hub base cfb63c8. The G-DETECT gates are already complete; the older Session-74 handoff contains stale pointers to those gates.
+Additional accepted import receipts now refresh existing importer-owned tranche coverage from persisted evidence. The defect is fixed at 145,000 DZD paid, original due 260,000, remaining 115,000 — exact in SQL/Desktop/actual Website. Partial coverage failure + two retries recover to 250,000 DZD exactly once, with audit and no duplicated identities. Implementation `3648b71`; cross-app evidence `73422a0`; registration `de36a12`; all pushed to main.
 
-Next: T-640 backup/restore workstation follow-up, then the bounded students projection increment. Standing live/package checks remain deferred.
+Final Desktop: 6,395 passed / 0 failed / 5 existing skips, 408 files (407 passed / 1 skipped). T-641 focused 38 unit/repository + 12 multi-version local PostgreSQL; actual-workbook local PostgreSQL 5/5, charge oracle 356,222,800 DZD and 25-family SQL/Desktop/Website parity exact. Both actual workbooks individually pass G-DETECT-1. Website 775/775 + lint/build; both Desktop tsc; Desktop build 26.05 s; lint 0 errors; migration guard +0; equivalence zero discrepancies (sanity 820/820, canonical 319/319). Zero remote DB traffic.
+
+**Next bounded unit:** T-640's remaining IndexedDB/workstation backup/restore + repeated-sync proof. Inspect `listInsertedForRun().entities` and the modal's mock-mode enqueue loop: queued snapshots are workbook-derived; stored coverage correctness alone does not certify them. Then the bounded `read_reconcile_inputs` students projection. G-DETECT-1..4 are already locally complete; ignore the stale historical pointers below.
+
+**Standing limits:** manual/pending/custom histories, missing year evidence, ownership inconsistencies or a projected reduction require review; never rewrite them automatically. Existing NULL-year identical re-imports remain no-ops. Packaged Windows/rendered checks and the remote 0006..0011 apply window remain deferred. Detailed evidence: Session 75 report + handoff.
 
 ---
 
