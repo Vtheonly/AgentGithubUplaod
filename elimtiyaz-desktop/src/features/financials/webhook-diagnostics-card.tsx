@@ -281,13 +281,15 @@ export function WebhookDiagnosticsCard({
     [report, reviewStatusById],
   );
 
-  const actionableCount =
-    report.counts.confirmed_mismatch +
-    report.counts.duplicate_event +
-    report.counts.unjustified_amount +
-    report.counts.outlier_review +
-    report.counts.date_semantic_conflict -
-    suppressedCount;
+  // Count the actual remaining findings. Subtracting ALL reviews from
+  // actionable categories let an unverified review erase another alert.
+  const actionableCount = report.findings.filter((f) =>
+    f.category !== "unverified" && f.category !== "reconciled" &&
+    !reviewStatusById.get(f.id)?.suppressed,
+  ).length;
+  const unverifiedCount = report.findings.filter((f) =>
+    f.category === "unverified" && !reviewStatusById.get(f.id)?.suppressed,
+  ).length;
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -409,12 +411,16 @@ export function WebhookDiagnosticsCard({
             className={`text-xs px-2.5 py-1 rounded-full border font-semibold ${
               actionableCount > 0
                 ? "bg-status-danger/10 text-status-danger border-status-danger/40"
+                : unverifiedCount > 0
+                  ? "bg-status-warning/10 text-status-warning border-status-warning/40"
                 : "bg-status-success/10 text-status-success border-status-success/40"
             }`}
             data-testid="webhook-diagnostics-actionable-count"
           >
             {actionableCount > 0
               ? `${actionableCount.toLocaleString("fr-FR")} constat(s) à examiner`
+              : unverifiedCount > 0
+                ? `${unverifiedCount.toLocaleString("fr-FR")} constat(s) non vérifiable(s)`
               : "Aucun constat actionnable"}
           </div>
         </div>
@@ -657,7 +663,7 @@ function WebhookFindingRow({
                   {finding.parentName ?? "Famille non renseignée"}
                 </button>
               )}
-              {finding.recordIds.receiptNumber && (
+              {finding.recordIds.receiptNumber && !finding.recordIds.receiptNumber.startsWith("IMP-") && (
                 <span className="font-mono">
                   reçu {finding.recordIds.receiptNumber}
                 </span>
@@ -760,6 +766,7 @@ function WebhookFindingRow({
                 <details className="text-xs text-muted-foreground" data-testid={`webhook-finding-support-${finding.id}`}>
                   <summary className="cursor-pointer w-fit rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Références techniques</summary>
                   <ul className="mt-2 space-y-1 font-mono break-all">
+                    {finding.recordIds.receiptNumber && <li>Référence du reçu : {finding.recordIds.receiptNumber}</li>}
                     {finding.evidence.filter((e) => e.sourceRef).map((e, idx) => <li key={idx}>{e.label} : {e.sourceRef}</li>)}
                     <li>Réf. source : {finding.sourceRefs.join(" · ")}</li>
                   </ul>

@@ -153,13 +153,29 @@ export function resolveChargeInstallment(
   index: ChargeResolutionIndex,
   charge: ChargeResolutionCharge,
 ): ChargeInstallmentResolution | null {
+  const candidates = chargeInstallmentCandidates(index, charge);
+  return candidates.length === 1 ? candidates[0] : null;
+}
+
+/** Evidence candidates, shared with the Auditor's ambiguity explanation.
+ * Multiple years/waves are never resolved by iteration order or by amount.
+ * Missing identity attributes are tolerated; known contradictions are not.
+ */
+export function chargeInstallmentCandidates(
+  index: ChargeResolutionIndex,
+  charge: ChargeResolutionCharge,
+): ChargeInstallmentResolution[] {
+  const compatible = (i: ChargeResolutionInstallment) =>
+    i.parentId === charge.parentId &&
+    (!charge.studentId || !i.studentId || i.studentId === charge.studentId) &&
+    (!charge.category || i.category === charge.category);
   // Form A — the direct PK (the bulk-import identity).
   const byPk = index.byId.get(charge.sourceId);
-  if (byPk) return { installment: byPk, form: "installment-pk" };
+  if (byPk) return compatible(byPk) ? [{ installment: byPk, form: "installment-pk" }] : [];
 
   // Form B — the registration business identity.
   const identity = parseRegIdentity(charge.sourceId);
-  if (!identity) return null;
+  if (!identity) return [];
   const trancheNumber = identity.trancheNumber;
 
   // The SUBJECT: the charge's own studentId (the registration always
@@ -169,7 +185,7 @@ export function resolveChargeInstallment(
     const byCode = index.studentIdByCode.get(identity.token);
     if (byCode) studentId = byCode;
   }
-  if (!studentId) return null;
+  if (!studentId) return [];
 
   // The CATEGORY: the charge's own category is authoritative; when the
   // entry predates per-category stamping, the token's transport marker
@@ -178,13 +194,13 @@ export function resolveChargeInstallment(
 
   const rows = index.byStudent.get(studentId) ?? [];
   // Exact wave match, inside the SAME family (never cross accounts).
-  const exact = rows.find(
+  const exact = rows.filter(
     (i) =>
       i.category === category &&
       i.trancheNumber === trancheNumber &&
       i.parentId === charge.parentId,
   );
-  if (exact) return { installment: exact, form: "reg-identity" };
+  if (exact.length > 0) return exact.map((installment) => ({ installment, form: "reg-identity" }));
 
   // Guarded fallback: a student with EXACTLY ONE installment of the
   // charge's category (in the same family) resolves unambiguously even
@@ -193,28 +209,25 @@ export function resolveChargeInstallment(
   const sameCategory = rows.filter(
     (i) => i.category === category && i.parentId === charge.parentId,
   );
-  if (sameCategory.length === 1) return { installment: sameCategory[0], form: "reg-identity" };
+  if (sameCategory.length === 1) return [{ installment: sameCategory[0], form: "reg-identity" }];
 
-  return null;
+  return [];
 }
 
 /**
- * The form-B ledger grouping for the INVERTED walk (the
- * `crossCheckInstallments` direction): every `source_type='installment'`
- * charge whose sourceId is NOT an installments PK, resolved through the
- * shared resolution and grouped by the resolved installment id. A group
- * with MORE THAN ONE entry is the duplicate class — the caller flags it
- * (the PK-only + last-wins overwrites die; `Map<string, LedgerEntry[]>`
- * with `length > 1` is the signal).
+ * Active charges grouped by the resolved obligation, through BOTH identity
+ * forms. A group with more than one entry is a duplicate even when the
+ * writers used different aliases. Reversed originals are not active bills.
  */
-export function groupFormBChargesByInstallment(
+export function groupChargesByInstallment(
   ledgerEntries: readonly LedgerEntry[],
   index: ChargeResolutionIndex,
 ): Map<string, LedgerEntry[]> {
   const groups = new Map<string, LedgerEntry[]>();
+  const reversedIds = new Set(ledgerEntries.flatMap((e) => e.reversesId ? [e.reversesId] : []));
   for (const e of ledgerEntries) {
     if (e.type !== "charge" || e.sourceType !== "installment") continue;
-    if (index.byId.has(e.sourceId)) continue; // form A — matched by PK
+    if (e.reversesId || reversedIds.has(e.id)) continue;
     const resolved = resolveChargeInstallment(index, {
       sourceId: e.sourceId,
       studentId: e.studentId,

@@ -3650,6 +3650,7 @@ export class SupabaseLedgerRepository implements LedgerRepository {
       let parentRows: Array<{
         id: string; first_name: string; last_name: string; display_name: string | null;
       }>;
+      let studentRows: Array<{ id: string; student_code: string }> | undefined;
       let rpcOutcome: Awaited<ReturnType<SupabaseClient["rpc"]>> | null = null;
       try {
         rpcOutcome = await this.client.rpc("read_reconcile_inputs");
@@ -3660,6 +3661,7 @@ export class SupabaseLedgerRepository implements LedgerRepository {
         payments?: Array<typeof paymentRows[number]>;
         installments?: Array<typeof installmentRows[number]>;
         parents?: Array<typeof parentRows[number]>;
+        students?: Array<{ id: string; student_code: string }>;
       } | null) : null;
       if (rpcOutcome?.error && !isRpcUnavailableError(rpcOutcome.error)) {
         throw rpcOutcome.error;
@@ -3668,6 +3670,7 @@ export class SupabaseLedgerRepository implements LedgerRepository {
         paymentRows = (rpcData.payments ?? []) as typeof paymentRows;
         installmentRows = (rpcData.installments ?? []) as typeof installmentRows;
         parentRows = (rpcData.parents ?? []) as typeof parentRows;
+        studentRows = rpcData.students;
       } else {
         // The version-skew fallback: the tenant-scoped keyset walks (the
         // SAME projection columns the RPC returns — the parity suite pins
@@ -3719,6 +3722,22 @@ export class SupabaseLedgerRepository implements LedgerRepository {
         parentRows = parentsWalked as typeof parentRows;
       }
 
+      // AUDIT-512: old reader versions omit students. Walk ONLY this
+      // missing projection, with the same tenant/deleted-row bounds as SQL.
+      // Read failures propagate; missing evidence must not certify a report.
+      if (!Array.isArray(studentRows)) {
+        const tenantId = requireTenantId();
+        studentRows = await paginateKeyset(async (lastId) => {
+          const base = this.client.from("students")
+            .select("id, student_code")
+            .eq("tenant_id", tenantId)
+            .is("deleted_at", null);
+          const { data, error } = await (lastId ? base.gt("id", lastId) : base)
+            .order("id", { ascending: true }).limit(1000);
+          return { data: (data ?? []) as Array<{ id: string; student_code: string }>, error };
+        });
+      }
+
       // Map to the cross-check input shapes.
       const paymentInputs = paymentRows.map((p) => ({
         id: p.id,
@@ -3737,9 +3756,7 @@ export class SupabaseLedgerRepository implements LedgerRepository {
         status: i.status,
         // Session-71 (§16.1.6): the form-B exact-wave match — the
         // registration-flow `reg-…` charges resolve exactly like the
-        // diagnostics engine (stamped studentId; the students stream is
-        // not projected by read_reconcile_inputs, so unstamped charges
-        // degrade to the documented honest warning).
+        // diagnostics engine, including unstamped student-code identities.
         trancheNumber: i.tranche_number ?? null,
       }));
       // Build per-parent summaries via the canonical computeParentSummary.
@@ -3773,7 +3790,9 @@ export class SupabaseLedgerRepository implements LedgerRepository {
 
       // Run the 4 entity-cross-checks.
       const paymentViolations = crossCheckPayments(paymentInputs, ledger);
-      const installmentViolations = crossCheckInstallments(installmentInputs, ledger);
+      const installmentViolations = crossCheckInstallments(
+        installmentInputs, ledger, studentRows.map((s) => ({ id: s.id, code: s.student_code })),
+      );
       const installmentPaymentViolations = crossCheckInstallmentPayments(
         installmentInputs, ledger, paymentToInstallmentId,
       );

@@ -16,6 +16,7 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import * as fs from "node:fs";
 import { runWebhookDiagnostics } from "../../domain/calc/payment/webhook-diagnostics";
+import { writeAuditorEvidence } from "../_helpers/auditor-evidence";
 import {
   importWorkbookAlone,
   type GdBundle,
@@ -135,6 +136,7 @@ describe.skipIf(!OLD_XLSX_PATH)("G-DETECT-1 — Suivis clients 2026_2027.xlsx AL
 
   it("the FULL detector run over the clean individual import contains ZERO false-positive findings", async () => {
     const report = runDetector(bundle);
+    await writeAuditorEvidence(OLD_XLSX_PATH!, bundle, report);
     assertZeroFalsePositives(report, {
       label: "[OLD]",
       // The measured TRUE devis outlier of the real workbook (BENHASSEL).
@@ -174,17 +176,22 @@ describe.skipIf(!NEW_XLSX_PATH)("G-DETECT-1 — 2027-2026.xlsx ALONE (zero false
 
   it("the FULL detector run over the clean individual import contains ZERO false-positive findings", async () => {
     const report = runDetector(bundle);
+    await writeAuditorEvidence(NEW_XLSX_PATH!, bundle, report);
     assertZeroFalsePositives(report, {
       label: "[NEW]",
       // The measured TRUE devis outliers of the real workbook.
       outlierParents: [
         "Famille BENADOUDA — 0558025362",
-        "Famille TASLGHOUA — 0560999359",
         "Famille OUAGED — 0793358127",
       ],
       // 741 recon-nosrv + 1 price-noconfig.
       unverifiedTotal: 742,
     });
+    // AUDIT-513: the old allowlist accepted this false price accusation.
+    // N814 records 394000 prior debt; 664000 = 270000 + 394000, not a
+    // 394000 increase in this year's price. Keep the explanation visible.
+    expect(report.findings.find((f) => f.parentName?.includes("TASLGHOUA") && f.id.includes("price-carried-debt")))
+      .toMatchObject({ category: "reconciled", amount: 394_000 });
     const again = runDetector(bundle);
     expect(censusOf(again)).toEqual(censusOf(report));
   }, TEST_TIMEOUT_MS);

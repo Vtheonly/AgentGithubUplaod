@@ -95,6 +95,8 @@ import {
 // AND `crossCheckInstallments` (no second implementation).
 import {
   buildChargeResolutionIndex,
+  chargeInstallmentCandidates,
+  groupChargesByInstallment,
   parseRegIdentity,
   resolveChargeInstallment as sharedResolveChargeInstallment,
 } from "../reconcile/charge-resolution";
@@ -609,10 +611,7 @@ const sharedIndexByCtx = new WeakMap<
   ReturnType<typeof buildChargeResolutionIndex>
 >();
 
-function resolveChargeInstallment(
-  ctx: AuditContext,
-  e: LedgerEntry,
-): ChargeInstallmentResolution | null {
+function chargeResolutionIndex(ctx: AuditContext) {
   let index = sharedIndexByCtx.get(ctx);
   if (!index) {
     // The code→id view of the duplicate-guarded studentByCode map: the
@@ -631,6 +630,14 @@ function resolveChargeInstallment(
     index = buildChargeResolutionIndex(ctx.installments, codeSpace);
     sharedIndexByCtx.set(ctx, index);
   }
+  return index;
+}
+
+function resolveChargeInstallment(
+  ctx: AuditContext,
+  e: LedgerEntry,
+): ChargeInstallmentResolution | null {
+  const index = chargeResolutionIndex(ctx);
   const resolved = sharedResolveChargeInstallment(index, {
     sourceId: e.sourceId,
     studentId: e.studentId,
@@ -1496,6 +1503,24 @@ function auditChargeJustification(
   ctx: AuditContext,
   findings: WebhookDiagnosticFinding[],
 ): void {
+  const index = chargeResolutionIndex(ctx);
+  for (const [installmentId, entries] of groupChargesByInstallment(ctx.ledgerEntries, index)) {
+    if (entries.length < 2) continue;
+    const inst = index.byId.get(installmentId) as Installment;
+    findings.push(finding("duplicate_event", "critical", `charge-multiple:${installmentId}`, {
+      parentId: inst.parentId,
+      parentName: ctx.displayName(inst.parentId),
+      amount: entries.reduce((sum, e) => sum + e.amount, 0) - inst.amountDue,
+      recordIds: { installment: installmentId },
+      sourceRefs: entries.map((e) => `ledger:${e.id}`),
+      title: "Plusieurs factures pour la même échéance",
+      explanation: `${entries.length} écritures de facturation sont rattachées à « ${inst.label} ». Elles peuvent compter plusieurs fois la même somme à payer. Le lien vers une seule échéance est établi ; une éventuelle régularisation doit être vérifiée dans l'historique.`,
+      evidence: entries.map((e) => ({ label: "Facture enregistrée", value: `${dzd(e.amount)} · ${isoDate(e.at)}`, sourceRef: `ledger:${e.id}` })),
+      calculation: `${entries.map((e) => dzd(e.amount)).join(" + ")} pour une échéance de ${dzd(inst.amountDue)}`,
+      possibleCauses: ["La même facturation a été enregistrée par deux chemins différents.", "Une régularisation n'a pas encore été rapprochée de l'écriture d'origine."],
+      suggestedSteps: ["Comparer les factures et leurs éventuelles extournes dans l'historique de la famille.", "Ne pas supprimer de paiement : faire régulariser la facturation après vérification."],
+    }));
+  }
   for (const e of ctx.ledgerEntries) {
     if (e.type !== "charge") continue;
     const parentName = ctx.displayName(e.parentId);
@@ -1504,6 +1529,45 @@ function auditChargeJustification(
     if (e.sourceType === "installment") {
       const resolved = resolveChargeInstallment(ctx, e);
       if (!resolved) {
+        const referenced = index.byId.get(e.sourceId) as Installment | undefined;
+        if (referenced) {
+          findings.push(finding("confirmed_mismatch", "critical", `charge-owner-mismatch:${e.id}`, {
+            parentId: e.parentId, parentName, amount: e.amount,
+            recordIds: { ledgerEntry: e.id, installment: referenced.id },
+            sourceRefs: [`ledger:${e.id}`, `installments:${referenced.id}`],
+            title: "La facture et l'échéance ne concernent pas la même obligation",
+            explanation: "L'échéance existe, mais sa famille, son élève ou son service ne correspond pas à celui de la facture. Ce rattachement doit être vérifié avant de conclure que la somme est correctement facturée.",
+            evidence: [
+              { label: "Famille facturée", value: parentName ?? "Famille non renseignée", sourceRef: `parents:${e.parentId}` },
+              { label: "Famille de l'échéance", value: ctx.displayName(referenced.parentId) ?? "Famille non renseignée", sourceRef: `parents:${referenced.parentId}` },
+              { label: "Échéance", value: `${referenced.label} · ${dzd(referenced.amountDue)}`, sourceRef: `installments:${referenced.id}` },
+            ],
+            calculation: null,
+            possibleCauses: ["La référence de la facture pointe vers l'échéance d'un autre enfant ou service.", "Un transfert de dossier a laissé un rattachement incohérent."],
+            suggestedSteps: ["Ouvrir le dossier familial et comparer l'élève, le service et le devis.", "Faire corriger le rattachement après vérification, sans supprimer de paiement."],
+          }));
+          continue;
+        }
+        const candidates = chargeInstallmentCandidates(index, e);
+        if (candidates.length > 1) {
+          findings.push(finding("unverified", "warning", `charge-ambiguous-installment:${e.id}`, {
+            parentId: e.parentId,
+            parentName,
+            amount: e.amount,
+            recordIds: { ledgerEntry: e.id },
+            sourceRefs: [`ledger:${e.id}`, ...candidates.map((c) => `installments:${c.installment.id}`)],
+            title: "Plusieurs échéances peuvent expliquer cette facture",
+            explanation: `Cette facture de ${dzd(e.amount)} correspond à ${candidates.length} échéances de la même famille, du même élève et de la même tranche. Le lien ne permet pas de choisir une échéance ou une année scolaire avec certitude. Ce constat ne prouve ni un doublon ni une dette supplémentaire.`,
+            evidence: candidates.map((c) => {
+              const inst = c.installment as Installment;
+              return { label: inst.label, value: `${dzd(inst.amountDue)} · échéance ${isoDate(inst.dueDate)}`, sourceRef: `installments:${inst.id}` };
+            }),
+            calculation: null,
+            possibleCauses: ["L'élève possède une tranche de même numéro sur plusieurs années.", "Plusieurs échéances portent la même identité d'inscription."],
+            suggestedSteps: ["Comparer l'année scolaire et le devis d'origine dans le dossier de l'élève.", "Faire vérifier le rattachement de la facture avant toute correction ; ne pas supprimer de paiement sur ce seul constat."],
+          }));
+          continue;
+        }
         // Session-70 task 3 (§16.1.7 — the duplicate guard): when the
         // charge's reg-identity token is a code carried by MORE THAN ONE
         // loaded student, the resolution deliberately resolves NOBODY —
@@ -2057,8 +2121,11 @@ function auditPriceBasis(
     // Documented negotiated schedule — the legitimate-exception class
     // (issue #30 scenario 8: a documented negotiated price must NOT be
     // automatically classified as invalid).
+    // The importer writes this note automatically when reconciling its
+    // schedule to Excel. It is provenance, not an agreed negotiated price.
     const documentedNote = yearRows.find(
-      (i) => (i.customScheduleNote && i.customScheduleNote.trim().length > 0) || i.isCustomSchedule || i.customSchedule,
+      (i) => i.customScheduleNote?.trim() &&
+        !i.customScheduleNote.trim().startsWith("Alignement devis Excel (T-105):"),
     )?.customScheduleNote;
     const isDocumented =
       yearRows.some((i) => i.isCustomSchedule || i.customSchedule) ||
@@ -2104,6 +2171,43 @@ function auditPriceBasis(
     // A year with ONLY FI rows carries no annual-tuition verdict (nothing
     // to compare) — never a fabricated conformance claim (T-587).
     if (waveRows.length === 0) continue;
+
+    // AUDIT-513: the import explicitly carries prior debt into its final
+    // tranche. It is not a new annual price. Explain it ONLY when the
+    // unique original quote, debt and complete schedule prove the exact
+    // decomposition. Multi-year/foreign/reversed/partial evidence never
+    // explains away an outlier. No money or original year is rewritten.
+    const reversed = new Set(ctx.ledgerEntries.flatMap((e) => e.reversesId ? [e.reversesId] : []));
+    const importCharges = ctx.ledgerEntries.filter((e) =>
+      e.type === "charge" && e.sourceType === "bulk_import" &&
+      e.parentId === student.parentId && e.studentId === studentId &&
+      e.category === "tuition" && !reversed.has(e.id) && !e.reversesId,
+    );
+    const priorDebt = importCharges.filter((e) => e.sourceId === `${studentId}:DETTES` && e.metadata.field === "DETTES");
+    const originalQuote = importCharges.filter((e) => e.sourceId === `${studentId}:DEVIS_ANNUEL` && e.metadata.field === "DEVIS_ANNUEL");
+    const transportDue = rows.filter((i) => i.category === "transport").reduce((s, i) => s + i.amountDue, 0);
+    const totalFiDue = fiRows.reduce((s, i) => s + i.amountDue, 0);
+    if (byYear.size === 1 && priorDebt.length === 1 && originalQuote.length === 1 &&
+      priorDebt[0].amount > 0 &&
+      priorDebt[0].metadata.importRunId && priorDebt[0].metadata.importRunId === originalQuote[0].metadata.importRunId &&
+      Math.abs(importedAnnual - expectedAnnual - priorDebt[0].amount) <= tol &&
+      Math.abs(originalQuote[0].amount - expectedAnnual - totalFiDue - transportDue) <= tol) {
+      findings.push(finding("reconciled", "ok", idFor(`price-carried-debt:${studentId}`), {
+        parentId: student.parentId, parentName, amount: priorDebt[0].amount,
+        recordIds: { installment: waveRows[0].id, ledgerEntry: priorDebt[0].id },
+        sourceRefs: [`ledger:${priorDebt[0].id}`, `ledger:${originalQuote[0].id}`, ...waveRows.map((i) => `installments:${i.id}`)],
+        title: "Le total comprend une dette antérieure documentée",
+        explanation: `La scolarité annuelle de ${dzd(expectedAnnual)} et la dette antérieure de ${dzd(priorDebt[0].amount)} expliquent exactement le total des tranches. La dette est enregistrée séparément dans le grand livre ; elle n'augmente pas le tarif de cette année. Son année d'origine reste à vérifier si elle n'est pas documentée.`,
+        evidence: [
+          { label: "Scolarité de l'année", value: dzd(expectedAnnual), sourceRef: basis.basisRef },
+          { label: "Dette antérieure enregistrée", value: dzd(priorDebt[0].amount), sourceRef: `ledger:${priorDebt[0].id}` },
+          { label: "Total des tranches", value: dzd(importedAnnual), sourceRef: null },
+        ],
+        calculation: `${dzd(expectedAnnual)} + ${dzd(priorDebt[0].amount)} = ${dzd(importedAnnual)}`,
+        suggestedSteps: ["Consulter l'historique pour préciser l'année d'origine de la dette ; aucun paiement ne doit être supprimé."],
+      }));
+      continue;
+    }
 
     if (isDocumented) {
       findings.push(

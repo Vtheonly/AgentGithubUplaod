@@ -28,7 +28,7 @@ import type { ReconciliationViolation } from "@/domain/reconcile-types";
 import { absAmount, amountsApproximatelyEqual } from "../shared/money";
 import {
   buildChargeResolutionIndex,
-  groupFormBChargesByInstallment,
+  groupChargesByInstallment,
 } from "./charge-resolution";
 
 /**
@@ -127,29 +127,9 @@ export function crossCheckInstallments(
   students?: ReadonlyArray<{ id: string; code: string }>,
 ): ReconciliationViolation[] {
   const out: ReconciliationViolation[] = [];
-  // E2.6/BUG-021: same duplicate-detection as the payments lane — the
-  // PK-keyed Map.set overwrite hid doubled charge entries.
-  const ledgerBySourceId = new Map<string, LedgerEntry>();
-  const duplicateSourceIds = new Set<string>();
-  for (const e of ledgerEntries) {
-    if (e.type === "charge" && e.sourceType === "installment") {
-      if (ledgerBySourceId.has(e.sourceId)) duplicateSourceIds.add(e.sourceId);
-      else ledgerBySourceId.set(e.sourceId, e);
-    }
-  }
-  for (const id of duplicateSourceIds) {
-    out.push({
-      severity: "error",
-      code: "DUPLICATE_LEDGER_INSTALLMENT_ENTRY",
-      message: `Multiple ledger entries reference installment ${id} — exactly one is expected.`,
-      details: { installmentId: id },
-    });
-  }
-
-  // Session-71 (§16.1.6): the form-B walk — every non-PK installment
-  // charge, resolved through the SHARED two-form module and grouped by
-  // the resolved installment. A group with length > 1 is the duplicate
-  // class (the Map<string, LedgerEntry[]> contract — no last-wins).
+  // AUDIT-512: group both canonical identity forms by the resolved
+  // obligation. A PK and reg identity can duplicate the SAME charge;
+  // incompatible PKs and ambiguous wave matches must not satisfy it.
   const resolutionIndex = buildChargeResolutionIndex(
     installments.map((i) => ({
       id: i.id,
@@ -160,8 +140,8 @@ export function crossCheckInstallments(
     })),
     students,
   );
-  const formBGroups = groupFormBChargesByInstallment(ledgerEntries, resolutionIndex);
-  for (const [installmentId, entries] of formBGroups) {
+  const chargeGroups = groupChargesByInstallment(ledgerEntries, resolutionIndex);
+  for (const [installmentId, entries] of chargeGroups) {
     if (entries.length > 1) {
       out.push({
         severity: "error",
@@ -177,7 +157,7 @@ export function crossCheckInstallments(
   }
 
   for (const inst of installments) {
-    const entry = ledgerBySourceId.get(inst.id) ?? formBGroups.get(inst.id)?.[0] ?? null;
+    const entry = chargeGroups.get(inst.id)?.[0] ?? null;
     if (!entry) {
       out.push({
         severity: "warning",

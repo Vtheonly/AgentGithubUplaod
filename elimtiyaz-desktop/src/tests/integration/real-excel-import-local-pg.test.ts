@@ -111,21 +111,26 @@ describeOrSkip("Real Excel import + re-import against the LOCAL OFFLINE PostgreS
         [LOCAL_PG_SCRIPT, "start", "--fresh", "--port", String(LOCAL_PG_PORT)],
         { stdio: ["ignore", "pipe", "pipe"], cwd: path.dirname(LOCAL_PG_SCRIPT) },
       );
-      server.stderr?.on("data", (d) => { /* logged only on failure paths */ void d; });
-      const stateFile = path.join(path.dirname(LOCAL_PG_SCRIPT), ".local-pg.json");
+      let startupLog = "";
+      server.stdout?.on("data", (d) => { startupLog += String(d); });
+      server.stderr?.on("data", (d) => { startupLog += String(d); });
       const deadline = Date.now() + 180_000;
+      let ready = false;
+      // The state file is shared by independent harness instances. Only a
+      // connection to THIS suite's port proves readiness (Session 75).
       while (Date.now() < deadline) {
-        if (fs.existsSync(stateFile)) {
-          try {
-            const st = JSON.parse(fs.readFileSync(stateFile, "utf-8"));
-            if (st.port === LOCAL_PG_PORT && st.pid === server.pid) break;
-          } catch { /* retry */ }
-        }
-        await new Promise((r) => setTimeout(r, 500));
+        if (server.exitCode !== null) throw new Error(`local-pg exited: ${startupLog}`);
+        const probe = new Client(PG_URL);
+        try {
+          await probe.connect();
+          await probe.query("select 1");
+          ready = true;
+          break;
+        } catch { /* PostgreSQL has not bound the suite's TCP port yet. */ }
+        finally { await probe.end().catch(() => {}); }
+        await new Promise((r) => setTimeout(r, 200));
       }
-      if (!fs.existsSync(stateFile)) {
-        throw new Error("local-pg harness failed to become READY within 180 s");
-      }
+      if (!ready) throw new Error(`local-pg readiness timeout: ${startupLog}`);
     }
     client = new Client(PG_URL);
     await client.connect();

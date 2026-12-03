@@ -816,6 +816,7 @@ describe("T-575 M — the migrations layout lane + deriveTargetRef", () => {
       // ARCH-054 / Session 69 (ADR-040): the RBAC one-vocabulary
       // reconciliation.
       "0011_rbac_default_matrix_vocabulary.sql",
+      "0012_reconcile_student_identities.sql",
     ]);
 
     expect(evaluateMigrationsLayout(["0002_next.sql"]).ok).toBe(false); // the baseline is missing

@@ -64,7 +64,7 @@ export {
   buildStudentIdByCode,
   buildChargeResolutionIndex,
   resolveChargeInstallment,
-  groupFormBChargesByInstallment,
+  groupChargesByInstallment,
 } from "./charge-resolution";
 export type {
   ChargeInstallmentResolutionForm,

@@ -45,6 +45,33 @@ import type { Student } from "../../../domain/model/student";
 
 const NOW = Date.parse("2026-10-14T12:00:00.000Z");
 
+describe("AUDIT-513 — carried debt is not this year's price", () => {
+  const installments = [makeInstallment({ id: "carried", studentId: "s-1", trancheNumber: 3, amountDue: 664_000, dueDate: "2027-03-15" }), makeInstallment({ id: "fi-carried", studentId: "s-1", trancheNumber: 0, amountDue: 30_000, dueDate: "2026-09-15" })];
+  const debt = makeLedgerEntry({ id: "prior-debt", studentId: "s-1", amount: 394_000, sourceType: "bulk_import", sourceId: "s-1:DETTES", metadata: { field: "DETTES", importRunId: "run-test" } });
+  const quote = makeLedgerEntry({ id: "annual-quote", studentId: "s-1", amount: 300_000, sourceType: "bulk_import", sourceId: "s-1:DEVIS_ANNUEL", metadata: { field: "DEVIS_ANNUEL", importRunId: "run-test" } });
+  const audit = (entries: LedgerEntry[], rows = installments) => runWebhookDiagnostics({ payments: [], installments: rows, ledgerEntries: entries, allocations: [], debtSummaries: [], parents: [makeParent()], students: [makeStudent({ gradeLevel: "5ap" })], now: NOW });
+  it("TASLGHOUA: 664000 = 270000 annual tuition + 394000 documented prior debt", () => {
+    const report = audit([quote, debt]);
+    expect(report.findings.some((f) => f.id.includes("price-outlier"))).toBe(false);
+    expect(report.findings.find((f) => f.id.includes("price-carried-debt"))).toMatchObject({ category: "reconciled", amount: 394_000 });
+  });
+  it("no prior-debt evidence keeps the suspicious amount visible", () => {
+    expect(audit([quote]).findings.some((f) => f.id.includes("price-outlier"))).toBe(true);
+  });
+  it("foreign-family or ambiguous multi-year debt never explains away the outlier", () => {
+    expect(audit([quote, { ...debt, parentId: "other-family" }]).findings.some((f) => f.id.includes("price-outlier"))).toBe(true);
+    const rows = [...installments, makeInstallment({ id: "next", studentId: "s-1", trancheNumber: 3, amountDue: 664_000, dueDate: "2028-03-15" })];
+    expect(audit([quote, debt], rows).findings.filter((f) => f.id.includes("price-outlier"))).toHaveLength(2);
+  });
+  it("an unexplained residual remains an outlier even when prior debt exists", () => {
+    expect(audit([quote, debt], [{ ...installments[0], amountDue: 1_000_000 }, installments[1]]).findings.some((f) => f.id.includes("price-outlier"))).toBe(true);
+  });
+  it("an automatic Excel alignment note is not proof of a negotiated price", () => {
+    const rows = [{ ...installments[0], amountDue: 1_000_000, customScheduleNote: "Alignement devis Excel (T-105): +730000 DZD absorbés par la dernière tranche" }, installments[1]];
+    expect(audit([quote], rows).findings.some((f) => f.id.includes("price-outlier"))).toBe(true);
+  });
+});
+
 /* ============================================================ */
 /*  Fixtures (the T-528 conventions)                             */
 /* ============================================================ */

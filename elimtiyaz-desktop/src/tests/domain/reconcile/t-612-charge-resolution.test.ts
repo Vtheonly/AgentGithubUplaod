@@ -38,6 +38,8 @@ import {
   resolveChargeInstallment,
 } from "../../../domain/calc/reconcile/charge-resolution";
 import type { LedgerEntry } from "../../../domain/model/ledger";
+import type { Installment } from "../../../domain/model/payment";
+import { runWebhookDiagnostics } from "../../../domain/calc/payment/webhook-diagnostics";
 
 function makeLedgerEntry(overrides: Partial<LedgerEntry> = {}): LedgerEntry {
   // NOTE: overrides spread LAST — an explicit `studentId: null` must survive
@@ -250,5 +252,59 @@ describe("B — crossCheckInstallments gains the form-B space (the false warning
     ];
     const violations = crossCheckInstallments([installments[1]], ledger, students);
     expect(violations.some((v) => v.code === "INSTALLMENT_WITHOUT_LEDGER_ENTRY")).toBe(true);
+  });
+});
+
+describe("AUDIT-512 — identity compatibility and ambiguity", () => {
+  it.each([
+    { parentId: "another-family" },
+    { studentId: "another-child" },
+    { category: "transport" as const },
+  ])("a PK is not proof of a compatible obligation: %j", (override) => {
+    const { installments, students } = registrationCorpus();
+    const charge = { sourceId: "ins-t1", parentId: "p-1", studentId: "s-1", category: "tuition" as const, ...override };
+    expect(resolveChargeInstallment(buildChargeResolutionIndex(installments, students), charge)).toBeNull();
+    const ledger = [makeLedgerEntry({ ...charge, amount: 89_000 })];
+    expect(crossCheckInstallments([installments[1]], ledger, students).some(
+      (v) => v.code === "INSTALLMENT_WITHOUT_LEDGER_ENTRY",
+    )).toBe(true);
+  });
+
+  it("duplicate wave candidates (including multiple years) never select by array order", () => {
+    const { installments, students } = registrationCorpus();
+    const first = { ...installments[1], academicYearId: "year-a" };
+    const second = { ...first, id: "ins-next-year", academicYearId: "year-b" };
+    for (const rows of [[first, second], [second, first]]) {
+      const index = buildChargeResolutionIndex(rows, students);
+      expect(resolveChargeInstallment(index, {
+        sourceId: "reg-ELV-1-t1", parentId: "p-1", studentId: "s-1", category: "tuition",
+      })).toBeNull();
+    }
+  });
+
+  it("the Auditor explains ambiguous waves as unverified rather than accusing a missing charge", () => {
+    const { installments } = registrationCorpus();
+    const first: Installment = { ...installments[1], category: "tuition", trancheNumber: 1, amountPaid: 0, amountPending: 0, dueDate: "2025-09-15", paidDate: null, status: "unpaid" };
+    const rows = [first, { ...first, id: "ins-other-year", dueDate: "2026-09-15" }];
+    const report = runWebhookDiagnostics({ installments: rows, payments: [], ledgerEntries: [makeLedgerEntry({ sourceId: "reg-ELV-1-t1" })], allocations: [], debtSummaries: [], parents: [], students: [] });
+    expect(report.findings.some((f) => f.id.includes("charge-dangling"))).toBe(false);
+    expect(report.findings.find((f) => f.id.includes("charge-ambiguous-installment"))).toMatchObject({ category: "unverified", severity: "warning" });
+  });
+
+  it("PK and registration aliases pointing to one obligation are a duplicate too", () => {
+    const { installments, students } = registrationCorpus();
+    const ledger = [
+      makeLedgerEntry({ id: "pk", sourceId: "ins-t1" }),
+      makeLedgerEntry({ id: "reg", sourceId: "reg-ELV-1-t1" }),
+    ];
+    expect(crossCheckInstallments([installments[1]], ledger, students).filter(
+      (v) => v.code === "DUPLICATE_LEDGER_INSTALLMENT_ENTRY",
+    )).toHaveLength(1);
+    const inst: Installment = { ...installments[1], category: "tuition", trancheNumber: 1, amountPaid: 0, amountPending: 0, dueDate: "2026-09-15", paidDate: null, status: "unpaid" };
+    const audit = (entries: LedgerEntry[]) => runWebhookDiagnostics({ payments: [], installments: [inst], ledgerEntries: entries, allocations: [], debtSummaries: [], parents: [], students: [] });
+    expect(audit(ledger).findings.some((f) => f.id === "duplicate_event:charge-multiple:ins-t1")).toBe(true);
+    const reversed = [...ledger, makeLedgerEntry({ id: "reversal", type: "reversal", amount: -89_000, reversesId: "pk" })];
+    expect(audit(reversed).findings.some((f) => f.id.includes("charge-multiple"))).toBe(false);
+    expect(crossCheckInstallments([inst], reversed, students)).toEqual([]);
   });
 });

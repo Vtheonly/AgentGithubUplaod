@@ -361,6 +361,53 @@ describe("T-591 — B. reconcile(): the RPC-first + the keyset fallback + the pa
   });
 });
 
+describe("AUDIT-512 — reconciliation student identity projection", () => {
+  const students = [{ id: "stu-001", student_code: "ELV-CODE", tenant_id: TENANT, deleted_at: null }];
+  const ledger = [{ ...LEDGER_WORLD[0], source_type: "installment", source_id: "reg-ELV-CODE-t1", student_id: null }];
+  const input = { payments: [], installments: [INSTALLMENTS_WORLD[0]], parents: PARENTS_WORLD };
+
+  it.each(["new-rpc", "old-rpc", "no-rpc"])("an unstamped registration charge resolves through %s", async (mode) => {
+    const { client, calls } = makeClient({
+      rpc: {
+        read_ledger_entries_collection: { data: ledger, error: null },
+        ...(mode === "no-rpc" ? {} : { read_reconcile_inputs: { data: { ...input, ...(mode === "new-rpc" ? { students } : {}) }, error: null } }),
+      },
+      tables: { payments: [], installments: [INSTALLMENTS_WORLD[0]], parents: PARENTS_WORLD, students },
+    });
+    const result = await new SupabaseLedgerRepository(client as unknown as SupabaseClient).reconcile();
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.value.violations.filter((v) => v.code === "INSTALLMENT_WITHOUT_LEDGER_ENTRY")).toEqual([]);
+    const reads = calls.filter((c) => c.table === "students");
+    expect(reads).toHaveLength(mode === "new-rpc" ? 0 : 1);
+    for (const read of reads) {
+      expect(read.filters).toContainEqual({ col: "tenant_id", op: "eq", value: TENANT });
+      expect(read.filters).toContainEqual({ col: "deleted_at", op: "is", value: null });
+      expect(read.filters).toContainEqual({ col: "__limit", value: 1000 });
+    }
+  });
+
+  it("the legacy reader fallback includes student codes beyond row 1000", async () => {
+    const many = Array.from({ length: 1501 }, (_, i) => ({ ...students[0], id: `stu-${String(i).padStart(5, "0")}`, student_code: `ELV-${i}` }));
+    const inst = { ...INSTALLMENTS_WORLD[0], student_id: many[1500].id };
+    const { client, calls } = makeClient({
+      rpc: { read_reconcile_inputs: { data: { ...input, installments: [inst] }, error: null }, read_ledger_entries_collection: { data: [{ ...ledger[0], source_id: "reg-ELV-1500-t1" }], error: null } },
+      tables: { students: many },
+    });
+    const result = await new SupabaseLedgerRepository(client as unknown as SupabaseClient).reconcile();
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.value.violations.filter((v) => v.code === "INSTALLMENT_WITHOUT_LEDGER_ENTRY")).toEqual([]);
+    expect(calls.filter((c) => c.table === "students")).toHaveLength(2);
+  });
+
+  it("a failed student read refuses to certify reconciliation", async () => {
+    const base = makeClient({ rpc: { read_reconcile_inputs: { data: input, error: null }, read_ledger_entries_collection: { data: ledger, error: null } } });
+    const original = base.client as SupabaseClient;
+    const client = { rpc: original.rpc, from(table: string) { if (table === "students") throw new Error("student evidence unavailable"); return original.from(table); } };
+    const result = await new SupabaseLedgerRepository(client as unknown as SupabaseClient).reconcile();
+    expect(result.ok).toBe(false);
+  });
+});
+
 // ============================================================
 // C. collectDebtors' conversion (BUG-060)
 // ============================================================
