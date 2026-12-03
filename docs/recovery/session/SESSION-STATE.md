@@ -1,3 +1,9 @@
+# SESSION STATE — Session 75 (2026-12-03)
+
+Agent: Codex. Base: cfb63c8, clean main; Website clean main. Scope: T-641 / IMPORT-122, registered IN_PROGRESS. All database execution local offline. No production configuration or accounts changed.
+
+---
+
 # Session 74 — T-640: the multi-version Excel import reconciliation COMPLETE (2026-12-01)
 
 **Agent:** Z.ai autonomous engineering agent (GLM) — the owner's autonomous delivery & verification directive. ONE RUN: the registration `67f4f57` → leg 1 (the commit-time reconciliation verdicts + the unit suite, `a4b800f`) → leg 2 (the E2E multi-version suite + the registries, `37e78c9`) → TEST-506 (the t-596 November time-bomb the battery surfaced, `1fd544a`) → this docs closeout. Base: the clean clone at `2ae165b` (Session-72's registration HEAD), branch `main`, incremental verified pushes. Website repo cloned clean, verified UNTOUCHED (no shared contract changed).

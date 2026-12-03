@@ -7696,3 +7696,18 @@ Coordinated sequence: (1) reproduce and repair canonical problem assembly/scopin
 **Session-68 closeout, task 2 (2026-11-30): the BUG-074 bounded T-613 increment RESOLVED-TESTED** (registry card a82cf59 → fix 3c9d8d1). RED controls 4 failing on the pre-change tree (the overdueOnly exclusion + the three source-scan guards), 3 preserved pins green before and after by design (the legacy all-remaining basis without the flag, the agingBucket T-498 semantics, the revenue [from,to) window seam); all 7 green after. The inspector neighborhood 5 files / 63 tests green. Renderer + Electron tsc 0; targeted eslint 0 errors (analytics-tab.tsx exactly its 3 pre-existing warnings, re-verified --no-cache against the stashed pre-change tree); build 23.84 s; check:migrations +0. The rest of T-613/T-612/T-587 remains OPEN per §16 (the year/pricing/debt-basis overhaul + ARCH-052's mock aging basis).
 
 **Session-68 closeout, tasks 3-4 (2026-11-30): the architecture-decision pair DELIVERED.** T-637 → ADR-039 (021910f — the placement-draft shared-write/concurrency contract; the implementation registered as the NEW follow-up task T-639). ARCH-054 → ADR-040 (ad95ca6 — the RBAC default-matrix one-vocabulary decision; the reconciliation migration 0011 + the owner-review annex is the follow-up). Both are documentation deliverables: no code, no migration, no RLS change; the file:line evidence re-read at HEAD inside each ADR.
+
+
+## T-641 — Refresh imported tranche coverage after landed additional payments (IMPORT-122)
+
+**Status:** IN_PROGRESS (Session 75, 2026-12-03; registered before application changes).
+
+**Problem:** IMPORT-122 — bulk import creates new payments but skips existing tranche identities, leaving their paid/remaining amounts stale.
+
+**Expected behavior:** after a successful financial flush, refresh the affected imported schedules from persisted, accepted payment evidence using the canonical waterfall. Keep original obligations and year attribution; conflicting/absent workbook cells never overwrite the books. Identical/older re-imports must not decrease coverage or double-allocate. Failures must surface honestly as partial state, with retry recovery covered.
+
+**Bounded implementation:** extend the existing import adapter/repository seams, reuse the canonical allocation and installment write path, and prove additions, overlap, correction protection, year isolation and failure handling. No bulk cleanup, remote database traffic, RLS changes or new UI.
+
+**Required evidence:** red/green regression, multi-version local offline PostgreSQL E2E, real workbook import/re-import and actual Website canonical read parity, relevant import suites, renderer/Electron typechecks, Desktop/Website builds and financial equivalence. TESTED maximum until the packaged/rendered owner checks are performed.
+
+**Next:** T-640 backup/restore workstation follow-up, then the students projection increment (the G-DETECT gates are already complete).
