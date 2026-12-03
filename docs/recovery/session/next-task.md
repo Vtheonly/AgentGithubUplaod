@@ -1,3 +1,9 @@
+# Session 76 ACTIVE — owner-directed Auditor verification (2026-12-03)
+
+T-612/T-613 continuation registered IN_PROGRESS before code. Investigate AUDIT-512 charge matching + missing student projection; inspect T-638 review deferrals/counts. Run real workbooks, authenticated local PostgreSQL, all G-DETECT gates, both apps and equivalence. Prior T-640 backup/sync follow-up remains queued; this owner mandate prioritizes the Auditor. No remote database traffic. No blanket closure of all historical/live findings.
+
+---
+
 # Session-75 CLOSEOUT — T-641 / IMPORT-122 RESOLVED-TESTED (2026-12-03)
 
 Additional accepted import receipts now refresh existing importer-owned tranche coverage from persisted evidence. The defect is fixed at 145,000 DZD paid, original due 260,000, remaining 115,000 — exact in SQL/Desktop/actual Website. Partial coverage failure + two retries recover to 250,000 DZD exactly once, with audit and no duplicated identities. Implementation `3648b71`; cross-app evidence `73422a0`; registration `de36a12`; all pushed to main.

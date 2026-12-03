@@ -7715,3 +7715,8 @@ Coordinated sequence: (1) reproduce and repair canonical problem assembly/scopin
 **Required evidence:** red/green regression, multi-version local offline PostgreSQL E2E, real workbook import/re-import and actual Website canonical read parity, relevant import suites, renderer/Electron typechecks, Desktop/Website builds and financial equivalence. TESTED maximum until the packaged/rendered owner checks are performed.
 
 **Next:** T-640 backup/restore workstation follow-up, then the students projection increment (the G-DETECT gates are already complete).
+
+
+## Session 76 — T-612 / T-613 owner-directed Auditor re-inspection
+
+**IN_PROGRESS (2026-12-03, before application changes).** Continue the existing Auditor tasks; do not duplicate the completed G-DETECT gates. Scope: reproduce and repair shared charge-resolution false matches (cross-family/subject/category PK links, ambiguous registration-wave candidates); complete the `read_reconcile_inputs` student-code projection and its tenant-scoped version-skew fallback; inspect and correct review-count/deferral presentation under T-613/T-638; re-run all four gates, real Excel/local PostgreSQL imports and actual sibling Website parity. Record every residual finding with evidence and distinguish suspicious source data from proven financial error. No remote DB access, financial mutation, guessed year identity, or bulk cleanup. Required tests: red/green resolver and UI regressions, authenticated local SQL/RLS projection matrix, both typechecks/builds, full suites and equivalence. Maximum TESTED pending packaged/live checks. Related: AUDIT-512; T-638 review lifecycle.

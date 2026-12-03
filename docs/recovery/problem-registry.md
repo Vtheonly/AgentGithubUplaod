@@ -9011,3 +9011,8 @@ Verification: RED controls 9 failing before the fix, all green after; full batte
 - **Evidence:** the T-640 E2E scenario (b) — AMRANI Karim's V3 landing re-pools his waterfall; the tranche rows keep the pre-V3 amounts (verified live against the local offline Postgres).
 - **Cross-references:** INV-4 (the debt-aging outstanding basis that reads installments) · IMPORT-121 (the T-640 reconciliation this was discovered under) · the source-of-truth "Installments (tranches)" row.
 
+
+
+### AUDIT-512 — Charge reconciliation can accept a foreign PK link or select an ambiguous registration wave; Supabase reconciliation omits student-code evidence
+
+**IN_PROGRESS — T-612 / Session 76 (2026-12-03).** `resolveChargeInstallment` returns a direct PK without parent/student/category compatibility checks and uses `rows.find` for registration-wave candidates, choosing by iteration order when several rows exist (including multiple years). The main Auditor and repository reconciliation share this resolver. `read_reconcile_inputs` omits students, so the Supabase reconciler cannot resolve unstamped registration-code references that mock mode resolves. Expected: compatible uniquely-supported links only; ambiguous evidence explicitly unverified, never guessed or falsely reconciled. Extend the existing reader with tenant-scoped student identity evidence and preserve established staff gates/RLS. Reproduce before changing; exact results follow at closeout.
