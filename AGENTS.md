@@ -1157,4 +1157,4 @@ Charge links require compatible family/subject/category evidence and a unique ca
 
 ### Session 78 — local PostgreSQL lifecycle is shared (TEST-509 / T-643)
 
-Do not run independent local-PG harness instances concurrently, even on different ports: shutdown removes the shared `.local-pg.json` and its existence watchdog stops the other instances. TCP readiness prevents false readiness, not this lifecycle collision. Run SQL suites sequentially until T-643 provides isolated state and a two-server regression. The Session-78 workbook suite passed 9/9 in isolation after reproducing this environment failure.
+T-643 repairs the shared `.local-pg.json` shutdown collision: each port owns its lifecycle marker; `stop --port N` targets that instance; default `stop` follows the latest-instance pointer. Cleanup checks PID ownership. The real two-server regression proves the remaining server stays queryable beyond the watchdog interval. Continue probing the intended TCP port for readiness; the shared convenience pointer is never readiness evidence. No remote Supabase traffic is involved.

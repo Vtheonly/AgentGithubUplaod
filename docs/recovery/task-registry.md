@@ -7743,6 +7743,6 @@ Session-76 T-612 scope addendum (IN_PROGRESS before code): AUDIT-513 — origina
 
 ### T-643 — Isolate local PostgreSQL harness lifecycle (TEST-509)
 
-**Status:** READY (Session 78, 2026-12-03; registered before code, no implementation this session).
+**Status:** IMPLEMENTED / locally TESTED (Session 78, 2026-12-03; registered at 165b190 before code). New real two-server regression RED (B terminated after stopping A) then GREEN 1/1: explicit-port stop and default stop, survivor queried beyond watchdog interval. Final concurrent workbook SQL checks pending.
 **Scope:** remove cross-instance lifecycle interference from schema-test/local-pg.mjs: unique instance/port state, ownership-safe cleanup, compatible default stop. Regression must boot two real local servers on different ports, stop one and prove the other still accepts queries; also verify default start/stop and clean shutdown. Until then execute local SQL suites sequentially.
 **Next:** this is the next executable unit; T-642 FI replay enablement waits for migration deployment.

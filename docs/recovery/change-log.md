@@ -5533,3 +5533,10 @@ RED: `LOCAL_PG_PORT=5452 npx vitest run src/tests/integration/real-excel-import-
 T-612 projection already exists (0012 + repository old-reader keyset fallback); rechecked local persona/1501-student matrix 16/16, RLS retained. Website 775/775 + build/lint; Desktop both tsc + build + lint (0 errors,1398 existing warnings); append-only guard 13 files,+1 new. Layer-2 original command encountered tsx CLI IPC EPERM; the same unified runner with a temporary launcher substitution (`node --import tsx` instead of CLI IPC; removed after use) passed: desktop810/0/10 expected error controls; mirror774/0/10,36 documented skips; tier4 784/820 +36 skips,0 discrepancies; sanity820/820, canonical319/319. Final battery and commit references added at closeout.
 
 Discovered TEST-509 / registered T-643: shared local-PG lifecycle state can stop another instance even on a different port. Record as environment failure, rerun SQL serially. No production workaround or weakened test assertion. Maximum TESTED; deferred migration apply, client FI replay enablement and packaged/rendered acceptance remain.
+
+
+## Session 78 — T-643 / TEST-509 local offline lifecycle isolation (2026-12-03)
+
+Registered at 165b190; moved IN_PROGRESS in registry + next-task before code. `local-pg.mjs` now gives each TCP port its own lifecycle/watchdog marker; `.local-pg.json` remains a latest-instance convenience pointer for default `stop`. New `stop --port N` selects only that port. Cleanup removes markers only when the PID matches. Runtime markers ignored by git. No SQL/RLS/client/financial rule change.
+
+Regression `npx vitest run src/tests/integration/local-pg-instance-isolation.test.ts`: RED before fix, the second server exited after stopping the first; GREEN 1/1, the second remains queryable across the two-second watchdog interval and then default stop terminates it cleanly. Updated the existing harness README and operating rule to describe the repaired lifecycle. Final concurrent real-workbook SQL checks and full core census recorded below at closeout.

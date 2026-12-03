@@ -9057,7 +9057,7 @@ Verification: RED controls 9 failing before the fix, all green after; full batte
 
 ### TEST-509 — Concurrent local-PG instances share one lifecycle state file
 
-- **Status:** OPEN (Session 78, T-643 READY).
+- **Status:** IMPLEMENTED / locally TESTED (Session 78, T-643; commit reference in closeout). Per-port lifecycle markers, explicit-port stop and PID ownership cleanup replace the shared watchdog. Real two-server regression RED then GREEN 1/1; final concurrent workbook SQL run pending.
 - **Evidence/root cause:** `scripts/schema-test/local-pg.mjs` writes every port's PID into the same `.local-pg.json`. Any instance shutdown unconditionally removes it; all other instances poll for existence and self-terminate. TCP readiness alone cannot prevent this shutdown collision. A concurrent t612 persona matrix finishing terminated the T-642 workbook server mid-import; rerunning workbook SQL alone passed 9/9.
 - **Impact:** test infrastructure only; connection-terminated failures may be environmental. Never dismiss a financial assertion failure on this basis.
 - **Remedy:** isolate lifecycle state per instance/port and preserve documented default start/stop semantics, with a real two-server shutdown regression. Until fixed, run local-PG suites sequentially across tool invocations as well as Vitest workers. No production database involved.

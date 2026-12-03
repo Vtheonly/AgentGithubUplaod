@@ -18,9 +18,9 @@
  *   census                       apply the chain, print the census, exit.
  *   start [--port N] [--fresh]   apply + serve; write .local-pg.json
  *                                (port/pid); stays in foreground (run it
- *                                backgrounded — the ready file is the
- *                                handshake).
- *   stop                         read .local-pg.json, stop the server.
+ *                                backgrounded — probe this TCP port for
+ *                                readiness, not the shared state pointer).
+ *   stop [--port N]              stop that port, or the latest instance.
  *
  * Flags:
  *   --fresh       (start/census) use a brand-new in-memory instance — the
@@ -63,6 +63,9 @@ const flag = (name, def = undefined) => {
   return i >= 0 ? (argv[i + 1]?.startsWith("--") || argv[i + 1] === undefined ? true : argv[i + 1]) : def;
 };
 const PORT = Number(flag("port", "5433"));
+// T-643 / TEST-509: the shared file is only a convenience pointer for
+// `stop` without a port. Each live server owns an independent watchdog file.
+const INSTANCE_STATE_FILE = path.join(__dirname, `.local-pg-${PORT}.json`);
 const QUIET = flag("quiet", false);
 const PERSIST_DIR = typeof flag("persist-dir") === "string" ? flag("persist-dir") : null;
 
@@ -308,18 +311,20 @@ function printCensus(c) {
 // ── Main dispatch ──────────────────────────────────────────────────────────
 async function main() {
   if (mode === "stop") {
-    if (!fs.existsSync(STATE_FILE)) {
+    const targetFile = flag("port") === undefined ? STATE_FILE : INSTANCE_STATE_FILE;
+    if (!fs.existsSync(targetFile)) {
       console.log("local-pg: no state file (not running?)");
       process.exit(0);
     }
-    const st = JSON.parse(fs.readFileSync(STATE_FILE, "utf-8"));
+    const st = JSON.parse(fs.readFileSync(targetFile, "utf-8"));
     try {
       process.kill(st.pid, "SIGTERM");
       console.log(`local-pg: SIGTERM -> pid ${st.pid} (port ${st.port})`);
     } catch {
       console.log(`local-pg: pid ${st.pid} already gone`);
     }
-    fs.rmSync(STATE_FILE, { force: true });
+    removeOwnedState(path.join(__dirname, `.local-pg-${st.port}.json`), st.pid);
+    removeOwnedState(STATE_FILE, st.pid);
     process.exit(0);
   }
 
@@ -354,8 +359,10 @@ async function main() {
     idleTimeout: 0,
   });
   await server.start();
-  fs.writeFileSync(STATE_FILE, JSON.stringify({ pid: process.pid, port: PORT, startedAt: new Date().toISOString() }, null, 2));
-  console.log(`local-pg: READY — postgresql://postgres@127.0.0.1:${PORT}/postgres (pid ${process.pid}, state ${STATE_FILE})`);
+  const state = JSON.stringify({ pid: process.pid, port: PORT, startedAt: new Date().toISOString() }, null, 2);
+  fs.writeFileSync(INSTANCE_STATE_FILE, state);
+  fs.writeFileSync(STATE_FILE, state);
+  console.log(`local-pg: READY — postgresql://postgres@127.0.0.1:${PORT}/postgres (pid ${process.pid}, state ${INSTANCE_STATE_FILE})`);
 
   const shutdown = async () => {
     try {
@@ -364,15 +371,27 @@ async function main() {
     try {
       await db.close();
     } catch {}
-    fs.rmSync(STATE_FILE, { force: true });
+    removeOwnedState(INSTANCE_STATE_FILE, process.pid);
+    removeOwnedState(STATE_FILE, process.pid);
     process.exit(0);
   };
   process.on("SIGINT", shutdown);
   process.on("SIGTERM", shutdown);
-  // Safety: exit if state file is removed externally (`stop` on another host user).
+  // Removing THIS instance's marker stops only this instance. Another
+  // server's shutdown must not trigger our watchdog (TEST-509).
   setInterval(() => {
-    if (!fs.existsSync(STATE_FILE)) shutdown();
+    if (!fs.existsSync(INSTANCE_STATE_FILE)) shutdown();
   }, 2000).unref();
+}
+
+function removeOwnedState(file, pid) {
+  // A newer instance may have replaced the convenience pointer (or the
+  // same port after our listener closed). Never remove its marker.
+  try {
+    if (JSON.parse(fs.readFileSync(file, "utf8")).pid === pid) fs.rmSync(file, { force: true });
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
 }
 
 // T-639/ARCH-054 (Session 69): the script only RUNS when invoked

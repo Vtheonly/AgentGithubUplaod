@@ -1,3 +1,9 @@
+# Session 78 ACTIVE — T-643 offline harness lifecycle isolation (2026-12-03)
+
+T-642 backend fix pushed at 165b190; local workbook9/9 + neighborhood78/78 + persona16/16 + exact SQL/Desktop/Website parity. Baseline completed6421/0/5; final core battery running. T-643 now IN_PROGRESS before code: per-port lifecycle state, ownership-safe cleanup, compatible default stop and a real two-server stop/isolation regression. This directly fixes TEST-509, which interrupted the required offline workbook verification. No remote traffic.
+
+---
+
 # Session 78 ACTIVE — T-642 / SYNC-306 registration retry identity (2026-12-03)
 
 Current main f32652f already includes T-640/SYNC-305 and T-612 student identities (0012 + keyset fallback). The Session-77 students-projection queue pointer is stale. Selected bounded unit: NEW migration 0013 extends the existing installment upsert to recognize canonical « Frais d’inscription (FI) » as tranche 0. Prove retries and isolation locally, real Excel/re-import + cross-app parity; retain client FI replay safeguard until migration deployment. No remote Supabase traffic or RLS changes. T-642 registered IN_PROGRESS before code.

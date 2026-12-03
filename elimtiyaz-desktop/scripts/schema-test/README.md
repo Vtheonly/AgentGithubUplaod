@@ -34,7 +34,11 @@ npx vitest run src/tests/integration/real-excel-import-local-pg.test.ts
 node scripts/schema-test/local-pg.mjs stop
 ```
 
-State (pid/port) lives in `.local-pg.json` next to the scripts. `--fresh`
+Each server owns `.local-pg-<port>.json` next to the scripts (T-643).
+`stop --port N` targets that instance; plain `stop` uses the latest-started
+instance pointer `.local-pg.json`. Shutdown removes only state owned by its
+PID, so independent ports keep running. Probe the intended TCP port for
+readiness; the shared pointer never proves instance readiness. `--fresh`
 (the default) is a brand-new in-memory instance — data lives only for the
 server's lifetime, so every test run starts from the pristine chain.
 

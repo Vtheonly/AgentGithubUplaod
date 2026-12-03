@@ -92,3 +92,4 @@ elimtiyaz-desktop/test-reports/
 
 # T-625 local offline Supabase harness runtime state (pid/port; never commit)
 elimtiyaz-desktop/scripts/schema-test/.local-pg.json
+elimtiyaz-desktop/scripts/schema-test/.local-pg-*.json
