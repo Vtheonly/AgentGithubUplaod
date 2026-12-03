@@ -125,3 +125,8 @@ The staff query contract is the 0111 RPC `compute_debt_aging_summary` (gated: su
 ### Session 76 Auditor identity projection clarification (T-612 / AUDIT-512)
 
 The two charge-identity forms share `domain/calc/reconcile/charge-resolution.ts` (candidate compatibility, unique resolution and active-charge grouping), consumed by both the main Auditor and repository reconciliation. The canonical `read_reconcile_inputs` reader additionally projects minimal live student codes after migration 0012; clients use tenant-scoped keyset fallback when the older reader omits them. No financial-write authority moved and no new grant/RLS policy was introduced.
+
+
+### Registration installment sync identity (T-642, 2026-12-03)
+
+Migration 0013 extends the existing `upsert_installment_from_import` label identity: exact canonical `Frais d'inscription (FI)` resolves tranche 0. Tranche N parsing, source-provenance priority, year matching, signature, security attributes and financial writes remain the existing implementation. Desktop direct sync, SQL sync_apply_batch and Android's unchanged RPC caller consume this one server path; Website remains read-only. Client refreshed-FI enqueue stays excluded until the deferred migration deployment; do not enable it against older servers. This migration does not adjudicate FI re-enrollment policy (UNKNOWN-029) or repair historical duplicates.

@@ -7735,7 +7735,14 @@ Session-76 T-612 scope addendum (IN_PROGRESS before code): AUDIT-513 — origina
 
 ### T-642 — Registration installment retry identity (SYNC-306), Session 78
 
-**Status:** IN_PROGRESS (2026-12-03; registered before application/SQL changes).
+**Status:** IMPLEMENTED (2026-12-03; registered at fc510a7 before application/SQL changes). Local regression and real-workbook suite 9/9 green; final battery closeout pending.
 **Scope:** extend the existing upsert_installment_from_import RPC in NEW migration 0013 to recognize the exact canonical FI label as tranche 0, preserving its signature, provenance identity, year matching, security attributes and all other labels. Prove bulk-import FI replay/update and year/family isolation through authenticated local PostgreSQL, including actual-workbook rows and independent financial oracles. Keep the client refreshed-FI exclusion until the deferred migration apply window; old servers must not receive new unsafe FI replay traffic. No remote access, historical financial repair or RLS change.
 **Required checks:** red/green local SQL retry matrix; actual Excel import/re-import and Desktop/Website parity; focused sync/import suites; full battery, both typechecks/builds/lint and Layer-2 equivalence. Maximum TESTED pending deployment/rendered/Windows residuals.
 **Next:** T-642 deployment follow-up (apply with deferred 0006–0012, then lift refreshed-FI exclusion); T-612 rendered acceptance. The students projection is ALREADY present in migration 0012 + repository fallback + Session-76 tests; do not implement it twice.
+
+
+### T-643 — Isolate local PostgreSQL harness lifecycle (TEST-509)
+
+**Status:** READY (Session 78, 2026-12-03; registered before code, no implementation this session).
+**Scope:** remove cross-instance lifecycle interference from schema-test/local-pg.mjs: unique instance/port state, ownership-safe cleanup, compatible default stop. Regression must boot two real local servers on different ports, stop one and prove the other still accepts queries; also verify default start/stop and clean shutdown. Until then execute local SQL suites sequentially.
+**Next:** this is the next executable unit; T-642 FI replay enablement waits for migration deployment.

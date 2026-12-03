@@ -29,6 +29,7 @@ import { Client } from "pg";
 import ExcelJS from "exceljs";
 import { ImportEngine } from "../../infrastructure/excel/import-engine";
 import { RepositoryStorageAdapter } from "../../infrastructure/excel/import-engine/storage/repository-adapter";
+import { etatAcademicPeriodAnchors } from "../../infrastructure/excel/import-engine/etat-identity";
 import { splitFullName } from "../../infrastructure/excel/import-engine/mappers/name-splitter";
 import { computeParentSummary } from "../../domain/calc/ledger/balance";
 import { runWebhookDiagnostics } from "../../domain/calc/payment/webhook-diagnostics";
@@ -191,6 +192,17 @@ describeOrSkip("Real Excel import + re-import against the LOCAL OFFLINE PostgreS
     await client.query("select set_config('request.jwt.claims', $1, false)", [
       JSON.stringify({ sub: AUTH_UID, role: "authenticated", app_metadata: { tenant_id: tenantId } }),
     ]);
+    // Actual importer anchors move with the academic calendar. Seed their
+    // window so these controls exercise resolved-year identity, not only
+    // the legacy NULL-year fallback (T-642).
+    const [firstAnchor, , lastAnchor] = etatAcademicPeriodAnchors();
+    const startYear = firstAnchor.slice(0, 4);
+    const endYear = lastAnchor.slice(0, 4);
+    await client.query(
+      `insert into academic_years(tenant_id,code,label,start_date,end_date,term_structure,is_current,is_archived)
+       values($1,$2,$2,$3,$4,'trimester',true,false)`,
+      [tenantId, `${startYear}-${endYear}`, `${startYear}-09-01`, `${endYear}-06-30`],
+    );
 
     ctx = { client, tenantId, profileId };
     const parents = new PgParentRepo(ctx);
@@ -467,6 +479,115 @@ describeOrSkip("Real Excel import + re-import against the LOCAL OFFLINE PostgreS
       .toMatchObject({ category: "reconciled", amount: 394_000 });
     console.info("Persisted local SQL Auditor census", JSON.stringify(report.counts));
   }, IMPORT_TIMEOUT);
+
+  // T-642: use actual persisted workbook rows; roll back every control so
+  // subsequent financial oracles still see the exact original population.
+  async function registrationRow() {
+    const { rows } = await client.query(
+      `select i.*, ay.code as year_code from installments i
+       join academic_years ay on ay.id=i.academic_year_id
+       where i.tenant_id=$1 and i.source_type='bulk_import' and i.tranche_number=0
+       order by i.id limit 1`, [tenantId],
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0].label).toBe("Frais d'inscription (FI)");
+    return rows[0];
+  }
+
+  async function pushInstallment(row: Record<string, unknown>, ref: string | null) {
+    return (await client.query(
+      `select * from upsert_installment_from_import(
+        p_tenant_id := $1, p_parent_id := $2, p_installment_ref := $3,
+        p_student_id := $4, p_category := $5, p_label := $6,
+        p_amount_due := $7, p_amount_paid := $8, p_amount_pending := $9,
+        p_due_date := $10, p_paid_date := $11, p_status := $12,
+        p_academic_cycle := $13, p_academic_year := $14)`,
+      [tenantId, row.parent_id, ref, row.student_id, row.category, row.label,
+        row.amount_due, row.amount_paid, row.amount_pending, row.due_date,
+        row.paid_date, row.status, row.academic_cycle, row.year_code],
+    )).rows[0];
+  }
+
+  it("T-642: repeated registration pushes update the real workbook obligation without duplicates", async () => {
+    const row = await registrationRow();
+    const counts = await dbCounts();
+    await client.query("begin");
+    try {
+      for (const ref of ["workstation-a-fi", "workstation-a-fi", "workstation-b-fi", null, null, "workstation-c-fi"]) {
+        expect(await pushInstallment(row, ref)).toEqual({ installment_id: row.id, was_inserted: false });
+      }
+      const stored = (await client.query("select * from installments where id=$1", [row.id])).rows[0];
+      expect(stored.tranche_number).toBe(0);
+      expect(stored.source_type).toBe("bulk_import");
+      expect(stored.source_id).toBe(row.source_id);
+      expect(stored.amount_due).toBe(row.amount_due);
+      expect(stored.amount_paid).toBe(row.amount_paid);
+      expect(await dbCounts()).toEqual(counts);
+      expect((await pushInstallment({ ...row, amount_paid: "0", amount_pending: "100", status: "unpaid" }, "new-fi")).installment_id).toBe(row.id);
+      const changed = (await client.query("select amount_paid,amount_pending from installments where id=$1", [row.id])).rows[0];
+      expect(Number(changed.amount_paid)).toBe(0);
+      expect(Number(changed.amount_pending)).toBe(100);
+      await pushInstallment(row, null);
+      expect(await dbCounts()).toEqual(counts);
+    } finally { await client.query("rollback"); }
+  });
+
+  it("T-642: repeated batch sync preserves registration identity and financial totals", async () => {
+    const row = await registrationRow();
+    const counts = await dbCounts();
+    const totals = async () => (await client.query(
+      "select sum(amount_due) due, sum(amount_paid) paid, sum(amount_pending) pending from installments where tenant_id=$1", [tenantId],
+    )).rows[0];
+    const before = await totals();
+    await client.query("begin");
+    try {
+      for (let attempt = 0; attempt < 6; attempt++) {
+        const mutation = {
+          id: `t642-fi-batch-${attempt}`, entity: "installment", operation: "insert",
+          tenant_id: tenantId, actor_id: ctx.profileId, queued_at: new Date().toISOString(),
+          payload: { id: `local-fi-${attempt}`, parentId: row.parent_id, studentId: row.student_id,
+            category: row.category, label: row.label, amountDue: Number(row.amount_due),
+            amountPaid: Number(row.amount_paid), amountPending: Number(row.amount_pending),
+            dueDate: new Date(row.due_date).toISOString().slice(0, 10), status: row.status, academicYear: row.year_code },
+        };
+        await client.query("select sync_apply_batch($1::jsonb)", [JSON.stringify([mutation])]);
+        expect(await dbCounts()).toEqual(counts);
+        expect(await totals()).toEqual(before);
+      }
+    } finally { await client.query("rollback"); }
+  });
+
+  it("T-642: registration identity separates years and students and preserves unknown labels", async () => {
+    const row = await registrationRow();
+    await client.query("begin");
+    try {
+      await client.query(
+        `insert into academic_years(tenant_id,code,label,start_date,end_date,term_structure,is_current,is_archived)
+         values($1,'2098-2099','T642 future','2098-09-01','2099-06-30','trimester',false,false)`, [tenantId],
+      );
+      const next = { ...row, year_code: "2098-2099", due_date: "2098-09-15" };
+      const fresh = await pushInstallment(next, "fi-next-year");
+      expect(fresh.was_inserted).toBe(true);
+      expect(fresh.installment_id).not.toBe(row.id);
+      expect(await pushInstallment(next, null)).toEqual({ installment_id: fresh.installment_id, was_inserted: false });
+      expect((await pushInstallment(row, null)).installment_id).toBe(row.id);
+      const sibling = (await client.query(
+        `select i.*, ay.code as year_code from installments i join academic_years ay on ay.id=i.academic_year_id
+         where i.tenant_id=$1 and i.tranche_number=0 and i.student_id<>$2 order by i.id limit 1`, [tenantId, row.student_id],
+      )).rows[0];
+      expect(sibling).toBeTruthy();
+      expect((await pushInstallment(sibling, null)).installment_id).toBe(sibling.id);
+      // A free-text FI mention is not evidence of a registration obligation.
+      const customRow = { ...row, label: "Activité FI facultative" };
+      const custom = await pushInstallment(customRow, "fi-custom");
+      expect(custom.was_inserted).toBe(true);
+      expect((await client.query("select tranche_number from installments where id=$1", [custom.installment_id])).rows[0].tranche_number).toBeNull();
+      expect((await pushInstallment(customRow, "fi-custom")).installment_id).toBe(custom.installment_id);
+      await client.query("update installments set academic_year_id=null where id=$1", [row.id]);
+      expect((await pushInstallment(row, null)).installment_id).toBe(row.id);
+      expect((await client.query("select academic_year_id from installments where id=$1", [row.id])).rows[0].academic_year_id).toBe(row.academic_year_id);
+    } finally { await client.query("rollback"); }
+  });
 
   it("TOTALS PARITY: the canonical TS engine ↔ the SQL compute_parent_summary RPC (desktop = backend)", async () => {
     // Sample parents across the corpus.

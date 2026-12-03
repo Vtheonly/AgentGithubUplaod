@@ -1153,3 +1153,8 @@ After new import payments land, existing tranche identities need a coverage refr
 ### Session 76 — Auditor evidence is not interchangeable with a financial verdict (T-612/T-613, AUDIT-512/513)
 
 Charge links require compatible family/subject/category evidence and a unique candidate; a PK or the first same-wave row is not proof. Repeated unresolved source IDs must still be detected independently of successful obligation resolution. A prior-debt ledger charge can explain an inflated-looking annual schedule ONLY with uniquely attributable same-run source evidence and exact decomposition; never invent its original year. The importer's automatic `Alignement devis Excel (T-105)` note is not an agreed negotiated price. Count unsuppressed actionable findings directly: a review of an unverified finding cannot subtract another error. Local PostgreSQL tests must probe their own TCP port; the shared state file is not instance readiness. See Session 76 report and the permanent resolver/pricing/SQL/UI regressions.
+
+
+### Session 78 — local PostgreSQL lifecycle is shared (TEST-509 / T-643)
+
+Do not run independent local-PG harness instances concurrently, even on different ports: shutdown removes the shared `.local-pg.json` and its existence watchdog stops the other instances. TCP readiness prevents false readiness, not this lifecycle collision. Run SQL suites sequentially until T-643 provides isolated state and a two-server regression. The Session-78 workbook suite passed 9/9 in isolation after reproducing this environment failure.
