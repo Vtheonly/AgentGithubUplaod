@@ -1,3 +1,9 @@
+# Session 78 ACTIVE — T-642 / SYNC-306 registration retry identity (2026-12-03)
+
+Current main f32652f already includes T-640/SYNC-305 and T-612 student identities (0012 + keyset fallback). The Session-77 students-projection queue pointer is stale. Selected bounded unit: NEW migration 0013 extends the existing installment upsert to recognize canonical « Frais d’inscription (FI) » as tranche 0. Prove retries and isolation locally, real Excel/re-import + cross-app parity; retain client FI replay safeguard until migration deployment. No remote Supabase traffic or RLS changes. T-642 registered IN_PROGRESS before code.
+
+---
+
 # Session 77 CLOSEOUT — T-640 workstation backup/restore + repeated-sync queued-snapshot proof TESTED (2026-12-04)
 
 SYNC-305 closed. Registration 27f353c4 → implementation ca75ca3d. The mock-mode sync queue's Excel-import tranche payloads are now reconciled with the post-T-641 refreshed STORE coverage (the enqueue seam extracted from ExcelImportModal; same-identity workbook-derived rows REPLACED by the refreshed store snapshot per batch — deterministic, never stale, never a corrected-DEVIS overwrite). RED proven exactly on the defect (older-subset workbook → queue last word 40 000 vs store 80 000 → server settlement reduced after repeated pushes); GREEN stable ×3; the full mandate scenario (older backup restore → re-import → repeated pushes, both sync lanes) converges exactly against the independent oracle. Evidence: new suite 5/5; targeted 217/217; full battery chunked 6 407 passed/17 skips (6 426 total = baseline 6 421 + 5; contention timeouts isolated-green); local-PG lanes 6/6 + 12/12; tsc ×2, build, lint 0 errors/1 398 warnings, migrations +0. Registered: SYNC-306 (FI/T0 push identity — OPEN) and DATA-063 (mock calendar staleness — OPEN).
