@@ -1,3 +1,9 @@
+# Session 77 ACTIVE — T-640 workstation backup/restore + repeated-sync queued-snapshot proof (2026-12-04)
+
+Registered IN_PROGRESS before code (task-registry "Session 77"). The Session-75/76 handoff queue head: the mock-mode sync-queue snapshots (`ExcelImportModal`'s enqueue loop, `listInsertedForRun().entities`) are workbook-derived and never reconciled against the now-refreshed stored coverage (T-641) — a queued pre-refresh tranche payload can overwrite refreshed coverage on push. Prove with the workstation E2E (real workbooks, REAL engine/adapter over the mock repositories, REAL SyncService/IndexedDB queue + backup vault): restore an OLDER backup after newer imports, re-import, push REPEATEDLY, compare INDEPENDENT financial oracles; then reconcile the queued payloads with the canonical store stream for coverage-refreshed students (store-derived snapshots, the staging-sink semantics). All execution LOCAL OFFLINE; zero remote traffic; no RLS/migration change; conflicts remain review-lane findings (ADR-038). After this: the bounded students projection on `read_reconcile_inputs`; T-612's rendered/Windows acceptance residual stays owner-gated.
+
+---
+
 # Session 76 CLOSEOUT — Auditor evidence repairs TESTED (2026-12-03)
 
 T-612/T-613 bounded owner continuation delivered; AUDIT-512/513 repaired. Commits d4c93a3 →4b4e9dd →37f9a31 plus final evidence closeout. Final Desktop 6,416 passed/0 failed/5 existing live skips (409 files); Website 775; both builds/types/lint; original-workbook SQL 6/6 incl complete persisted Auditor; local role/1501-row matrix16/16; multi-version 12/12; exact 356222800 DZD charge projection and 25-family SQL/Desktop/actual Website parity; equivalence zero discrepancies. Complete remaining-finding/source-row classifications in evidence/session-76. BERDAI Q840 source discrepancy92000 DZD is not inferred loss; TASLGHOUA394000 carried debt no longer called inflated annual tuition. No financial record changed or remote DB traffic.
