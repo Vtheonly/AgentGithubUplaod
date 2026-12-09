@@ -7793,3 +7793,6 @@ Implementation `ff9b2923`; detector report and review fingerprints preserved thr
 ### T-646 — Open every Auditor comparison payment directly (AUDIT-516)
 
 **IN_PROGRESS (Session 81, 2026-12-09; before code).** The owner's explicit request supersedes the standing queue for this bounded increment. The Auditor's primary payment icon opens only recordIds.payment, while shared receipts/tuples/near-miss conflicts cite multiple payments. Expose direct buttons for every explicit matched payment using the existing exact-id drawer callback, alongside evidence when possible and as a compact comparison list otherwise. Preserve context, human labels, readonly behavior, original report/fingerprints and existing drawer permissions. Deduplicate references; missing records must not become misleading live links. Required: red/green card controls, actual drawer selection/return integration, workbook Chromium both-side click-through, types/build/lint/full suites/local financial parity. TESTED maximum pending full authenticated/Windows/live acceptance.
+
+
+T-646 Session-81 implementation checkpoint: direct per-payment links and actual drawer return path implemented;55 focused controls and workbook Chromium exact-id proof pass. Full final verification pending. Detector/financial permissions unchanged.

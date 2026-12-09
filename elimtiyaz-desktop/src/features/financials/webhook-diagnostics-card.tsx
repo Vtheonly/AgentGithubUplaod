@@ -200,42 +200,77 @@ export interface WebhookDiagnosticsCardProps {
   ) => Promise<boolean>;
 }
 
+interface PaymentDisplayContext {
+  readonly paymentById: ReadonlyMap<string, Payment>;
+  readonly studentById: ReadonlyMap<string, Student>;
+  readonly parentById: ReadonlyMap<string, Parent>;
+}
+
+interface PaymentInspectionTarget {
+  readonly id: string;
+  readonly available: boolean;
+  readonly evidence: WebhookDiagnosticFinding["evidence"][number];
+}
+
+function paymentReferenceId(ref: string | null | undefined): string | null {
+  return /^payments?:(.+)$/.exec(ref ?? "")?.[1] ?? null;
+}
+
+function paymentDisplayEvidence(
+  ref: string,
+  index: number,
+  { paymentById, studentById, parentById }: PaymentDisplayContext,
+): WebhookDiagnosticFinding["evidence"][number] {
+  const payment = paymentById.get(paymentReferenceId(ref) ?? "");
+  if (!payment) return {
+    label: `Versement ${index + 1}`,
+    value: "Les informations de ce versement ne sont plus disponibles.",
+    sourceRef: ref,
+  };
+  const student = studentById.get(payment.studentId ?? "");
+  const parent = parentById.get(payment.parentId);
+  const name = student ? studentDisplayName(student) : "Élève non renseigné";
+  const family = parent ? parentDisplayName(parent) : "Famille non renseignée";
+  return {
+    label: `Versement ${index + 1} — ${name} · ${family}`,
+    value: [
+      Number.isFinite(payment.amount) ? `${formatDzdPlain(payment.amount)} DA` : "Montant non renseigné",
+      payment.category ? PAYMENT_CATEGORY_LABELS_FR[payment.category] ?? "Service non renseigné" : "Service non renseigné",
+      PAYMENT_METHOD_LABELS_FR[payment.method] ?? "Mode non renseigné",
+      formatDate(payment.collectedAt),
+      PAYMENT_STATUS_LABELS_FR[payment.status] ?? "État non renseigné",
+    ].join(" · "),
+    sourceRef: ref,
+  };
+}
+
+/** Explicit identity links only: never guess a payment from a receipt/name. */
+function paymentInspectionTargets(
+  finding: WebhookDiagnosticFinding,
+  context: PaymentDisplayContext,
+): readonly PaymentInspectionTarget[] {
+  const refs = [...finding.sourceRefs, ...finding.evidence.map((e) => e.sourceRef)];
+  const ids = new Set(refs.map(paymentReferenceId).filter((id): id is string => id !== null));
+  if (finding.recordIds.payment) ids.add(finding.recordIds.payment);
+  return [...ids].map((id, index) => ({
+    id,
+    available: context.paymentById.has(id),
+    evidence: paymentDisplayEvidence(`payments:${id}`, index, context),
+  }));
+}
+
 /** T-645: display ONLY. Never pass this projection to review hashing/saving.
  * The immutable engine finding remains the evidence/identity authority. */
 function sharedReceiptPresentation(
   finding: WebhookDiagnosticFinding,
-  paymentById: ReadonlyMap<string, Payment>,
-  studentById: ReadonlyMap<string, Student>,
-  parentById: ReadonlyMap<string, Parent>,
+  context: PaymentDisplayContext,
 ): WebhookDiagnosticFinding {
   const refs = finding.sourceRefs.filter((ref) => ref.startsWith("payments:"));
   return {
     ...finding,
     title: `Référence de reçu partagée par ${refs.length} paiements`,
     explanation: "Ces paiements portent la même référence de reçu. Comparez les versements ci-dessous aux justificatifs avant de décider si une correction est nécessaire.",
-    evidence: refs.map((ref, index) => {
-      const payment = paymentById.get(ref.slice("payments:".length));
-      if (!payment) return {
-        label: `Versement ${index + 1}`,
-        value: "Les informations de ce versement ne sont plus disponibles.",
-        sourceRef: ref,
-      };
-      const student = studentById.get(payment.studentId ?? "");
-      const parent = parentById.get(payment.parentId);
-      const name = student ? studentDisplayName(student) : "Élève non renseigné";
-      const family = parent ? parentDisplayName(parent) : "Famille non renseignée";
-      return {
-        label: `Versement ${index + 1} — ${name} · ${family}`,
-        value: [
-          Number.isFinite(payment.amount) ? `${formatDzdPlain(payment.amount)} DA` : "Montant non renseigné",
-          payment.category ? PAYMENT_CATEGORY_LABELS_FR[payment.category] ?? "Service non renseigné" : "Service non renseigné",
-          PAYMENT_METHOD_LABELS_FR[payment.method] ?? "Mode non renseigné",
-          formatDate(payment.collectedAt),
-          PAYMENT_STATUS_LABELS_FR[payment.status] ?? "État non renseigné",
-        ].join(" · "),
-        sourceRef: ref,
-      };
-    }),
+    evidence: refs.map((ref, index) => paymentDisplayEvidence(ref, index, context)),
     calculation: finding.amount !== null && Number.isFinite(finding.amount)
       ? `Montant cumulé : ${formatDzdPlain(finding.amount)} DA` : null,
     suggestedSteps: [
@@ -244,6 +279,21 @@ function sharedReceiptPresentation(
       "Si un doublon est confirmé, ouvrir le paiement pour utiliser les actions de correction autorisées.",
     ],
   };
+}
+
+function PaymentInspectionButton({ target, findingId, onOpen }: {
+  target: PaymentInspectionTarget;
+  findingId: string;
+  onOpen: (id: string) => void;
+}) {
+  return <Button
+    type="button" size="sm" variant="outline" className="h-7 shrink-0 gap-1 text-xs"
+    disabled={!target.available}
+    aria-label={`Ouvrir le paiement — ${target.evidence.label}`}
+    title={target.available ? undefined : "Ce paiement n’est pas disponible dans les données chargées."}
+    onClick={() => onOpen(target.id)}
+    data-testid={`webhook-finding-open-${findingId}-${target.id}`}
+  ><ExternalLink className="h-3 w-3" /> Voir le détail</Button>;
 }
 
 export function WebhookDiagnosticsCard({
@@ -291,14 +341,15 @@ export function WebhookDiagnosticsCard({
     ],
   );
 
-  const presentationById = useMemo(() => {
-    const paymentById = new Map(payments.map((payment) => [payment.id, payment]));
-    const studentById = new Map(students.map((student) => [student.id, student]));
-    const parentById = new Map(parents.map((parent) => [parent.id, parent]));
-    return new Map(report.findings
-      .filter((finding) => finding.id.startsWith("duplicate_event:dup-receipt:"))
-      .map((finding) => [finding.id, sharedReceiptPresentation(finding, paymentById, studentById, parentById)]));
-  }, [report, payments, students, parents]);
+  const paymentDisplayContext = useMemo<PaymentDisplayContext>(() => ({
+    paymentById: new Map(payments.map((payment) => [payment.id, payment])),
+    studentById: new Map(students.map((student) => [student.id, student])),
+    parentById: new Map(parents.map((parent) => [parent.id, parent])),
+  }), [payments, students, parents]);
+  const presentationById = useMemo(() => new Map(report.findings
+    .filter((finding) => finding.id.startsWith("duplicate_event:dup-receipt:"))
+    .map((finding) => [finding.id, sharedReceiptPresentation(finding, paymentDisplayContext)])),
+  [report, paymentDisplayContext]);
 
   // T-638: the persisted review decisions (the page's observed stream —
   // absent ⇒ no suppression, every finding stays visible). Memoized so the
@@ -593,6 +644,7 @@ export function WebhookDiagnosticsCard({
                     key={f.id}
                     finding={f}
                     displayFinding={presentationById.get(f.id) ?? f}
+                    paymentTargets={paymentInspectionTargets(f, paymentDisplayContext)}
                     expanded={expandedId === f.id}
                     onToggle={() =>
                       setExpandedId(expandedId === f.id ? null : f.id)
@@ -658,6 +710,7 @@ export function WebhookDiagnosticsCard({
 function WebhookFindingRow({
   finding,
   displayFinding,
+  paymentTargets,
   expanded,
   onToggle,
   onOpenParent,
@@ -669,6 +722,7 @@ function WebhookFindingRow({
 }: {
   finding: WebhookDiagnosticFinding;
   displayFinding: WebhookDiagnosticFinding;
+  paymentTargets: readonly PaymentInspectionTarget[];
   expanded: boolean;
   onToggle: () => void;
   onOpenParent: (parentId: string) => void;
@@ -686,6 +740,8 @@ function WebhookFindingRow({
   const [note, setNote] = useState("");
   const [saveError, setSaveError] = useState(false);
   const reviewable = isReviewableFinding(finding) && onResolve !== undefined;
+  const inlinePaymentIds = new Set(displayFinding.evidence.map((e) => paymentReferenceId(e.sourceRef)));
+  const otherPaymentTargets = paymentTargets.filter((target) => !inlinePaymentIds.has(target.id));
   async function submitReview() {
     if (resolution === "" || !onResolve || reviewBusy) return;
     setSaveError(false);
@@ -800,6 +856,22 @@ function WebhookFindingRow({
             >
               <div className="space-y-3 text-xs leading-relaxed">
                 <p className="text-foreground">{displayFinding.explanation}</p>
+                {onOpenPayment && otherPaymentTargets.length > 0 && (
+                  <div data-testid={`webhook-finding-payment-links-${finding.id}`}>
+                    <div className="font-semibold text-foreground mb-1">Paiements à comparer</div>
+                    <ul className="space-y-2">
+                      {otherPaymentTargets.map((target) => (
+                        <li key={target.id} className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <p className="text-foreground">{target.evidence.label}</p>
+                            <p className="text-muted-foreground">{target.available ? target.evidence.value : "Paiement indisponible"}</p>
+                          </div>
+                          <PaymentInspectionButton target={target} findingId={finding.id} onOpen={onOpenPayment} />
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
                 {displayFinding.calculation && (
                   <p className="font-mono text-[10px] text-primary bg-primary/5 border border-primary/20 rounded px-2 py-1 inline-block">
                     {displayFinding.calculation}
@@ -810,7 +882,11 @@ function WebhookFindingRow({
                     Preuves comparées :
                   </div>
                   <ul className="space-y-0.5">
-                    {displayFinding.evidence.map((e, idx) => (
+                    {displayFinding.evidence.map((e, idx) => {
+                      const paymentId = paymentReferenceId(e.sourceRef);
+                      const firstReference = displayFinding.evidence.findIndex((entry) => paymentReferenceId(entry.sourceRef) === paymentId) === idx;
+                      const target = firstReference ? paymentTargets.find((p) => p.id === paymentId) : undefined;
+                      return (
                       <li
                         key={idx}
                         className="flex flex-wrap items-baseline gap-x-2"
@@ -821,9 +897,12 @@ function WebhookFindingRow({
                         <span className="font-mono text-foreground">
                           {e.value}
                         </span>
-
+                        {target && onOpenPayment && <>
+                          {!target.available && <span className="text-muted-foreground">Paiement indisponible</span>}
+                          <PaymentInspectionButton target={target} findingId={finding.id} onOpen={onOpenPayment} />
+                        </>}
                       </li>
-                    ))}
+                    ); })}
                   </ul>
                 </div>
                 {displayFinding.suggestedSteps.length > 0 && (

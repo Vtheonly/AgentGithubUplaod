@@ -1,0 +1,46 @@
+{
+  "task": "T-644/T-645/T-646 / AUDIT-514/515/516",
+  "openedPaymentIds": [
+    "pay-0001",
+    "t644-planted-duplicate"
+  ],
+  "actualDrawerReads": [
+    "pay-0001",
+    "t644-planted-duplicate"
+  ],
+  "comparisonContextPreserved": true,
+  "clerkText": "Critique\t\nRéférence de reçu partagée par 2 paiements\nDoublon d'événement\nFamille ZIREG — 0663701834\n\t161 000 DA\t\nPreuves\n\n\n\nCes paiements portent la même référence de reçu. Comparez les versements ci-dessous aux justificatifs avant de décider si une correction est nécessaire.\n\nMontant cumulé : 161 000 DA\n\nPreuves comparées :\n• Versement 1 — ZIREG LEA · Famille ZIREG — 0663701834 :\n80 500 DA · Scolarité · Espèces · 15/09/2026 · Payé\nVoir le détail\n• Versement 2 — ZIREG LEA · Famille ZIREG — 0663701834 :\n80 500 DA · Scolarité · Espèces · 15/09/2026 · Payé\nVoir le détail\nÉtapes d'investigation suggérées :\nComparer les dates de saisie et les justificatifs des versements.\nConsulter le journal des opérations pour vérifier si un versement a été saisi plusieurs fois.\nSi un doublon est confirmé, ouvrir le paiement pour utiliser les actions de correction autorisées.\nRéférences techniques\nDécision d'examen :\n\nLa décision conserve votre examen sans modifier les paiements. Des données modifiées rouvrent le constat. Pour corriger un paiement, ouvrez son détail.\n\nChoisir une décision…\nExaminé\nDifféré (preuves insuffisantes)\nConfirmé distinct — deux paiements légitimes\nConfirmé partiel — versements échelonnés\nConfirmé correction — montant complété\nDoublon confirmé — à régulariser\nEnregistrer la décision\n\n",
+  "originalFingerprintPreserved": true,
+  "workbook": "2027-2026.xlsx",
+  "rows": {
+    "payments": 2198,
+    "installments": 5956,
+    "ledgerEntries": 3342,
+    "paymentAllocations": 0,
+    "debtSummaries": 0,
+    "parents": 741,
+    "students": 1137
+  },
+  "census": "2 constat(s) à examiner",
+  "viewports": [
+    {
+      "width": 1024,
+      "overflow": 0
+    },
+    {
+      "width": 1280,
+      "overflow": 0
+    },
+    {
+      "width": 1920,
+      "overflow": 0
+    }
+  ],
+  "reviewScenario": "labelled planted duplicate: thrown failure, false result, successful retry through actual mock review repository",
+  "saveCalls": 3,
+  "persistedReviews": 1,
+  "financialInputsUnchanged": true,
+  "pageErrors": [],
+  "blockedRequests": [],
+  "limits": "Actual card in isolated browser harness; not full authenticated FinancialsPage, Windows Electron, remote Supabase, or operational source-document adjudication. Actual PaymentDetailDrawer is rendered over loopback fixture repositories; no real account is modified."
+}
