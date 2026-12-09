@@ -285,7 +285,7 @@ function conflictFixturePayments(): Payment[] {
 function renderCard(overrides: {
   payments?: readonly Payment[];
   conflictReviews?: readonly PaymentConflictReview[];
-  onResolveConflictFinding?: (f: WebhookDiagnosticFinding, r: PaymentConflictResolution, note: string) => Promise<void>;
+  onResolveConflictFinding?: (f: WebhookDiagnosticFinding, r: PaymentConflictResolution, note: string) => Promise<boolean>;
 } = {}) {
   const payments = overrides.payments ?? conflictFixturePayments();
   const onOpenParent = vi.fn();
@@ -324,7 +324,7 @@ describe("T-638 review lifecycle — the card's decision workflow", () => {
   });
 
   it("a conflict finding WITH a handler shows the decision row + the safety wording", () => {
-    const onResolve = vi.fn(async () => undefined);
+    const onResolve = vi.fn(async () => true);
     renderCard({ onResolveConflictFinding: onResolve });
     openConflictEvidence();
     const row = screen.getAllByTestId(/^webhook-finding-review-/);
@@ -338,6 +338,7 @@ describe("T-638 review lifecycle — the card's decision workflow", () => {
         void f;
         void r;
         void n;
+        return true;
       },
     );
     renderCard({ onResolveConflictFinding: onResolve });
@@ -444,7 +445,7 @@ describe("T-638 review lifecycle — the card's decision workflow", () => {
 
   it("the never-modify contract: rendering and deciding mutate NO payment record", async () => {
     const payments = conflictFixturePayments().map((p) => JSON.parse(JSON.stringify(p)) as Payment);
-    const onResolve = vi.fn(async () => undefined);
+    const onResolve = vi.fn(async () => true);
     renderCard({ payments, onResolveConflictFinding: onResolve });
     openConflictEvidence();
     const findingId = screen

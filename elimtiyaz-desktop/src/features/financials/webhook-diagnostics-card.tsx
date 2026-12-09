@@ -39,7 +39,7 @@
  * card stays a PURE props consumer (the T-511 census pin): the page
  * passes the observed review stream and the save handler down.
  */
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   Webhook,
   Search,
@@ -187,12 +187,13 @@ export interface WebhookDiagnosticsCardProps {
   /**
    * T-638: the page's save handler for a review decision (repos/auth/toast
    * live in the page — the card stays a pure presentation component).
+   * Returns true only after persistence succeeds; false preserves the draft.
    */
   readonly onResolveConflictFinding?: (
     finding: WebhookDiagnosticFinding,
     resolution: PaymentConflictResolution,
     note: string,
-  ) => Promise<void>;
+  ) => Promise<boolean>;
 }
 
 export function WebhookDiagnosticsCard({
@@ -255,6 +256,7 @@ export function WebhookDiagnosticsCard({
   const [showReviewed, setShowReviewed] = useState(false);
   /** T-638: the in-flight save (disables the decision buttons). */
   const [savingReviewFor, setSavingReviewFor] = useState<string | null>(null);
+  const reviewSavePending = useRef(false);
 
   // T-638: the suppression pass — a review hides its finding ONLY while
   // the evidence it was decided on still matches (changed financial data
@@ -348,11 +350,13 @@ export function WebhookDiagnosticsCard({
     resolution: PaymentConflictResolution,
     note: string,
   ) {
-    if (!onResolveConflictFinding) return;
+    if (!onResolveConflictFinding || reviewSavePending.current) return false;
+    reviewSavePending.current = true;
     setSavingReviewFor(finding.id);
     try {
-      await onResolveConflictFinding(finding, resolution, note);
+      return await onResolveConflictFinding(finding, resolution, note);
     } finally {
+      reviewSavePending.current = false;
       setSavingReviewFor(null);
     }
   }
@@ -536,6 +540,7 @@ export function WebhookDiagnosticsCard({
                     reviewStatus={reviewStatusById.get(f.id) ?? null}
                     onResolve={onResolveConflictFinding ? saveReviewDecision : undefined}
                     saving={savingReviewFor === f.id}
+                    reviewBusy={savingReviewFor !== null}
                   />
                 ))}
               </table>
@@ -597,6 +602,7 @@ function WebhookFindingRow({
   reviewStatus,
   onResolve,
   saving,
+  reviewBusy,
 }: {
   finding: WebhookDiagnosticFinding;
   expanded: boolean;
@@ -608,12 +614,29 @@ function WebhookFindingRow({
     finding: WebhookDiagnosticFinding,
     resolution: PaymentConflictResolution,
     note: string,
-  ) => Promise<void>;
+  ) => Promise<boolean>;
   saving: boolean;
+  reviewBusy: boolean;
 }) {
   const [resolution, setResolution] = useState<PaymentConflictResolution | "">("");
   const [note, setNote] = useState("");
+  const [saveError, setSaveError] = useState(false);
   const reviewable = isReviewableFinding(finding) && onResolve !== undefined;
+  async function submitReview() {
+    if (resolution === "" || !onResolve || reviewBusy) return;
+    setSaveError(false);
+    try {
+      if (await onResolve(finding, resolution, note)) {
+        setResolution("");
+        setNote("");
+      } else {
+        setSaveError(true);
+      }
+    } catch {
+      setSaveError(true);
+    }
+  }
+
   return (
     <Collapsible asChild open={expanded} onOpenChange={() => onToggle()}>
       <tbody className="divide-y divide-border/40">
@@ -787,6 +810,7 @@ function WebhookFindingRow({
                       <select
                         className="h-7 rounded-md border border-border bg-surface-elevated/40 px-2 text-[11px]"
                         aria-label="Décision d'examen"
+                        disabled={reviewBusy}
                         value={resolution}
                         onChange={(e) =>
                           setResolution(e.target.value as PaymentConflictResolution | "")
@@ -804,6 +828,7 @@ function WebhookFindingRow({
                       </select>
                       <Input
                         aria-label="Note d'examen"
+                        disabled={reviewBusy}
                         value={note}
                         onChange={(e) => setNote(e.target.value)}
                         placeholder="Note (facultative) — ex. vérifié avec le relevé de caisse"
@@ -813,18 +838,18 @@ function WebhookFindingRow({
                       <Button
                         size="sm"
                         className="h-7 text-[11px]"
-                        disabled={resolution === "" || saving}
-                        onClick={() => {
-                          if (resolution === "" || !onResolve) return;
-                          void onResolve(finding, resolution, note);
-                          setResolution("");
-                          setNote("");
-                        }}
+                        disabled={resolution === "" || reviewBusy}
+                        onClick={() => { void submitReview(); }}
                         data-testid={`webhook-finding-save-${finding.id}`}
                       >
                         {saving ? "Enregistrement…" : "Enregistrer la décision"}
                       </Button>
                     </div>
+                    {saveError && (
+                      <p role="alert" className="text-status-danger">
+                        Décision non enregistrée. Vos choix sont conservés ; réessayez.
+                      </p>
+                    )}
                   </div>
                 )}
               </div>

@@ -1,0 +1,35 @@
+{
+  "task": "T-644 / AUDIT-514",
+  "workbook": "2027-2026.xlsx",
+  "rows": {
+    "payments": 2198,
+    "installments": 5956,
+    "ledgerEntries": 3342,
+    "paymentAllocations": 0,
+    "debtSummaries": 0,
+    "parents": 741,
+    "students": 1137
+  },
+  "census": "2 constat(s) à examiner",
+  "viewports": [
+    {
+      "width": 1024,
+      "overflow": 0
+    },
+    {
+      "width": 1280,
+      "overflow": 0
+    },
+    {
+      "width": 1920,
+      "overflow": 0
+    }
+  ],
+  "reviewScenario": "labelled planted duplicate: thrown failure, false result, successful retry through actual mock review repository",
+  "saveCalls": 3,
+  "persistedReviews": 1,
+  "financialInputsUnchanged": true,
+  "pageErrors": [],
+  "blockedRequests": [],
+  "limits": "Actual card in isolated browser harness; not full authenticated FinancialsPage, Windows Electron, remote Supabase, or operational source-document adjudication."
+}

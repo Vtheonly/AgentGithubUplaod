@@ -1,0 +1,14 @@
+{
+  "pending": {
+    "note": "",
+    "decision": "",
+    "disabled": false
+  },
+  "after": {
+    "note": "",
+    "decision": "",
+    "errors": [
+      "offline save failure"
+    ]
+  }
+}

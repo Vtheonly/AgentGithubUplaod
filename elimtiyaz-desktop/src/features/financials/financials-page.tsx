@@ -166,7 +166,7 @@ export function FinancialsPage() {
       resolution: PaymentConflictResolution,
       note: string,
     ) => {
-      if (!session) return;
+      if (!session) return false;
       const paymentIds = finding.sourceRefs
         .map((r) => /^payments:(.+)$/.exec(r)?.[1] ?? null)
         .filter((x): x is string => x !== null);
@@ -193,7 +193,7 @@ export function FinancialsPage() {
           "Décision non enregistrée",
           saved.error.userMessage ?? saved.error.message,
         );
-        return;
+        return false;
       }
       try {
         await repos.audit.log({
@@ -220,6 +220,7 @@ export function FinancialsPage() {
         "Décision enregistrée",
         PAYMENT_CONFLICT_RESOLUTION_LABELS_FR[resolution],
       );
+      return true;
     },
     [repos, session, toast],
   );
