@@ -71,6 +71,10 @@ import { Button } from "../../shared/ui/button";
 import { Input } from "../../shared/ui/input";
 import { Badge } from "../../shared/ui/badge";
 import { formatDzdPlain } from "../../core/format/currency";
+import { formatDate } from "../../core/format/date";
+import { PAYMENT_METHOD_LABELS_FR, PAYMENT_STATUS_LABELS_FR, PAYMENT_CATEGORY_LABELS_FR } from "../../domain/model/payment";
+import { parentDisplayName } from "../../domain/model/parent";
+import { studentDisplayName } from "../../domain/model/student";
 import type {
   Payment,
   Installment,
@@ -196,6 +200,52 @@ export interface WebhookDiagnosticsCardProps {
   ) => Promise<boolean>;
 }
 
+/** T-645: display ONLY. Never pass this projection to review hashing/saving.
+ * The immutable engine finding remains the evidence/identity authority. */
+function sharedReceiptPresentation(
+  finding: WebhookDiagnosticFinding,
+  paymentById: ReadonlyMap<string, Payment>,
+  studentById: ReadonlyMap<string, Student>,
+  parentById: ReadonlyMap<string, Parent>,
+): WebhookDiagnosticFinding {
+  const refs = finding.sourceRefs.filter((ref) => ref.startsWith("payments:"));
+  return {
+    ...finding,
+    title: `Référence de reçu partagée par ${refs.length} paiements`,
+    explanation: "Ces paiements portent la même référence de reçu. Comparez les versements ci-dessous aux justificatifs avant de décider si une correction est nécessaire.",
+    evidence: refs.map((ref, index) => {
+      const payment = paymentById.get(ref.slice("payments:".length));
+      if (!payment) return {
+        label: `Versement ${index + 1}`,
+        value: "Les informations de ce versement ne sont plus disponibles.",
+        sourceRef: ref,
+      };
+      const student = studentById.get(payment.studentId ?? "");
+      const parent = parentById.get(payment.parentId);
+      const name = student ? studentDisplayName(student) : "Élève non renseigné";
+      const family = parent ? parentDisplayName(parent) : "Famille non renseignée";
+      return {
+        label: `Versement ${index + 1} — ${name} · ${family}`,
+        value: [
+          Number.isFinite(payment.amount) ? `${formatDzdPlain(payment.amount)} DA` : "Montant non renseigné",
+          payment.category ? PAYMENT_CATEGORY_LABELS_FR[payment.category] ?? "Service non renseigné" : "Service non renseigné",
+          PAYMENT_METHOD_LABELS_FR[payment.method] ?? "Mode non renseigné",
+          formatDate(payment.collectedAt),
+          PAYMENT_STATUS_LABELS_FR[payment.status] ?? "État non renseigné",
+        ].join(" · "),
+        sourceRef: ref,
+      };
+    }),
+    calculation: finding.amount !== null && Number.isFinite(finding.amount)
+      ? `Montant cumulé : ${formatDzdPlain(finding.amount)} DA` : null,
+    suggestedSteps: [
+      "Comparer les dates de saisie et les justificatifs des versements.",
+      "Consulter le journal des opérations pour vérifier si un versement a été saisi plusieurs fois.",
+      "Si un doublon est confirmé, ouvrir le paiement pour utiliser les actions de correction autorisées.",
+    ],
+  };
+}
+
 export function WebhookDiagnosticsCard({
   payments,
   installments,
@@ -240,6 +290,15 @@ export function WebhookDiagnosticsCard({
       yearPricingConfigs,
     ],
   );
+
+  const presentationById = useMemo(() => {
+    const paymentById = new Map(payments.map((payment) => [payment.id, payment]));
+    const studentById = new Map(students.map((student) => [student.id, student]));
+    const parentById = new Map(parents.map((parent) => [parent.id, parent]));
+    return new Map(report.findings
+      .filter((finding) => finding.id.startsWith("duplicate_event:dup-receipt:"))
+      .map((finding) => [finding.id, sharedReceiptPresentation(finding, paymentById, studentById, parentById)]));
+  }, [report, payments, students, parents]);
 
   // T-638: the persisted review decisions (the page's observed stream —
   // absent ⇒ no suppression, every finding stays visible). Memoized so the
@@ -305,8 +364,10 @@ export function WebhookDiagnosticsCard({
       })
       .filter((f) => {
         if (!q) return true;
+        const presentation = presentationById.get(f.id);
         return (
-          f.title.toLowerCase().includes(q) ||
+          (presentation?.title ?? f.title).toLowerCase().includes(q) ||
+          presentation?.evidence.some((e) => `${e.label} ${e.value}`.toLowerCase().includes(q)) ||
           (f.parentName ?? "").toLowerCase().includes(q) ||
           (f.parentId ?? "").toLowerCase().includes(q) ||
           (f.recordIds.receiptNumber ?? "").toLowerCase().includes(q) ||
@@ -320,7 +381,7 @@ export function WebhookDiagnosticsCard({
         if (s !== 0) return s;
         return (b.amount ?? 0) - (a.amount ?? 0);
       });
-  }, [report, activeCategories, search, reviewStatusById, showReviewed]);
+  }, [report, activeCategories, search, reviewStatusById, showReviewed, presentationById]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, pageCount - 1);
@@ -531,6 +592,7 @@ export function WebhookDiagnosticsCard({
                   <WebhookFindingRow
                     key={f.id}
                     finding={f}
+                    displayFinding={presentationById.get(f.id) ?? f}
                     expanded={expandedId === f.id}
                     onToggle={() =>
                       setExpandedId(expandedId === f.id ? null : f.id)
@@ -595,6 +657,7 @@ export function WebhookDiagnosticsCard({
 
 function WebhookFindingRow({
   finding,
+  displayFinding,
   expanded,
   onToggle,
   onOpenParent,
@@ -605,6 +668,7 @@ function WebhookFindingRow({
   reviewBusy,
 }: {
   finding: WebhookDiagnosticFinding;
+  displayFinding: WebhookDiagnosticFinding;
   expanded: boolean;
   onToggle: () => void;
   onOpenParent: (parentId: string) => void;
@@ -653,7 +717,7 @@ function WebhookFindingRow({
           </td>
           <td className="py-2.5 px-3">
             <div className="font-semibold text-foreground leading-tight">
-              {finding.title}
+              {displayFinding.title}
             </div>
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1 text-xs text-muted-foreground">
               <span
@@ -686,7 +750,7 @@ function WebhookFindingRow({
                   {finding.parentName ?? "Famille non renseignée"}
                 </button>
               )}
-              {finding.recordIds.receiptNumber && !finding.recordIds.receiptNumber.startsWith("IMP-") && (
+              {displayFinding === finding && finding.recordIds.receiptNumber && !finding.recordIds.receiptNumber.startsWith("IMP-") && (
                 <span className="font-mono">
                   reçu {finding.recordIds.receiptNumber}
                 </span>
@@ -735,10 +799,10 @@ function WebhookFindingRow({
               data-testid={`webhook-finding-detail-${finding.id}`}
             >
               <div className="space-y-3 text-xs leading-relaxed">
-                <p className="text-foreground">{finding.explanation}</p>
-                {finding.calculation && (
+                <p className="text-foreground">{displayFinding.explanation}</p>
+                {displayFinding.calculation && (
                   <p className="font-mono text-[10px] text-primary bg-primary/5 border border-primary/20 rounded px-2 py-1 inline-block">
-                    {finding.calculation}
+                    {displayFinding.calculation}
                   </p>
                 )}
                 <div>
@@ -746,7 +810,7 @@ function WebhookFindingRow({
                     Preuves comparées :
                   </div>
                   <ul className="space-y-0.5">
-                    {finding.evidence.map((e, idx) => (
+                    {displayFinding.evidence.map((e, idx) => (
                       <li
                         key={idx}
                         className="flex flex-wrap items-baseline gap-x-2"
@@ -762,13 +826,13 @@ function WebhookFindingRow({
                     ))}
                   </ul>
                 </div>
-                {finding.suggestedSteps.length > 0 && (
+                {displayFinding.suggestedSteps.length > 0 && (
                   <div>
                     <div className="font-semibold text-foreground mb-1">
                       Étapes d'investigation suggérées :
                     </div>
                     <ol className="list-decimal list-outside pl-4 space-y-0.5 text-muted-foreground">
-                      {finding.suggestedSteps.map((s, idx) => (
+                      {displayFinding.suggestedSteps.map((s, idx) => (
                         <li key={idx}>{s}</li>
                       ))}
                     </ol>
@@ -789,8 +853,9 @@ function WebhookFindingRow({
                 <details className="text-xs text-muted-foreground" data-testid={`webhook-finding-support-${finding.id}`}>
                   <summary className="cursor-pointer w-fit rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Références techniques</summary>
                   <ul className="mt-2 space-y-1 font-mono break-all">
+                    {displayFinding !== finding && <li>Diagnostic d’origine : {finding.explanation}</li>}
                     {finding.recordIds.receiptNumber && <li>Référence du reçu : {finding.recordIds.receiptNumber}</li>}
-                    {finding.evidence.filter((e) => e.sourceRef).map((e, idx) => <li key={idx}>{e.label} : {e.sourceRef}</li>)}
+                    {finding.evidence.filter((e) => e.sourceRef).map((e, idx) => <li key={idx}>{e.label} : {displayFinding !== finding ? `${e.value} · ` : ""}{e.sourceRef}</li>)}
                     <li>Réf. source : {finding.sourceRefs.join(" · ")}</li>
                   </ul>
                 </details>

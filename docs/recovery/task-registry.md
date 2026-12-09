@@ -7780,3 +7780,6 @@ IN_PROGRESS before code. Shared-receipt Auditor display only: plain French names
 
 ---
 
+
+
+T-645 Session-80 implementation checkpoint: display-only projection implemented; original detector report and review fingerprints preserved. Focused46 distinct controls, browser evidence and both typechecks pass. Full final verification pending; see change-log.

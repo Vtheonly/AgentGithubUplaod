@@ -1,4 +1,4 @@
-/** T-644 / AUDIT-514: actual Chromium acceptance, no remote traffic.
+/** T-644 + T-645 / AUDIT-514/515: actual Chromium acceptance, no remote traffic.
  * node --import tsx scripts/verify_t644_browser.mjs
  * Requires Playwright (or PLAYWRIGHT_MODULE=<module path>) and Chromium
  * (CHROMIUM_EXECUTABLE, default /usr/bin/chromium). Uses the real workbook
@@ -41,10 +41,13 @@ import {createRoot} from 'react-dom/client';
 import {WebhookDiagnosticsCard} from '../../src/features/financials/webhook-diagnostics-card';
 import {MockPaymentConflictReviewRepository} from '../../src/infrastructure/mock/repositories/payment-conflict-review-repository';
 import {paymentConflictEvidenceHash} from '../../src/domain/repository/payment-conflict-review-repository';
+import {runWebhookDiagnostics} from '../../src/domain/calc/payment/webhook-diagnostics';
 import data from './input.json';
 import '../../src/index.css';
 if(new URLSearchParams(location.search).has('plant')) data.payments.push({...data.payments[0],id:'t644-planted-duplicate'});
 const repo=new MockPaymentConflictReviewRepository();
+const originalShared=runWebhookDiagnostics({...data,allocations:[]}).findings.find(f=>f.id.startsWith('duplicate_event:dup-receipt:'));
+window.__expectedSharedHash=originalShared ? paymentConflictEvidenceHash(originalShared) : null;
 window.__financialBefore=JSON.stringify(data);
 window.__financialNow=()=>JSON.stringify(data);
 window.__saveMode='throw'; window.__saveCalls=0; window.__reviewCount=()=>repo.observe().get().length;
@@ -52,7 +55,7 @@ function Harness(){
  const [reviews,setReviews]=useState([]);
  useEffect(()=>repo.observe().subscribe(setReviews),[]);
  return <div className="p-6 bg-background min-h-screen text-foreground"><WebhookDiagnosticsCard {...data} conflictReviews={reviews} onOpenParent={()=>{}} onResolveConflictFinding={async(f,resolution,note)=>{
-  window.__saveCalls++; window.__submitted={resolution,note};
+  window.__saveCalls++; window.__submitted={resolution,note}; window.__submittedHash=paymentConflictEvidenceHash(f);
   await new Promise(r=>setTimeout(r,1000));
   if(window.__saveMode==='throw')throw new Error('T644 simulated transport failure');
   if(window.__saveMode==='false')return false;
@@ -99,6 +102,27 @@ createRoot(document.getElementById('root')).render(<Harness/>);
   await page.getByTestId("webhook-diagnostics-card").waitFor();
   const evidence = page.locator('[data-testid^="webhook-finding-evidence-duplicate_event:dup-receipt:"]').first();
   await evidence.click();
+  // T-645: assert actual visible text, not textContent (closed details are hidden).
+  const findingRow = evidence.locator("xpath=ancestor::tbody");
+  const clerkText = await findingRow.innerText();
+  assert.match(clerkText, /Référence de reçu partagée par 2 paiements/);
+  for (const raw of [props.payments[0].id, props.payments[0].receiptNumber, "t644-planted-duplicate", "createdAt", "cash", "paid"]) {
+    assert.ok(!clerkText.includes(raw), `Technical value visible outside support: ${raw}`);
+  }
+  for (const width of [1024, 1280, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, `Expanded shared-receipt overflow at ${width}px`);
+    await page.screenshot({ path: path.join(output, `shared-receipt-${width}.png`), fullPage: true });
+  }
+  await page.getByTestId("webhook-diagnostics-search").fill("Référence de reçu partagée");
+  assert.equal(await evidence.count(), 1);
+  await page.getByTestId("webhook-diagnostics-search").fill("");
+  const support = findingRow.locator("details");
+  assert.equal(await support.getAttribute("open"), null);
+  await support.locator("summary").click();
+  assert.ok((await support.innerText()).includes(props.payments[0].id));
+  assert.ok((await support.innerText()).includes(props.payments[0].receiptNumber));
+  await support.locator("summary").click();
   const decision = page.getByRole("combobox", { name: "Décision d'examen" });
   const note = page.getByRole("textbox", { name: "Note d'examen" });
   const save = page.getByRole("button", { name: "Enregistrer la décision", exact: true });
@@ -122,6 +146,7 @@ createRoot(document.getElementById('root')).render(<Harness/>);
   await save.click();
   await page.getByTestId("webhook-diagnostics-show-reviewed").waitFor();
   assert.equal(await page.evaluate(() => window.__reviewCount()), 1);
+  assert.equal(await page.evaluate(() => window.__submittedHash === window.__expectedSharedHash), true);
   assert.deepEqual(await page.evaluate(() => window.__submitted), { resolution: "deferred", note: "Comparer au reçu original" });
   await page.getByTestId("webhook-diagnostics-show-reviewed").click();
   if (!await decision.isVisible()) await evidence.click();
@@ -132,14 +157,14 @@ createRoot(document.getElementById('root')).render(<Harness/>);
   assert.deepEqual(blockedRequests, []);
   await page.screenshot({ path: path.join(output, "successful-retry-reviewed.png"), fullPage: true });
   fs.writeFileSync(path.join(output, "verification.json"), JSON.stringify({
-    task: "T-644 / AUDIT-514", workbook: path.basename(NEW_XLSX_PATH),
+    task: "T-644 + T-645 / AUDIT-514/515", clerkText, originalFingerprintPreserved: true, workbook: path.basename(NEW_XLSX_PATH),
     rows: Object.fromEntries(Object.entries(props).map(([key, rows]) => [key, rows.length])),
     census, viewports, reviewScenario: "labelled planted duplicate: thrown failure, false result, successful retry through actual mock review repository",
     saveCalls: await page.evaluate(() => window.__saveCalls), persistedReviews: 1,
     financialInputsUnchanged: true, pageErrors, blockedRequests,
     limits: "Actual card in isolated browser harness; not full authenticated FinancialsPage, Windows Electron, remote Supabase, or operational source-document adjudication.",
   }, null, 2) + "\n");
-  console.log(`T-644 Chromium acceptance passed; evidence: ${output}`);
+  console.log(`T-644/T-645 Chromium acceptance passed; evidence: ${output}`);
 } finally {
   await browser?.close();
   await server?.close();
