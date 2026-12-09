@@ -9076,7 +9076,7 @@ Verification: RED controls 9 failing before the fix, all green after; full batte
 
 ### AUDIT-515 — Shared-receipt Auditor findings expose technical identifiers in clerk-facing text
 
-- **Status:** OPEN (Session 79, 2026-12-09; bounded T-613 follow-up T-645).
+- **Status:** IN_PROGRESS (Session 80, 2026-12-09; T-645, registered before code).
 - **Severity:** Medium; presentation/evidence clarity, not a proven financial error.
 - **Evidence:** actual Chromium screenshot evidence/session-79/failed-save-draft-retained.png. A deliberately planted shared receipt on real-workbook streams produces a primary title containing an IMP receipt and expanded explanation/evidence labels with internal payment ids, `cash`/`paid` and `createdAt`. Collapsing the support section does not hide these copies. No duplicate in the untouched workbook is asserted.
 - **Expected:** shared-receipt findings identify people, dates, French payment/status labels and amounts; keep raw identity/reference evidence only in the existing collapsed support details. Preserve finding ids, fingerprints, counts and financial semantics.

@@ -1,3 +1,9 @@
+# Session 80 ACTIVE — T-645 / AUDIT-515 (2026-12-09)
+
+IN_PROGRESS before code. Shared-receipt Auditor display only: plain French names/dates/payment labels/amounts; raw references and original evidence in collapsed support. Preserve the engine report, finding ids/counts/severity, original evidence fingerprints and review suppression. Existing canonical formatters/models reused; no financial/RLS/migration change, Website mutation, remote DB access or bulk cleanup. Baseline source is clean Session-79 closeout44b0173f; focused baseline and final full verification will be run here.
+
+---
+
 # Session 79 CLOSEOUT — T-644 / AUDIT-514 RESOLVED-TESTED (2026-12-09)
 
 Pushed implementation `ecf7a1a5` (registrations `8697dbdf`, `b7b16c2f`): Auditor decisions/notes survive failed saves, in-flight controls freeze and overlapping saves are blocked; success alone clears the draft. Five RED→GREEN tests; focused 25/25; actual Chromium workbook-backed card at 1024/1280/1920 zero overflow; failure→retry persists one review without changing financial inputs. This is isolated-card acceptance, not full authenticated-page/Windows/live signoff.

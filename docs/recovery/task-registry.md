@@ -7766,9 +7766,17 @@ Historical T-644 implementation checkpoint (superseded by final closeout below):
 
 ### T-645 — Human-readable shared-receipt Auditor evidence (AUDIT-515)
 
-**OPEN (2026-12-09, Session 79).** A planted-duplicate Chromium control confirms that shared-receipt titles and evidence still expose IMP/internal payment identifiers and raw cash/paid/createdAt labels outside support details. Fix only this finding family's clerk-facing projection; preserve ids/fingerprints/counts, evidence traceability and financial semantics. Required: visible-text regression, original-workbook zero-false-positive census, review lifecycle tests and real Chromium acceptance. Remains separate from T-644.
+**IN_PROGRESS (2026-12-09, Session 80; before code).** A planted-duplicate Chromium control confirms that shared-receipt titles and evidence still expose IMP/internal payment identifiers and raw cash/paid/createdAt labels outside support details. Fix only this finding family's clerk-facing projection; preserve ids/fingerprints/counts, evidence traceability and financial semantics. Required: visible-text regression, original-workbook zero-false-positive census, review lifecycle tests and real Chromium acceptance. Remains separate from T-644.
 
 
 ## Session 79 closeout — T-644 / AUDIT-514 RESOLVED-TESTED
 
 Implementation `ecf7a1a5`; full evidence in Session 79 report/handoff and evidence/session-79. Five new regressions RED→GREEN,focused 25/25,actual Chromium three viewports and failure/false/success retry through the canonical mock review repository. Final distinct 6,430 passed/0 unresolved/5 skips, 412 files (parallel raw 6,428/2 timeouts/5; both full files serial 41/41, no assertion/timeout edits). Both apps types/builds/lint; Website 775; local SQL 21/21,356222800 DZD charge oracle, all 2,198 exports and actual SQL/Desktop/Website 25-family parity; equivalence zero discrepancies, 820/820 sanity, 319/319 canonical. Baseline measured+5. No financial/RLS/migration change. T-612/T-613 remain open for full authenticated/off-thread/Windows/source-document acceptance; T-642 rollout/client FI guard deferred. Next local T-645/AUDIT-515.
+
+
+## Session 80 — T-645 display-only evidence projection
+
+IN_PROGRESS before code. Shared-receipt Auditor display only: plain French names/dates/payment labels/amounts; raw references and original evidence in collapsed support. Preserve the engine report, finding ids/counts/severity, original evidence fingerprints and review suppression. Existing canonical formatters/models reused; no financial/RLS/migration change, Website mutation, remote DB access or bulk cleanup. Baseline source is clean Session-79 closeout44b0173f; focused baseline and final full verification will be run here.
+
+---
+
