@@ -9061,3 +9061,12 @@ Verification: RED controls 9 failing before the fix, all green after; full batte
 - **Evidence/root cause:** `scripts/schema-test/local-pg.mjs` writes every port's PID into the same `.local-pg.json`. Any instance shutdown unconditionally removes it; all other instances poll for existence and self-terminate. TCP readiness alone cannot prevent this shutdown collision. A concurrent t612 persona matrix finishing terminated the T-642 workbook server mid-import; rerunning workbook SQL alone passed 9/9.
 - **Impact:** test infrastructure only; connection-terminated failures may be environmental. Never dismiss a financial assertion failure on this basis.
 - **Remedy delivered:** isolated per-port lifecycle state and ownership-safe cleanup; explicit `stop --port N` and default latest-instance stop both proven. Continue using instance TCP readiness. No production database involved.
+
+
+### AUDIT-514 — Failed Auditor decision saves discard the clerk's unsaved draft
+
+- **Status:** IN_PROGRESS (2026-12-09, T-644 / Session 79; registered before code).
+- **Severity:** Medium; operational review data loss, no financial mutation.
+- **Root cause:** WebhookFindingRow clears resolution/note synchronously after invoking its async handler. FinancialsPage returns void both after successful persistence and after saveReview returns Err. The card's one savingReviewFor marker can also be replaced by a second row's save.
+- **Expected:** preserve decision/note through pending and rejected/failed saves; clear only after success; prevent overlapping review saves, offer retry and plain French feedback. Keep canonical review persistence, evidence fingerprints and money unchanged.
+- **Evidence plan:** async failure regression and Chromium repro on the actual card, using real-workbook streams plus a declared duplicate to exercise the review lane. Not an assertion that the source workbook contains a duplicate.

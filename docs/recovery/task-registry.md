@@ -7754,3 +7754,8 @@ IN_PROGRESS before application changes. Continue the existing Auditor acceptance
 
 ---
 
+
+
+### T-644 — Preserve Auditor review drafts until persistence succeeds (Session 79)
+
+**IN_PROGRESS (2026-12-09, before code).** Bounded T-612/T-613 acceptance defect AUDIT-514: the row clears decision/note immediately after dispatch; the page returns indistinguishably on repository failure, and concurrent requests can clear the card's single pending marker. Reproduce failure/pending behavior before repair. Return an explicit failure signal from the page, retain failed drafts, freeze review controls while saving, and allow retry with concise French feedback. Preserve canonical review repository, fingerprint suppression/audit and every financial row; Website read-only and unaffected. Required: red/green async regressions, real Chromium acceptance using workbook streams plus a labelled adversarial duplicate, offline PostgreSQL Excel/re-import/parity, types/builds/lint/full suites/equivalence. Maximum TESTED pending Windows/live/operator evidence.
