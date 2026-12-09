@@ -9084,3 +9084,11 @@ Verification: RED controls 9 failing before the fix, all green after; full batte
 
 
 **AUDIT-515 closeout evidence:** existing-card display projection removes raw references from shared-receipt primary/expanded clerk text, preserving original explanation/evidence in closed support and preserving the original report/fingerprint/review callback. Canonical names/French labels/date/currency reused; cross-family/missing-person/nullable-category handling and search pinned. Initial RED5/6 + search RED1/8; final 9 projection controls and46 distinct focused controls pass. Final single full run 6,439/0/5,413 files; Chromium actual workbook plus labelled duplicate, 3 viewports, zero overflow/errors/external requests, one persisted mock review with original hash and money unchanged. Both apps types/builds/lint,Website 775,local SQL 21/21 and exact25-family parity; no financial/RLS/migration change. See Session80 report/evidence. Full authenticated-page/Windows/live/operator gates remain separate.
+
+
+### AUDIT-516 — Auditor comparison names matching payments without direct access to every record
+
+- **Status:** IN_PROGRESS (T-646, Session 81, 2026-12-09; registered before code).
+- **Severity:** Medium; operational inspection friction, no proven financial error.
+- **Root cause:** row-level navigation uses only finding.recordIds.payment, while compared payments live in sourceRefs/evidence. The page already supports exact payment-id selection in PaymentDetailDrawer without tab navigation.
+- **Expected:** direct, clearly associated buttons for every payment in shared-receipt, tuple and near-miss comparisons. Opening/closing details preserves the underlying finding/filter/page. Explicit references only; deduplicated targets, clear unavailable records, no guessed receipt/name match. Canonical drawer/review/detector/financial permissions remain unchanged.

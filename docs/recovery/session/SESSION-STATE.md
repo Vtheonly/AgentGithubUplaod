@@ -1,3 +1,9 @@
+# Session 81 ACTIVE — T-646 / AUDIT-516 direct payment inspection (2026-12-09)
+
+IN_PROGRESS before application code. Owner request: inspect every payment named in an Auditor comparison directly, including both sides of a suspected duplicate. Reuse FinancialsPage's existing onOpenPayment → paymentDetailId → PaymentDetailDrawer path; preserve the open finding/search/page underneath. Resolve targets only from explicit payment references/record ids, deduplicate them, use human labels, and make missing records honest. No tab redirect/manual search, detector/fingerprint/financial/RLS/schema/Website change. Required: regression tests for all matched targets, real drawer integration, workbook-backed Chromium click-through and final local verification. Prior standing T-612/T-613 acceptance work resumes after this owner-requested increment.
+
+---
+
 # Session 80 CLOSEOUT — T-645 / AUDIT-515 RESOLVED-TESTED (2026-12-09)
 
 Registration `ff941a5e` → implementation `ff9b2923`: shared-receipt findings use plain French names/dates/amounts/payment labels; raw references and original evidence stay in closed support details. Display projection only: original detector report, ids/counts/severity, review payload/fingerprint/suppression and financial inputs preserved. Visible-title/pupil search and receipt lookup work. Nine new regressions; focused 46 distinct controls. Actual Chromium clean+expanded views at 1024/1280/1920: no overflow, no raw refs outside support, originals accessible, successful retry saves one review with the original fingerprint, zero page errors/external requests.
