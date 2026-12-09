@@ -1,6 +1,6 @@
 {
   "task": "T-644 + T-645 / AUDIT-514/515",
-  "clerkText": "Critique\t\nRéférence de reçu partagée par 2 paiements\nDoublon d'événement\nFamille ZIREG — 0663701834\n\t161 000 DA\t\nPreuves\n\n\n\nCes paiements portent la même référence de reçu. Comparez les versements ci-dessous aux justificatifs avant de décider si une correction est nécessaire.\n\nMontant cumulé : 161 000 DA\n\nPreuves comparées :\n• Versement 1 — ZIREG LEA · Famille ZIREG — 0663701834 :\n80 500 DA · Scolarité · Espèces · 15/09/2026 · Payé\n• Versement 2 — ZIREG LEA · Famille ZIREG — 0663701834 :\n80 500 DA · Scolarité · Espèces · 15/09/2026 · Payé\nÉtapes d'investigation suggérées :\nComparer les dates de saisie et les justificatifs des versements.\nConsulter le journal des opérations pour vérifier si un versement a été saisi plusieurs fois.\nSi un doublon est confirmé, ouvrir le paiement pour utiliser les actions de correction autorisées.\nRéférences techniques\nDécision d'examen :\n\nLa décision conserve votre examen sans modifier les paiements. Des données modifiées rouvrent le constat. Pour corriger un paiement, ouvrez son détail.\n\nChoisir une décision…\nExaminé\nDifféré (preuves insuffisantes)\nConfirmé distinct — deux paiements légitimes\nConfirmé partiel — versements échelonnés\nConfirmé correction — montant complété\nDoublon confirmé — à régulariser\nEnregistrer la décision\n\n",
+  "clerkText": "Critique\t\nR\u00e9f\u00e9rence de re\u00e7u partag\u00e9e par 2 paiements\nDoublon d'\u00e9v\u00e9nement\nFamille ZIREG \u2014 0663701834\n\t161\u202f000 DA\t\nPreuves\n\n\n\nCes paiements portent la m\u00eame r\u00e9f\u00e9rence de re\u00e7u. Comparez les versements ci-dessous aux justificatifs avant de d\u00e9cider si une correction est n\u00e9cessaire.\n\nMontant cumul\u00e9 : 161\u202f000 DA\n\nPreuves compar\u00e9es :\n\u2022 Versement 1 \u2014 ZIREG LEA \u00b7 Famille ZIREG \u2014 0663701834 :\n80\u202f500 DA \u00b7 Scolarit\u00e9 \u00b7 Esp\u00e8ces \u00b7 15/09/2026 \u00b7 Pay\u00e9\n\u2022 Versement 2 \u2014 ZIREG LEA \u00b7 Famille ZIREG \u2014 0663701834 :\n80\u202f500 DA \u00b7 Scolarit\u00e9 \u00b7 Esp\u00e8ces \u00b7 15/09/2026 \u00b7 Pay\u00e9\n\u00c9tapes d'investigation sugg\u00e9r\u00e9es :\nComparer les dates de saisie et les justificatifs des versements.\nConsulter le journal des op\u00e9rations pour v\u00e9rifier si un versement a \u00e9t\u00e9 saisi plusieurs fois.\nSi un doublon est confirm\u00e9, ouvrir le paiement pour utiliser les actions de correction autoris\u00e9es.\nR\u00e9f\u00e9rences techniques\nD\u00e9cision d'examen :\n\nLa d\u00e9cision conserve votre examen sans modifier les paiements. Des donn\u00e9es modifi\u00e9es rouvrent le constat. Pour corriger un paiement, ouvrez son d\u00e9tail.\n\nChoisir une d\u00e9cision\u2026\nExamin\u00e9\nDiff\u00e9r\u00e9 (preuves insuffisantes)\nConfirm\u00e9 distinct \u2014 deux paiements l\u00e9gitimes\nConfirm\u00e9 partiel \u2014 versements \u00e9chelonn\u00e9s\nConfirm\u00e9 correction \u2014 montant compl\u00e9t\u00e9\nDoublon confirm\u00e9 \u2014 \u00e0 r\u00e9gulariser\nEnregistrer la d\u00e9cision\n\n",
   "originalFingerprintPreserved": true,
   "workbook": "2027-2026.xlsx",
   "rows": {
@@ -12,7 +12,7 @@
     "parents": 741,
     "students": 1137
   },
-  "census": "2 constat(s) à examiner",
+  "census": "2 constat(s) \u00e0 examiner",
   "viewports": [
     {
       "width": 1024,
@@ -33,5 +33,50 @@
   "financialInputsUnchanged": true,
   "pageErrors": [],
   "blockedRequests": [],
-  "limits": "Actual card in isolated browser harness; not full authenticated FinancialsPage, Windows Electron, remote Supabase, or operational source-document adjudication."
+  "limits": "Actual card in isolated browser harness; not full authenticated FinancialsPage, Windows Electron, remote Supabase, or operational source-document adjudication.",
+  "finalSuite": {
+    "command": "npx --no-install vitest run --maxWorkers=2 --minWorkers=1",
+    "files": 413,
+    "passedFiles": 412,
+    "skippedFiles": 1,
+    "passed": 6439,
+    "failed": 0,
+    "skipped": 5,
+    "durationSeconds": 536.99,
+    "serialRecheckRequired": false,
+    "testsOrTimeoutsWeakened": false,
+    "addedProjectionControls": 9,
+    "baselineBefore": 6430
+  },
+  "canonicalDetectorSha256": "71b25f9fdd3517532c8e5301475ab4576bd25275b878485a7ecb92c65161527c",
+  "canonicalDetectorBytesUnchangedFrom44b0173f": true,
+  "otherChecks": {
+    "focusedDistinctControls": 46,
+    "websiteTests": 775,
+    "localSqlTests": 21,
+    "realHarnessIsolation": 1,
+    "chargeOracleDzd": 356222800,
+    "exportedPayments": 2198,
+    "sqlDesktopActualWebsiteFamilies": 25,
+    "rendererElectronAndWebsiteTypes": "exit0",
+    "bothBuilds": "exit0",
+    "desktopBuildSeconds": 18.25,
+    "desktopLint": {
+      "errors": 0,
+      "warnings": 1398
+    },
+    "newFilesLintWarnings": 0,
+    "websiteLint": "exit0",
+    "migrationGuard": "13 current,152 archive,+0",
+    "equivalence": {
+      "desktopPassed": 810,
+      "mirrorPassed": 774,
+      "mirrorSkipped": 36,
+      "tier4Equivalent": 784,
+      "sanityEquivalent": 820,
+      "canonicalVerified": 319,
+      "discrepancies": 0
+    },
+    "nativeKotlin": "not run"
+  }
 }

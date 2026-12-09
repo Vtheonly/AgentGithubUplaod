@@ -1,0 +1,98 @@
+s80-baseline-focused.log
+ ✓ src/tests/features/financials/t-511-webhook-diagnostics-ui.test.tsx (12 tests) 700ms
+ ✓ src/tests/features/financials/t-644-auditor-review-save.test.tsx (5 tests) 314ms
+
+ Test Files  3 passed (3)
+      Tests  34 passed (34)
+   Start at  21:13:37
+   Duration  4.07s (transform 583ms, setup 264ms, collect 1.70s, tests 1.63s, environment 2.11s, prepare 197ms)
+
+
+s80-red.log
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+ Test Files  1 failed (1)
+      Tests  5 failed | 1 passed (6)
+   Start at  21:14:50
+   Duration  1.86s (transform 285ms, setup 63ms, collect 437ms, tests 355ms, environment 581ms, prepare 50ms)
+
+
+s80-search-red.log
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 7 passed (8)
+   Start at  21:16:24
+   Duration  3.80s (transform 321ms, setup 71ms, collect 2.58s, tests 255ms, environment 523ms, prepare 45ms)
+
+
+s80-focused-final.log
+ ✓ src/tests/features/financials/t-645-shared-receipt-presentation.test.tsx (9 tests) 783ms
+ ✓ src/tests/features/financials/t-613-auditor-review-count.test.tsx (3 tests) 190ms
+
+ Test Files  5 passed (5)
+      Tests  46 passed (46)
+   Start at  21:18:24
+   Duration  14.36s (transform 676ms, setup 413ms, collect 17.76s, tests 2.68s, environment 3.52s, prepare 284ms)
+
+
+s80-projection-final.log
+
+ ✓ src/tests/features/financials/t-645-shared-receipt-presentation.test.tsx (9 tests) 383ms
+
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+   Start at  21:19:45
+   Duration  5.84s (transform 501ms, setup 139ms, collect 3.46s, tests 383ms, environment 941ms, prepare 125ms)
+
+
+s80-full.log
+   ✓ T-635 — local payment-plan calendar dates > keeps the requested day in America/New_York 1605ms
+
+ Test Files  412 passed | 1 skipped (413)
+      Tests  6439 passed | 5 skipped (6444)
+   Start at  21:21:35
+   Duration  536.99s (transform 12.38s, setup 21.52s, collect 458.34s, tests 304.32s, environment 201.38s, prepare 19.96s)
+
+
+s80-browser-final.log
+{"ts":"2026-12-09T20:30:41.315Z","level":"info","message":"[import-engine] Import run=run_mxgl1r35_337f9e finished","ctx":{"durationMs":1565,"stats":{"sheetsProcessed":1,"rowsRead":1141,"rowsImported":1137,"rowsUpdated":2,"rowsSkipped":2,"rowsRejected":0,"warnings":79}}}
+T-644/T-645 Chromium acceptance passed; evidence: /workspace/work/AgentGithubUplaod/docs/recovery/evidence/session-80
+
+s80-website-tests.log
+
+ Test Files  62 passed (62)
+      Tests  775 passed (775)
+   Start at  21:18:26
+   Duration  52.89s (transform 1.89s, setup 413ms, import 6.39s, tests 3.74s, environment 33.51s)
+
+
+s80-lint.log
+  44:18  warning  Unexpected empty method 'disconnect'  @typescript-eslint/no-empty-function
+
+✖ 1398 problems (0 errors, 1398 warnings)
+  0 errors and 7 warnings potentially fixable with the `--fix` option.
+
+
+s80-migrations.log
+> el-imtiyaz-desktop@1.3.0 check:migrations
+> bash scripts/check-migrations-append-only.sh
+
+append-only guard OK: 13 migration file(s) (+0 added vs origin/main, +0 new in worktree); 152 archived historical file(s).
+
+s80-equivalence.log
+        ENVIRONMENT-GATED by design: live end-to-end verification runs through the owner-credential convention (scripts/verify_t-XXX.sql + the t-XXX-live-verification.md evidence trail, AGENTS.md §11.1) — never as part of the deterministic local suite
+
+═══════════════════════════════════════════════════════════
+UNIFIED TEST SUMMARY
+  │ 2.2 — desktop runner │ 810 passed / 0 failed / 10 errored (820) │
+  │ 2.3 — mirror runner │ 774 passed / 0 failed / 10 errored / 36 skipped (820) │
+  │ 2.4 — tier-4 comparison │ 784/820 equivalent, 36 skipped, 0 rows (0 errors, 0 warnings) — KNOWN PARITY-005 (
+  │ 2.5 — sanity comparator │ 820/820 equivalent; canonical 319/319; discrepancies 0 │
+  │ 3.1 — real Kotlin │ ENVIRONMENT-GATED │
+  │ 3.2 — backend runner │ ENVIRONMENT-GATED │
+  │ 3.3 — live E2E │ ENVIRONMENT-GATED (by design) │
+
+  Verdict: GREEN — every gating layer passed with zero failures
+  Full report: test-reports/unified-report_2026-12-09T20-21-02.md
+═══════════════════════════════════════════════════════════

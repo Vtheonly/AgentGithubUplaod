@@ -1,17 +1,17 @@
 {
-  "_comment": "T-419/ADR-029 measured disjoint baseline: Session79 T-644, 2026-12-09; prior6425 +5 new async review-save controls.",
-  "_task": "T-644/AUDIT-514 TESTED ecf7a1a5. Final412 files,6430 distinct passed/0 unresolved/5 skips. Raw parallel6428/2 five-second timeouts/5; both entire unchanged files serial41/41 without timeout/assertion edits. See Session79 report. Full authenticated/Windows/live and T-612/T-613 remain open.",
+  "_comment": "T-419/ADR-029 measured full baseline: Session80 T-645, 2026-12-09; prior6430 +9 presentation/review/search controls.",
+  "_task": "T-645/AUDIT-515 TESTED ff9b2923. One full run413 files,6439 passed/0 failed/5 existing skips,536.99s,2 workers; no timeout/assertion changes or serial recovery. Both builds/types/lint,Website775,localSQL21/21,actual25-family parity and equivalence zero discrepancies. See Session80 report for limits; T-612/T-613 and Windows/live remain open.",
   "testFiles": {
     "failed": 0,
-    "passed": 411,
+    "passed": 412,
     "skipped": 1,
-    "total": 412
+    "total": 413
   },
   "tests": {
     "failed": 0,
-    "passed": 6430,
+    "passed": 6439,
     "skipped": 5,
-    "total": 6435
+    "total": 6444
   },
   "failingFiles": [],
   "equivalence": {

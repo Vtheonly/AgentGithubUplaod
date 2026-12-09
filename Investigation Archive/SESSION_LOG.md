@@ -1,3 +1,13 @@
+# Session 80 CLOSEOUT — T-645 / AUDIT-515 RESOLVED-TESTED (2026-12-09)
+
+Registration `ff941a5e` → implementation `ff9b2923`: shared-receipt findings use plain French names/dates/amounts/payment labels; raw references and original evidence stay in closed support details. Display projection only: original detector report, ids/counts/severity, review payload/fingerprint/suppression and financial inputs preserved. Visible-title/pupil search and receipt lookup work. Nine new regressions; focused 46 distinct controls. Actual Chromium clean+expanded views at 1024/1280/1920: no overflow, no raw refs outside support, originals accessible, successful retry saves one review with the original fingerprint, zero page errors/external requests.
+
+Final single full run: **6,439 passed / 0 failed / 5 existing skips, 413 files**, 536.99s, 2 workers; no timeout edits or serial recheck. Both builds/types/lint; Website 775; local SQL 21/21; 356,222,800 DZD oracle; all 2,198 exports; actual 25-family SQL/Desktop/Website parity exact; equivalence zero discrepancies,sanity 820/820,canonical 319/319. Session80 report/handoff and evidence/session-80 carry commands/screenshots/limits.
+
+**Next local work: T-612/T-613's remaining authenticated FinancialsPage Auditor journey and off-render-thread/hygiene acceptance.** Do not duplicate completed G-DETECT gates/student projection/T-644/T-645. Windows package, source-document adjudication and T-642/SYNC-306 rollout with 0006–0013 remain deferred; keep the FI exclusion. No remote Supabase access, financial correction, RLS/migration change or bulk cleanup. TESTED maximum; isolated-card Chromium is not full authenticated-page/Windows/live verification.
+
+---
+
 # Session 79 CLOSEOUT — T-644 / AUDIT-514 RESOLVED-TESTED (2026-12-09)
 
 Pushed implementation `ecf7a1a5` (registrations `8697dbdf`, `b7b16c2f`): Auditor decisions/notes survive failed saves, in-flight controls freeze and overlapping saves are blocked; success alone clears the draft. Five RED→GREEN tests; focused 25/25; actual Chromium workbook-backed card at 1024/1280/1920 zero overflow; failure→retry persists one review without changing financial inputs. This is isolated-card acceptance, not full authenticated-page/Windows/live signoff.

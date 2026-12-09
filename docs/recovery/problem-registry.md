@@ -9076,8 +9076,11 @@ Verification: RED controls 9 failing before the fix, all green after; full batte
 
 ### AUDIT-515 — Shared-receipt Auditor findings expose technical identifiers in clerk-facing text
 
-- **Status:** IN_PROGRESS (Session 80, 2026-12-09; T-645, registered before code).
+- **Status:** RESOLVED-TESTED (Session 80, 2026-12-09; T-645, implementation `ff9b2923`).
 - **Severity:** Medium; presentation/evidence clarity, not a proven financial error.
 - **Evidence:** actual Chromium screenshot evidence/session-79/failed-save-draft-retained.png. A deliberately planted shared receipt on real-workbook streams produces a primary title containing an IMP receipt and expanded explanation/evidence labels with internal payment ids, `cash`/`paid` and `createdAt`. Collapsing the support section does not hide these copies. No duplicate in the untouched workbook is asserted.
 - **Expected:** shared-receipt findings identify people, dates, French payment/status labels and amounts; keep raw identity/reference evidence only in the existing collapsed support details. Preserve finding ids, fingerprints, counts and financial semantics.
 - **Scope boundary:** discovered during T-644 acceptance; not silently folded into its persistence fix. Reproduce the visible-text failure and update the existing canonical finding projection/display, not a second detector.
+
+
+**AUDIT-515 closeout evidence:** existing-card display projection removes raw references from shared-receipt primary/expanded clerk text, preserving original explanation/evidence in closed support and preserving the original report/fingerprint/review callback. Canonical names/French labels/date/currency reused; cross-family/missing-person/nullable-category handling and search pinned. Initial RED5/6 + search RED1/8; final 9 projection controls and46 distinct focused controls pass. Final single full run 6,439/0/5,413 files; Chromium actual workbook plus labelled duplicate, 3 viewports, zero overflow/errors/external requests, one persisted mock review with original hash and money unchanged. Both apps types/builds/lint,Website 775,local SQL 21/21 and exact25-family parity; no financial/RLS/migration change. See Session80 report/evidence. Full authenticated-page/Windows/live/operator gates remain separate.

@@ -1,3 +1,13 @@
+# Session 80 CLOSEOUT — T-645 / AUDIT-515 RESOLVED-TESTED (2026-12-09)
+
+Registration `ff941a5e` → implementation `ff9b2923`: shared-receipt findings use plain French names/dates/amounts/payment labels; raw references and original evidence stay in closed support details. Display projection only: original detector report, ids/counts/severity, review payload/fingerprint/suppression and financial inputs preserved. Visible-title/pupil search and receipt lookup work. Nine new regressions; focused 46 distinct controls. Actual Chromium clean+expanded views at 1024/1280/1920: no overflow, no raw refs outside support, originals accessible, successful retry saves one review with the original fingerprint, zero page errors/external requests.
+
+Final single full run: **6,439 passed / 0 failed / 5 existing skips, 413 files**, 536.99s, 2 workers; no timeout edits or serial recheck. Both builds/types/lint; Website 775; local SQL 21/21; 356,222,800 DZD oracle; all 2,198 exports; actual 25-family SQL/Desktop/Website parity exact; equivalence zero discrepancies,sanity 820/820,canonical 319/319. Session80 report/handoff and evidence/session-80 carry commands/screenshots/limits.
+
+**Next local work: T-612/T-613's remaining authenticated FinancialsPage Auditor journey and off-render-thread/hygiene acceptance.** Do not duplicate completed G-DETECT gates/student projection/T-644/T-645. Windows package, source-document adjudication and T-642/SYNC-306 rollout with 0006–0013 remain deferred; keep the FI exclusion. No remote Supabase access, financial correction, RLS/migration change or bulk cleanup. TESTED maximum; isolated-card Chromium is not full authenticated-page/Windows/live verification.
+
+---
+
 # Session 80 ACTIVE — T-645 / AUDIT-515 (2026-12-09)
 
 IN_PROGRESS before code. Shared-receipt Auditor display only: plain French names/dates/payment labels/amounts; raw references and original evidence in collapsed support. Preserve the engine report, finding ids/counts/severity, original evidence fingerprints and review suppression. Existing canonical formatters/models reused; no financial/RLS/migration change, Website mutation, remote DB access or bulk cleanup. Baseline source is clean Session-79 closeout44b0173f; focused baseline and final full verification will be run here.

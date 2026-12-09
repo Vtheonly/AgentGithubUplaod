@@ -7766,7 +7766,7 @@ Historical T-644 implementation checkpoint (superseded by final closeout below):
 
 ### T-645 — Human-readable shared-receipt Auditor evidence (AUDIT-515)
 
-**IN_PROGRESS (2026-12-09, Session 80; before code).** A planted-duplicate Chromium control confirms that shared-receipt titles and evidence still expose IMP/internal payment identifiers and raw cash/paid/createdAt labels outside support details. Fix only this finding family's clerk-facing projection; preserve ids/fingerprints/counts, evidence traceability and financial semantics. Required: visible-text regression, original-workbook zero-false-positive census, review lifecycle tests and real Chromium acceptance. Remains separate from T-644.
+**Status: RESOLVED-TESTED (2026-12-09, Session 80), implementation `ff9b2923`.** Registered before code. A planted-duplicate Chromium control confirms that shared-receipt titles and evidence still expose IMP/internal payment identifiers and raw cash/paid/createdAt labels outside support details. Fix only this finding family's clerk-facing projection; preserve ids/fingerprints/counts, evidence traceability and financial semantics. Required: visible-text regression, original-workbook zero-false-positive census, review lifecycle tests and real Chromium acceptance. Remains separate from T-644.
 
 
 ## Session 79 closeout — T-644 / AUDIT-514 RESOLVED-TESTED
@@ -7783,3 +7783,8 @@ IN_PROGRESS before code. Shared-receipt Auditor display only: plain French names
 
 
 T-645 Session-80 implementation checkpoint: display-only projection implemented; original detector report and review fingerprints preserved. Focused46 distinct controls, browser evidence and both typechecks pass. Full final verification pending; see change-log.
+
+
+## Session 80 closeout — T-645 / AUDIT-515 RESOLVED-TESTED
+
+Implementation `ff9b2923`; detector report and review fingerprints preserved through display-only projection. Nine permanent controls; focused 46 distinct checks and actual Chromium primary/support/search/retry/hash proof at 3 desktop widths. One complete final run 6,439 passed/0 failed/5 existing skips, 413 files, 536.99s; no timeouts/assertion edits or serial recovery. Both app builds/types/lint; Website 775; local SQL 21/21; exact356,222,800 DZD oracle/all 2,198 exports/actual 25-family SQL/Desktop/Website parity; financial equivalence zero discrepancies, 820/820 sanity, 319/319 canonical. Baseline+9 measured. Full report/handoff/evidence under Session80. No financial/backend/RLS/migration/Website implementation changes. T-612/T-613 authenticated/off-thread/Windows/source-document acceptance and T-642 deferred rollout remain open; next local T-612/T-613.
