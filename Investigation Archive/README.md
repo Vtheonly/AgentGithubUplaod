@@ -1,6 +1,6 @@
 # Investigation Archive — README
 
-**Latest engineering delivery:** [Session 58 report](Session%20Reports/session-58-report.md) · [handoff 58 → 59](Handoffs/handoff-session-58.md). T-628..T-636 are locally TESTED; the authoritative next queue is `docs/recovery/session/next-task.md`.
+**Latest engineering delivery:** [Session 79 report](Session%20Reports/session-79-report.md) · [handoff 79 → 80](Handoffs/handoff-session-79.md). T-644 / AUDIT-514 locally TESTED; next local T-645, authoritative queue in `docs/recovery/session/next-task.md`.
 
 The permanent, complete research record behind the El-Imtiyaz unified refactoring blueprint.
 

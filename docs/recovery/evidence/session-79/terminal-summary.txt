@@ -1,0 +1,99 @@
+desktop-baseline.log
+   ✓ T-635 — local payment-plan calendar dates > keeps the requested day in America/New_York 1641ms
+
+ Test Files  410 passed | 1 skipped (411)
+      Tests  6425 passed | 5 skipped (6430)
+   Start at  20:01:29
+   Duration  629.18s (transform 15.63s, setup 23.01s, collect 538.73s, tests 372.52s, environment 224.20s, prepare 23.05s)
+
+
+t644-red.log
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+
+ Test Files  1 failed (1)
+      Tests  5 failed (5)
+     Errors  1 error
+   Start at  20:05:02
+   Duration  5.26s (transform 481ms, setup 139ms, collect 851ms, tests 2.37s, environment 1.03s, prepare 97ms)
+
+
+t644-green.log
+
+ ✓ src/tests/features/financials/t-638-review-lifecycle.test.tsx (17 tests) 574ms
+ ✓ src/tests/features/financials/t-644-auditor-review-save.test.tsx (5 tests) 589ms
+ ✓ src/tests/features/financials/t-613-auditor-review-count.test.tsx (3 tests) 139ms
+
+ Test Files  3 passed (3)
+      Tests  25 passed (25)
+   Start at  20:12:05
+   Duration  3.34s (transform 458ms, setup 148ms, collect 1.14s, tests 1.30s, environment 1.56s, prepare 308ms)
+
+
+desktop-final.log
+   ✓ T-635 — local payment-plan calendar dates > keeps the requested day in America/New_York 2021ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/tests/features/t-382-export-workflow.test.tsx > T-382 D. The UI wiring — both entry points + the shared dialog > the BackupTab hosts the Sync/Export area's export button (gated by ManageBackups)
+ FAIL  src/tests/domain/academics/t-e26-defect-batch.test.ts > E2.6 / BUG-003 — get_collection_analytics revenue label > the output schema carries the honest monthly label, not the annual lie
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ Test Files  2 failed | 409 passed | 1 skipped (412)
+      Tests  2 failed | 6428 passed | 5 skipped (6435)
+   Start at  20:12:35
+   Duration  588.17s (transform 27.89s, setup 47.23s, collect 998.70s, tests 584.16s, environment 474.01s, prepare 48.76s)
+
+
+desktop-timeout-recheck.log
+
+ ✓ src/tests/features/t-382-export-workflow.test.tsx (19 tests) 4979ms
+   ✓ T-382 D. The UI wiring — both entry points + the shared dialog > the BackupTab hosts the Sync/Export area's export button (gated by ManageBackups) 4502ms
+ ✓ src/tests/domain/academics/t-e26-defect-batch.test.ts (22 tests) 3332ms
+   ✓ E2.6 / BUG-003 — get_collection_analytics revenue label > the output schema carries the honest monthly label, not the annual lie 3321ms
+
+ Test Files  2 passed (2)
+      Tests  41 passed (41)
+   Start at  20:22:28
+   Duration  11.04s (transform 2.21s, setup 97ms, collect 1.11s, tests 8.31s, environment 968ms, prepare 101ms)
+
+
+website-tests.log
+
+ Test Files  62 passed (62)
+      Tests  775 passed (775)
+   Start at  20:01:31
+   Duration  99.66s (transform 2.80s, setup 786ms, import 12.64s, tests 5.57s, environment 64.36s)
+
+
+desktop-lint-final.log
+  44:18  warning  Unexpected empty method 'disconnect'  @typescript-eslint/no-empty-function
+
+✖ 1398 problems (0 errors, 1398 warnings)
+  0 errors and 7 warnings potentially fixable with the `--fix` option.
+
+
+migration-check.log
+
+> el-imtiyaz-desktop@1.3.0 check:migrations
+> bash scripts/check-migrations-append-only.sh
+
+append-only guard OK: 13 migration file(s) (+0 added vs origin/main, +0 new in worktree); 152 archived historical file(s).
+
+equivalence.log
+        ENVIRONMENT-GATED by design: live end-to-end verification runs through the owner-credential convention (scripts/verify_t-XXX.sql + the t-XXX-live-verification.md evidence trail, AGENTS.md §11.1) — never as part of the deterministic local suite
+
+═══════════════════════════════════════════════════════════
+UNIFIED TEST SUMMARY
+  │ 2.2 — desktop runner │ 810 passed / 0 failed / 10 errored (820) │
+  │ 2.3 — mirror runner │ 774 passed / 0 failed / 10 errored / 36 skipped (820) │
+  │ 2.4 — tier-4 comparison │ 784/820 equivalent, 36 skipped, 0 rows (0 errors, 0 warnings) — KNOWN PARITY-005 (
+  │ 2.5 — sanity comparator │ 820/820 equivalent; canonical 319/319; discrepancies 0 │
+  │ 3.1 — real Kotlin │ ENVIRONMENT-GATED │
+  │ 3.2 — backend runner │ ENVIRONMENT-GATED │
+  │ 3.3 — live E2E │ ENVIRONMENT-GATED (by design) │
+
+  Verdict: GREEN — every gating layer passed with zero failures
+  Full report: test-reports/unified-report_2026-12-09T19-12-53.md
+═══════════════════════════════════════════════════════════

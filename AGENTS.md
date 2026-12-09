@@ -1158,3 +1158,8 @@ Charge links require compatible family/subject/category evidence and a unique ca
 ### Session 78 — local PostgreSQL lifecycle is shared (TEST-509 / T-643)
 
 T-643 repairs the shared `.local-pg.json` shutdown collision: each port owns its lifecycle marker; `stop --port N` targets that instance; default `stop` follows the latest-instance pointer. Cleanup checks PID ownership. The real two-server regression proves the remaining server stays queryable beyond the watchdog interval. Continue probing the intended TCP port for readiness; the shared convenience pointer is never readiness evidence. No remote Supabase traffic is involved.
+
+
+### Session 79 — Review persistence must acknowledge success (T-644 / AUDIT-514)
+
+The Auditor save callback returns a boolean: true only after the canonical review repository succeeds, false for a handled failure/session absence. A void success/failure callback cannot safely clear a form. Keep the submitted decision/note until success, freeze all review inputs while any save is pending, and catch rejected saves without exposing technical errors. The existing evidence fingerprint/suppression and audit semantics remain canonical. `scripts/verify_t644_browser.mjs` runs the actual card with real workbook streams and a labelled duplicate; its local mock-review success is not proof of full authenticated-page/Windows/live verification. The same browser control found AUDIT-515 (T-645): some shared-receipt finding strings still leak raw ids outside the collapsed support block.

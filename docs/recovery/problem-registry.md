@@ -9065,8 +9065,19 @@ Verification: RED controls 9 failing before the fix, all green after; full batte
 
 ### AUDIT-514 — Failed Auditor decision saves discard the clerk's unsaved draft
 
-- **Status:** IN_PROGRESS (2026-12-09, T-644 / Session 79; registered before code).
+- **Status:** RESOLVED-TESTED (2026-12-09, T-644 / Session 79; implementation `ecf7a1a5`).
 - **Severity:** Medium; operational review data loss, no financial mutation.
 - **Root cause:** WebhookFindingRow clears resolution/note synchronously after invoking its async handler. FinancialsPage returns void both after successful persistence and after saveReview returns Err. The card's one savingReviewFor marker can also be replaced by a second row's save.
 - **Expected:** preserve decision/note through pending and rejected/failed saves; clear only after success; prevent overlapping review saves, offer retry and plain French feedback. Keep canonical review persistence, evidence fingerprints and money unchanged.
 - **Evidence plan:** async failure regression and Chromium repro on the actual card, using real-workbook streams plus a declared duplicate to exercise the review lane. Not an assertion that the source workbook contains a duplicate.
+
+
+**Closeout evidence:** new regressions RED5/5 then focused 25/25 GREEN; Chromium failure/retry one persisted mock review, zero external requests/errors/financial-input changes; final distinct 6,430/0 unresolved/5 skips (two parallel timeouts both whole files serial 41/41). Both apps builds/types/lint; Website 775; SQL 21/21 and actual25-family cross-app parity exact. No financial/RLS/migration changes. Full report: session-79-report.md. Overall T-612/T-613, authenticated-page and Windows/live acceptance remain OPEN.
+
+### AUDIT-515 — Shared-receipt Auditor findings expose technical identifiers in clerk-facing text
+
+- **Status:** OPEN (Session 79, 2026-12-09; bounded T-613 follow-up T-645).
+- **Severity:** Medium; presentation/evidence clarity, not a proven financial error.
+- **Evidence:** actual Chromium screenshot evidence/session-79/failed-save-draft-retained.png. A deliberately planted shared receipt on real-workbook streams produces a primary title containing an IMP receipt and expanded explanation/evidence labels with internal payment ids, `cash`/`paid` and `createdAt`. Collapsing the support section does not hide these copies. No duplicate in the untouched workbook is asserted.
+- **Expected:** shared-receipt findings identify people, dates, French payment/status labels and amounts; keep raw identity/reference evidence only in the existing collapsed support details. Preserve finding ids, fingerprints, counts and financial semantics.
+- **Scope boundary:** discovered during T-644 acceptance; not silently folded into its persistence fix. Reproduce the visible-text failure and update the existing canonical finding projection/display, not a second detector.

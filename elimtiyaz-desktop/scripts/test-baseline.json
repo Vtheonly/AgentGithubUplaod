@@ -1,17 +1,17 @@
 {
-  "_comment": "T-419/ADR-029 measured baseline: Session78 T-642/T-643, 2026-12-03; initial main6421 passed +3 FI retry controls +1 real harness isolation control.",
-  "_task": "T-642/SYNC-306 backend TESTED; T-643/TEST-509 TESTED. Disjoint final coverage411 files,6425 passed/0 unresolved failures/5 existing live skips. Core sweep initially6402/1/5; the single stale migration inventory updated for0013 and its whole52-test file rerun green. SQL21/21 + harness1/1. See Session78 report for exact aggregation and deployment limits.",
+  "_comment": "T-419/ADR-029 measured disjoint baseline: Session79 T-644, 2026-12-09; prior6425 +5 new async review-save controls.",
+  "_task": "T-644/AUDIT-514 TESTED ecf7a1a5. Final412 files,6430 distinct passed/0 unresolved/5 skips. Raw parallel6428/2 five-second timeouts/5; both entire unchanged files serial41/41 without timeout/assertion edits. See Session79 report. Full authenticated/Windows/live and T-612/T-613 remain open.",
   "testFiles": {
     "failed": 0,
-    "passed": 410,
+    "passed": 411,
     "skipped": 1,
-    "total": 411
+    "total": 412
   },
   "tests": {
     "failed": 0,
-    "passed": 6425,
+    "passed": 6430,
     "skipped": 5,
-    "total": 6430
+    "total": 6435
   },
   "failingFiles": [],
   "equivalence": {

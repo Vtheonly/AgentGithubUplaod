@@ -10,7 +10,7 @@
     "parents": 741,
     "students": 1137
   },
-  "census": "2 constat(s) à examiner",
+  "census": "2 constat(s) \u00e0 examiner",
   "viewports": [
     {
       "width": 1024,
@@ -31,5 +31,63 @@
   "financialInputsUnchanged": true,
   "pageErrors": [],
   "blockedRequests": [],
-  "limits": "Actual card in isolated browser harness; not full authenticated FinancialsPage, Windows Electron, remote Supabase, or operational source-document adjudication."
+  "limits": "Actual card in isolated browser harness; not full authenticated FinancialsPage, Windows Electron, remote Supabase, or operational source-document adjudication.",
+  "finalSuite": {
+    "command": "npx --no-install vitest run --maxWorkers=4 --minWorkers=1",
+    "raw": {
+      "files": 412,
+      "passed": 6428,
+      "failed": 2,
+      "skipped": 5,
+      "durationSeconds": 588.17
+    },
+    "failures": "t-382 export-workflow and t-e26 defect-batch: 5000ms timeout; no assertion failure",
+    "serialWholeFileRerun": {
+      "passed": 41,
+      "failed": 0,
+      "durationSeconds": 11.04,
+      "maxWorkers": 1,
+      "testsOrTimeoutsChanged": false
+    },
+    "distinctCoverage": {
+      "files": 412,
+      "passed": 6430,
+      "unresolvedFailures": 0,
+      "skipped": 5
+    },
+    "pristineBaseline": {
+      "files": 411,
+      "passed": 6425,
+      "failed": 0,
+      "skipped": 5,
+      "durationSeconds": 629.18
+    }
+  },
+  "otherChecks": {
+    "focusedReviewSuites": 25,
+    "websiteTests": 775,
+    "localSqlTests": 21,
+    "realHarnessIsolation": 1,
+    "chargeOracleDzd": 356222800,
+    "exportedPayments": 2198,
+    "sqlDesktopActualWebsiteFamilies": 25,
+    "rendererAndElectronTypes": "exit0",
+    "bothBuilds": "exit0",
+    "desktopLint": {
+      "errors": 0,
+      "warnings": 1398
+    },
+    "websiteLint": "exit0",
+    "migrationGuard": "13 current,152 archive,+0 changed/added",
+    "equivalence": {
+      "desktopPassed": 810,
+      "mirrorPassed": 774,
+      "mirrorSkipped": 36,
+      "tier4Equivalent": 784,
+      "sanityEquivalent": 820,
+      "canonicalVerified": 319,
+      "discrepancies": 0
+    },
+    "nativeKotlin": "not run"
+  }
 }

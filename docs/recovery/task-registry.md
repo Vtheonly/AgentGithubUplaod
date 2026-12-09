@@ -7758,7 +7758,17 @@ IN_PROGRESS before application changes. Continue the existing Auditor acceptance
 
 ### T-644 — Preserve Auditor review drafts until persistence succeeds (Session 79)
 
-**IN_PROGRESS (2026-12-09, before code).** Bounded T-612/T-613 acceptance defect AUDIT-514: the row clears decision/note immediately after dispatch; the page returns indistinguishably on repository failure, and concurrent requests can clear the card's single pending marker. Reproduce failure/pending behavior before repair. Return an explicit failure signal from the page, retain failed drafts, freeze review controls while saving, and allow retry with concise French feedback. Preserve canonical review repository, fingerprint suppression/audit and every financial row; Website read-only and unaffected. Required: red/green async regressions, real Chromium acceptance using workbook streams plus a labelled adversarial duplicate, offline PostgreSQL Excel/re-import/parity, types/builds/lint/full suites/equivalence. Maximum TESTED pending Windows/live/operator evidence.
+**Status: RESOLVED-TESTED (2026-12-09), implementation `ecf7a1a5`.** Registered IN_PROGRESS before code. Bounded T-612/T-613 acceptance defect AUDIT-514: the row clears decision/note immediately after dispatch; the page returns indistinguishably on repository failure, and concurrent requests can clear the card's single pending marker. Reproduce failure/pending behavior before repair. Return an explicit failure signal from the page, retain failed drafts, freeze review controls while saving, and allow retry with concise French feedback. Preserve canonical review repository, fingerprint suppression/audit and every financial row; Website read-only and unaffected. Required: red/green async regressions, real Chromium acceptance using workbook streams plus a labelled adversarial duplicate, offline PostgreSQL Excel/re-import/parity, types/builds/lint/full suites/equivalence. Maximum TESTED pending Windows/live/operator evidence.
 
 
-T-644 Session-79 checkpoint: IMPLEMENTED with focused25/25, Chromium retry/persistence proof and both typechecks green; full final census/build/local-SQL closeout pending. See change-log and evidence/session-79.
+Historical T-644 implementation checkpoint (superseded by final closeout below): IMPLEMENTED with focused 25/25, Chromium retry/persistence proof and both typechecks green; full final census/build/local-SQL closeout pending. See change-log and evidence/session-79.
+
+
+### T-645 — Human-readable shared-receipt Auditor evidence (AUDIT-515)
+
+**OPEN (2026-12-09, Session 79).** A planted-duplicate Chromium control confirms that shared-receipt titles and evidence still expose IMP/internal payment identifiers and raw cash/paid/createdAt labels outside support details. Fix only this finding family's clerk-facing projection; preserve ids/fingerprints/counts, evidence traceability and financial semantics. Required: visible-text regression, original-workbook zero-false-positive census, review lifecycle tests and real Chromium acceptance. Remains separate from T-644.
+
+
+## Session 79 closeout — T-644 / AUDIT-514 RESOLVED-TESTED
+
+Implementation `ecf7a1a5`; full evidence in Session 79 report/handoff and evidence/session-79. Five new regressions RED→GREEN,focused 25/25,actual Chromium three viewports and failure/false/success retry through the canonical mock review repository. Final distinct 6,430 passed/0 unresolved/5 skips, 412 files (parallel raw 6,428/2 timeouts/5; both full files serial 41/41, no assertion/timeout edits). Both apps types/builds/lint; Website 775; local SQL 21/21,356222800 DZD charge oracle, all 2,198 exports and actual SQL/Desktop/Website 25-family parity; equivalence zero discrepancies, 820/820 sanity, 319/319 canonical. Baseline measured+5. No financial/RLS/migration change. T-612/T-613 remain open for full authenticated/off-thread/Windows/source-document acceptance; T-642 rollout/client FI guard deferred. Next local T-645/AUDIT-515.

@@ -1,3 +1,13 @@
+# Session 79 CLOSEOUT — T-644 / AUDIT-514 RESOLVED-TESTED (2026-12-09)
+
+Pushed implementation `ecf7a1a5` (registrations `8697dbdf`, `b7b16c2f`): Auditor decisions/notes survive failed saves, in-flight controls freeze and overlapping saves are blocked; success alone clears the draft. Five RED→GREEN tests; focused 25/25; actual Chromium workbook-backed card at 1024/1280/1920 zero overflow; failure→retry persists one review without changing financial inputs. This is isolated-card acceptance, not full authenticated-page/Windows/live signoff.
+
+Final DISTINCT coverage 6,430 passed/0 unresolved failures/5 skips, 412 files: parallel raw 6,428/2 timeouts/5, both whole timeout files then serial 41/41; no test weakening. Website 775; both builds/types/lint; local SQL 21/21; charge oracle 356,222,800 DZD; all 2,198 payment exports; actual SQL/Desktop/Website 25-family parity exact; equivalence zero discrepancies, 820/820 sanity, 319/319 canonical. Full commands and limits: Session 79 report/handoff + evidence/session-79.
+
+**Next local unit: T-645 / AUDIT-515**, the shared-receipt finding strings' technical-identifier leak (reproduced by a labelled duplicate, never asserted of original workbook). Then T-612/T-613 remaining authenticated/off-thread/Windows/source-document acceptance. T-642 deployment/client FI enablement remains deferred with 0006–0013; keep its exclusion. No remote DB traffic, financial correction, RLS/migration change or bulk cleanup. Calendar 2026-2027 already exists; stale DATA-063 note is not a new code defect.
+
+---
+
 # SESSION_LOG
 
 | # | Date | Scope | Key outputs | State |
