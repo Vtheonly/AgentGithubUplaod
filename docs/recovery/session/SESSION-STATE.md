@@ -1,3 +1,9 @@
+# Session 79 ACTIVE — T-612/T-613 rendered Auditor acceptance (2026-12-09)
+
+IN_PROGRESS before application changes. Continue the existing Auditor acceptance lane: render the actual card with real-workbook imported streams, inspect filtering/evidence/review persistence at desktop viewports, reproduce defects before repair, and recheck real local PostgreSQL import/re-import plus actual sibling Website financial parity. No remote Supabase traffic, migration rollout, historical correction or bulk cleanup. Windows/native Kotlin and source-document adjudication remain separate. Session-78 calendar note is stale at current source (2026-2027 is present); do not change the seed speculatively.
+
+---
+
 # Session 78 CLOSEOUT — T-642 backend + T-643 offline harness TESTED (2026-12-03)
 
 Pushed implementation165b190 (FI registration retry identity, new migration0013) and15937f5 (local PostgreSQL lifecycle isolation). Registrationfc510a7. T-640/SYNC-305 and the student projection were already present at session open; no duplicate implementation.

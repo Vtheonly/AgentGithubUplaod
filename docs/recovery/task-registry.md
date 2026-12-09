@@ -7746,3 +7746,11 @@ Session-76 T-612 scope addendum (IN_PROGRESS before code): AUDIT-513 — origina
 **Status:** RESOLVED-TESTED (Session 78, 2026-12-03; registered165b190 before code; implemented15937f5). Real two-server regression RED (B terminated after stopping A) then GREEN1/1; explicit-port/default stop and survivor queries beyond watchdog interval. Concurrent real-workbook SQL21/21; final disjoint411-file census6425 passed/5 skips. Both typechecks0 and new-file lint0 warnings.
 **Scope:** remove cross-instance lifecycle interference from schema-test/local-pg.mjs: unique instance/port state, ownership-safe cleanup, compatible default stop. Regression must boot two real local servers on different ports, stop one and prove the other still accepts queries; also verify default start/stop and clean shutdown. Until then execute local SQL suites sequentially.
 **Next:** T-642 deployment/client FI replay enablement and T-612 rendered/Windows acceptance remain. Harness concurrency blocker is repaired.
+
+
+## Session 79 — T-612/T-613 rendered Auditor acceptance
+
+IN_PROGRESS before application changes. Continue the existing Auditor acceptance lane: render the actual card with real-workbook imported streams, inspect filtering/evidence/review persistence at desktop viewports, reproduce defects before repair, and recheck real local PostgreSQL import/re-import plus actual sibling Website financial parity. No remote Supabase traffic, migration rollout, historical correction or bulk cleanup. Windows/native Kotlin and source-document adjudication remain separate. Session-78 calendar note is stale at current source (2026-2027 is present); do not change the seed speculatively.
+
+---
+
