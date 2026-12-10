@@ -1,3 +1,9 @@
+# Session 82 ACTIVE — T-612/T-613 authenticated Auditor journey (2026-12-10)
+
+IN_PROGRESS before application/config changes. Implement the approved plan: disposable local Supabase Auth/PostgREST/PostgreSQL stack, canonical migrations unchanged, actual staff sign-in and FinancialsPage Auditor/import/re-import/payment-detail/review journey, parent/foreign-tenant isolation and Desktop/Website parity. Runtime-only local configuration/credentials; block remote application traffic. Reuse existing repositories and engines; register any reproduced defect before repair. No worker/performance work, remote rollout, RLS weakening, financial remediation or bulk cleanup. If required local services cannot be provisioned, record the exact blocker; existing fixture/PGlite evidence is not a substitute for authentication acceptance.
+
+---
+
 # Session 81 CLOSEOUT — T-646 / AUDIT-516 RESOLVED-TESTED (2026-12-10)
 
 The existing exact-ID comparison links at `21cb8e1f` now share their availability check with the original row shortcut (`13b79ab3`). The added regression failed on the baseline and passed after the change. Focused Auditor controls 52/52 and workbook-backed Chromium actual drawer click-through passed.
