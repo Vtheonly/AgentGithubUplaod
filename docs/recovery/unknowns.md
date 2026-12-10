@@ -250,3 +250,8 @@ While executing ADR-040's persona matrix, the pre-0011 snapshot showed the 0001 
 ## Session 76 — original financial evidence still required for source adjudication
 
 The complete isolated-workbook Auditor census distinguishes proof from suspicion. BENHASSEL old row110 and BENADOUDA new row647 contain a 400000 term in their original quote formulas; OUAGED new row954 contains 2650000 before discount. The source values are real, but correct negotiated terms versus source typo is not established. HEROUA rows770/771 and KHALEF rows1065/1090 carry conflicting values and need historical identity/payment evidence. BERDAI row840 has a confirmed source arithmetic/reference mismatch (-92000 DZD); this alone does not authorize replacing its registered debt or establish money lost. TASLGHOUA's394000 is documented carried debt, but its original year is not established. Do not invent agreements, merge payments, or rewrite financial records. See Session76 per-row evidence. These questions do not block the read-only AUDIT-512/513 repairs.
+
+
+## Local Auth/REST runtime capacity — OPEN (Session82 / TEST-511)
+
+The8GiB overlay with3.8GiB free cannot unpack the minimal Supabase CLI stack under the managed VFS daemon. No exact minimum has been certified. Needed: a runtime with sufficient image-layer/storage capacity, then successful health checks for PostgreSQL/Auth/PostgREST/Storage/Realtime. No supported disk-resize field is available in the current environment-change tool. This blocks T-612/T-613’s actual authenticated gate only; do not treat mocked-card/PGlite coverage as equivalent. Production accounts, remote configuration, RLS and all migration bytes remain untouched.

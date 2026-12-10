@@ -1168,3 +1168,8 @@ The Auditor save callback returns a boolean: true only after the canonical revie
 ### Session 80 — Auditor presentation must not rewrite review evidence (T-645 / AUDIT-515)
 
 `paymentConflictEvidenceHash` hashes original evidence labels/values and source references. Polish shared-receipt text through the display-only projection in the existing card, never by rewriting the detector report just for display: doing so would invalidate saved reviews. Review callbacks, hashing and suppression retain the original finding; support details retain its original technical explanation/evidence. Display names/date/currency/French payment labels reuse canonical helpers; missing category/person information stays explicitly unknown. Search must match displayed title/pupil evidence while preserving technical-reference lookup. The existing browser acceptance script verifies visible text, closed/open support, unchanged fingerprint and retry behavior.
+
+
+### Session 82 — Auth/REST acceptance requires actual service readiness (TEST-511)
+
+The managed8GiB VFS runtime failed unpacking the minimal Supabase stack before services started (CLI2.116.0,PG15,optional services excluded,3.8GiB initially free). Check disk/image-storage capacity and service health before preparing authenticated fixtures. Keep canonical migration copies byte-identical. Stop/clean only owned resources after failure. No PGlite/fixture or Vitest-hermetic browser success can close an actual Auth/REST gate; record the infrastructure blocker instead. Available environment-change tooling does not expose disk resizing. No exact minimum runtime size has been certified.

@@ -1,3 +1,9 @@
+# Session 82 — actual Auth/REST gate BLOCKED by TEST-511 (2026-12-10)
+
+The approved local stack setup failed before service startup: 7.9GiB runtime/3.8GiB initially free, Docker VFS unpack “no space left on device” at45MiB free, despite optional services excluded. All13 migrations copied unchanged; no remote project linked or contacted. Owned startup/images stopped/cleaned. Need a larger local runtime before the real authenticated FinancialsPage journey. Independent existing checks are being revalidated; they do not close this gate.
+
+---
+
 # Session 82 ACTIVE — T-612/T-613 authenticated Auditor journey (2026-12-10)
 
 IN_PROGRESS before application/config changes. Implement the approved plan: disposable local Supabase Auth/PostgREST/PostgreSQL stack, canonical migrations unchanged, actual staff sign-in and FinancialsPage Auditor/import/re-import/payment-detail/review journey, parent/foreign-tenant isolation and Desktop/Website parity. Runtime-only local configuration/credentials; block remote application traffic. Reuse existing repositories and engines; register any reproduced defect before repair. No worker/performance work, remote rollout, RLS weakening, financial remediation or bulk cleanup. If required local services cannot be provisioned, record the exact blocker; existing fixture/PGlite evidence is not a substitute for authentication acceptance.

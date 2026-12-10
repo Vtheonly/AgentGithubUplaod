@@ -1,0 +1,15 @@
+Command: DOCKER_HOST=unix:///var/run/docker.sock DO_NOT_TRACK=1 supabase start --workdir <owned scratch stack> --exclude studio,postgres-meta,edge-runtime,logflare,vector,supavisor,imgproxy,mailpit
+
+Error response from daemon: toomanyrequests: Rate exceeded
+Retrying after 4s: public.ecr.aws/supabase/realtime:v2.129.3
+Error response from daemon: toomanyrequests: Rate exceeded
+Retrying after 4s: public.ecr.aws/supabase/postgres:15.8.1.085
+toomanyrequests: Rate exceeded
+Retrying after 4s: public.ecr.aws/supabase/kong:2.8.1
+Error response from daemon: toomanyrequests: Rate exceeded
+Retrying after 8s: public.ecr.aws/supabase/kong:2.8.1
+failed to register layer: mkdir /home/dockerd/.local/share/docker/vfs/dir/95677742b10f3f8ba593b744529def51d25b9fa7b11301b8028e20eb9c3118dc/usr/local/include: no space left on device
+Retrying after 4s: public.ecr.aws/supabase/storage-api:v1.70.3
+failed to register layer: open /home/dockerd/.local/share/docker/vfs/dir/959744165ce7480f63f1c737ce9adda4e3f5a709d6955598ad1ef0fdbfdf9d3e/usr/lib/x86_64-linux-gnu/libseccomp.so.2.6.0: no space left on device
+Retrying after 8s: public.ecr.aws/supabase/realtime:v2.129.3
+failed to register layer: mkdir /home/dockerd/.local/share/docker/image/vfs/layerdb/tmp/write-set-2451810956: no space left on device

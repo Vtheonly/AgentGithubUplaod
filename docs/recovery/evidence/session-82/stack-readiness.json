@@ -1,0 +1,86 @@
+{
+  "scope": "T-612/T-613 actual authenticated Auditor acceptance",
+  "status": "BLOCKED_INFRASTRUCTURE",
+  "cliVersion": "2.116.0",
+  "localProjectId": "elimtiyaz-auditor-s82",
+  "postgresMajor": 15,
+  "disk": {
+    "totalObserved": "7.9 GiB",
+    "availableBeforePulls": "3.8 GiB",
+    "minimumAvailableObserved": "45 MiB",
+    "availableAfterTaskImageCleanup": "3.0 GiB"
+  },
+  "dockerServer": "29.9.2",
+  "storageDriver": "vfs",
+  "excludedServices": [
+    "studio",
+    "postgres-meta",
+    "edge-runtime",
+    "logflare",
+    "vector",
+    "supavisor",
+    "imgproxy",
+    "mailpit"
+  ],
+  "failure": "failed to register layer: no space left on device",
+  "servicesStarted": false,
+  "authRestJourneyExecuted": false,
+  "canonicalMigrationsCopiedUnchanged": [
+    {
+      "file": "0001_initial_consolidated_schema.sql",
+      "sha256": "d0639aff8ecfd4dcc5d3e5c4db57eed7737d7c0a6aa6096409a3fe1bd0f7ec27"
+    },
+    {
+      "file": "0002_stage_a_dashboard_aggregation.sql",
+      "sha256": "086c0acee3f7c36c4f57b2aff38305397e262d9ce74c607cb4097ad4cd3e165b"
+    },
+    {
+      "file": "0003_read_reconcile_inputs.sql",
+      "sha256": "ed5f2e5fd2f5e39ed5dd11726951a8233c87be4dfc8e2a69cb8b3a0eae25818c"
+    },
+    {
+      "file": "0004_pull_installments_for_sync.sql",
+      "sha256": "fff2d5d3dae3b82b7866040030114ed58f4cb87290b7c609dd68716a1a736eb5"
+    },
+    {
+      "file": "0005_sync_apply_batch.sql",
+      "sha256": "822a060de473ccfb79be5fdbf4d27c03aa64d96c792870f4b96ec1b45baadb12"
+    },
+    {
+      "file": "0006_rbac_matrix_persistence.sql",
+      "sha256": "391abfe911cf19ead9433783d44521b32d477328e207b087c4cc82e8f02b6834"
+    },
+    {
+      "file": "0007_tenant_public_settings.sql",
+      "sha256": "8eae8df4136020961b9fa438ce08c2530777fdb9f84d565f0b0f95da414c3176"
+    },
+    {
+      "file": "0008_student_import_code_collisions.sql",
+      "sha256": "79741f01108bbdbdd96d798c88a42d1b1f8f1d675e7b2f83f226db7519625f62"
+    },
+    {
+      "file": "0009_payment_conflict_reviews.sql",
+      "sha256": "a65a2b77f4bd880f3849cc69f8fd89b96aec088605d3c4753159f8fcad8f305e"
+    },
+    {
+      "file": "0010_placement_drafts.sql",
+      "sha256": "e4a3d5c66a7c9fc3955f504655c1c96d46e320c04f1f6c46a2c16f1d221b8aa9"
+    },
+    {
+      "file": "0011_rbac_default_matrix_vocabulary.sql",
+      "sha256": "c253bd2915346a91fa1ae62cb1cc0c741fb75d2a624d5051bbdc77fb49e89aee"
+    },
+    {
+      "file": "0012_reconcile_student_identities.sql",
+      "sha256": "617b1f5f1873ea1124d2bcc95d7f20fb4384d517666e1eb995a7affa4b3d840c"
+    },
+    {
+      "file": "0013_registration_installment_sync_identity.sql",
+      "sha256": "c0cfdb4cf017e8cf3c3662beb34f852b456facb630364956d4d59f1ead9f62e5"
+    }
+  ],
+  "cloudResizeCapabilityAvailable": false,
+  "remoteSupabaseProjectTraffic": "none; stack never started and no project was linked",
+  "cleanup": "only this attempt stopped; two task-created images removed; final images/containers/volumes=0",
+  "limitations": "No substitute authentication claim from existing isolated-card or PGlite evidence. Larger local runtime required; minimum capacity not certified."
+}

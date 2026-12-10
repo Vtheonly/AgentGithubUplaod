@@ -9098,3 +9098,13 @@ Verification: RED controls 9 failing before the fix, all green after; full batte
 - **Status:** OPEN (Session 81, 2026-12-10). Test-suite reliability.
 - **Observed:** The revenue-label check in `src/tests/domain/academics/t-e26-defect-batch.test.ts` reached its five-second limit in the full run and two single-worker repeats. The final whole-file rerun passed 22/22 at the default limit, with the check consuming 4.834 seconds. The baseline `21cb8e1f` checkout passed at 4.914 seconds for the same check. A diagnostic 15-second command-line limit also passed, with the check consuming 4.369 seconds.
 - **Follow-up:** Profile the cold dynamic import and repository initialization inside the timed test. Keep the monthly-revenue contract assertions. See the Session 81 report for the full evidence.
+
+
+### TEST-511 — Local Supabase Auth/REST stack cannot unpack on the 8 GiB VFS runtime
+
+- **Status:** BLOCKED_INFRASTRUCTURE (Session 82, 2026-12-10; T-612/T-613 authenticated acceptance only).
+- **Severity:** High verification blocker; not proof of a production financial defect.
+- **Evidence:** CLI2.116.0, isolated project elimtiyaz-auditor-s82,13 canonical migrations copied byte-identically, PostgreSQL15 and optional services excluded. Initial overlay7.9GiB/3.8GiB free; Docker29.9.2 VFS failed unpacking layers with “no space left on device”, down to45MiB free. Registry rate limits also occurred but are secondary to the confirmed disk failure. No service started or project was linked. Evidence/session-82/stack-readiness.json and stack-errors.txt reproduce the readiness failure.
+- **Impact:** actual Supabase Auth/PostgREST/FinancialsPage acceptance cannot run on this provisioned runtime. PGlite/fixture checks remain valid for their separate layers but do not close this gate.
+- **Recovery:** provision adequate local runtime/image-storage capacity, repeat the isolated setup and health checks, then the approved authenticated journey. No exact minimum capacity certified. Available environment-change tooling has no disk/size setting. Do not move tests to remote Supabase or alter RLS/migrations to bypass readiness.
+- **Cleanup:** stopped only this attempt, removed its completed images, final Docker images/containers/volumes empty. No production configuration/account/data mutation.
