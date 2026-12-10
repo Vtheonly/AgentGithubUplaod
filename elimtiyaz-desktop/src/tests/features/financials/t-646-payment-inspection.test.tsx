@@ -69,6 +69,18 @@ describe("T-646 — direct inspection of every compared payment", () => {
     fireEvent.click(link("missing-internal")); expect(open).not.toHaveBeenCalled();
     expect(screen.getByTestId(`webhook-finding-payment-links-${state.findings[0].id}`)).not.toHaveTextContent("missing-internal");
   });
+  it("does not open an unavailable primary payment from the row shortcut", () => {
+    state.findings = [finding({ recordIds: { payment: "missing-internal" } })];
+    const open = vi.fn();
+    render(<WebhookDiagnosticsCard {...props()} onOpenPayment={open} />);
+    const shortcut = screen.queryByRole("button", { name: "Ouvrir le paiement" });
+    if (shortcut) fireEvent.click(shortcut);
+    expect(open).not.toHaveBeenCalled();
+    openFinding();
+    expect(link("missing-internal")).toBeDisabled();
+    fireEvent.click(link("pay-b"));
+    expect(open.mock.calls).toEqual([["pay-b"]]);
+  });
   it("does not offer broken navigation when no open handler is available", () => {
     render(<WebhookDiagnosticsCard {...props()} />); openFinding();
     expect(screen.queryAllByTestId(/^webhook-finding-open-/)).toHaveLength(0);

@@ -7796,3 +7796,5 @@ Implementation `ff9b2923`; detector report and review fingerprints preserved thr
 
 
 T-646 Session-81 implementation checkpoint: direct per-payment links and actual drawer return path implemented;55 focused controls and workbook Chromium exact-id proof pass. Full final verification pending. Detector/financial permissions unchanged.
+
+T-646 final verification continuation (2026-12-10): IN_PROGRESS. Check the original row shortcut against the same unavailable-record rule as the expanded comparison links, then run the local verification battery.

@@ -742,6 +742,7 @@ function WebhookFindingRow({
   const reviewable = isReviewableFinding(finding) && onResolve !== undefined;
   const inlinePaymentIds = new Set(displayFinding.evidence.map((e) => paymentReferenceId(e.sourceRef)));
   const otherPaymentTargets = paymentTargets.filter((target) => !inlinePaymentIds.has(target.id));
+  const primaryPayment = paymentTargets.find((target) => target.id === finding.recordIds.payment);
   async function submitReview() {
     if (resolution === "" || !onResolve || reviewBusy) return;
     setSaveError(false);
@@ -820,12 +821,12 @@ function WebhookFindingRow({
           </td>
           <td className="py-2.5 px-3 text-right">
             <div className="flex items-center justify-end gap-1">
-              {finding.recordIds.payment && onOpenPayment && (
+              {primaryPayment?.available && onOpenPayment && (
                 <Button
                   size="sm"
                   variant="ghost"
                   className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground"
-                  onClick={() => onOpenPayment(finding.recordIds.payment!)}
+                  onClick={() => onOpenPayment(primaryPayment.id)}
                   aria-label="Ouvrir le paiement"
                 >
                   <Receipt className="h-3.5 w-3.5" />

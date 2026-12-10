@@ -1,3 +1,9 @@
+# Session 81 continuation: T-646 / AUDIT-516 IN_PROGRESS (2026-12-10)
+
+Verify the implementation at `21cb8e1f`. Reproduce and address the original row shortcut if it can still open a payment absent from the loaded records. Use the existing availability logic, then run the workbook, SQL, browser and app verification gates.
+
+---
+
 # Session 81 ACTIVE — T-646 / AUDIT-516 direct payment inspection (2026-12-09)
 
 IN_PROGRESS before application code. Owner request: inspect every payment named in an Auditor comparison directly, including both sides of a suspected duplicate. Reuse FinancialsPage's existing onOpenPayment → paymentDetailId → PaymentDetailDrawer path; preserve the open finding/search/page underneath. Resolve targets only from explicit payment references/record ids, deduplicate them, use human labels, and make missing records honest. No tab redirect/manual search, detector/fingerprint/financial/RLS/schema/Website change. Required: regression tests for all matched targets, real drawer integration, workbook-backed Chromium click-through and final local verification. Prior standing T-612/T-613 acceptance work resumes after this owner-requested increment.
