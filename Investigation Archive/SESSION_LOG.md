@@ -1,3 +1,15 @@
+# Session 81 CLOSEOUT — T-646 / AUDIT-516 RESOLVED-TESTED (2026-12-10)
+
+The existing exact-ID comparison links at `21cb8e1f` now share their availability check with the original row shortcut (`13b79ab3`). The added regression failed on the baseline and passed after the change. Focused Auditor controls 52/52 and workbook-backed Chromium actual drawer click-through passed.
+
+Desktop full run 6,446 passed, two timeouts and five skips across 414 files. Both timed-out controls passed on unchanged whole-file reruns, giving 6,448 distinct passes and five skips. Both builds, TypeScript and lint passed; Website 775/775. Two workbook/CSV pairs matched on 11 fields each. Local SQL 21/21 after the full-file recheck; 356,222,800 DZD projected charges, all 2,198 exports, exact SQL/Desktop/Website parity for 25 families. Financial equivalence had zero discrepancies.
+
+Resume T-612/T-613 with the full authenticated FinancialsPage Auditor journey, then its registered off-render-thread and hygiene acceptance. Windows packaged Electron, source-document adjudication and the separately deferred 0006–0013 deployment remain open. Keep the refreshed-FI replay exclusion until the server rollout is established.
+
+[Session report](Session%20Reports/session-81-report.md) · [Handoff](Handoffs/handoff-session-81.md).
+
+---
+
 # Session 80 CLOSEOUT — T-645 / AUDIT-515 RESOLVED-TESTED (2026-12-09)
 
 Registration `ff941a5e` → implementation `ff9b2923`: shared-receipt findings use plain French names/dates/amounts/payment labels; raw references and original evidence stay in closed support details. Display projection only: original detector report, ids/counts/severity, review payload/fingerprint/suppression and financial inputs preserved. Visible-title/pupil search and receipt lookup work. Nine new regressions; focused 46 distinct controls. Actual Chromium clean+expanded views at 1024/1280/1920: no overflow, no raw refs outside support, originals accessible, successful retry saves one review with the original fingerprint, zero page errors/external requests.

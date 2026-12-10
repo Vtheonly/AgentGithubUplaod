@@ -1,3 +1,15 @@
+# Session 81 CLOSEOUT — T-646 / AUDIT-516 RESOLVED-TESTED (2026-12-10)
+
+The existing exact-ID comparison links at `21cb8e1f` now share their availability check with the original row shortcut (`13b79ab3`). The added regression failed on the baseline and passed after the change. Focused Auditor controls 52/52 and workbook-backed Chromium actual drawer click-through passed.
+
+Desktop full run 6,446 passed, two timeouts and five skips across 414 files. Both timed-out controls passed on unchanged whole-file reruns, giving 6,448 distinct passes and five skips. Both builds, TypeScript and lint passed; Website 775/775. Two workbook/CSV pairs matched on 11 fields each. Local SQL 21/21 after the full-file recheck; 356,222,800 DZD projected charges, all 2,198 exports, exact SQL/Desktop/Website parity for 25 families. Financial equivalence had zero discrepancies.
+
+Resume T-612/T-613 with the full authenticated FinancialsPage Auditor journey, then its registered off-render-thread and hygiene acceptance. Windows packaged Electron, source-document adjudication and the separately deferred 0006–0013 deployment remain open. Keep the refreshed-FI replay exclusion until the server rollout is established.
+
+[Session report](../../../Investigation%20Archive/Session%20Reports/session-81-report.md) · [Handoff](../../../Investigation%20Archive/Handoffs/handoff-session-81.md).
+
+---
+
 # Session 81 continuation: T-646 / AUDIT-516 IN_PROGRESS (2026-12-10)
 
 Verify the implementation at `21cb8e1f`. Reproduce and address the original row shortcut if it can still open a payment absent from the loaded records. Use the existing availability logic, then run the workbook, SQL, browser and app verification gates.

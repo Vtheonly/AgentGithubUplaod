@@ -1,3 +1,15 @@
+# Session 81 CLOSEOUT — T-646 / AUDIT-516 RESOLVED-TESTED (2026-12-10)
+
+The existing exact-ID comparison links at `21cb8e1f` now share their availability check with the original row shortcut (`13b79ab3`). The added regression failed on the baseline and passed after the change. Focused Auditor controls 52/52 and workbook-backed Chromium actual drawer click-through passed.
+
+Desktop full run 6,446 passed, two timeouts and five skips across 414 files. Both timed-out controls passed on unchanged whole-file reruns, giving 6,448 distinct passes and five skips. Both builds, TypeScript and lint passed; Website 775/775. Two workbook/CSV pairs matched on 11 fields each. Local SQL 21/21 after the full-file recheck; 356,222,800 DZD projected charges, all 2,198 exports, exact SQL/Desktop/Website parity for 25 families. Financial equivalence had zero discrepancies.
+
+Resume T-612/T-613 with the full authenticated FinancialsPage Auditor journey, then its registered off-render-thread and hygiene acceptance. Windows packaged Electron, source-document adjudication and the separately deferred 0006–0013 deployment remain open. Keep the refreshed-FI replay exclusion until the server rollout is established.
+
+[Session report](../../../Investigation%20Archive/Session%20Reports/session-81-report.md) · [Handoff](../../../Investigation%20Archive/Handoffs/handoff-session-81.md).
+
+---
+
 # Session 81 ACTIVE — T-646 / AUDIT-516 direct payment inspection (2026-12-09)
 
 IN_PROGRESS before application code. Owner request: inspect every payment named in an Auditor comparison directly, including both sides of a suspected duplicate. Reuse FinancialsPage's existing onOpenPayment → paymentDetailId → PaymentDetailDrawer path; preserve the open finding/search/page underneath. Resolve targets only from explicit payment references/record ids, deduplicate them, use human labels, and make missing records honest. No tab redirect/manual search, detector/fingerprint/financial/RLS/schema/Website change. Required: regression tests for all matched targets, real drawer integration, workbook-backed Chromium click-through and final local verification. Prior standing T-612/T-613 acceptance work resumes after this owner-requested increment.

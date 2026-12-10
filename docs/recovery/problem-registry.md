@@ -9088,7 +9088,13 @@ Verification: RED controls 9 failing before the fix, all green after; full batte
 
 ### AUDIT-516 — Auditor comparison names matching payments without direct access to every record
 
-- **Status:** IN_PROGRESS (T-646, Session 81, 2026-12-09; registered before code).
+- **Status:** RESOLVED-TESTED (T-646, Session 81, 2026-12-10). Exact-ID comparison implementation `21cb8e1f`; unavailable shortcut fix `13b79ab3`. Focused 52/52 and workbook Chromium actual drawer/return passed. Local SQL import/re-import and Website financial parity passed. Full acceptance limits and Desktop reruns are recorded in the Session 81 report.
 - **Severity:** Medium; operational inspection friction, no proven financial error.
 - **Root cause:** row-level navigation uses only finding.recordIds.payment, while compared payments live in sourceRefs/evidence. The page already supports exact payment-id selection in PaymentDetailDrawer without tab navigation.
 - **Expected:** direct, clearly associated buttons for every payment in shared-receipt, tuple and near-miss comparisons. Opening/closing details preserves the underlying finding/filter/page. Explicit references only; deduplicated targets, clear unavailable records, no guessed receipt/name match. Canonical drawer/review/detector/financial permissions remain unchanged.
+
+### TEST-510 — Cold revenue-label test can exceed the default timeout
+
+- **Status:** OPEN (Session 81, 2026-12-10). Test-suite reliability.
+- **Observed:** The revenue-label check in `src/tests/domain/academics/t-e26-defect-batch.test.ts` reached its five-second limit in the full run and two single-worker repeats. The final whole-file rerun passed 22/22 at the default limit, with the check consuming 4.834 seconds. The baseline `21cb8e1f` checkout passed at 4.914 seconds for the same check. A diagnostic 15-second command-line limit also passed, with the check consuming 4.369 seconds.
+- **Follow-up:** Profile the cold dynamic import and repository initialization inside the timed test. Keep the monthly-revenue contract assertions. See the Session 81 report for the full evidence.
