@@ -1,0 +1,54 @@
+Session82 independent command output excerpts; actual Auth/REST acceptance BLOCKED_INFRASTRUCTURE.
+
+full:
+   ✓ T-635 — local payment-plan calendar dates > keeps the requested day in Asia/Kolkata 1619ms
+   ✓ T-635 — local payment-plan calendar dates > keeps the requested day in America/New_York 1596ms
+
+ Test Files  413 passed | 1 skipped (414)
+      Tests  6448 passed | 5 skipped (6453)
+   Start at  00:49:16
+   Duration  509.33s (transform 10.95s, setup 18.41s, collect 438.75s, tests 297.45s, environment 180.06s, prepare 18.77s)
+
+
+website-tests:
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+
+ Test Files  62 passed (62)
+      Tests  775 passed (775)
+   Start at  00:47:21
+   Duration  51.76s (transform 1.66s, setup 300ms, import 5.48s, tests 3.87s, environment 33.44s)
+
+
+migrations:
+
+> el-imtiyaz-desktop@1.3.0 check:migrations
+> bash scripts/check-migrations-append-only.sh
+
+append-only guard OK: 13 migration file(s) (+0 added vs origin/main, +0 new in worktree); 152 archived historical file(s).
+
+persona-sql:
+PASS support_staff excludes deleted/foreign
+PASS support_staff minimal keys
+PASS support_staff reusable SQL checks
+PASS teacher denied
+PASS parent denied
+PASS anon denied
+PASS RLS remains enabled
+{"checks":16,"failed":0,"students":1501,"remoteCalls":0}
+
+equivalence:
+
+═══════════════════════════════════════════════════════════
+UNIFIED TEST SUMMARY
+  │ 2.2 — desktop runner │ 810 passed / 0 failed / 10 errored (820) │
+  │ 2.3 — mirror runner │ 774 passed / 0 failed / 10 errored / 36 skipped (820) │
+  │ 2.4 — tier-4 comparison │ 784/820 equivalent, 36 skipped, 0 rows (0 errors, 0 warnings) — KNOWN PARITY-005 (
+  │ 2.5 — sanity comparator │ 820/820 equivalent; canonical 319/319; discrepancies 0 │
+  │ 3.1 — real Kotlin │ ENVIRONMENT-GATED │
+  │ 3.2 — backend runner │ ENVIRONMENT-GATED │
+  │ 3.3 — live E2E │ ENVIRONMENT-GATED (by design) │
+
+  Verdict: GREEN — every gating layer passed with zero failures
+  Full report: test-reports/unified-report_2026-12-10T23-49-04.md
+═══════════════════════════════════════════════════════════

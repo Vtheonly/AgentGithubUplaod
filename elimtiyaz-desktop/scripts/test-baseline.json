@@ -1,17 +1,17 @@
 {
-  "_comment": "T-419/ADR-029 measured full baseline: Session80 T-645, 2026-12-09; prior6430 +9 presentation/review/search controls.",
-  "_task": "T-645/AUDIT-515 TESTED ff9b2923. One full run413 files,6439 passed/0 failed/5 existing skips,536.99s,2 workers; no timeout/assertion changes or serial recovery. Both builds/types/lint,Website775,localSQL21/21,actual25-family parity and equivalence zero discrepancies. See Session80 report for limits; T-612/T-613 and Windows/live remain open.",
+  "_comment": "T-419/ADR-029 measured full baseline: Session82, 2026-12-10, unchanged Session81 application source; prior6439 +9 existing T-646 controls.",
+  "_task": "T-612/T-613 authenticated gate BLOCKED_INFRASTRUCTURE TEST-511; independent full run414 files,6448 passed/0 failed/5 existing skips,509.33s,2 workers. No timeout/assertion changes or reruns. Both builds/types/lint,Website775,localSQL21/21,25-family parity and equivalence zero discrepancies. No actual Auth/REST, Windows or live verification. See Session82 report.",
   "testFiles": {
     "failed": 0,
-    "passed": 412,
+    "passed": 413,
     "skipped": 1,
-    "total": 413
+    "total": 414
   },
   "tests": {
     "failed": 0,
-    "passed": 6439,
+    "passed": 6448,
     "skipped": 5,
-    "total": 6444
+    "total": 6453
   },
   "failingFiles": [],
   "equivalence": {

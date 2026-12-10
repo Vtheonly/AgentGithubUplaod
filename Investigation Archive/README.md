@@ -1,6 +1,6 @@
 # Investigation Archive — README
 
-**Latest engineering delivery:** [Session 80 report](Session%20Reports/session-80-report.md) · [handoff 80 → 81](Handoffs/handoff-session-80.md). T-645 / AUDIT-515 locally TESTED; next T-612/T-613 acceptance, authoritative queue in `docs/recovery/session/next-task.md`.
+**Latest engineering session:** [Session 82 report](Session%20Reports/session-82-report.md) · [handoff 82 → 83](Handoffs/handoff-session-82.md). T-612/T-613 actual authenticated gate BLOCKED_INFRASTRUCTURE / TEST-511; independent local checks passed. Authoritative queue: `docs/recovery/session/next-task.md`.
 
 The permanent, complete research record behind the El-Imtiyaz unified refactoring blueprint.
 

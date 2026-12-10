@@ -1,0 +1,110 @@
+[
+  {
+    "workbook": "Excel/2027-2026.xlsx",
+    "csv": "Excel/2027-2026-ETAT 20262027,2027-2026-statistiques /2027-2026-ETAT 20262027.csv",
+    "workbookSha256": "b293b22bef41aa3df833d015c09d89021b28b519f324e0a63921553084f479ca",
+    "csvSha256": "851342ecddda4ae05feac85e666d9f25aff03138580dd73381c4d91400d34ed7",
+    "namedRows": 1139,
+    "columns": {
+      "DEVIS ANNUEL": {
+        "numericCells": 1139,
+        "sum": "3.568828E+8"
+      },
+      "DETTES": {
+        "numericCells": 6,
+        "sum": "6.365E+5"
+      },
+      "TOTAL VERSEMENTS": {
+        "numericCells": 1139,
+        "sum": "1.62807E+8"
+      },
+      "TOTAL*CREANCE": {
+        "numericCells": 1139,
+        "sum": "1.939838E+8"
+      },
+      "FI": {
+        "numericCells": 1,
+        "sum": "2.5E+4"
+      },
+      "V1": {
+        "numericCells": 1114,
+        "sum": "1.087941E+8"
+      },
+      "2V": {
+        "numericCells": 392,
+        "sum": "2.39385E+7"
+      },
+      "v3": {
+        "numericCells": 222,
+        "sum": "1.99999E+7"
+      },
+      "1T": {
+        "numericCells": 347,
+        "sum": "8.4965E+6"
+      },
+      "T2": {
+        "numericCells": 63,
+        "sum": "8.51E+5"
+      },
+      "t3": {
+        "numericCells": 58,
+        "sum": "7.02E+5"
+      }
+    },
+    "matched": true
+  },
+  {
+    "workbook": "Excel/Suivis clients  2026_2027.xlsx",
+    "csv": "Excel/Suivis clients  2026_2027-BON ,Suivis clients  2026_2027-Devis,Suivis clients  2026_2027-ETAT 2[...]/Suivis clients  2026_2027-ETAT 20262027.csv",
+    "workbookSha256": "9decf3f7e7461b45bdc195dc74c180be8b1a3e897b2497dcb4add921bfc905c7",
+    "csvSha256": "04ba1893d844d96c97f0f4160337b72a61becbae862f296dd4073ef15395fb47",
+    "namedRows": 390,
+    "columns": {
+      "DEVIS ANNUEL": {
+        "numericCells": 390,
+        "sum": "1.135038E+8"
+      },
+      "DETTES": {
+        "numericCells": 2,
+        "sum": "1.5E+4"
+      },
+      "TOTAL VERSEMENTS": {
+        "numericCells": 390,
+        "sum": "5.52271E+7"
+      },
+      "TOTAL*CREANCE": {
+        "numericCells": 390,
+        "sum": "5.82767E+7"
+      },
+      "FI": {
+        "numericCells": 231,
+        "sum": "5.938E+6"
+      },
+      "V2": {
+        "numericCells": 334,
+        "sum": "2.82865E+7"
+      },
+      "2V": {
+        "numericCells": 117,
+        "sum": "1.02998E+7"
+      },
+      "v3": {
+        "numericCells": 103,
+        "sum": "8.6388E+6"
+      },
+      "1T": {
+        "numericCells": 53,
+        "sum": "1.37E+6"
+      },
+      "T2": {
+        "numericCells": 27,
+        "sum": "4.02E+5"
+      },
+      "t3": {
+        "numericCells": 26,
+        "sum": "2.92E+5"
+      }
+    },
+    "matched": true
+  }
+]

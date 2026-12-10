@@ -1,0 +1,85 @@
+{
+  "scope": "Independent checks only; T-612/T-613 actual authenticated acceptance BLOCKED_INFRASTRUCTURE by TEST-511",
+  "hubApplicationBaseline": "2b39be3962ab60b5a7334c50c60c79e9326f538b",
+  "websiteBaseline": "6d22754ad805a94450e0e08c7bb1923a818777a7",
+  "applicationSourceChanged": false,
+  "canonicalMigrationsChanged": false,
+  "remoteSupabaseTests": false,
+  "desktop": {
+    "rendererTypecheck": 0,
+    "electronTypecheck": 0,
+    "lint": {
+      "exitCode": 0,
+      "errors": 0,
+      "existingWarnings": 1398
+    },
+    "buildExitCode": 0,
+    "migrationGuard": {
+      "current": 13,
+      "archived": 152,
+      "added": 0,
+      "changed": 0
+    },
+    "fullSuite": {
+      "command": "npx --no-install vitest run --maxWorkers=2 --minWorkers=1",
+      "exitCode": 0,
+      "filesPassed": 413,
+      "filesSkipped": 1,
+      "filesTotal": 414,
+      "passed": 6448,
+      "failed": 0,
+      "skipped": 5,
+      "total": 6453,
+      "seconds": 509.33,
+      "recoveryReruns": 0,
+      "timeoutOrAssertionChanges": false
+    }
+  },
+  "website": {
+    "tests": 775,
+    "testFiles": 62,
+    "lintExitCode": 0,
+    "typecheckExitCode": 0,
+    "buildExitCode": 0
+  },
+  "financialEquivalence": {
+    "desktopPassed": 810,
+    "desktopExpectedErrors": 10,
+    "mirrorPassed": 774,
+    "mirrorExpectedErrors": 10,
+    "mirrorSkips": 36,
+    "tier4Equivalent": 784,
+    "tier4Total": 820,
+    "tier4Skips": 36,
+    "divergenceRows": 0,
+    "sanityEquivalent": 820,
+    "sanityTotal": 820,
+    "canonicalVerified": 319,
+    "canonicalDefined": 319,
+    "nativeKotlinBackendLiveRunners": "environment-gated"
+  },
+  "localPGlitePersonaProbe": {
+    "checks": 16,
+    "failed": 0,
+    "students": 1501,
+    "remoteCalls": 0,
+    "actualAuthServer": false
+  },
+  "workbookCsvPairs": 2,
+  "columnsMatchedPerPair": 11,
+  "authRestJourneyExecuted": false,
+  "browserJourneyRerun": false,
+  "windowsPackagedElectronExecuted": false,
+  "limits": "No Auth/REST or full FinancialsPage claim from independent PGlite/fixture evidence. Builds used command-only loopback Supabase URL and dummy local public key.",
+  "localPGliteWorkbookChecks": {
+    "importReimport": 9,
+    "multiVersion": 12,
+    "total": 21,
+    "twoServerIsolation": 1,
+    "gDetectControls": 42,
+    "annualChargeDZD": 356222800,
+    "exportedPayments": 2198,
+    "exactSqlDesktopWebsiteFamilies": 25,
+    "actualAuthServer": false
+  }
+}

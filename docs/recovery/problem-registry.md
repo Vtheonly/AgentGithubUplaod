@@ -9108,3 +9108,5 @@ Verification: RED controls 9 failing before the fix, all green after; full batte
 - **Impact:** actual Supabase Auth/PostgREST/FinancialsPage acceptance cannot run on this provisioned runtime. PGlite/fixture checks remain valid for their separate layers but do not close this gate.
 - **Recovery:** provision adequate local runtime/image-storage capacity, repeat the isolated setup and health checks, then the approved authenticated journey. No exact minimum capacity certified. Available environment-change tooling has no disk/size setting. Do not move tests to remote Supabase or alter RLS/migrations to bypass readiness.
 - **Cleanup:** stopped only this attempt, removed its completed images, final Docker images/containers/volumes empty. No production configuration/account/data mutation.
+
+Session82 final scope check: unaffected local app/SQL/workbook gates passed in one full6448-test run; these results do not resolve TEST-511 or advance authenticated acceptance. See Session82 report.

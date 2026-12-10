@@ -1,6 +1,12 @@
-# Session 82 — actual Auth/REST gate BLOCKED by TEST-511 (2026-12-10)
+# Session 82 CLOSEOUT — T-612/T-613 authenticated gate BLOCKED_INFRASTRUCTURE (2026-12-10)
 
-The approved local stack setup failed before service startup: 7.9GiB runtime/3.8GiB initially free, Docker VFS unpack “no space left on device” at45MiB free, despite optional services excluded. All13 migrations copied unchanged; no remote project linked or contacted. Owned startup/images stopped/cleaned. Need a larger local runtime before the real authenticated FinancialsPage journey. Independent existing checks are being revalidated; they do not close this gate.
+TEST-511: actual Supabase stack image unpack exhausted the 7.9 GiB VFS runtime despite optional services excluded; no services started or authenticated journey ran. Isolated CLI/config/all 13 unchanged migration copies prepared; owned startup/images cleaned. No remote Supabase testing, app source, schema, RLS or financial data changes. Registration `42c06191`; readiness evidence `a03164b9`.
+
+Independent checks passed: one full Desktop run **6,448 passed / 0 failed / 5 existing skips, 414 files, 509.33s**; no timeout edits or reruns. Both builds/types/lint (Desktop 1,398 existing warnings), Website 775, append-only13/152/+0. Local PGlite SQL workbook suites21/21, two-server isolation1/1, persona checks16/16, all G-DETECT42; 356,222,800 DZD, all2,198 exports, exact25-family SQL/Desktop/Website parity. Both workbook/CSV pairs matched11 columns. Financial equivalence zero discrepancies; sanity820/820,canonical319/319. These checks do not close Auth/REST acceptance.
+
+**Next:** provide greater local Docker storage capacity, require healthy Auth/PostgREST/PostgreSQL/Storage/Realtime, then actual staff sign-in and full FinancialsPage import/re-import/payment drawers/persisted reviews plus parent/foreign-tenant isolation. Do not substitute fixture/PGlite auth claims. Off-render-thread work follows that gate. Windows, source-document adjudication and remote0006–0013 rollout stay separate; preserve FI replay exclusion. T-646 direct payment links are already on main.
+
+See Session 82 report/handoff and `docs/recovery/evidence/session-82/`.
 
 ---
 

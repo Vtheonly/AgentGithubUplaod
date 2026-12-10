@@ -5597,3 +5597,14 @@ Initial regression RED6/7, repeated-evidence control RED1/7, then55/55 focused c
 The record shortcut used the original finding's ID without checking availability. It now uses the same resolved target as the expanded evidence. Regression reproduced the bad callback before `13b79ab3` and the complete Auditor neighborhood passed 52/52 afterward. Chromium opened the real drawer for each compared payment by exact ID and preserved the search, page, and expanded evidence on close. Canonical review evidence and financial inputs were preserved.
 
 Desktop full run 6,446 passed, two timeouts and five skips across 414 files. Both timed-out controls passed on unchanged whole-file reruns, giving 6,448 distinct passes and five skips. Both app builds, TypeScript and lint passed. Website 775/775. Local workbook SQL 21/21 after recheck. 25 families matched exactly across SQL, Desktop and Website. The workbook-projected 356,222,800 DZD and all 2,198 exported payments reconciled. See Session 81 report for scope and exact reruns. Status RESOLVED-TESTED. Next T-612/T-613 authenticated FinancialsPage acceptance.
+
+
+## 2026-12-10 — Session 82 / T-612/T-613 readiness / TEST-511
+
+TEST-511: actual Supabase stack image unpack exhausted the 7.9 GiB VFS runtime despite optional services excluded; no services started or authenticated journey ran. Isolated CLI/config/all 13 unchanged migration copies prepared; owned startup/images cleaned. No remote Supabase testing, app source, schema, RLS or financial data changes. Registration `42c06191`; readiness evidence `a03164b9`.
+
+Independent checks passed: one full Desktop run **6,448 passed / 0 failed / 5 existing skips, 414 files, 509.33s**; no timeout edits or reruns. Both builds/types/lint (Desktop 1,398 existing warnings), Website 775, append-only13/152/+0. Local PGlite SQL workbook suites21/21, two-server isolation1/1, persona checks16/16, all G-DETECT42; 356,222,800 DZD, all2,198 exports, exact25-family SQL/Desktop/Website parity. Both workbook/CSV pairs matched11 columns. Financial equivalence zero discrepancies; sanity820/820,canonical319/319. These checks do not close Auth/REST acceptance.
+
+**Next:** provide greater local Docker storage capacity, require healthy Auth/PostgREST/PostgreSQL/Storage/Realtime, then actual staff sign-in and full FinancialsPage import/re-import/payment drawers/persisted reviews plus parent/foreign-tenant isolation. Do not substitute fixture/PGlite auth claims. Off-render-thread work follows that gate. Windows, source-document adjudication and remote0006–0013 rollout stay separate; preserve FI replay exclusion. T-646 direct payment links are already on main.
+
+Report: Investigation Archive/Session Reports/session-82-report.md; handoff-session-82.md. Evidence: docs/recovery/evidence/session-82 (stack hashes/errors, source comparisons, machine-readable verification). Measured baseline metadata refreshed only; canonical application and migration bytes unchanged.
