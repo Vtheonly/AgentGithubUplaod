@@ -1,3 +1,9 @@
+# Session 85 CHECKPOINT — hosted verification running (2026-12-11)
+
+TEST-511 hosted runner attempt registered at 168a9e2; workflow implementation 62953e4. [Actions run 48832910272](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/48832910272) was in progress at checkpoint. Both jobs were allocated; both repository checkouts and Node setup succeeded in offline-verification, dependency installation in progress. The full-stack job checkout, CLI setup, isolated project initialization and unchanged migration copy succeeded; stack startup in progress. No application tests or Auth smoke outcome yet. No final acceptance, app code, RLS or canonical migration change; T-612/T-613 remain open. No supplied production credentials used. Next inspect completed job statuses and address actual failure if any, then execute the full authenticated FinancialsPage journey; readiness alone is not acceptance. Keep FI exclusion and deferred gates.
+
+---
+
 # Session 85 ACTIVE — TEST-511 GitHub Actions runner preflight (2026-12-11)
 
 Owner explicitly requests Docker-free testing or GitHub Actions. Selected infrastructure-only increment under TEST-511: independent offline PGlite/app gates on a hosted runner, plus a separate disposable full-stack startup/Auth/REST smoke. Preserve all canonical migrations and RLS; no remote Supabase credentials or traffic; no financial or app code change. Public CI logs must not expose workbook row identities, financial detail, or local credentials; no raw test artifacts published. Neither smoke nor PGlite counts as full authenticated FinancialsPage acceptance. T-612/T-613 remain open. Register before CI implementation; record actual Actions result or permission blocker.

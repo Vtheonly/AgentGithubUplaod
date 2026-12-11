@@ -1,0 +1,8 @@
+# Session 85 CHECKPOINT — hosted verification running (2026-12-11)
+
+TEST-511 hosted runner attempt registered at 168a9e2; workflow implementation 62953e4. [Actions run 48832910272](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/48832910272) was in progress at checkpoint. Both jobs were allocated; both repository checkouts and Node setup succeeded in offline-verification, dependency installation in progress. The full-stack job checkout, CLI setup, isolated project initialization and unchanged migration copy succeeded; stack startup in progress. No application tests or Auth smoke outcome yet. No final acceptance, app code, RLS or canonical migration change; T-612/T-613 remain open. No supplied production credentials used. Next inspect completed job statuses and address actual failure if any, then execute the full authenticated FinancialsPage journey; readiness alone is not acceptance. Keep FI exclusion and deferred gates.
+
+
+## Scope and limits
+
+Direct git ls-remote in the chat runtime still fails DNS; git/node/npm available; Docker/Podman/CLI/psql absent. Both GitHub repos public; hosted checkout works. CI job 1 runs existing Docker-free SQL/TS/app gates in a network namespace with only loopback, with sibling Website checkout. Public logs emit aggregate results only, no raw workbook outputs/artifacts. Job 2 runs isolated Supabase generated config with unchanged canonical migrations, real disposable Auth and authenticated REST smoke. No remote project linkage or supplied credentials. The CI implementation is untested until jobs finish; no tests claimed here. CI is not the full authenticated staff/parent/foreign-tenant FinancialsPage acceptance. No application code change or status promotion.
