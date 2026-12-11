@@ -1,0 +1,126 @@
+name: Offline verification and local Supabase readiness
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/offline-verification.yml'
+      - 'scripts/ci/offline-verification.sh'
+      - 'scripts/ci/local-supabase-smoke.py'
+
+permissions:
+  contents: read
+
+jobs:
+  offline-verification:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: AgentGithubUplaod
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Vtheonly/elimtiyaz-website
+          ref: main
+          path: elimtiyaz-website
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies (before offline isolation)
+        shell: bash
+        run: |
+          set -euo pipefail
+          for dir in AgentGithubUplaod/elimtiyaz-desktop elimtiyaz-website; do
+            (cd "$dir"; npm ci > /tmp/elimtiyaz-install.log 2>&1) || { echo "Dependency install failed: $dir"; exit 1; }
+          done
+          rm -f /tmp/elimtiyaz-install.log
+          git -C AgentGithubUplaod rev-parse HEAD
+          git -C elimtiyaz-website rev-parse HEAD
+      - name: Run actual suites with loopback-only networking
+        shell: bash
+        run: |
+          set -euo pipefail
+          # No external network interfaces in this namespace. A fresh runner
+          # has no local profiles or production credentials. Run as runner.
+          sudo unshare --net bash -c '
+            set -e
+            ip link set lo up
+            exec runuser -u "$1" -- env PATH="$2" HOME="$3" bash "$4"
+          ' bash "$(id -un)" "$PATH" "$HOME" "$GITHUB_WORKSPACE/AgentGithubUplaod/scripts/ci/offline-verification.sh"
+
+  local-supabase-readiness:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      DO_NOT_TRACK: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: AgentGithubUplaod
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: '2.116.0'
+      - name: Initialize isolated local project and copy migrations unchanged
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker info --format 'Storage driver: {{.Driver}}'
+          df -h /
+          mkdir -p "$RUNNER_TEMP/elimtiyaz-local-stack"
+          cd "$RUNNER_TEMP/elimtiyaz-local-stack"
+          supabase init
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path("supabase/config.toml")
+          s = p.read_text()
+          s, n = re.subn(r'(?m)^major_version\s*=\s*\d+', 'major_version = 15', s)
+          assert n == 1, "Expected one database major version"
+          s, n = re.subn(r'(?m)^project_id\s*=.*$', 'project_id = "elimtiyaz-ci"', s)
+          assert n == 1, "Expected one local project id"
+          # The generated config has no production redirects or secrets.
+          p.write_text(s)
+          PY
+          src="$GITHUB_WORKSPACE/AgentGithubUplaod/elimtiyaz-desktop/supabase/migrations"
+          mkdir -p supabase/migrations
+          cp "$src"/*.sql supabase/migrations/
+          diff -qr "$src" supabase/migrations
+          test "$(find supabase/migrations -name '*.sql' | wc -l)" -gt 0
+          test ! -f supabase/.temp/project-ref
+      - name: Start local stack (no linked or remote project)
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/elimtiyaz-local-stack"
+          if ! supabase start --exclude studio,postgres-meta,edge-runtime,logflare,vector,supavisor,imgproxy,mailpit > "$RUNNER_TEMP/elimtiyaz-stack.log" 2>&1; then
+            if grep -qi 'no space left on device' "$RUNNER_TEMP/elimtiyaz-stack.log"; then
+              echo "::error::Local stack image storage exhausted"
+            else
+              echo "::error::Local stack startup or migration failed; raw logs withheld from public CI"
+            fi
+            docker ps -a --format '{{.Names}} {{.Status}}'
+            df -h /
+            exit 1
+          fi
+          docker ps --format '{{.Names}} {{.Status}}'
+          supabase status -o env > "$RUNNER_TEMP/elimtiyaz-local-status.env"
+          chmod 600 "$RUNNER_TEMP/elimtiyaz-local-status.env"
+      - name: Verify real local Auth and authenticated REST
+        shell: bash
+        run: |
+          set -euo pipefail
+          python "$GITHUB_WORKSPACE/AgentGithubUplaod/scripts/ci/local-supabase-smoke.py" "$RUNNER_TEMP/elimtiyaz-local-status.env"
+      - name: Stop disposable stack and remove private local logs
+        if: always()
+        shell: bash
+        run: |
+          if [ -d "$RUNNER_TEMP/elimtiyaz-local-stack/supabase" ]; then
+            (cd "$RUNNER_TEMP/elimtiyaz-local-stack"; supabase stop --no-backup >/dev/null 2>&1) || true
+          fi
+          rm -f "$RUNNER_TEMP/elimtiyaz-stack.log" "$RUNNER_TEMP/elimtiyaz-local-status.env"
