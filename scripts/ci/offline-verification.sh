@@ -13,6 +13,7 @@ unset VITE_SUPABASE_URL VITE_SUPABASE_ANON_KEY VITE_SUPABASE_PUBLISHABLE_KEY VIT
 unset NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_SUPABASE_ANON_KEY
 logs="$(mktemp -d)"
 trap 'rm -rf "$logs"' EXIT
+unset HTTP_PROXY HTTPS_PROXY ALL_PROXY http_proxy https_proxy all_proxy NO_PROXY no_proxy
 export CI=true
 failed=0
 gate() {
@@ -30,7 +31,10 @@ for line in s.splitlines():
         print(line.strip())
 PY
   fi
-  if ((rc != 0)); then failed=1; fi
+  if ((rc != 0)); then
+    python "$root/scripts/ci/ci-diagnostics.py" "$logs/$label"
+    failed=1
+  fi
 }
 cd "$root/elimtiyaz-desktop"
 gate desktop-types npx --no-install tsc --noEmit
@@ -51,6 +55,22 @@ cd "$website"
 gate website-types npx --no-install tsc --noEmit
 gate website-lint npm run lint
 gate website-vitest npm run test
-gate website-build env NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 NEXT_PUBLIC_SUPABASE_ANON_KEY=local-ci-public-key npm run build
+# Only the build may use this restricted Google Fonts bridge. All earlier
+# tests run without any bridge listener or proxy environment.
+python "$root/scripts/ci/font-build-bridge.py" relay "$1" &
+relay_pid=$!
+trap 'kill "$relay_pid" 2>/dev/null || true; rm -rf "$logs"' EXIT
+for i in {1..50}; do
+  if python -c 'import socket; s=socket.create_connection(("127.0.0.1",18765),.2); s.close()' 2>/dev/null; then break; fi
+  sleep .1
+done
+kill -0 "$relay_pid"
+gate website-build env \
+  HTTPS_PROXY=http://127.0.0.1:18765 HTTP_PROXY=http://127.0.0.1:18765 \
+  https_proxy=http://127.0.0.1:18765 http_proxy=http://127.0.0.1:18765 \
+  NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 \
+  NEXT_PUBLIC_SUPABASE_ANON_KEY=local-ci-public-key NEXT_TELEMETRY_DISABLED=1 npm run build
+kill "$relay_pid"
+trap 'rm -rf "$logs"' EXIT
 echo "Scope: Docker-free PGlite/TS verification only, not actual Supabase Auth or full browser acceptance."
 exit "$failed"

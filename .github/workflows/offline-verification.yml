@@ -8,6 +8,8 @@ on:
       - '.github/workflows/offline-verification.yml'
       - 'scripts/ci/offline-verification.sh'
       - 'scripts/ci/local-supabase-smoke.py'
+      - 'scripts/ci/ci-diagnostics.py'
+      - 'scripts/ci/font-build-bridge.py'
 
 permissions:
   contents: read
@@ -47,11 +49,18 @@ jobs:
           set -euo pipefail
           # No external network interfaces in this namespace. A fresh runner
           # has no local profiles or production credentials. Run as runner.
+          ci="$GITHUB_WORKSPACE/AgentGithubUplaod/scripts/ci"
+          socket="$RUNNER_TEMP/ei-font.sock"
+          python "$ci/font-build-bridge.py" serve "$socket" &
+          bridge_pid=$!
+          trap 'kill "$bridge_pid" 2>/dev/null || true; rm -f "$socket"' EXIT
+          for i in {1..50}; do [ -S "$socket" ] && break; sleep .1; done
+          test -S "$socket"
           sudo unshare --net bash -c '
             set -e
             ip link set lo up
-            exec runuser -u "$1" -- env PATH="$2" HOME="$3" bash "$4"
-          ' bash "$(id -un)" "$PATH" "$HOME" "$GITHUB_WORKSPACE/AgentGithubUplaod/scripts/ci/offline-verification.sh"
+            exec runuser -u "$1" -- env PATH="$2" HOME="$3" bash "$4" "$5"
+          ' bash "$(id -un)" "$PATH" "$HOME" "$ci/offline-verification.sh" "$socket"
 
   local-supabase-readiness:
     runs-on: ubuntu-24.04
@@ -98,19 +107,47 @@ jobs:
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/elimtiyaz-local-stack"
+          ci="$GITHUB_WORKSPACE/AgentGithubUplaod/scripts/ci"
+          # Isolate service readiness from application schema. Move only the
+          # disposable copy, restore it even if the blank stack fails.
+          mv supabase/migrations "$RUNNER_TEMP/ei-migrations-hold"
+          mkdir supabase/migrations
+          restore() {
+            rmdir supabase/migrations
+            mv "$RUNNER_TEMP/ei-migrations-hold" supabase/migrations
+          }
+          trap restore EXIT
           if ! supabase start --exclude studio,postgres-meta,edge-runtime,logflare,vector,supavisor,imgproxy,mailpit > "$RUNNER_TEMP/elimtiyaz-stack.log" 2>&1; then
-            if grep -qi 'no space left on device' "$RUNNER_TEMP/elimtiyaz-stack.log"; then
-              echo "::error::Local stack image storage exhausted"
-            else
-              echo "::error::Local stack startup or migration failed; raw logs withheld from public CI"
-            fi
+            python "$ci/ci-diagnostics.py" "$RUNNER_TEMP/elimtiyaz-stack.log"
             docker ps -a --format '{{.Names}} {{.Status}}'
             df -h /
             exit 1
           fi
+          restore
+          trap - EXIT
           docker ps --format '{{.Names}} {{.Status}}'
           supabase status -o env > "$RUNNER_TEMP/elimtiyaz-local-status.env"
           chmod 600 "$RUNNER_TEMP/elimtiyaz-local-status.env"
+      - name: Probe SQL compatibility and apply unchanged canonical migrations
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/elimtiyaz-local-stack"
+          ci="$GITHUB_WORKSPACE/AgentGithubUplaod/scripts/ci"
+          diff -qr "$GITHUB_WORKSPACE/AgentGithubUplaod/elimtiyaz-desktop/supabase/migrations" supabase/migrations
+          docker exec supabase_db_elimtiyaz-ci psql -X -U postgres -d postgres -Atc "show server_version_num"
+          docker exec supabase_db_elimtiyaz-ci psql -X -U postgres -d postgres -Atc "select count(*) from pg_available_extensions where name='pgjwt'"
+          if docker exec supabase_db_elimtiyaz-ci psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -v VERBOSITY=verbose -c 'create temp table ci_not_null_probe (n integer not null, constraint ci_not_null_probe_n_not_null not null n)' > "$RUNNER_TEMP/elimtiyaz-probe.log" 2>&1; then
+            echo "Named table NOT NULL syntax: supported"
+          else
+            echo "Named table NOT NULL syntax: rejected"
+            python "$ci/ci-diagnostics.py" "$RUNNER_TEMP/elimtiyaz-probe.log"
+          fi
+          if ! supabase migration up --local > "$RUNNER_TEMP/elimtiyaz-migration.log" 2>&1; then
+            python "$ci/ci-diagnostics.py" "$RUNNER_TEMP/elimtiyaz-migration.log"
+            exit 1
+          fi
+          echo "Unchanged canonical migrations applied successfully"
       - name: Verify real local Auth and authenticated REST
         shell: bash
         run: |
@@ -123,4 +160,4 @@ jobs:
           if [ -d "$RUNNER_TEMP/elimtiyaz-local-stack/supabase" ]; then
             (cd "$RUNNER_TEMP/elimtiyaz-local-stack"; supabase stop --no-backup >/dev/null 2>&1) || true
           fi
-          rm -f "$RUNNER_TEMP/elimtiyaz-stack.log" "$RUNNER_TEMP/elimtiyaz-local-status.env"
+          rm -f "$RUNNER_TEMP/elimtiyaz-stack.log" "$RUNNER_TEMP/elimtiyaz-local-status.env" "$RUNNER_TEMP/elimtiyaz-probe.log" "$RUNNER_TEMP/elimtiyaz-migration.log"
