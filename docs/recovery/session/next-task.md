@@ -1,3 +1,9 @@
+# Session 85 ACTIVE — TEST-511 GitHub Actions runner preflight (2026-12-11)
+
+Owner explicitly requests Docker-free testing or GitHub Actions. Selected infrastructure-only increment under TEST-511: independent offline PGlite/app gates on a hosted runner, plus a separate disposable full-stack startup/Auth/REST smoke. Preserve all canonical migrations and RLS; no remote Supabase credentials or traffic; no financial or app code change. Public CI logs must not expose workbook row identities, financial detail, or local credentials; no raw test artifacts published. Neither smoke nor PGlite counts as full authenticated FinancialsPage acceptance. T-612/T-613 remain open. Register before CI implementation; record actual Actions result or permission blocker.
+
+---
+
 # Session 84 CLOSEOUT — TEST-511 remains BLOCKED_INFRASTRUCTURE (2026-12-11)
 
 Connected GitHub reads confirm remote main hub `4f1d6f3e58ad26440f4d30714c83eb25360bdfa7`, Website `6d22754ad805a94450e0e08c7bb1923a818777a7`. Fresh runtime preflight: GitHub DNS and git ls-remote fail, no checkout, no Docker/Podman/Supabase CLI/psql; overlay has 30G free (not a certified Docker capacity). No app/SQL/workbook tests rerun, no app changes, no remote Supabase requests. T-612/T-613 remain open; no status promotion.
