@@ -1,0 +1,292 @@
+{
+  "date": "2026-12-11",
+  "hubBase": "3b435cb6ddd17971a9f8fbd10aab527729472a04",
+  "websiteBase": "6d22754ad805a94450e0e08c7bb1923a818777a7",
+  "method": "GitHub fetch_file base64 XLSX + UTF-8 CSV at pinned hub commit; decoded ZIP central directory; raw DEFLATE extraction, decompressed size and CRC32 validated; workbook.xml and relationships resolved ETAT 20262027; shared strings and cached cell values read; quote-aware CSV parsed independently; nonblank column F pupil rows; numeric values summed in integer cents; compared cell counts and sums to each other and session-82 evidence. No formula recalculation, DB/application execution or row-level equality claim.",
+  "pairs": [
+    {
+      "workbook": "Excel/2027-2026.xlsx",
+      "workbookBlob": "0655ae000bf5ea01dd8c41b27c7130f0b05953d4",
+      "csvBlob": "a80a47284326e9d980634f92e94efff53445f6eb",
+      "namedRows": 1139,
+      "columns": {
+        "DEVIS ANNUEL": {
+          "xlsx": {
+            "numericCells": 1139,
+            "sumDzd": 356882800
+          },
+          "csv": {
+            "numericCells": 1139,
+            "sumDzd": 356882800
+          },
+          "priorMatch": true,
+          "match": true
+        },
+        "DETTES": {
+          "xlsx": {
+            "numericCells": 6,
+            "sumDzd": 636500
+          },
+          "csv": {
+            "numericCells": 6,
+            "sumDzd": 636500
+          },
+          "priorMatch": true,
+          "match": true
+        },
+        "TOTAL VERSEMENTS": {
+          "xlsx": {
+            "numericCells": 1139,
+            "sumDzd": 162807000
+          },
+          "csv": {
+            "numericCells": 1139,
+            "sumDzd": 162807000
+          },
+          "priorMatch": true,
+          "match": true
+        },
+        "TOTAL*CREANCE": {
+          "xlsx": {
+            "numericCells": 1139,
+            "sumDzd": 193983800
+          },
+          "csv": {
+            "numericCells": 1139,
+            "sumDzd": 193983800
+          },
+          "priorMatch": true,
+          "match": true
+        },
+        "FI": {
+          "xlsx": {
+            "numericCells": 1,
+            "sumDzd": 25000
+          },
+          "csv": {
+            "numericCells": 1,
+            "sumDzd": 25000
+          },
+          "priorMatch": true,
+          "match": true
+        },
+        "V1": {
+          "xlsx": {
+            "numericCells": 1114,
+            "sumDzd": 108794100
+          },
+          "csv": {
+            "numericCells": 1114,
+            "sumDzd": 108794100
+          },
+          "priorMatch": true,
+          "match": true
+        },
+        "2V": {
+          "xlsx": {
+            "numericCells": 392,
+            "sumDzd": 23938500
+          },
+          "csv": {
+            "numericCells": 392,
+            "sumDzd": 23938500
+          },
+          "priorMatch": true,
+          "match": true
+        },
+        "v3": {
+          "xlsx": {
+            "numericCells": 222,
+            "sumDzd": 19999900
+          },
+          "csv": {
+            "numericCells": 222,
+            "sumDzd": 19999900
+          },
+          "priorMatch": true,
+          "match": true
+        },
+        "1T": {
+          "xlsx": {
+            "numericCells": 347,
+            "sumDzd": 8496500
+          },
+          "csv": {
+            "numericCells": 347,
+            "sumDzd": 8496500
+          },
+          "priorMatch": true,
+          "match": true
+        },
+        "T2": {
+          "xlsx": {
+            "numericCells": 63,
+            "sumDzd": 851000
+          },
+          "csv": {
+            "numericCells": 63,
+            "sumDzd": 851000
+          },
+          "priorMatch": true,
+          "match": true
+        },
+        "t3": {
+          "xlsx": {
+            "numericCells": 58,
+            "sumDzd": 702000
+          },
+          "csv": {
+            "numericCells": 58,
+            "sumDzd": 702000
+          },
+          "priorMatch": true,
+          "match": true
+        }
+      }
+    },
+    {
+      "workbook": "Excel/Suivis clients  2026_2027.xlsx",
+      "workbookBlob": "ce229d425a6890eb830b49332fc11114fe6b0767",
+      "csvBlob": "204ac8693209db784ca65894482934dccf793389",
+      "namedRows": 390,
+      "columns": {
+        "DEVIS ANNUEL": {
+          "xlsx": {
+            "numericCells": 390,
+            "sumDzd": 113503800
+          },
+          "csv": {
+            "numericCells": 390,
+            "sumDzd": 113503800
+          },
+          "priorMatch": true,
+          "match": true
+        },
+        "DETTES": {
+          "xlsx": {
+            "numericCells": 2,
+            "sumDzd": 15000
+          },
+          "csv": {
+            "numericCells": 2,
+            "sumDzd": 15000
+          },
+          "priorMatch": true,
+          "match": true
+        },
+        "TOTAL VERSEMENTS": {
+          "xlsx": {
+            "numericCells": 390,
+            "sumDzd": 55227100
+          },
+          "csv": {
+            "numericCells": 390,
+            "sumDzd": 55227100
+          },
+          "priorMatch": true,
+          "match": true
+        },
+        "TOTAL*CREANCE": {
+          "xlsx": {
+            "numericCells": 390,
+            "sumDzd": 58276700
+          },
+          "csv": {
+            "numericCells": 390,
+            "sumDzd": 58276700
+          },
+          "priorMatch": true,
+          "match": true
+        },
+        "FI": {
+          "xlsx": {
+            "numericCells": 231,
+            "sumDzd": 5938000
+          },
+          "csv": {
+            "numericCells": 231,
+            "sumDzd": 5938000
+          },
+          "priorMatch": true,
+          "match": true
+        },
+        "V2": {
+          "xlsx": {
+            "numericCells": 334,
+            "sumDzd": 28286500
+          },
+          "csv": {
+            "numericCells": 334,
+            "sumDzd": 28286500
+          },
+          "priorMatch": true,
+          "match": true
+        },
+        "2V": {
+          "xlsx": {
+            "numericCells": 117,
+            "sumDzd": 10299800
+          },
+          "csv": {
+            "numericCells": 117,
+            "sumDzd": 10299800
+          },
+          "priorMatch": true,
+          "match": true
+        },
+        "v3": {
+          "xlsx": {
+            "numericCells": 103,
+            "sumDzd": 8638800
+          },
+          "csv": {
+            "numericCells": 103,
+            "sumDzd": 8638800
+          },
+          "priorMatch": true,
+          "match": true
+        },
+        "1T": {
+          "xlsx": {
+            "numericCells": 53,
+            "sumDzd": 1370000
+          },
+          "csv": {
+            "numericCells": 53,
+            "sumDzd": 1370000
+          },
+          "priorMatch": true,
+          "match": true
+        },
+        "T2": {
+          "xlsx": {
+            "numericCells": 27,
+            "sumDzd": 402000
+          },
+          "csv": {
+            "numericCells": 27,
+            "sumDzd": 402000
+          },
+          "priorMatch": true,
+          "match": true
+        },
+        "t3": {
+          "xlsx": {
+            "numericCells": 26,
+            "sumDzd": 292000
+          },
+          "csv": {
+            "numericCells": 26,
+            "sumDzd": 292000
+          },
+          "priorMatch": true,
+          "match": true
+        }
+      }
+    }
+  ],
+  "matchedColumns": 22,
+  "totalColumns": 22,
+  "namedRows": 1529,
+  "remoteSupabaseRequests": 0
+}

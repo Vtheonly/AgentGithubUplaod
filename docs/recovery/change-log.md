@@ -5608,3 +5608,8 @@ Independent checks passed: one full Desktop run **6,448 passed / 0 failed / 5 ex
 **Next:** provide greater local Docker storage capacity, require healthy Auth/PostgREST/PostgreSQL/Storage/Realtime, then actual staff sign-in and full FinancialsPage import/re-import/payment drawers/persisted reviews plus parent/foreign-tenant isolation. Do not substitute fixture/PGlite auth claims. Off-render-thread work follows that gate. Windows, source-document adjudication and remote0006–0013 rollout stay separate; preserve FI replay exclusion. T-646 direct payment links are already on main.
 
 Report: Investigation Archive/Session Reports/session-82-report.md; handoff-session-82.md. Evidence: docs/recovery/evidence/session-82 (stack hashes/errors, source comparisons, machine-readable verification). Measured baseline metadata refreshed only; canonical application and migration bytes unchanged.
+
+
+## 2026-12-11 — Session 83 — T-612/T-613 / TEST-511 readiness and independent source check
+
+Documentation/evidence only. Both remote main refs pinned; independently decoded actual XLSX and CSV pairs, verified ZIP entry CRCs, counted named rows (1,139/390), compared 22/22 aggregate cell counts and integer-cent sums with both sources and Session 82 evidence. Git clone DNS failed, Docker/Supabase CLI/psql unavailable; no application tests/builds, local database or Auth journey ran. No remote Supabase requests or application, schema, RLS, financial changes. TEST-511 remains BLOCKED_INFRASTRUCTURE. See Session 83 report/handoff and evidence/session-83/workbook-csv.json. Next: provision local runner and execute actual authenticated acceptance.

@@ -1,3 +1,15 @@
+# Session 83 CLOSEOUT — T-612/T-613 authenticated gate still BLOCKED_INFRASTRUCTURE (2026-12-11)
+
+Fresh source check at hub `3b435cb6ddd17971a9f8fbd10aab527729472a04`, Website `6d22754ad805a94450e0e08c7bb1923a818777a7`: both original XLSX/CSV pairs independently parsed; 1,139 and 390 named rows, 22/22 numeric-cell counts and integer-cent sums match exactly, also matching Session 82 evidence. Cached workbook values, not a formula recalculation or identity-adjusted ledger; no app/SQL acceptance claimed.
+
+This execution runtime cannot resolve github.com for git clone (fatal: Could not resolve host: github.com); docker, supabase and psql are absent from PATH. Connected GitHub API reads work; neither repository exposed .github/workflows at the pinned refs (404), and workflow-list API was unavailable through the connection. No local working tree or app baseline run, no authenticated journey, no application changes, no remote Supabase requests. TEST-511 remains blocked and T-612/T-613 stay open.
+
+**Next:** provision a network-enabled checkout runtime with adequate Docker storage; use isolated local Supabase, healthy PostgreSQL/Auth/PostgREST/Storage/Realtime, then the actual authenticated FinancialsPage import/re-import, exact payment links, persisted reviews/failure-retry and tenant/parent isolation plus Desktop/Website parity. Run baseline and final app gates, register any reproduced defect before code. Only then resume off-render-thread/hygiene. Preserve FI exclusion; Windows, source adjudication and remote rollout remain separate. No broad cleanup.
+
+See Session 83 report/handoff and `docs/recovery/evidence/session-83/workbook-csv.json`.
+
+---
+
 # Session 82 CLOSEOUT — T-612/T-613 authenticated gate BLOCKED_INFRASTRUCTURE (2026-12-10)
 
 TEST-511: actual Supabase stack image unpack exhausted the 7.9 GiB VFS runtime despite optional services excluded; no services started or authenticated journey ran. Isolated CLI/config/all 13 unchanged migration copies prepared; owned startup/images cleaned. No remote Supabase testing, app source, schema, RLS or financial data changes. Registration `42c06191`; readiness evidence `a03164b9`.

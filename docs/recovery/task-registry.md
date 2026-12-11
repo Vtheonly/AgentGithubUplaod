@@ -7808,3 +7808,8 @@ T-646 Session-81 implementation checkpoint: direct per-payment links and actual 
 Session82 readiness result: TEST-511 blocks only the actual authenticated gate. CLI/local configuration/migration-copy preparation completed; services never started because image unpack exhausted the8GiB VFS runtime. Existing independent app/SQL/workbook verification will be recorded separately, not substituted for authentication acceptance.
 
 Session82 closeout: independent checks passed (full Desktop6448/0/5,414 files,509.33s; Website775; both builds/types/lint; PGlite workbook21/21,persona16/16,two-server1/1; real25-family parity; workbook/CSV11 fields each; equivalence0 discrepancies). No actual Auth/REST journey; BLOCKED_INFRASTRUCTURE remains, T-612/T-613 not closed. See Session82 report and evidence/session-82/verification.json.
+
+
+## Session 83 — T-612/T-613 continuation readiness
+
+**BLOCKED_INFRASTRUCTURE unchanged (2026-12-11).** TEST-511 remains open. Connected GitHub source reads work, but this execution runtime cannot resolve GitHub for clone and has no Docker/Supabase CLI/psql on PATH. Independently parsed both actual XLSX/CSV pairs at pinned main: 22/22 aggregate cell-count and integer-cent sums matched (1,139 and 390 named rows). No app/SQL/auth execution or status promotion. No new application defect reproduced. See Session 83 report/handoff and evidence/session-83/workbook-csv.json.
