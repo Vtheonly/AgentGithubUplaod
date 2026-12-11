@@ -1,3 +1,11 @@
+# Session 84 CLOSEOUT — TEST-511 remains BLOCKED_INFRASTRUCTURE (2026-12-11)
+
+Connected GitHub reads confirm remote main hub `4f1d6f3e58ad26440f4d30714c83eb25360bdfa7`, Website `6d22754ad805a94450e0e08c7bb1923a818777a7`. Fresh runtime preflight: GitHub DNS and git ls-remote fail, no checkout, no Docker/Podman/Supabase CLI/psql; overlay has 30G free (not a certified Docker capacity). No app/SQL/workbook tests rerun, no app changes, no remote Supabase requests. T-612/T-613 remain open; no status promotion.
+
+Next: provision actual checkout/Docker runner, local-only config (Website env.ts has production defaults; copied Supabase config needs isolated callbacks), block remote app traffic, then complete authenticated FinancialsPage import/re-import, exact payment drawers, review persistence/retry, tenant/parent isolation and Desktop/Website parity. Follow Session 82/83 handoffs; preserve FI exclusion and separate deferred gates. See Session 84 report/handoff.
+
+---
+
 # Session 83 CLOSEOUT — T-612/T-613 authenticated gate still BLOCKED_INFRASTRUCTURE (2026-12-11)
 
 Fresh source check at hub `3b435cb6ddd17971a9f8fbd10aab527729472a04`, Website `6d22754ad805a94450e0e08c7bb1923a818777a7`: both original XLSX/CSV pairs independently parsed; 1,139 and 390 named rows, 22/22 numeric-cell counts and integer-cent sums match exactly, also matching Session 82 evidence. Cached workbook values, not a formula recalculation or identity-adjusted ledger; no app/SQL acceptance claimed.
