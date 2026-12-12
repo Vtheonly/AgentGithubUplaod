@@ -324,7 +324,11 @@ export function FinancialsPage() {
     [],
   );
 
-  const [tab, setTab] = useState<FinanceTab>("payments");
+  // A diagnostic jump is a view of the existing payments table. Any
+  // ordinary tab selection clears the exact-ID filter.
+  const [view, setTab] = useState<FinanceTab | { paymentId: string }>("payments");
+  const tab = typeof view === "string" ? view : "payments";
+  const auditPaymentId = typeof view === "string" ? null : view.paymentId;
   const [paymentOpen, setPaymentOpen] = useState(false);
   const seedHealth = useObservable(() => observeSeedHealth(), []);
   const degradedFinancialSeeds = seedHealth.filter(
@@ -631,6 +635,10 @@ export function FinancialsPage() {
 
         <PageTabContent value="payments">
           <PaymentsTab
+            key={auditPaymentId ?? "all"}
+            auditPaymentId={auditPaymentId}
+            onReturnToAudit={() => setTab("diagnostic")}
+            onShowAll={() => setTab("payments")}
             payments={payments}
             collectorNames={collectorNames}
             onOpenPayment={setPaymentDetailId}
@@ -656,7 +664,8 @@ export function FinancialsPage() {
         <PageTabContent value="receipts">
           <ReceiptsTab />
         </PageTabContent>
-        <PageTabContent value="diagnostic">
+        {/* Keep the expanded finding, search and unsaved review during a round trip. */}
+        <PageTabContent value="diagnostic" forceMount={auditPaymentId ? true : undefined}>
           <div className="space-y-4">
             {/* T-511 (AUDIT-506, issue #30): the read-only traceability audit —
                 FIRST on the tab; the existing family-analytics console, the
@@ -673,7 +682,7 @@ export function FinancialsPage() {
               academicYears={academicYears}
               yearPricingConfigs={yearPricingConfigs}
               onOpenParent={(parentId) => openParent(parentId)}
-              onOpenPayment={(paymentId) => setPaymentDetailId(paymentId)}
+              onOpenPayment={(paymentId) => setTab({ paymentId })}
               conflictReviews={conflictReviews}
               onResolveConflictFinding={handleResolveConflictFinding}
             />
@@ -794,12 +803,18 @@ interface EnrichedPaymentRow extends Payment {
 }
 
 function PaymentsTab({
+  auditPaymentId,
+  onReturnToAudit,
+  onShowAll,
   payments,
   collectorNames,
   onOpenPayment,
   onOpenParent,
   onOpenStudent,
 }: {
+  auditPaymentId: string | null;
+  onReturnToAudit: () => void;
+  onShowAll: () => void;
   payments: readonly Payment[];
   collectorNames: ReadonlyMap<string, string>;
   onOpenPayment: (id: string) => void;
@@ -815,7 +830,8 @@ function PaymentsTab({
   const rows: readonly EnrichedPaymentRow[] = useMemo(() => {
     const parentMap = new Map(parents.map((p) => [p.id, p]));
     const studentMap = new Map(students.map((s) => [s.id, s]));
-    return payments.map((p) => {
+    const visible = auditPaymentId ? payments.filter(p => p.id === auditPaymentId) : payments;
+    return visible.map((p) => {
       const par = parentMap.get(p.parentId);
       const stu = p.studentId ? studentMap.get(p.studentId) : undefined;
       const parentName = par ? parentDisplayName(par) : "Parent non répertorié";
@@ -830,7 +846,7 @@ function PaymentsTab({
         collectorName: collectorNames.get(p.collectedBy) ?? "Agent non répertorié",
       };
     });
-  }, [payments, parents, students, collectorNames]);
+  }, [payments, parents, students, collectorNames, auditPaymentId]);
 
   const columns: readonly DataTableColumn<EnrichedPaymentRow>[] = [
     {
@@ -978,6 +994,9 @@ function PaymentsTab({
 
   return (
     <DataTable<EnrichedPaymentRow>
+      title={auditPaymentId ? "Paiement signalé" : undefined}
+      hideSearch={!!auditPaymentId}
+      emptyMessage={auditPaymentId ? "Ce paiement n’est plus disponible." : undefined}
       data={rows.filter((row) =>
         (statusFilter === "all" || row.status === statusFilter) &&
         (methodFilter === "all" || row.method === methodFilter),
@@ -987,7 +1006,12 @@ function PaymentsTab({
       getRowId={(p) => p.id}
       searchFields={["parentName", "studentName", "parentCode", "receiptNumber", "method", "category"]}
       searchPlaceholder="Famille, élève, reçu…"
-      toolbar={
+      toolbar={auditPaymentId ? (
+        <>
+          <Button size="sm" variant="outline" onClick={onReturnToAudit}>Retour au diagnostic</Button>
+          <Button size="sm" variant="ghost" onClick={onShowAll}>Tous les paiements</Button>
+        </>
+      ) : (
         <>
           <Select value={statusFilter} onValueChange={setStatusFilter}>
             <SelectTrigger aria-label="Filtrer les paiements par statut" className="h-8 w-40 text-xs"><SelectValue /></SelectTrigger>
@@ -1004,7 +1028,7 @@ function PaymentsTab({
             </SelectContent>
           </Select>
         </>
-      }
+      )}
       pageSize={15}
     />
   );

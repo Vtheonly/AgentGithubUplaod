@@ -380,10 +380,10 @@ describe("T-511 wiring census — the section is wired to the real data path", (
     // The import.
     expect(src).toContain('import { WebhookDiagnosticsCard } from "./webhook-diagnostics-card"');
     // The element, inside the diagnostic tab content, fed the REAL streams.
-    const diagnosticBlock = src.slice(
-      src.indexOf('<PageTabContent value="diagnostic">'),
-      src.indexOf("</PageTabContent>", src.indexOf('<PageTabContent value="diagnostic">')),
-    );
+    const start = src.indexOf('<PageTabContent value="diagnostic"');
+    expect(start).toBeGreaterThan(-1);
+    const diagnosticBlock = src.slice(start, src.indexOf("</PageTabContent>", start));
+    expect(diagnosticBlock).toContain("onOpenPayment={(paymentId) => setTab({ paymentId })}");
     expect(diagnosticBlock).toContain("<WebhookDiagnosticsCard");
     for (const prop of [
       "payments={payments}",

@@ -47,6 +47,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ArrowRight,
   ExternalLink,
   Receipt,
   Eye,
@@ -289,11 +290,11 @@ function PaymentInspectionButton({ target, findingId, onOpen }: {
   return <Button
     type="button" size="sm" variant="outline" className="h-7 shrink-0 gap-1 text-xs"
     disabled={!target.available}
-    aria-label={`Ouvrir le paiement — ${target.evidence.label}`}
+    aria-label={`Voir dans Paiements — ${target.evidence.label}`}
     title={target.available ? undefined : "Ce paiement n’est pas disponible dans les données chargées."}
     onClick={() => onOpen(target.id)}
     data-testid={`webhook-finding-open-${findingId}-${target.id}`}
-  ><ExternalLink className="h-3 w-3" /> Voir le détail</Button>;
+  >Voir dans Paiements <ArrowRight className="h-3 w-3" /></Button>;
 }
 
 export function WebhookDiagnosticsCard({
@@ -828,6 +829,7 @@ function WebhookFindingRow({
                   className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground"
                   onClick={() => onOpenPayment(primaryPayment.id)}
                   aria-label="Ouvrir le paiement"
+                  title="Voir dans Paiements"
                 >
                   <Receipt className="h-3.5 w-3.5" />
                 </Button>
