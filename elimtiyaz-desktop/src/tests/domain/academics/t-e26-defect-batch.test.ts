@@ -7,6 +7,9 @@
  * E2.6 registry contract.
  */
 import { readFileSync } from "node:fs";
+// TEST-510: collect heavy dependencies before the timed monthly KPI check.
+import { executeSystemTool } from "../../../core/ai/tools/tool-registry";
+import { mockRepositories } from "../../../infrastructure/mock/mock-composite";
 import { describe, it, expect } from "vitest";
 import { currentTermWindow, isDateInCurrentTerm } from "../../../domain/calc/academics/terms";
 import {
@@ -224,8 +227,6 @@ describe("E2.6 / BUG-002 — evaluateStudentTermPerformance's missing class cont
 
 describe("E2.6 / BUG-003 — get_collection_analytics revenue label", () => {
   it("the output schema carries the honest monthly label, not the annual lie", async () => {
-    const { executeSystemTool } = await import("../../../core/ai/tools/tool-registry");
-    const { mockRepositories } = await import("../../../infrastructure/mock/mock-composite");
     const out = await executeSystemTool("get_collection_analytics", {}, mockRepositories);
     const parsed = JSON.parse(out) as Record<string, unknown>;
     expect(parsed.error).toBeUndefined();
