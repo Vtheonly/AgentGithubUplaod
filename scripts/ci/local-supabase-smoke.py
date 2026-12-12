@@ -194,7 +194,7 @@ values (:'first', :'tenant', :'parent', 'CI90-A', 'CI90', 53211, 'cash', 'paid',
         Thread(target=server.serve_forever, daemon=True).start()
         origin = "http://127.0.0.1:" + str(server.server_port)
         browser = pw.chromium.launch(channel="chrome", args=[
-            "--no-proxy-server", "--host-resolver-rules=MAP localhost 127.0.0.1, MAP * ~NOTFOUND"])
+            "--no-proxy-server", "--host-resolver-rules=MAP localhost 127.0.0.1, MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"])
         context = browser.new_context(service_workers="block", viewport={"width": 1600, "height": 1000})
         config = dict(supabase_url="http://localhost:54321", supabase_anon_key=anon, supabase_use_supabase=True)
         context.add_init_script("localStorage.setItem('el-imtiyaz.local-config', JSON.stringify(" + json.dumps(config) + "))")
@@ -226,6 +226,7 @@ values (:'first', :'tenant', :'parent', 'CI90-A', 'CI90', 53211, 'cash', 'paid',
         def field(name):
             return page.get_by_test_id("webhook-finding-" + name + "-" + key)
 
+        print("Waiting for shared receipt", flush=True)
         field("evidence").click()
         for payment, amount in ((first, "53211"), (second, "53212")):
             page.get_by_test_id("webhook-finding-open-" + key + "-" + payment).click()
@@ -241,9 +242,11 @@ values (:'first', :'tenant', :'parent', 'CI90-A', 'CI90', 53211, 'cash', 'paid',
         expect(page.get_by_text("Décision non enregistrée.", exact=False).first).to_be_visible()
         expect(field("note")).to_have_value(note)
         expect(field("resolution")).to_have_value("deferred")
+        print("Failed save retained draft", flush=True)
         expect(page.locator("body")).not_to_contain_text("CI_PRIVATE_FAILURE")
         field("save").click()
         expect(page.get_by_text("Décision enregistrée", exact=True).first).to_be_visible()
+        print("Review save acknowledged", flush=True)
         assert len(submissions) == 2 and submissions[0] == submissions[1]
         browser.close()
         server.shutdown()
