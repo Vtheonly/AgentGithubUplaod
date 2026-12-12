@@ -10,6 +10,7 @@ on:
       - 'scripts/ci/local-supabase-smoke.py'
       - 'scripts/ci/ci-diagnostics.py'
       - 'scripts/ci/font-build-bridge.py'
+      - 'scripts/ci/pg15-local-baseline.py'
 
 permissions:
   contents: read
@@ -128,7 +129,7 @@ jobs:
           docker ps --format '{{.Names}} {{.Status}}'
           supabase status -o env > "$RUNNER_TEMP/elimtiyaz-local-status.env"
           chmod 600 "$RUNNER_TEMP/elimtiyaz-local-status.env"
-      - name: Probe SQL compatibility and apply unchanged canonical migrations
+      - name: Verify PG15 compatibility projection and apply local schema
         shell: bash
         run: |
           set -euo pipefail
@@ -143,11 +144,25 @@ jobs:
             echo "Named table NOT NULL syntax: rejected"
             python "$ci/ci-diagnostics.py" "$RUNNER_TEMP/elimtiyaz-probe.log"
           fi
+          # The source baseline is immutable. Only the scratch copy is
+          # projected, with an exact source pin and redundant-clause proof.
+          python "$ci/pg15-local-baseline.py" self-test
+          python "$ci/pg15-local-baseline.py" prepare
+          baseline="supabase/migrations/0001_initial_consolidated_schema.sql"
+          # 0001 registers itself. Use psql atomically for this baseline,
+          # then the CLI for the untouched successor migrations.
+          if ! docker exec -i -e PGOPTIONS='-c search_path=public,extensions' supabase_db_elimtiyaz-ci psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -v VERBOSITY=verbose --single-transaction --file=- < "$baseline" > "$RUNNER_TEMP/elimtiyaz-baseline.log" 2>&1; then
+            python "$ci/ci-diagnostics.py" "$RUNNER_TEMP/elimtiyaz-baseline.log"
+            exit 1
+          fi
+          python "$ci/pg15-local-baseline.py" verify
           if ! supabase migration up --local > "$RUNNER_TEMP/elimtiyaz-migration.log" 2>&1; then
             python "$ci/ci-diagnostics.py" "$RUNNER_TEMP/elimtiyaz-migration.log"
             exit 1
           fi
-          echo "Unchanged canonical migrations applied successfully"
+          python "$ci/pg15-local-baseline.py" verify-chain
+          docker exec supabase_db_elimtiyaz-ci psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -c "notify pgrst, 'reload schema';"
+          echo "Local PG15 projected baseline and unchanged successor migrations applied; NOT a byte-identical canonical fresh deployment"
       - name: Verify real local Auth and authenticated REST
         shell: bash
         run: |
@@ -160,4 +175,4 @@ jobs:
           if [ -d "$RUNNER_TEMP/elimtiyaz-local-stack/supabase" ]; then
             (cd "$RUNNER_TEMP/elimtiyaz-local-stack"; supabase stop --no-backup >/dev/null 2>&1) || true
           fi
-          rm -f "$RUNNER_TEMP/elimtiyaz-stack.log" "$RUNNER_TEMP/elimtiyaz-local-status.env" "$RUNNER_TEMP/elimtiyaz-probe.log" "$RUNNER_TEMP/elimtiyaz-migration.log"
+          rm -f "$RUNNER_TEMP/elimtiyaz-stack.log" "$RUNNER_TEMP/elimtiyaz-local-status.env" "$RUNNER_TEMP/elimtiyaz-probe.log" "$RUNNER_TEMP/elimtiyaz-migration.log" "$RUNNER_TEMP/elimtiyaz-baseline.log"
