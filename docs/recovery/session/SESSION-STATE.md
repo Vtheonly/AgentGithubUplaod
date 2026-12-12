@@ -1,3 +1,11 @@
+# Session 87 ACTIVE — TEST-511 PostgreSQL 15 compatibility acceptance (2026-12-12)
+
+Owner approves starting the remaining functional work. Run 48839280070: independent offline job GREEN (Desktop 6448/0/5, Website 775/0, both builds/types/lints, equivalence/persona/real sibling parity); actual blank local Supabase healthy; PG150008, pgjwt available, named NOT NULL probe and canonical 0001 both fail SQLSTATE 42601. Auth/REST skipped. Source analysis: 917 named table NOT NULL constraints in 99 public tables, all duplicate inline NOT NULL columns. Existing migration immutability rule §15.83b does NOT justify in-place editing: 0001 is known to apply on PG18; no claim it applied nowhere.
+
+Bounded TEST-511 increment registered BEFORE CI code: test a fail-closed PG15 scratch-only compatibility projection of the exact pinned 0001; remove ONLY redundant named table NOT NULL declarations after confirming same-table inline NOT NULL. All other bytes/migrations unchanged. Run actual PG15 catalog nullability proof plus full chain and Auth/REST smoke. Label this explicitly as projected local schema, not byte-identical canonical migration execution or a production deployment repair. Preserve RLS, SQL semantics, production and refreshed-FI exclusion; no remote credentials or traffic. If additional errors arise, diagnose and keep gate open; full authenticated application acceptance T-612/T-613 still separate.
+
+---
+
 # Session 86 CHECKPOINT — independent gates pass; CI retry running (2026-12-11)
 
 [Run 48832910272](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/48832910272) completed: full Desktop 6448 passed/0 failed/5 skipped, 414 files; Website 775 passed/0 failed, 62 files; Desktop renderer/Electron types, Desktop build, both lints, Website types, migration guard, financial equivalence, persona probe and sibling Website parity output all green. Website build exit 1 and stack startup exit 1 (80 GB free, no reported disk exhaustion). Original public output suppression left underlying failure messages unclassified; no Auth/REST smoke ran.
