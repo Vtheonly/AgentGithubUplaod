@@ -59,7 +59,7 @@ def main():
     print("Local required containers running; disposable actual Auth sign-in and authenticated REST request passed.")
     if staff_mode:
         verify_staff_reviews(request, anon, service, first)
-    print("Scope excludes parent workflow and rendered workbook import.")
+    print("Scope excludes parent portal and packaged Windows acceptance.")
 
 def create_account(request, service):
     email = "ci-smoke-" + secrets.token_hex(8) + "@example.invalid"
@@ -127,7 +127,7 @@ def verify_staff_reviews(request, anon, service, first):
         assert foreign == [], "foreign tenant review visible"
     verify_review_retry(request, anon, (first, second), cases, finding_key + "-retry")
     if "--renderer" in sys.argv[2:]:
-        verify_renderer(request, anon, first, cases[0][0])
+        verify_renderer(request, anon, first, cases[0][0], service)
     print("Local staff tenant reads, review insert, change, retry and fresh login readback passed.")
 
 def verify_review_retry(request, anon, accounts, cases, finding):
@@ -160,7 +160,79 @@ def verify_review_retry(request, anon, accounts, cases, finding):
         read = path + "?finding_key=eq." + finding + "&select=" + ",".join(saved)
         assert request(read, anon, bearer=token) == [saved], "review retry readback mismatch"
 
-def verify_renderer(request, anon, account, tenant):
+def workbook_acceptance(context, account, tenant, origin, workbook):
+    # Mirror T-626's isolated tenant and administrator. Neither the browser
+    # nor the importer receives the database owner or service credential.
+    from datetime import date
+    from playwright.sync_api import expect
+
+    def sql(statement):
+        return subprocess.run([
+            "docker", "exec", "-i", "supabase_db_elimtiyaz-ci", "psql", "-X",
+            "-U", "postgres", "-d", "postgres", "-At", "-v", "ON_ERROR_STOP=1",
+            "--single-transaction", "--file=-", "--set=tenant=" + tenant,
+            "--set=uid=" + account[0],
+        ], input=statement, text=True, capture_output=True, check=True, timeout=60).stdout.strip()
+
+    now = date.today()
+    start = now.year if now.month >= 9 else now.year - 1
+    print("Preparing disposable workbook tenant", flush=True)
+    sql(f"""
+insert into public.tenants(id,slug,name) values (:'tenant','ci-book','Local workbook test');
+with profile as (
+  update public.user_profiles set tenant_id=:'tenant'::uuid, status='active'
+  where auth_user_id=:'uid'::uuid returning id, tenant_id
+)
+insert into public.role_assignments(user_profile_id,tenant_id,role_id)
+select p.id,p.tenant_id,r.id from profile p cross join public.roles r where r.code='super_admin';
+insert into public.academic_years(tenant_id,code,label,start_date,end_date,term_structure,is_current,is_archived)
+values (:'tenant','{start}-{start+1}','{start}-{start+1}','{start}-09-01','{start+1}-06-30','trimester',true,false);
+""")
+    page = context.new_page()
+    page.set_default_timeout(30000)
+    page.goto(origin)
+    page.locator("input[type=email]").fill(account[1])
+    page.locator("input[type=password]").fill(account[2])
+    page.get_by_text("Se connecter", exact=True).click()
+    page.get_by_text("Élèves & Parents", exact=True).first.click()
+    page.get_by_text("Inscription groupée", exact=True).first.click()
+    snapshots = []
+    for turn in (1, 2):
+        print(f"Workbook preview {turn}", flush=True)
+        page.get_by_role("button", name="Import Excel", exact=True).first.click()
+        page.locator("input[type=file]").set_input_files(workbook)
+        commit = page.get_by_role("button", name=re.compile("^Importer atomiquement"))
+        commit.wait_for(timeout=90000)
+        # Exercise the UI acknowledgement in this throwaway fixture only.
+        ack = page.get_by_role("checkbox", name=re.compile("J'ai examiné"))
+        if ack.is_visible():
+            ack.check()
+        commit.click()
+        print(f"Workbook commit {turn}", flush=True)
+        done = page.get_by_role("button", name="Terminé", exact=True)
+        done.wait_for(timeout=600000)
+        expect(page.get_by_text("Import réussi", exact=True)).to_be_visible()
+        summary = sql("""
+select (select count(*) from public.parents where tenant_id=:'tenant' and deleted_at is null),
+       (select count(*) from public.students where tenant_id=:'tenant' and deleted_at is null),
+       (select count(*) from public.ledger_entries where tenant_id=:'tenant'),
+       (select count(*) from public.payments where tenant_id=:'tenant'),
+       (select count(*) from public.installments where tenant_id=:'tenant'),
+       (select sum(amount) from public.payments where tenant_id=:'tenant'),
+       (select sum(amount_due) from public.installments where tenant_id=:'tenant'),
+       (select sum(amount_paid) from public.installments where tenant_id=:'tenant'),
+       (select sum(amount_pending) from public.installments where tenant_id=:'tenant');
+""").split("|")
+        counts = list(map(int, summary[:5]))
+        print("Workbook tenant counts (parents, students, ledger, payments, installments)", counts, flush=True)
+        assert min(counts) > 0 and counts[1] >= 1100 and counts[2] > 1000 and all(summary[5:])
+        snapshots.append(summary)
+        done.click()
+        expect(done).not_to_be_visible()
+    assert snapshots[0] == snapshots[1], "workbook repeat changed counts or totals"
+    print("Authenticated workbook import and repeat stable across five SQL counts and four sums", flush=True)
+
+def verify_renderer(request, anon, account, tenant, service_key):
     from functools import partial
     from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
     from pathlib import Path
@@ -248,6 +320,14 @@ values (:'first', :'tenant', :'parent', 'CI90-A', 'CI90', 53211, 'cash', 'paid',
         expect(page.get_by_text("Décision enregistrée", exact=True).first).to_be_visible()
         print("Review save acknowledged", flush=True)
         assert len(submissions) == 2 and submissions[0] == submissions[1]
+        context.close()
+        # Fresh browser storage and a separate staff account for imports.
+        importer = browser.new_context(service_workers="block", viewport={"width": 1600, "height": 1000})
+        importer.add_init_script("localStorage.setItem('el-imtiyaz.local-config', JSON.stringify(" + json.dumps(config) + "))")
+        importer.route("**/*", lambda route: route.continue_() if route.request.url.startswith(
+            (origin + "/", "http://localhost:54321/")) else route.abort())
+        workbook_acceptance(importer, create_account(request, service_key), str(uuid.uuid4()), origin,
+                            dist.parents[1] / "Excel" / "2027-2026.xlsx")
         browser.close()
         server.shutdown()
     token = sign_in(request, anon, account)

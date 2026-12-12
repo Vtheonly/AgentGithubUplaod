@@ -1,5 +1,7 @@
 ## Session 90 — IN_PROGRESS
 
+T-626 / TEST-511 IN_PROGRESS — submit 2027-2026.xlsx twice via the real CRM importer on the disposable local stack and check SQL counts and sums.
+
 ### T-650 — UI-356 / T-596 IN_PROGRESS. Prevent the three inspector controls squeezing the analytics risk title into a single-word column.
 
 T-612 / T-613 / TEST-511 IN_PROGRESS — exercise real staff login, both drawers, one controlled write failure and authenticated retry against the disposable runner.
