@@ -79,6 +79,7 @@ export function TripleRiskSummaryCard({
       }
       icon={<Radar className="h-4 w-4 text-status-danger" />}
       title="Radar de Vigilance Multi-Critères"
+      headerClassName="flex-col items-start"
       infoTip="risk.card"
       description="Élèves cumulant difficultés scolaires, absences et dette familiale"
       headerActions={headerActions}
