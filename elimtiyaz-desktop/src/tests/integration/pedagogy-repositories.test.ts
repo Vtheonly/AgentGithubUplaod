@@ -42,13 +42,17 @@ describe("Academic Year repository — full lifecycle", () => {
   });
 
   it("creates a new school year", async () => {
+    // T-648: the demo calendar now rolls forward with ETAT. Exercise
+    // creation beyond the last seed, independently of the current date.
     const before = store.academicYears.length;
+    const start = Math.max(...store.academicYears.map(y => Number(y.startDate.slice(0, 4)))) + 1;
+    const code = `${start}-${start + 1}`;
     const res = await repo.createAcademicYear(
       {
-        code: "2027-2028",
-        label: "Année 2027-2028",
-        startDate: "2027-09-01",
-        endDate: "2028-06-30",
+        code,
+        label: `Année ${code}`,
+        startDate: `${start}-09-01`,
+        endDate: `${start + 1}-06-30`,
         termStructure: "trimester",
       },
       ACTOR.actorId,
@@ -56,7 +60,7 @@ describe("Academic Year repository — full lifecycle", () => {
     );
     expect(res.ok).toBe(true);
     expect(store.academicYears.length).toBe(before + 1);
-    expect((res as any).value.code).toBe("2027-2028");
+    expect((res as any).value.code).toBe(code);
     expect((res as any).value.isArchived).toBe(false);
   });
 
