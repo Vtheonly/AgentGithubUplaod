@@ -1,4 +1,4 @@
-"""CI-only PG15 compatibility projection for the immutable 0001 baseline.
+"""CI-only PG15 compatibility projection for the immutable 0001 and 0009 migrations.
 
 No production path: fixed ephemeral RUNNER_TEMP scratch directory, fixed
 local Docker container, exact canonical source hash. PG18 pg_dump-style
@@ -16,6 +16,9 @@ import sys
 BASELINE = "0001_initial_consolidated_schema.sql"
 EXPECTED_SHA = "d0639aff8ecfd4dcc5d3e5c4db57eed7737d7c0a6aa6096409a3fe1bd0f7ec27"
 EXPECTED_COUNT = 917
+REVIEWS = "0009_payment_conflict_reviews.sql"
+REVIEWS_SHA = "a65a2b77f4bd880f3849cc69f8fd89b96aec088605d3c4753159f8fcad8f305e"
+REVIEW_TARGETS = {("payment_conflict_reviews", name) for name in ("tenant_id", "finding_key")}
 TABLE_START = re.compile(rb"create table public\.([a-z0-9_]+) \(\n")
 NAMED = re.compile(rb"  constraint ([a-z0-9_]+) NOT NULL ([a-z0-9_]+),\n")
 INLINE = re.compile(rb"  ([a-z0-9_]+) [^\r\n]+ not null,\n")
@@ -81,7 +84,7 @@ def self_test():
         raise AssertionError("invalid projection input accepted")
     print("PG15 projection controls: 7/7")
 
-def source_and_scratch():
+def source_and_scratch(mode):
     require(os.environ.get("GITHUB_ACTIONS") == "true", "CI only")
     root = Path(__file__).resolve().parents[2]
     source = root / "elimtiyaz-desktop/supabase/migrations"
@@ -91,12 +94,18 @@ def source_and_scratch():
     raw = (source / BASELINE).read_bytes()
     require(hashlib.sha256(raw).hexdigest() == EXPECTED_SHA, "canonical baseline hash drift")
     projected, targets = project(raw)
+    review_raw = (source / REVIEWS).read_bytes()
+    require(hashlib.sha256(review_raw).hexdigest() == REVIEWS_SHA, "canonical review migration hash drift")
+    review_projected, review_targets = project(review_raw, len(REVIEW_TARGETS))
+    require(review_targets == REVIEW_TARGETS, "unexpected payment review NOT NULL targets")
     for path in source.glob("*.sql"):
         other = scratch / path.name
         require(not other.is_symlink(), "scratch symlink refused")
-        if path.name != BASELINE:
+        if path.name == REVIEWS and mode != "prepare":
+            require(other.read_bytes() == review_projected, "scratch review projection differs from expected")
+        elif path.name != BASELINE:
             require(path.read_bytes() == other.read_bytes(), "successor migration bytes changed")
-    return source, scratch, raw, projected, targets
+    return source, scratch, raw, projected, targets, review_projected
 
 def sql(query):
     return subprocess.check_output(
@@ -105,7 +114,7 @@ def sql(query):
         text=True, stderr=subprocess.DEVNULL, timeout=60,
     ).strip().splitlines()
 
-def verify_baseline(raw, targets):
+def verify_required_columns(targets):
     actual = {tuple(line.split("\t")) for line in sql(
         "select c.relname,a.attname from pg_attribute a join pg_class c on c.oid=a.attrelid "
         "join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' "
@@ -113,6 +122,9 @@ def verify_baseline(raw, targets):
     )}
     require(targets <= actual, "missing expected enforced NOT NULL columns")
     print(f"PG15 catalog: {len(targets)}/{len(targets)} original NOT NULL targets enforced")
+
+def verify_baseline(raw, targets):
+    verify_required_columns(targets)
     expected_rls = set(re.findall(rb"^alter table public\.([a-z0-9_]+) enable row level security;$", raw, re.M))
     actual_rls = {x.encode() for x in sql(
         "select c.relname from pg_class c join pg_namespace n on n.oid=c.relnamespace "
@@ -142,14 +154,15 @@ def main():
     if mode == "self-test":
         self_test()
         return
-    source, scratch, raw, projected, targets = source_and_scratch()
+    source, scratch, raw, projected, targets, review_projected = source_and_scratch(mode)
     path = scratch / BASELINE
     if mode == "prepare":
         require(path.read_bytes() == raw, "scratch baseline was not byte-identical")
         require(sql("show server_version_num") == ["150008"], "unreviewed local PG version")
         require(sql("select count(*) from pg_available_extensions where name='pgjwt'") == ["1"], "pgjwt missing")
         path.write_bytes(projected)
-        print("PG15 scratch projection: 917 redundant named constraints removed; canonical baseline and successors unchanged")
+        (scratch / REVIEWS).write_bytes(review_projected)
+        print("PG15 scratch projection: 917 baseline and 2 review clauses removed; canonical migrations unchanged")
         print("Projected baseline SHA256:", hashlib.sha256(projected).hexdigest())
         return
     require(path.read_bytes() == projected, "scratch projection differs from expected")
@@ -161,6 +174,11 @@ def main():
         require(versions <= registered, "migration registration missing")
         require(len(versions) == 13, "unexpected chain length")
         print("Local migration registrations: 13/13")
+        verify_required_columns(REVIEW_TARGETS)
+        require(sql("select relrowsecurity from pg_class where oid = 'public.payment_conflict_reviews'::regclass") == ["t"], "payment review RLS missing")
+        review_policies = set(sql("select policyname from pg_policies where schemaname='public' and tablename='payment_conflict_reviews'"))
+        require(review_policies == {"payment_conflict_reviews_select", "payment_conflict_reviews_write", "payment_conflict_reviews_update"}, "payment review policies differ")
+        print("PG15 catalog: payment review RLS and all three policy identifiers present")
     else:
         raise ValueError("unknown mode")
 

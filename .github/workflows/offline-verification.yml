@@ -144,13 +144,13 @@ jobs:
             echo "Named table NOT NULL syntax: rejected"
             python "$ci/ci-diagnostics.py" "$RUNNER_TEMP/elimtiyaz-probe.log"
           fi
-          # The source baseline is immutable. Only the scratch copy is
+          # The source migrations are immutable. Only scratch copies are
           # projected, with an exact source pin and redundant-clause proof.
           python "$ci/pg15-local-baseline.py" self-test
           python "$ci/pg15-local-baseline.py" prepare
           baseline="supabase/migrations/0001_initial_consolidated_schema.sql"
           # 0001 registers itself. Use psql atomically for this baseline,
-          # then the CLI for the untouched successor migrations.
+          # then the CLI for successors, projecting only the pinned scratch 0009.
           if ! docker exec -i -e PGOPTIONS='-c search_path=public,extensions' supabase_db_elimtiyaz-ci psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -v VERBOSITY=verbose --single-transaction --file=- < "$baseline" > "$RUNNER_TEMP/elimtiyaz-baseline.log" 2>&1; then
             python "$ci/ci-diagnostics.py" "$RUNNER_TEMP/elimtiyaz-baseline.log"
             exit 1
@@ -162,7 +162,7 @@ jobs:
           fi
           python "$ci/pg15-local-baseline.py" verify-chain
           docker exec supabase_db_elimtiyaz-ci psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -c "notify pgrst, 'reload schema';"
-          echo "Local PG15 projected baseline and unchanged successor migrations applied; NOT a byte-identical canonical fresh deployment"
+          echo "Local PG15 local migration chain applied (CI-only projections of 0001 and 0009); NOT a byte-identical canonical fresh deployment"
       - name: Verify real local Auth and authenticated REST
         shell: bash
         run: |
