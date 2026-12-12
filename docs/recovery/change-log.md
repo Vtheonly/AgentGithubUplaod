@@ -1,3 +1,19 @@
+## Session 90 — 2026-12-12
+
+[Local stack and regression evidence](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/49022317730) on 18200f7. Actual signed-in Desktop staff opened both synthetic payment drawers and retried the same review after a controlled failure. Fresh login readback passed. In a separate disposable tenant, 2027-2026.xlsx was imported twice via the CRM. Five counts and four financial sums were unchanged. See session-90-report.md and handoff-session-90.md for boundaries and six remaining acceptance checks.
+
+### T-647 — AUDIT-517 — RESOLVED-TESTED
+196219a prevents technical error details in the failed review toast. Browser verified draft retention and successful retry.
+
+### T-648 — DATA-065 — RESOLVED-TESTED
+1923e10 extends mock years through next year. 18200f7 fixes the creation test fixture. September 2027 failed before, 37/37 calendar and repository cases passed after.
+
+### T-649 — TEST-510 — RESOLVED-TESTED
+6cf5afc loads the mock graph during collection. Timed monthly KPI assertion 4,332 to 304 ms locally, with the original timeout.
+
+### T-650 — UI-356 / T-596 — RESOLVED-TESTED
+f9c995a stacks the risk header above the inspector actions. Verified in Chromium at 1600, 1366 and 1280 widths and 93 related tests.
+
 ## Session 89 — TEST-511 / T-612 / T-613 IN_PROGRESS (2026-12-12)
 
 [Session 89 run 49016725413](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/49016725413) passed on dc7ccdb. Local Supabase staff insert, change, retry and fresh-login readback passed in both tenants (150768487172). Independent offline regression passed (150768487441). Next check the authenticated FinancialsPage workbook import/re-import, both payment drawers and rendered failed-save retry. TEST-511/T-612/T-613 remain open.

@@ -1,3 +1,9 @@
+## Session 90 — 2026-12-12
+
+[Local stack and regression evidence](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/49022317730) on 18200f7. Actual signed-in Desktop staff opened both synthetic payment drawers and retried the same review after a controlled failure. Fresh login readback passed. In a separate disposable tenant, 2027-2026.xlsx was imported twice via the CRM. Five counts and four financial sums were unchanged. See session-90-report.md and handoff-session-90.md for boundaries and six remaining acceptance checks.
+
+T-612 / T-613 remain IN_PROGRESS. Next use the imported tenant for rendered Auditor findings and reopen checks, then the parent portal and family isolation. Keep the Windows, source adjudication and release checks separate. Preserve refreshed FI exclusion.
+
 ## Session 89 — TEST-511 / T-612 / T-613 IN_PROGRESS (2026-12-12)
 
 [Session 89 run 49016725413](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/49016725413) passed on dc7ccdb. Local Supabase staff insert, change, retry and fresh-login readback passed in both tenants (150768487172). Independent offline regression passed (150768487441). Next check the authenticated FinancialsPage workbook import/re-import, both payment drawers and rendered failed-save retry. TEST-511/T-612/T-613 remain open.

@@ -1,3 +1,16 @@
+## Session 90 — 2026-12-12
+
+[Local stack and regression evidence](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/49022317730) on 18200f7. Actual signed-in Desktop staff opened both synthetic payment drawers and retried the same review after a controlled failure. Fresh login readback passed. In a separate disposable tenant, 2027-2026.xlsx was imported twice via the CRM. Five counts and four financial sums were unchanged. See session-90-report.md and handoff-session-90.md for boundaries and six remaining acceptance checks.
+
+### AUDIT-517 — FinancialsPage raw error in the failed decision toast
+- **Status:** RESOLVED-TESTED. T-647 prevented the page from falling back to the raw repository message. Forced 409 and retry passed on disposable Supabase.
+
+### DATA-065 — Mock ETAT rollover
+- **Status:** RESOLVED-TESTED. The September 2027 anchor returned null. T-648 added rolling next-year coverage while preserving the selected historical fixture and unknown-date guard.
+
+### UI-356 — Risk heading crushed by inspector controls
+- **Status:** RESOLVED-TESTED. T-650 gives the header its own row. The default analytics layout now fits all actions without one-word title wrapping.
+
 ## Session 89 — TEST-511 / T-612 / T-613 IN_PROGRESS (2026-12-12)
 
 [Session 89 run 49016725413](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/49016725413) passed on dc7ccdb. Local Supabase staff insert, change, retry and fresh-login readback passed in both tenants (150768487172). Independent offline regression passed (150768487441). Next check the authenticated FinancialsPage workbook import/re-import, both payment drawers and rendered failed-save retry. TEST-511/T-612/T-613 remain open.
@@ -9055,7 +9068,7 @@ Verification: RED controls 9 failing before the fix, all green after; full batte
 ### DATA-063 — The mock store's seeded academic calendar ends 2026-06-30 — the CURRENT academic anchors (Sept 2026..Mar 2027) fall outside every seeded window, so a mock-mode import whose run triggers the T-641 coverage refresh fails closed on unknown years — OPEN
 
 - **Category:** Mock-mode data staleness (the offline/demo layer's seeded `academicYears`) | **Severity:** MEDIUM (P2 — mock-mode additional-payment imports error honestly ("mise à jour de l'échéancier") instead of refreshing; the store's data is never corrupted — fail-closed by design)
-- **Status:** OPEN (Session 77 — registered, not fixed; the SYNC-305 suite seeds a 2026-2027 year exactly like the PG harness seeds its year, and the real deployments define their years in Supabase)
+- **Status:** Superseded. 2026–27 was already present. See DATA-065 for the separate 2027–28 rollover failure. The other DATA-063 concerns class placement.
 - **Root cause:** `seedAcademicYears` (pedagogy-seed.ts) seeds 2024-2025 and 2025-2026 only; `etatAcademicPeriodAnchors()` derives the current academic year from the wall clock (Dec 2026 → Sept 2026 anchors), and `resolveImportAcademicYearId` finds no covering window → `deriveImportCoverage` rejects with the unknown-year guard.
 - **The registered remedy:** extend the mock seed with a rolling current+next academic-year pair (or derive the seed from the calendar), so a fresh clone's mock mode covers the present anchors; keep the fail-closed guard unchanged (it is correct).
 - **Evidence:** the SYNC-365 suite's seeding comment + the beforeAll seeding step reproduce the gap; no production (Supabase) path is affected.
@@ -9101,14 +9114,14 @@ Verification: RED controls 9 failing before the fix, all green after; full batte
 
 ### TEST-510 — Cold revenue-label test can exceed the default timeout
 
-- **Status:** OPEN (Session 81, 2026-12-10). Test-suite reliability.
+- **Status:** RESOLVED-TESTED (Session 90, T-649, 6cf5afc). The monthly revenue assertion retains its timeout and contract.
 - **Observed:** The revenue-label check in `src/tests/domain/academics/t-e26-defect-batch.test.ts` reached its five-second limit in the full run and two single-worker repeats. The final whole-file rerun passed 22/22 at the default limit, with the check consuming 4.834 seconds. The baseline `21cb8e1f` checkout passed at 4.914 seconds for the same check. A diagnostic 15-second command-line limit also passed, with the check consuming 4.369 seconds.
 - **Follow-up:** Profile the cold dynamic import and repository initialization inside the timed test. Keep the monthly-revenue contract assertions. See the Session 81 report for the full evidence.
 
 
 ### TEST-511 — Local Supabase Auth/REST stack cannot unpack on the 8 GiB VFS runtime
 
-- **Status:** BLOCKED_INFRASTRUCTURE (Session 82, 2026-12-10; T-612/T-613 authenticated acceptance only).
+- **Status:** Local stack blocker resolved on Actions (Session 90). Parent and same-tenant imported evidence checks remain open under T-612/T-613. Historical runtime failure below.
 - **Severity:** High verification blocker; not proof of a production financial defect.
 - **Evidence:** CLI2.116.0, isolated project elimtiyaz-auditor-s82,13 canonical migrations copied byte-identically, PostgreSQL15 and optional services excluded. Initial overlay7.9GiB/3.8GiB free; Docker29.9.2 VFS failed unpacking layers with “no space left on device”, down to45MiB free. Registry rate limits also occurred but are secondary to the confirmed disk failure. No service started or project was linked. Evidence/session-82/stack-readiness.json and stack-errors.txt reproduce the readiness failure.
 - **Impact:** actual Supabase Auth/PostgREST/FinancialsPage acceptance cannot run on this provisioned runtime. PGlite/fixture checks remain valid for their separate layers but do not close this gate.
