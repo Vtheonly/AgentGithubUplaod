@@ -1,6 +1,8 @@
 ## Session 89 — TEST-511 / T-612 / T-613 IN_PROGRESS (2026-12-12)
 
-Staff smoke previously read only seeded reviews. Added two-tenant upsert, retry and fresh-login checks. Both typechecks and builds passed, Desktop 155 focused and Website 775 tests passed. Six CSV sheet counts matched populated workbook rows. Disposable Supabase CI pending. See session-89-report.md and handoff-session-89.md.
+[Session 89 run 49016725413](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/49016725413) passed on dc7ccdb. Local Supabase staff insert, change, retry and fresh-login readback passed in both tenants (150768487172). Independent offline regression passed (150768487441). Next check the authenticated FinancialsPage workbook import/re-import, both payment drawers and rendered failed-save retry. TEST-511/T-612/T-613 remain open.
+
+Staff smoke previously read only seeded reviews. Added two-tenant upsert, retry and fresh-login checks. Both typechecks and builds passed, Desktop 155 focused and Website 775 tests passed. Six CSV sheet counts matched populated workbook rows. See session-89-report.md and handoff-session-89.md.
 
 ## 2026-12-01 — Session 74 — T-640: the multi-version Excel import reconciliation (the owner's T-625/T-626 follow-up) — the silent same-identity-different-amount drop closed, the permanent multi-version E2E suite landed — RESOLVED-TESTED
 
