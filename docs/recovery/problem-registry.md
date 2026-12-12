@@ -1,3 +1,7 @@
+## Session 89 — TEST-511 / T-612 / T-613 IN_PROGRESS (2026-12-12)
+
+Staff smoke previously read only seeded reviews. Added two-tenant upsert, retry and fresh-login checks. Both typechecks and builds passed, Desktop 155 focused and Website 775 tests passed. Six CSV sheet counts matched populated workbook rows. Disposable Supabase CI pending. See session-89-report.md and handoff-session-89.md.
+
 # Problem Registry — Consolidated & Authoritative
 
 > **Purpose:** single authoritative registry of every known defect, drift and risk in the El-Imtiyaz system (desktop, Android, website, backend).

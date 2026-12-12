@@ -32,12 +32,13 @@ def main():
         def redirect_request(self, *args, **kwargs):
             return None
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
-    def request(path, key, bearer=None, data=None):
+    def request(path, key, bearer=None, data=None, *, upsert=False):
         req = urllib.request.Request(
             url + path,
             data=json.dumps(data).encode() if data is not None else None,
             headers={"apikey": key, "Authorization": "Bearer " + (bearer or key),
-                     "Content-Type": "application/json"},
+                     "Content-Type": "application/json",
+                     **({"Prefer": "resolution=merge-duplicates,return=representation"} if upsert else {})},
         )
         try:
             with opener.open(req, timeout=30) as response:
@@ -123,7 +124,38 @@ def verify_staff_reviews(request, anon, service, first):
         assert own == [{"id": review, "tenant_id": tenant}], "staff tenant review visibility"
         foreign = request(path + "&id=eq." + foreign_review, anon, bearer=token)
         assert foreign == [], "foreign tenant review visible"
-    print("Two local financial staff signed in; own synthetic review visible and foreign review hidden in each direction.")
+    verify_review_retry(request, anon, (first, second), cases, finding_key + "-retry")
+    print("Local staff tenant reads, review insert, change, retry and fresh login readback passed.")
+
+def verify_review_retry(request, anon, accounts, cases, finding):
+    # Match SupabasePaymentConflictReviewRepository.saveReview. Both tenants
+    # intentionally share a finding key but must retain independent decisions.
+    path = "/rest/v1/payment_conflict_reviews"
+    write = path + "?on_conflict=tenant_id,finding_key&select=*"
+    expected = []
+    for account, (tenant, _) in zip(accounts, cases, strict=True):
+        token = sign_in(request, anon, account)
+        draft = dict(tenant_id=tenant, finding_key=finding, origin="auditor",
+                     conflict_class="possible_duplicate", evidence_hash="ci-" + tenant,
+                     payment_ids=["synthetic-a", "synthetic-b"], resolved_by=None,
+                     resolved_by_name="Synthetic staff", resolution="deferred", note="À revoir")
+        identity = None
+        for decision in ("deferred", "reviewed", "reviewed"):
+            if decision == "reviewed":
+                draft.update(resolution=decision, note="Reçu vérifié " + tenant)
+            row, = request(write, anon, bearer=token, data=draft, upsert=True)
+            if identity is None:
+                identity = str(uuid.UUID(row["id"]))
+            saved = dict(draft, id=identity)
+            assert all(row[k] == v for k, v in saved.items()), "review upsert mismatch"
+        expected.append(saved)
+
+    # Re-read both only after the second writer has finished.
+    assert expected[0]["id"] != expected[1]["id"], "shared review identity"
+    for account, saved in zip(accounts, expected, strict=True):
+        token = sign_in(request, anon, account)
+        read = path + "?finding_key=eq." + finding + "&select=" + ",".join(saved)
+        assert request(read, anon, bearer=token) == [saved], "review retry readback mismatch"
 
 if __name__ == "__main__":
     try:

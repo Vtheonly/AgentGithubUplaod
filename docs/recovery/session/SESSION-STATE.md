@@ -1,3 +1,7 @@
+## Session 89 — TEST-511 / T-612 / T-613 IN_PROGRESS (2026-12-12)
+
+Staff smoke previously read only seeded reviews. Added two-tenant upsert, retry and fresh-login checks. Both typechecks and builds passed, Desktop 155 focused and Website 775 tests passed. Six CSV sheet counts matched populated workbook rows. Disposable Supabase CI pending. See session-89-report.md and handoff-session-89.md.
+
 # Session 87 CHECKPOINT — PG15 local compatibility run launched (2026-12-12)
 
 Completed run 48839280070 independent job GREEN: Desktop 6448 passed/0 failed/5 skipped, Website 775/0, both builds/types/lints, migration guard, financial equivalence/persona and real sibling Website parity. Blank Supabase healthy; PG150008 and pgjwt available. Actual named NOT NULL probe rejected 42601; unchanged canonical 0001 also rejected 42601. This is a confirmed PG15 bootstrap incompatibility, not evidence of a production calculation defect.

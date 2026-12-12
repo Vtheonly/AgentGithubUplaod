@@ -1,3 +1,7 @@
+## Session 89 — TEST-511 / T-612 / T-613 IN_PROGRESS (2026-12-12)
+
+Staff smoke previously read only seeded reviews. Added two-tenant upsert, retry and fresh-login checks. Both typechecks and builds passed, Desktop 155 focused and Website 775 tests passed. Six CSV sheet counts matched populated workbook rows. Disposable Supabase CI pending. See session-89-report.md and handoff-session-89.md.
+
 ## 2026-12-01 — Session 74 — T-640: the multi-version Excel import reconciliation (the owner's T-625/T-626 follow-up) — the silent same-identity-different-amount drop closed, the permanent multi-version E2E suite landed — RESOLVED-TESTED
 
 - **What was wrong (IMPORT-121, CRITICAL):** the import flush's cross-run preflight (the T-421 fix) read IDENTITY SETS only — it could know THAT a pending financial row's identity already existed, never WHETHER the amount changed, so a workbook version carrying a corrected or additionally-paid tranche was dropped SILENTLY: no warning, no report line, no review record, the books kept the old amount, and the operator saw « import réussi ». The owner's 2026-12-01 mandate forbids exactly this class ("The system must not blindly overwrite, aggregate, reject, or duplicate records") and demands the full multi-version scenario matrix the identical-re-import proof (T-626) never covered.

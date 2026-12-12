@@ -1,3 +1,7 @@
+## Session 89 — TEST-511 / T-612 / T-613 IN_PROGRESS
+
+Exercise staff Auditor upsert, changed decision, identical retry and fresh login readback on the disposable local stack. Rendered workbook and payment drawers remain open.
+
 # Task Registry — Master Recovery Task List
 
 > **This is the authoritative todo list for all remaining work.** Agents must not create separate task lists, TODO files, or progress notes anywhere. Status transitions follow `definition-of-done.md`; completion evidence goes to `change-log.md`.

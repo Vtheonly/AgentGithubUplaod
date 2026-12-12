@@ -1,3 +1,7 @@
+## Session 89 — TEST-511 / T-612 / T-613 IN_PROGRESS
+
+Exercise staff Auditor upsert, changed decision, identical retry and fresh login readback on the disposable local stack. Rendered workbook and payment drawers remain open.
+
 # Session 88 CHECKPOINT — staff Auth/REST and cross-tenant reads passed (2026-12-12)
 
 [Staff readiness job 150677603968](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/48988562285/job/150677603968) passed on commit `dcdb44b30c3ab654cbfedd51afac691d157b28de`. On disposable PostgreSQL 15, all 13 migration registrations were confirmed. Two independently signed-in `financial_officer` accounts each read its own synthetic Auditor review through authenticated REST and could not read the other tenant's review. No RLS or canonical migration was edited; no production request was made. The offline regression job is a separate gate.
