@@ -1,3 +1,9 @@
+## Session 91 — IN_PROGRESS
+
+### T-651 — AUDIT-518. Navigate from each Auditor payment to the matching Paiements row. Preserve the comparison and draft on return.
+
+### T-652 — UI-357. Keep Encaissement tranche names and due dates visible regardless of remaining balance. Preserve allocation and snap amounts.
+
 ## Session 90 — 2026-12-12
 
 [Local stack and regression evidence](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/49022317730) on 18200f7. Actual signed-in Desktop staff opened both synthetic payment drawers and retried the same review after a controlled failure. Fresh login readback passed. In a separate disposable tenant, 2027-2026.xlsx was imported twice via the CRM. Five counts and four financial sums were unchanged. See session-90-report.md and handoff-session-90.md for boundaries and six remaining acceptance checks.

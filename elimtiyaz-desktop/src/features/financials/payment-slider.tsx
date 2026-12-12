@@ -65,7 +65,7 @@ export interface PaymentSliderProps {
   value: number;
   /** Callback when the value changes (drag or manual input). */
   onChange: (value: number) => void;
-  /** Maximum allowed value. Defaults to sum of all tranche REMAINING balances. */
+  /** Maximum allowed value. Defaults to the greater of gross and remaining balances. */
   max?: number;
   /** Disabled state. */
   disabled?: boolean;
@@ -84,7 +84,7 @@ const SNAP_THRESHOLD_DZD = 500;
  * sat close together (the last label also overflowed the right edge by half
  * its width under `-translate-x-1/2`). The guard: a label renders only when
  * the gap to its nearest included RIGHT neighbor fits both half-widths; the
- * LAST boundary always renders, right-clamped (`right-0 translate-x-0`).
+ * last boundary is right-clamped only if its text would exceed the track.
  * Widths are estimated at a conservative 320 px container (the worst case —
  * wider containers only gain room). Pure + unit-tested.
  */
@@ -114,7 +114,9 @@ export function visibleBoundaryLabels(
   let rightNeighborLeftEdge: number | null = null;
   for (let i = labels.length - 1; i >= 0; i--) {
     const l = labels[i];
-    if (i === labels.length - 1) {
+    // Keep the origin clear when the first tranche is almost paid.
+    if (l.leftPct - l.halfPct < (12 / containerPx) * 100) continue;
+    if (i === labels.length - 1 && l.leftPct + l.halfPct >= 100) {
       out.unshift({ index: l.index, text: l.text, leftPct: l.leftPct, clampRight: true });
       // The clamped label occupies [100 − width, 100].
       rightNeighborLeftEdge = 100 - l.halfPct * 2;
@@ -182,6 +184,9 @@ function snap(value: number, points: number[]): number {
   return value;
 }
 
+const TRANCHE_COLORS = ["bg-primary", "bg-teal-600", "bg-violet-500", "bg-amber-600"] as const;
+const trancheColor = (index: number) => TRANCHE_COLORS[index % TRANCHE_COLORS.length];
+
 export function PaymentSlider({
   tranches,
   value,
@@ -197,7 +202,7 @@ export function PaymentSlider({
     () => tranches.reduce((s, t) => s + installmentRemaining(t), 0),
     [tranches],
   );
-  // Total GROSS debt — used for the proportional segment widths (visual only).
+  // Total gross debt sets the default scale, including room for an advance.
   const totalDue = useMemo(
     () => tranches.reduce((s, t) => s + t.amountDue, 0),
     [tranches],
@@ -225,7 +230,7 @@ export function PaymentSlider({
   }
 
   // Slider value as a percentage of maxAmount.
-  const sliderPct = maxAmount > 0 ? (value / maxAmount) * 100 : 0;
+  const sliderPct = maxAmount > 0 ? Math.min(100, (value / maxAmount) * 100) : 0;
 
   // Compute "paying now" distribution per tranche (for the live preview row).
   let remainingToAllocate = value;
@@ -254,7 +259,7 @@ export function PaymentSlider({
   return (
     <div className="space-y-4">
       {/* Mode badge */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-1">
         <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
           {mode === "single_item" && "Article / Service unique"}
           {mode === "installment_tranche" && "Tranches (engagement annuel)"}
@@ -266,55 +271,50 @@ export function PaymentSlider({
         </p>
       </div>
 
-      {/* Tranche strip — visual segmented track above the slider.
-          Widths are proportional to REMAINING debt (not gross).
-          BUG-048 (T-578): the strip is taller (h-11) and a segment narrower
-          than 12% drops its due-window sub-label (the collision source). */}
-      <div>
-        <div className="relative h-11 w-full overflow-hidden rounded-md border border-border bg-muted">
+      {/* Labels get a readable column even for a nearly settled tranche.
+          Only the track geometry follows the remaining balances. */}
+      <div className="space-y-2">
+        <p className="text-xs text-muted-foreground">Affectation du versement</p>
+        <ul
+          aria-label="Couverture par tranche"
+          className="grid gap-2"
+          style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 8rem), 1fr))" }}
+        >
+          {tranches.map((t, i) => (
+            <li key={t.id} className="min-w-0 text-xs [overflow-wrap:anywhere]">
+              <div className="flex items-start gap-1.5 font-semibold">
+                <span aria-hidden="true" className={`mt-1 h-2 w-2 shrink-0 rounded-full ${trancheColor(i)}`} />
+                <span>{t.label}</span>
+              </div>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">{t.dueWindowLabel}</p>
+              <p className="mt-1 font-medium tabular-nums">{formatDzd(tranchePayingNow[i])}</p>
+            </li>
+          ))}
+        </ul>
+        <div aria-hidden="true" className="relative flex h-3 overflow-hidden rounded-full bg-muted">
           {tranches.map((t, i) => {
-            const leftPct = i === 0 ? 0 : (cumulativeRemainingBoundaries[i - 1] / maxAmount) * 100;
-            const widthPct = (installmentRemaining(t) / maxAmount) * 100;
-            const isFullyPaid = t.amountPaid + (t.amountPending ?? 0) >= t.amountDue && t.amountDue > 0;
-            const isCleared = isFullyPaid;
+            const remaining = installmentRemaining(t);
+            if (remaining <= 0 || maxAmount <= 0) return null;
             return (
               <div
                 key={t.id}
-                className={`absolute inset-y-0 flex flex-col items-center justify-center border-r border-border last:border-r-0 px-1 text-center ${
-                  isCleared
-                    ? "bg-status-success/25"
-                    : widthPct > 0
-                      ? "bg-primary/10"
-                      : "bg-muted/40"
-                }`}
-                style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
+                className="relative shrink-0 overflow-hidden"
+                style={{ width: `${(remaining / maxAmount) * 100}%` }}
               >
-                <span className="text-[10px] font-medium leading-tight truncate w-full text-center">
-                  {t.label}
-                </span>
-                {/* BUG-048: a segment narrower than 12% cannot fit the
-                    due-window sub-label without colliding — drop it (the
-                    label above + the boundary scale still carry the info). */}
-                {widthPct >= 12 && (
-                  <span className="text-[9px] text-muted-foreground leading-tight truncate w-full text-center">
-                    {t.dueWindowLabel}
-                  </span>
-                )}
+                <div className={`absolute inset-0 opacity-25 ${trancheColor(i)}`} />
+                <div
+                  className={`h-full ${trancheColor(i)}`}
+                  style={{ width: `${(tranchePayingNow[i] / remaining) * 100}%` }}
+                />
               </div>
             );
           })}
-          {/* Slider handle position marker */}
           <div
-            className="absolute inset-y-0 w-0.5 bg-foreground/60 pointer-events-none"
-            style={{ left: `${sliderPct}%` }}
+            className="absolute inset-y-0 w-0.5 bg-foreground/70"
+            style={{ left: `clamp(0px, ${sliderPct}%, 100% - 2px)` }}
           />
         </div>
-        {/* Cumulative REMAINING scale labels (bug fix: was gross amounts).
-            BUG-048 (T-578): collision-guarded — a label renders only when
-            the gap to its right neighbor fits both half-widths; the LAST
-            boundary is always rendered, right-clamped (never half off the
-            edge). */}
-        <div className="relative h-4 mt-0.5 text-[9px] text-muted-foreground">
+        <div className="relative h-4 text-[10px] tabular-nums text-muted-foreground">
           <span className="absolute left-0">0</span>
           {visibleBoundaryLabels(cumulativeRemainingBoundaries, maxAmount).map((l) => (
             <span
@@ -396,20 +396,20 @@ export function PaymentSlider({
             const willComplete = allocated > 0 && installmentRemaining({ ...t, amountPaid: newPaid }) === 0;
             const remainingAfter = installmentRemaining({ ...t, amountPaid: newPaid });
             return (
-              <li key={t.id} className="grid grid-cols-12 gap-2 items-center px-3 py-2">
-                <div className="col-span-3">
+              <li key={t.id} className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,7rem),1fr))] gap-2 items-center px-3 py-2 [overflow-wrap:anywhere]">
+                <div className="min-w-0">
                   <p className="font-medium">{t.label}</p>
                   <p className="text-[10px] text-muted-foreground">{t.dueWindowLabel}</p>
                 </div>
-                <div className="col-span-3 text-muted-foreground">
+                <div className="min-w-0 text-muted-foreground">
                   <p>Dû : <span className="font-mono">{formatDzdPlain(t.amountDue)}</span></p>
                   <p>Déjà payé : <span className="font-mono">{formatDzdPlain(t.amountPaid)}</span></p>
                 </div>
-                <div className="col-span-3 text-primary">
+                <div className="min-w-0 text-primary">
                   <p>+ Maintenant :</p>
                   <p className="font-mono font-semibold">{formatDzdPlain(allocated)}</p>
                 </div>
-                <div className="col-span-3 text-right">
+                <div className="min-w-0 text-right">
                   {willComplete ? (
                     <span className="text-status-success font-medium">✓ Soldée</span>
                   ) : (
@@ -460,7 +460,7 @@ function SnapButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="rounded-md border border-border bg-background px-2 py-1 text-[10px] hover:border-primary hover:bg-accent/5 transition-colors disabled:opacity-50 disabled:pointer-events-none"
+      className="max-w-full [overflow-wrap:anywhere] rounded-md border border-border bg-background px-2 py-1 text-[10px] hover:border-primary hover:bg-accent/5 transition-colors disabled:opacity-50 disabled:pointer-events-none"
     >
       {label}{amount !== undefined && amount > 0 ? ` · ${formatDzdPlain(amount)}` : ""}
     </button></TooltipHint>
