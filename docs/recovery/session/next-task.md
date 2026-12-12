@@ -1,3 +1,11 @@
+# Session 88 ACTIVE — real staff Auth/REST acceptance (2026-12-12)
+
+[Readiness run 48987596452](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/48987596452/job/150674560611) passed: scratch PG15 baseline enforced 917/917 columns, 99 RLS and 62 FORCE RLS tables, all 264 policy identifiers; 13/13 local migration registrations, both 0009 NOT NULL columns and all three review policies, generic actual Auth and authenticated REST. The exact canonical SQL files were not modified; this is not proof of byte-identical PostgreSQL 15 fresh production deployment.
+
+Next authorized increment under TEST-511/T-612/T-613: extend the existing loopback Auth smoke with the T-612 test fixture pattern (real GoTrue accounts, trigger-created profiles, tenant-scoped financial officer assignments) and two synthetic payment-review rows. Verify real password sign-in and own-versus-foreign tenant REST visibility in both directions on the disposable GitHub runner. No generated database token, no live data, no canonical migration or RLS change. Parent portal, rendered FinancialsPage and workbook/review workflow acceptance remain open. Keep the refreshed-FI safeguard and remote release separate.
+
+---
+
 # Session 87 CHECKPOINT — PG15 local compatibility run launched (2026-12-12)
 
 Completed run 48839280070 independent job GREEN: Desktop 6448 passed/0 failed/5 skipped, Website 775/0, both builds/types/lints, migration guard, financial equivalence/persona and real sibling Website parity. Blank Supabase healthy; PG150008 and pgjwt available. Actual named NOT NULL probe rejected 42601; unchanged canonical 0001 also rejected 42601. This is a confirmed PG15 bootstrap incompatibility, not evidence of a production calculation defect.

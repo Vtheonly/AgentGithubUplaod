@@ -167,7 +167,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python "$GITHUB_WORKSPACE/AgentGithubUplaod/scripts/ci/local-supabase-smoke.py" "$RUNNER_TEMP/elimtiyaz-local-status.env"
+          python "$GITHUB_WORKSPACE/AgentGithubUplaod/scripts/ci/local-supabase-smoke.py" "$RUNNER_TEMP/elimtiyaz-local-status.env" --staff
       - name: Stop disposable stack and remove private local logs
         if: always()
         shell: bash
