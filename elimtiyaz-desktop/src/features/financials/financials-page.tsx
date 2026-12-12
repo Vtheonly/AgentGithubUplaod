@@ -191,7 +191,7 @@ export function FinancialsPage() {
       if (!saved.ok) {
         toast.showError(
           "Décision non enregistrée",
-          saved.error.userMessage ?? saved.error.message,
+          "Vos choix sont conservés. Réessayez dans un instant.",
         );
         return false;
       }

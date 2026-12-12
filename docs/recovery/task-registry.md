@@ -1,3 +1,11 @@
+## Session 90 — IN_PROGRESS
+
+
+### T-649 — TEST-510 IN_PROGRESS. Move cold module loading out of the monthly revenue assertion without changing timeouts or checks.
+### T-647 — AUDIT-517. Keep technical save errors out of the FinancialsPage toast. Verify both drawers and retry.
+
+### T-648 — DATA-065. Test September 2027 import anchors against the mock store and cover rollover if missing. Current 2026–27 exists. Preserve historical fixtures and fail-closed resolver.
+
 ## Session 89 — TEST-511 / T-612 / T-613 IN_PROGRESS
 
 [Session 89 run 49016725413](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/49016725413) passed on dc7ccdb. Local Supabase staff insert, change, retry and fresh-login readback passed in both tenants (150768487172). Independent offline regression passed (150768487441). Next check the authenticated FinancialsPage workbook import/re-import, both payment drawers and rendered failed-save retry. TEST-511/T-612/T-613 remain open.
