@@ -1,6 +1,7 @@
 """Disposable real Auth/REST smoke; never print credentials, response bodies or row data."""
 import json
 import os
+import re
 import secrets
 import shlex
 import subprocess
@@ -58,7 +59,7 @@ def main():
     print("Local required containers running; disposable actual Auth sign-in and authenticated REST request passed.")
     if staff_mode:
         verify_staff_reviews(request, anon, service, first)
-    print("Scope: no rendered FinancialsPage, parent workflow or workbook acceptance claim.")
+    print("Scope excludes parent workflow and rendered workbook import.")
 
 def create_account(request, service):
     email = "ci-smoke-" + secrets.token_hex(8) + "@example.invalid"
@@ -125,6 +126,8 @@ def verify_staff_reviews(request, anon, service, first):
         foreign = request(path + "&id=eq." + foreign_review, anon, bearer=token)
         assert foreign == [], "foreign tenant review visible"
     verify_review_retry(request, anon, (first, second), cases, finding_key + "-retry")
+    if "--renderer" in sys.argv[2:]:
+        verify_renderer(request, anon, first, cases[0][0])
     print("Local staff tenant reads, review insert, change, retry and fresh login readback passed.")
 
 def verify_review_retry(request, anon, accounts, cases, finding):
@@ -156,6 +159,100 @@ def verify_review_retry(request, anon, accounts, cases, finding):
         token = sign_in(request, anon, account)
         read = path + "?finding_key=eq." + finding + "&select=" + ",".join(saved)
         assert request(read, anon, bearer=token) == [saved], "review retry readback mismatch"
+
+def verify_renderer(request, anon, account, tenant):
+    from functools import partial
+    from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+    from pathlib import Path
+    from threading import Thread
+    from playwright.sync_api import sync_playwright, expect
+
+    # Synthetic fixture only. All decisions go through the actual renderer.
+    parent, first, second = [str(uuid.uuid4()) for _ in range(3)]
+    print("Installing synthetic payment pair", flush=True)
+    subprocess.run([
+        "docker", "exec", "-i", "supabase_db_elimtiyaz-ci", "psql", "-X",
+        "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1",
+        "--single-transaction", "--file=-", "--set=tenant=" + tenant,
+        "--set=parent=" + parent, "--set=first=" + first, "--set=second=" + second,
+    ], input="""
+insert into public.parents (id, tenant_id, parent_code, first_name, last_name, primary_phone)
+values (:'parent', :'tenant', 'CI90', 'Synthetic', 'Family', '0550000090');
+insert into public.payments
+(id, tenant_id, parent_id, payment_number, receipt_number, amount, method, status, category)
+values (:'first', :'tenant', :'parent', 'CI90-A', 'CI90', 53211, 'cash', 'paid', 'tuition'),
+       (:'second', :'tenant', :'parent', 'CI90-B', 'CI90', 53212, 'cash', 'paid', 'tuition');
+""", text=True, capture_output=True, check=True, timeout=30)
+
+    class QuietHandler(SimpleHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+    dist = Path(__file__).resolve().parents[2] / "elimtiyaz-desktop" / "dist"
+    key = "duplicate_event:dup-receipt:CI90"
+    with ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=str(dist))) as server, sync_playwright() as pw:
+        Thread(target=server.serve_forever, daemon=True).start()
+        origin = "http://127.0.0.1:" + str(server.server_port)
+        browser = pw.chromium.launch(channel="chrome", args=[
+            "--no-proxy-server", "--host-resolver-rules=MAP localhost 127.0.0.1, MAP * ~NOTFOUND"])
+        context = browser.new_context(service_workers="block", viewport={"width": 1600, "height": 1000})
+        config = dict(supabase_url="http://localhost:54321", supabase_anon_key=anon, supabase_use_supabase=True)
+        context.add_init_script("localStorage.setItem('el-imtiyaz.local-config', JSON.stringify(" + json.dumps(config) + "))")
+        submissions = []
+
+        def local_only(route):
+            req = route.request
+            if not req.url.startswith((origin + "/", "http://localhost:54321/")):
+                return route.abort()
+            if req.method == "POST" and urllib.parse.urlsplit(req.url).path == "/rest/v1/payment_conflict_reviews":
+                submissions.append(req.post_data_json)
+                if len(submissions) == 1:
+                    return route.fulfill(status=409, json={"message": "CI_PRIVATE_FAILURE", "code": "23505"},
+                                         headers={"Access-Control-Allow-Origin": origin})
+            route.continue_()
+
+        context.route("**/*", local_only)
+        page = context.new_page()
+        page.set_default_timeout(30000)
+        page.goto(origin)
+        print("Signing in through Desktop", flush=True)
+        page.locator("input[type=email]").fill(account[1])
+        page.locator("input[type=password]").fill(account[2])
+        page.get_by_text("Se connecter", exact=True).click()
+        page.get_by_text("Finances", exact=True).first.click()
+        print("Opening staff diagnostics", flush=True)
+        page.get_by_text("Diagnostic & Requêtes", exact=True).click()
+
+        def field(name):
+            return page.get_by_test_id("webhook-finding-" + name + "-" + key)
+
+        field("evidence").click()
+        for payment, amount in ((first, "53211"), (second, "53212")):
+            page.get_by_test_id("webhook-finding-open-" + key + "-" + payment).click()
+            dialog = page.get_by_role("dialog")
+            expect(dialog).to_contain_text(re.compile(amount[:2] + r"\s*" + amount[2:]))
+            page.keyboard.press("Escape")
+            expect(dialog).not_to_be_visible()
+        print("Both exact payment drawers passed", flush=True)
+        note = "Comparer les deux reçus"
+        field("resolution").select_option("deferred")
+        field("note").fill(note)
+        field("save").click()
+        expect(page.get_by_text("Décision non enregistrée.", exact=False).first).to_be_visible()
+        expect(field("note")).to_have_value(note)
+        expect(field("resolution")).to_have_value("deferred")
+        expect(page.locator("body")).not_to_contain_text("CI_PRIVATE_FAILURE")
+        field("save").click()
+        expect(page.get_by_text("Décision enregistrée", exact=True).first).to_be_visible()
+        assert len(submissions) == 2 and submissions[0] == submissions[1]
+        browser.close()
+        server.shutdown()
+    token = sign_in(request, anon, account)
+    row, = request("/rest/v1/payment_conflict_reviews?select=tenant_id,note,resolution,payment_ids&finding_key=eq." + key,
+                   anon, bearer=token)
+    assert row["tenant_id"] == tenant and row["note"] == note and row["resolution"] == "deferred"
+    assert sorted(row["payment_ids"]) == sorted([first, second])
+    print("Desktop staff login, failed save, identical retry and fresh authenticated readback passed.")
 
 if __name__ == "__main__":
     try:

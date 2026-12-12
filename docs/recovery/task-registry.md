@@ -1,5 +1,7 @@
 ## Session 90 — IN_PROGRESS
 
+T-612 / T-613 / TEST-511 IN_PROGRESS — exercise real staff login, both drawers, one controlled write failure and authenticated retry against the disposable runner.
+
 
 ### T-649 — TEST-510 IN_PROGRESS. Move cold module loading out of the monthly revenue assertion without changing timeouts or checks.
 ### T-647 — AUDIT-517. Keep technical save errors out of the FinancialsPage toast. Verify both drawers and retry.

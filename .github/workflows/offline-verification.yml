@@ -163,11 +163,23 @@ jobs:
           python "$ci/pg15-local-baseline.py" verify-chain
           docker exec supabase_db_elimtiyaz-ci psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -c "notify pgrst, 'reload schema';"
           echo "Local PG15 local migration chain applied (CI-only projections of 0001 and 0009); NOT a byte-identical canonical fresh deployment"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare Desktop renderer for loopback acceptance
+        working-directory: AgentGithubUplaod/elimtiyaz-desktop
+        run: |
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/ei-browser"
+          "$RUNNER_TEMP/ei-browser/bin/pip" install -q playwright==1.51.0
+          command -v google-chrome
+          npm ci --ignore-scripts --no-audit --no-fund
+          VITE_USE_SUPABASE=true VITE_SUPABASE_URL=http://localhost:54321 VITE_SUPABASE_ANON_KEY=local-only node_modules/.bin/vite build > /dev/null
       - name: Verify real local Auth and authenticated REST
         shell: bash
         run: |
           set -euo pipefail
-          python "$GITHUB_WORKSPACE/AgentGithubUplaod/scripts/ci/local-supabase-smoke.py" "$RUNNER_TEMP/elimtiyaz-local-status.env" --staff
+          "$RUNNER_TEMP/ei-browser/bin/python" "$GITHUB_WORKSPACE/AgentGithubUplaod/scripts/ci/local-supabase-smoke.py" "$RUNNER_TEMP/elimtiyaz-local-status.env" --staff --renderer
       - name: Stop disposable stack and remove private local logs
         if: always()
         shell: bash
