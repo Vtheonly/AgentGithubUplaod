@@ -1,0 +1,3 @@
+# Handoff — Session 87
+
+Inspect [run 48906818410](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/48906818410) at 54f014b. First establish actual projection/catalog/13-chain/real Auth smoke results. If red, classify the failure from safe CI diagnostics and keep gate open; no remote database, no applied migration edits, no pretend canonical byte-identical PG15 run. If green, implement and run the full authenticated Desktop/Website acceptance on the explicitly labeled local compatible schema with tenant/persona/real workbook evidence, and document separate canonical fresh-deploy compatibility boundary. No test fixture or service-role application substitution. T-612/T-613 and TEST-511 open until actual acceptance. Retain FI guard.

@@ -1,3 +1,13 @@
+# Session 87 CHECKPOINT — PG15 local compatibility run launched (2026-12-12)
+
+Completed run 48839280070 independent job GREEN: Desktop 6448 passed/0 failed/5 skipped, Website 775/0, both builds/types/lints, migration guard, financial equivalence/persona and real sibling Website parity. Blank Supabase healthy; PG150008 and pgjwt available. Actual named NOT NULL probe rejected 42601; unchanged canonical 0001 also rejected 42601. This is a confirmed PG15 bootstrap incompatibility, not evidence of a production calculation defect.
+
+Registered 9c1e14a. Implementation 54f014b: CI-only fail-closed projection of exact SHA-pinned immutable 0001. Source analysis independently matched 917 redundant named NOT NULL lines to existing same-table inline NOT NULL columns; 99 RLS tables, 62 FORCE RLS tables, 264 policy IDs in source. The runner checks seven projection controls, source/successor bytes, actual PG15 catalog enforcement and baseline policy/RLS identifiers; applies projected 0001 atomically via local psql (self-registration retained), then unchanged successors via CLI, checks 13 registrations and attempts real Auth/REST. No canonical migration/app source, RLS or production changes. The PG15 projection is intentionally NOT byte-identical canonical fresh deployment; named PG18 catalog constraint metadata is absent by design in PG15. A production fresh-deployment strategy remains separate.
+
+[Run 48906818410](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/48906818410) started; both jobs allocated and hub checkout succeeded, CLI/sibling setup in progress at checkpoint. New projection and runtime catalog/chain/Auth gates not yet executed or claimed green. Next inspect actual results; repair only confirmed local issues without weakening RLS or editing applied migrations. T-612/T-613 and TEST-511 remain open. Full authenticated FinancialsPage import/re-import, exact payment links/review retry, parent/foreign-tenant isolation and actual UI parity still pending. Preserve refreshed-FI exclusion, separate Windows/source/remote rollout and defer broad dedup.
+
+---
+
 # Session 86 CHECKPOINT — independent gates pass; CI retry running (2026-12-11)
 
 [Run 48832910272](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/48832910272) completed: full Desktop 6448 passed/0 failed/5 skipped, 414 files; Website 775 passed/0 failed, 62 files; Desktop renderer/Electron types, Desktop build, both lints, Website types, migration guard, financial equivalence, persona probe and sibling Website parity output all green. Website build exit 1 and stack startup exit 1 (80 GB free, no reported disk exhaustion). Original public output suppression left underlying failure messages unclassified; no Auth/REST smoke ran.
