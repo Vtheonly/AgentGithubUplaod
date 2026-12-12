@@ -1,3 +1,13 @@
+## Session 91 — 2026-12-12
+
+T-651 and T-652 RESOLVED-TESTED. [Authenticated acceptance](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/49025693446/job/150797543517) passed both exact payment rows, optional drawers, draft returns, retry and real workbook re-import. See session-91-report.md and handoff-session-91.md.
+
+### AUDIT-518 — Comparison link missed the existing payments table
+- **Status:** RESOLVED-TESTED (T-651). The page previously passed a drawer setter. It now selects the matching row by payment ID and preserves the review during the visit.
+
+### UI-357 — Small balances clipped tranche labels
+- **Status:** RESOLVED-TESTED (T-652). Decoupled label space from balance proportions. A 500 DZD remainder now keeps a full name, date and allocated amount without overlapping zero.
+
 ## Session 90 — 2026-12-12
 
 [Local stack and regression evidence](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/49022317730) on 18200f7. Actual signed-in Desktop staff opened both synthetic payment drawers and retried the same review after a controlled failure. Fresh login readback passed. In a separate disposable tenant, 2027-2026.xlsx was imported twice via the CRM. Five counts and four financial sums were unchanged. See session-90-report.md and handoff-session-90.md for boundaries and six remaining acceptance checks.

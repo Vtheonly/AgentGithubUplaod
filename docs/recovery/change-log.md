@@ -1,3 +1,13 @@
+## Session 91 — 2026-12-12
+
+T-651 and T-652 RESOLVED-TESTED. [Authenticated acceptance](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/49025693446/job/150797543517) passed both exact payment rows, optional drawers, draft returns, retry and real workbook re-import. See session-91-report.md and handoff-session-91.md.
+
+### T-651 — AUDIT-518 — RESOLVED-TESTED
+5a1fa8d routes each comparison link to the exact row in the existing Paiements tab. Direct drawer behavior was superseded by owner request. Retour au diagnostic restores the open comparison and draft. Tous les paiements restores the list.
+
+### T-652 — UI-357 — RESOLVED-TESTED
+42c3f6b gives each tranche its own wrapping label, date and allocated amount above the proportional bar. Chromium verified 1024, 1280 and 1440 widths. Focused Desktop tests passed 157/157 and build and typecheck passed.
+
 ## Session 90 — 2026-12-12
 
 [Local stack and regression evidence](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/49022317730) on 18200f7. Actual signed-in Desktop staff opened both synthetic payment drawers and retried the same review after a controlled failure. Fresh login readback passed. In a separate disposable tenant, 2027-2026.xlsx was imported twice via the CRM. Five counts and four financial sums were unchanged. See session-90-report.md and handoff-session-90.md for boundaries and six remaining acceptance checks.

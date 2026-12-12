@@ -1,8 +1,8 @@
-## Session 91 — IN_PROGRESS
+## Session 91 — 2026-12-12
 
-### T-651 — AUDIT-518. Navigate from each Auditor payment to the matching Paiements row. Preserve the comparison and draft on return.
+T-651 and T-652 RESOLVED-TESTED. [Authenticated acceptance](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/49025693446/job/150797543517) passed both exact payment rows, optional drawers, draft returns, retry and real workbook re-import. See session-91-report.md and handoff-session-91.md.
 
-### T-652 — UI-357. Keep Encaissement tranche names and due dates visible regardless of remaining balance. Preserve allocation and snap amounts.
+Resume T-612/T-613 on the imported tenant and parent portal. The six Session 90 acceptance checks remain separate. Preserve the refreshed FI exclusion.
 
 ## Session 90 — 2026-12-12
 
