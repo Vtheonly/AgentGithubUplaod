@@ -18,7 +18,7 @@ EXPECTED_SHA = "d0639aff8ecfd4dcc5d3e5c4db57eed7737d7c0a6aa6096409a3fe1bd0f7ec27
 EXPECTED_COUNT = 917
 TABLE_START = re.compile(rb"create table public\.([a-z0-9_]+) \(\n")
 NAMED = re.compile(rb"  constraint ([a-z0-9_]+) NOT NULL ([a-z0-9_]+),\n")
-INLINE = re.compile(rb"  ([a-z0-9_]+) (?!.*\n).* not null,\n")
+INLINE = re.compile(rb"  ([a-z0-9_]+) [^\r\n]+ not null,\n")
 ANY_NAMED = re.compile(rb"\s*constraint\s+\S+\s+not null\s+\S+", re.I)
 
 def require(ok, message):
