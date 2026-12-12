@@ -6,6 +6,7 @@
  *
  * Seed dates are anchored to SEED_NOW (2025-09-15) defined in seed-data.ts.
  */
+import { currentAcademicYear } from "../../core/format/date";
 import { SEED_NOW, TENANT_ID } from "./seed-data";
 import type { AcademicYear } from "../../domain/model/academic";
 import type {
@@ -28,7 +29,7 @@ const daysFromNow = (n: number) => iso(new Date(SEED_NOW.getTime() + n * 86_400_
 const dateOnly = (d: Date) => d.toISOString().slice(0, 10);
 
 // ============================================================================
-// School Years — three years for testing lifecycle (current + archived + future)
+// School years — fixed demo selection plus ETAT import windows
 // ============================================================================
 
 export const seedAcademicYears: AcademicYear[] = [
@@ -66,6 +67,24 @@ export const seedAcademicYears: AcademicYear[] = [
     isArchived: false,
   },
 ];
+
+// Keep prior import windows when the calendar rolls over. A fresh demo
+// store must resolve both this year's and next year's tuition dates.
+const nextStart = Number(currentAcademicYear().slice(0, 4)) + 1;
+for (let start = 2027; start <= nextStart; start++) {
+  const code = `${start}-${start + 1}`;
+  seedAcademicYears.push({
+    id: `ay-${code}`,
+    tenantId: TENANT_ID,
+    code,
+    label: `Année scolaire ${code}`,
+    startDate: `${start}-09-01`,
+    endDate: `${start + 1}-06-30`,
+    termStructure: "trimester",
+    isCurrent: false,
+    isArchived: false,
+  });
+}
 
 // ============================================================================
 // Clubs — 4 clubs of different categories for the current academic year
