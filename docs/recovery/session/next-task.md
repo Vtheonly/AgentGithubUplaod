@@ -1,3 +1,11 @@
+# Session 88 CHECKPOINT — staff Auth/REST and cross-tenant reads passed (2026-12-12)
+
+[Staff readiness job 150677603968](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/48988562285/job/150677603968) passed on commit `dcdb44b30c3ab654cbfedd51afac691d157b28de`. On disposable PostgreSQL 15, all 13 migration registrations were confirmed. Two independently signed-in `financial_officer` accounts each read its own synthetic Auditor review through authenticated REST and could not read the other tenant's review. No RLS or canonical migration was edited; no production request was made. The offline regression job is a separate gate.
+
+Next package: the actual authenticated FinancialsPage workbook import/re-import, both exact payment drawers, and persisted review/retry. Parent access, rendered Desktop/Website parity, Windows packaging, source adjudication and the remote release remain separate. Do not equate this staff API proof with closing T-612/T-613; preserve the refreshed-FI safeguard.
+
+---
+
 # Session 88 ACTIVE — real staff Auth/REST acceptance (2026-12-12)
 
 [Readiness run 48987596452](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/48987596452/job/150674560611) passed: scratch PG15 baseline enforced 917/917 columns, 99 RLS and 62 FORCE RLS tables, all 264 policy identifiers; 13/13 local migration registrations, both 0009 NOT NULL columns and all three review policies, generic actual Auth and authenticated REST. The exact canonical SQL files were not modified; this is not proof of byte-identical PostgreSQL 15 fresh production deployment.
