@@ -1,3 +1,7 @@
+## Session 94 — T-661 IN_PROGRESS (2026-12-13)
+
+Bounded continuation: add a native authenticated two-desktop first-import race against a fresh disposable tenant using the original expanded workbook and compare with the sequential control. Verify that a second identical retry cannot alter counts, amounts or family links; a stale preview must require review. No production traffic, schema changes or status promotion. The current execution container has no GitHub DNS, checkout, Docker, psql or Supabase CLI; use the existing loopback-only Actions job. Divergent previews, interruption between durable batches, historical periods, parent boundaries and narrow-window UI remain separate gates. Preserve T-640 first-booked amounts, T-641 coverage and the refreshed-FI exclusion.
+
 ## Session 93 — 2026-12-13
 
 - T-659 · TESTED, partial. Shared table headers, spacing, amount alignment, focus and keyboard scrolling. Browser checks at 1440, 1024 and 800. Review narrow shell overflow and custom tables.
