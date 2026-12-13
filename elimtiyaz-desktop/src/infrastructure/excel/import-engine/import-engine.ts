@@ -508,6 +508,21 @@ export class ImportEngine {
         const { record, errors, warnings, skipped, isNonDataRow } =
           validator.validate(rawRow, rowIndex);
 
+        if (options.checkEtat && schema.name === "etat") {
+          // A populated family row without a name used to vanish as a footer.
+          const missingName = !String(rawRow.__col_F ?? "").trim()
+            && [rawRow.__col_D, rawRow.__col_E].some(v => String(v ?? "").trim());
+          const invalid = warnings.filter(w =>
+            ["number", "positiveNumber", "monthlyArray"].includes(w.rule)
+            || (w.rule === "excelError" && schema.fields.some(f => f.key === w.field && f.type === "number")));
+          if (missingName || invalid.length) {
+            if (missingName) ctx.addError({ sheet: sheetName, rowIndex, field: "nom", rule: "required",
+              message: "Indiquez le nom de l’élève en colonne F." });
+            for (const issue of invalid) ctx.addError({ ...issue, sheet: sheetName, rowIndex });
+            sheetResult.rowsRejected += 1;
+            return;
+          }
+        }
         if (isNonDataRow) {
           sheetResult.rowsSkipped += 1;
           return;

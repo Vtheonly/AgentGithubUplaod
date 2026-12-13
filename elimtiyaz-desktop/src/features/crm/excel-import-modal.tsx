@@ -366,7 +366,8 @@ export function ExcelImportModal({
       setAlert({
         tone: "error",
         title: "Échec de la lecture",
-        description: e instanceof Error ? e.message : String(e),
+        description: e instanceof Error && /^(Colonnes ETAT|L’année|Choisissez|Comparaison)/.test(e.message)
+          ? e.message : "Classeur illisible. Vérifiez le format Excel et ouvrez le fichier pour contrôler son contenu.",
       });
     } finally {
       setParsing(false);
@@ -1027,8 +1028,7 @@ export function ExcelImportModal({
                     <th className="text-left p-2">Feuille</th>
                     <th className="text-left p-2">Schéma</th>
                     <th className="text-right p-2">Lues</th>
-                    <th className="text-right p-2">Insérées</th>
-                    <th className="text-right p-2">Mises à jour</th>
+                    <th className="text-right p-2">À examiner</th>
                     <th className="text-right p-2">Ignorées</th>
                     <th className="text-right p-2">Rejetées</th>
                   </tr>
@@ -1040,7 +1040,6 @@ export function ExcelImportModal({
                       <td className="p-2 uppercase text-muted-foreground">{s.schema}</td>
                       <td className="p-2 text-right font-mono">{s.rowsRead}</td>
                       <td className="p-2 text-right font-mono text-status-success">{s.rowsImported}</td>
-                      <td className="p-2 text-right font-mono text-status-info">{s.rowsUpdated}</td>
                       <td className="p-2 text-right font-mono text-muted-foreground">{s.rowsSkipped}</td>
                       <td className="p-2 text-right font-mono text-status-danger">{s.rowsRejected}</td>
                     </tr>
@@ -1060,7 +1059,7 @@ export function ExcelImportModal({
                 {previewCtx.errors.slice(0, 20).map((e, i) => (
                   <li key={i} className="flex gap-2">
                     <span className="font-mono text-status-danger shrink-0">
-                      {e.sheet ?? "?"}/L{e.rowIndex ?? "?"}/{e.rule}:
+                      {e.sheet ?? "Feuille"} · ligne {e.rowIndex ?? "?"}
                     </span>
                     <span className="text-muted-foreground">{e.message}</span>
                   </li>
@@ -1112,6 +1111,11 @@ export function ExcelImportModal({
             <p className="text-sm text-muted-foreground mt-1">
               {commitCtx.stats.rowsImported} inséré(s), {commitCtx.stats.rowsUpdated} mis à jour, {commitCtx.stats.rowsSkipped} ignoré(s) en {commitCtx.durationMs ?? 0} ms.
             </p>
+            {!!commitCtx.reconciliation?.existingSame && (
+              <p className="text-sm text-muted-foreground">
+                {commitCtx.reconciliation.existingSame} opération(s) financière(s) déjà enregistrée(s) à l’identique.
+              </p>
+            )}
             {commitCtx.reconciliation && commitCtx.reconciliation.conflicts > 0 && (
               <p className="text-sm text-status-warning mt-2">
                 {commitCtx.reconciliation.conflicts} montant(s) différent(s) entre ce classeur et le

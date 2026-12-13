@@ -160,7 +160,7 @@ def verify_review_retry(request, anon, accounts, cases, finding):
         read = path + "?finding_key=eq." + finding + "&select=" + ",".join(saved)
         assert request(read, anon, bearer=token) == [saved], "review retry readback mismatch"
 
-def workbook_acceptance(context, account, tenant, origin, workbook):
+def workbook_acceptance(context, account, tenant, origin, workbook, request, anon, service_key):
     # Mirror T-626's isolated tenant and administrator. Neither the browser
     # nor the importer receives the database owner or service credential.
     from datetime import date
@@ -244,6 +244,70 @@ select (select count(*) from public.parents where tenant_id=:'tenant' and delete
         expect(done).not_to_be_visible()
     assert snapshots[0] == snapshots[1], "workbook repeat changed counts or totals"
     print("Authenticated workbook import and repeat stable across five SQL counts and four sums", flush=True)
+
+    # Five independent authenticated sessions, three users, one existing FI.
+    # Use the owner connection only for fixtures and independent readback.
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+    accounts = [account, create_account(request, service_key), create_account(request, service_key)]
+    for other in accounts[1:]:
+        uid = uuid.UUID(other[0])
+        sql(f"""
+with activated as (
+  update public.user_profiles set tenant_id=:'tenant'::uuid, status='active'
+  where auth_user_id='{uid}' returning id, tenant_id
+)
+insert into public.role_assignments(user_profile_id,tenant_id,role_id)
+select p.id,p.tenant_id,r.id from activated p cross join public.roles r where r.code='financial_officer';
+""")
+    tokens = [sign_in(request, anon, accounts[i]) for i in (0, 1, 2, 0, 1)]
+    fixture = json.loads(sql("""
+select json_build_object('id',i.id,'args',json_build_object(
+  'p_tenant_id',i.tenant_id,'p_parent_id',i.parent_id,'p_student_id',i.student_id,
+  'p_category',i.category,'p_label',i.label,'p_amount_due',i.amount_due,
+  'p_amount_paid',i.amount_paid,'p_amount_pending',i.amount_pending,
+  'p_due_date',i.due_date,'p_paid_date',i.paid_date,'p_status',i.status,
+  'p_academic_cycle',i.academic_cycle,'p_academic_year',ay.code))
+from installments i join academic_years ay on ay.id=i.academic_year_id
+where i.tenant_id=:'tenant' and i.source_type='bulk_import' and i.tranche_number=0
+order by i.id limit 1;
+"""))
+    totals = """
+select count(*),sum(amount_due),sum(amount_paid),sum(amount_pending),
+ (select sum(amount) from payments where tenant_id=:'tenant')
+from installments where tenant_id=:'tenant';
+"""
+    before = sql(totals)
+    barrier = Barrier(5, timeout=15)
+
+    def replay(index):
+        barrier.wait()
+        return request("/rest/v1/rpc/upsert_installment_from_import", anon, bearer=tokens[index],
+                       data={**fixture["args"], "p_installment_ref": f"ci-replay-{index}"})
+
+    with ThreadPoolExecutor(max_workers=5) as workers:
+        replies = list(workers.map(replay, range(5)))
+    assert all(r == [{"installment_id": fixture["id"], "was_inserted": False}] for r in replies)
+    assert sql(totals) == before
+    print("Five simultaneous registration retries across three accounts preserved identity and totals", flush=True)
+
+    # Compare the actual authenticated aging RPC with independent base records.
+    expected = json.loads(sql("""
+select json_object_agg(parent_id, json_build_array(balance,origin)) from (
+  select i.parent_id, sum(i.amount_due-i.amount_paid-i.amount_pending) balance,
+    (array_agg(ay.label order by i.due_date,i.id))[1] origin
+  from installments i left join academic_years ay on ay.id=i.academic_year_id
+  where i.tenant_id=:'tenant' and i.amount_due>i.amount_paid+i.amount_pending
+  group by i.parent_id
+) open_rows;
+"""))
+    rows = request("/rest/v1/rpc/compute_debt_aging_summary?select=parent_id,outstanding_amount,origin_academic_year",
+                   anon, bearer=tokens[0], data={})
+    actual = {r["parent_id"]: [r["outstanding_amount"], r["origin_academic_year"]]
+              for r in rows if r["outstanding_amount"] > 0}
+    assert expected and all(v[1] for v in expected.values()) and actual == expected
+    print("Origin and open amount matched for", len(actual), "families", flush=True)
+
 
 def verify_renderer(request, anon, account, tenant, service_key):
     from functools import partial
@@ -363,7 +427,7 @@ values (:'first', :'tenant', :'parent', 'CI90-A', 'CI90', 53211, 'cash', 'paid',
         importer.route("**/*", lambda route: route.continue_() if route.request.url.startswith(
             (origin + "/", "http://localhost:54321/")) else route.abort())
         workbook_acceptance(importer, create_account(request, service_key), str(uuid.uuid4()), origin,
-                            dist.parents[1] / "Excel" / "2027-2026.xlsx")
+                            dist.parents[1] / "Excel" / "2027-2026.xlsx", request, anon, service_key)
         browser.close()
         server.shutdown()
     token = sign_in(request, anon, account)
