@@ -660,6 +660,45 @@ describeOrSkip("Real Excel import + re-import against the LOCAL OFFLINE PostgreS
     expect(Number(result.rows[0].mismatches)).toBe(0);
   }, IMPORT_TIMEOUT);
 
+  it.runIf(process.env.ETAT_ORIGIN_CENSUS === "1")("T-660: rescheduling, archived origin, settlement and rollback on one real family", async () => {
+    const { rows: [row] } = await client.query(`
+      with debts as (
+        select i.id, i.parent_id, i.due_date, ay.label,
+          i.amount_due-i.amount_paid-i.amount_pending as remaining,
+          count(*) over (partition by i.parent_id) as open_count
+        from installments i join academic_years ay on ay.id=i.academic_year_id
+        where i.tenant_id=$1 and i.amount_due>i.amount_paid+i.amount_pending
+      )
+      select * from debts where open_count>1 order by due_date,id limit 1`, [tenantId]);
+    expect(row).toBeTruthy();
+    const read = async () => (await client.query(`
+      select origin_academic_year as origin, oldest_due_date::text as due, outstanding_amount as balance
+        from compute_debt_aging_summary() where parent_id=$1`, [row.parent_id])).rows[0];
+    const before = await read();
+    expect(before.origin).toBe(row.label);
+    await client.query("begin");
+    try {
+      const { rows: [old] } = await client.query(`
+        insert into academic_years(tenant_id,code,label,start_date,end_date,term_structure,is_current,is_archived)
+        values($1,'2001-2002','2001-2002','2001-09-01','2002-06-30','trimester',false,true)
+        returning id,label`, [tenantId]);
+      // This deliberate backdate changes age. It must not rewrite the saved origin.
+      await client.query("update installments set due_date='2001-09-15' where id=$1", [row.id]);
+      expect(await read()).toEqual({ ...before, due: "2001-09-15" });
+      // A deliberate attribution change must be different from a due-date edit.
+      await client.query("update installments set academic_year_id=$1 where id=$2", [old.id, row.id]);
+      expect(await read()).toEqual({ ...before, due: "2001-09-15", origin: old.label });
+      // Cover just this oldest obligation. The next still-open row owns origin.
+      await client.query("update installments set amount_pending=amount_due-amount_paid where id=$1", [row.id]);
+      const after = await read();
+      expect(after.origin).toBe(before.origin);
+      expect(Number(after.balance)).toBe(Number(before.balance) - Number(row.remaining));
+    } finally {
+      await client.query("rollback");
+    }
+    expect(await read()).toEqual(before);
+  }, IMPORT_TIMEOUT);
+
   // The generator writes only to a private directory. These controls are opt-in
   // so that a normal test run does not require Python or leave copies of student data.
   const variants = process.env.ETAT_VARIANTS;

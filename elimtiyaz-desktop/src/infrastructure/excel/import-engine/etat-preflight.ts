@@ -15,3 +15,18 @@ export function checkEtatLayout(sheet: string, headers: readonly string[], now =
     throw new Error(`L’année de la feuille ETAT doit correspondre à la période d’import ${start}–${end}. Vérifiez le classeur avant de continuer.`);
   }
 }
+
+/** Use the very same resolver as the installment writer. Read sequentially so
+ * the first lookup populates the repository's window cache before the others. */
+export async function checkedEtatYear(
+  resolve: (due: string) => Promise<string | null>,
+  now = new Date(),
+): Promise<string> {
+  const ids = new Set<string | null>();
+  for (const due of etatAcademicPeriodAnchors(now)) ids.add(await resolve(due));
+  const [year] = ids;
+  if (ids.size !== 1 || !year) {
+    throw new Error("L’année scolaire doit couvrir les trois tranches. Vérifiez les dates dans les paramètres.");
+  }
+  return year;
+}

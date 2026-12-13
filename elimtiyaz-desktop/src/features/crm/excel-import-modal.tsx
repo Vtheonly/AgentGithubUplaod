@@ -40,6 +40,7 @@ import {
 import { UnifiedModal, type UnifiedModalProps } from "../../shared/ui/unified-modal";
 import { Button } from "../../shared/ui/button";
 import { Badge } from "../../shared/ui/badge";
+import { checkedEtatYear } from "../../infrastructure/excel/import-engine/etat-preflight";
 import { previewVersion } from "../../infrastructure/excel/import-engine/preview-version";
 import { getSeedDiagnostics, getSeedHealth } from "../../infrastructure/supabase/repositories/supabase-shared-repositories";
 import { ImportEngine } from "../../infrastructure/excel/import-engine";
@@ -261,7 +262,8 @@ export function ExcelImportModal({
     if (!parents.ok || !students.ok || failed) throw new Error("Données indisponibles");
     const payments = repos.payments.observe().get();
     const installments = repos.installments.observe().get();
-    const version = await previewVersion([session?.tenantId ?? "", session?.userId ?? ""],
+    const year = await checkedEtatYear(date => repos.installments.resolveImportAcademicYearId?.(date) ?? Promise.resolve(null));
+    const version = await previewVersion([session?.tenantId ?? "", session?.userId ?? "", year],
       parents.value, students.value, payments, installments);
     return { parents: parents.value, students: students.value, payments, installments, version };
   }
@@ -325,7 +327,8 @@ export function ExcelImportModal({
             existingPayments: data.payments, installments: data.installments, sourceFile: file.name,
           }));
           reviewedVersion.current = data.version;
-        } catch {
+        } catch (error) {
+          if (error instanceof Error && error.message.startsWith("L’année scolaire")) throw error;
           throw new Error("Comparaison impossible. Vérifiez la connexion et rechargez le fichier.");
         }
       }

@@ -3857,7 +3857,7 @@ export class SupabaseInstallmentRepository implements InstallmentRepository {
   private readonly deltaCursor = new TableDeltaCursor("installments");
   /**
    * T-436 (ADR-030): the tenant's academic-year windows for the import
-   * stamping — fetched once per repository lifetime (the same rows the
+   * stamping — fetched once per refresh cycle (the same rows the
    * AcademicYearRepository observes; duplicated here as a pure read so the
    * import write path stays self-contained). NULL-safe: an empty list
    * stamps nothing (the INV-14 read-side fallback resolves those rows).
@@ -3977,6 +3977,9 @@ export class SupabaseInstallmentRepository implements InstallmentRepository {
    * seed past the TTL and await the re-read (optional interface method).
    */
   async refresh(): Promise<void> {
+    // T-660: a second workstation may have corrected the school calendar.
+    // Expire stale windows and recover from a failed lookup cached as [].
+    this.yearWindows = null;
     this.freshness.forceRefresh();
     // T-592 (E7A-3): the manual refresh is the COLD path — the cursor
     // resets and the next seed walks the full schedule.

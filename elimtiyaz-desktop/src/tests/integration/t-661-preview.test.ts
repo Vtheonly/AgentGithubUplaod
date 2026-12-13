@@ -3,7 +3,7 @@ import ExcelJS from "exceljs";
 import { ImportEngine } from "../../infrastructure/excel/import-engine/import-engine";
 import { etatAcademicPeriodAnchors } from "../../infrastructure/excel/import-engine/etat-identity";
 import { previewVersion } from "../../infrastructure/excel/import-engine/preview-version";
-import { checkEtatLayout } from "../../infrastructure/excel/import-engine/etat-preflight";
+import { checkEtatLayout, checkedEtatYear } from "../../infrastructure/excel/import-engine/etat-preflight";
 
 it("invalidates a reviewed snapshot for edits, additions, removals and a different account", async () => {
   const scope = ["school","user"];
@@ -54,4 +54,13 @@ it.each(["missing", "invalid"])("blocks a %s ETAT value before sending valid sib
   expect(preview.errors.map(error => error.rowIndex)).toEqual([3]);
   await expect(engine.importFile(bytes, "test.xlsx", { checkEtat: true })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
   expect(write).not.toHaveBeenCalled();
+});
+
+it("blocks missing or split calendar coverage and invalidates a changed target year", async () => {
+  await expect(checkedEtatYear(async () => null)).rejects.toThrow(/trois tranches/);
+  let lookups = 0;
+  await expect(checkedEtatYear(async () => ++lookups === 3 ? "b" : "a")).rejects.toThrow(/trois tranches/);
+  const before = await checkedEtatYear(async () => "a");
+  const after = await checkedEtatYear(async () => "b");
+  expect(await previewVersion(["school", "user", before])).not.toBe(await previewVersion(["school", "user", after]));
 });

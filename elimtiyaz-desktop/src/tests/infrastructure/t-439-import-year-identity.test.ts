@@ -62,6 +62,10 @@ interface QueryCall {
 }
 
 function makeYearAwareFakeClient() {
+  const windows = [
+    { id: YEAR_A, start_date: "2026-09-01", end_date: "2027-06-30" },
+    { id: YEAR_B, start_date: "2027-09-01", end_date: "2028-06-30" },
+  ];
   const installments: Row[] = [];
   const calls: QueryCall[] = [];
   let seq = 0;
@@ -80,10 +84,7 @@ function makeYearAwareFakeClient() {
           select: () => ({
             order: () =>
               Promise.resolve({
-                data: [
-                  { id: YEAR_A, start_date: "2026-09-01", end_date: "2027-06-30" },
-                  { id: YEAR_B, start_date: "2027-09-01", end_date: "2028-06-30" },
-                ],
+                data: windows,
                 error: null,
               }),
           }),
@@ -178,7 +179,7 @@ function makeYearAwareFakeClient() {
     },
     rpc: () => Promise.resolve({ data: null, error: null }),
   };
-  return { client: client as unknown as SupabaseClient, calls, installments };
+  return { client: client as unknown as SupabaseClient, calls, installments, windows };
 }
 
 const INPUT = (dueDate: string): ImportInstallmentInput => ({
@@ -199,6 +200,18 @@ const INPUT = (dueDate: string): ImportInstallmentInput => ({
 /* ------------------------------------------------------------------ */
 
 describe("T-439 / DATA-055 — Supabase importInstallment mirrors the 0129 year-aware identity", () => {
+  it("refreshes a cached year window after an edit on another desktop", async () => {
+    const { client, windows } = makeYearAwareFakeClient();
+    const repo = new SupabaseInstallmentRepository(client);
+    expect(await repo.resolveImportAcademicYearId("2026-09-15")).toBe(YEAR_A);
+    windows[0].start_date = "2026-10-01";
+    await repo.refresh();
+    expect(await repo.resolveImportAcademicYearId("2026-09-15")).toBeNull();
+    windows[0].start_date = "2026-09-01";
+    await repo.refresh();
+    expect(await repo.resolveImportAcademicYearId("2026-09-15")).toBe(YEAR_A);
+  });
+
   it("a continuing student's NEXT-YEAR tranche INSERTS (never matches the prior-year row, never PGRST116)", async () => {
     const { client, installments } = makeYearAwareFakeClient();
     const repo = new SupabaseInstallmentRepository(client);
