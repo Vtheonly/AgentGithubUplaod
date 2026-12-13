@@ -290,8 +290,9 @@ export function DebtAgingTab() {
     {
       header: <span className="whitespace-nowrap">{fr.dashboard.sections.debt}</span>,
       accessor: "outstandingAmount",
+      className: "text-right",
       cell: (r) => (
-        <span className="whitespace-nowrap font-mono font-bold text-status-danger">{formatDzd(r.outstandingAmount)}</span>
+        <span className="whitespace-nowrap font-semibold tabular-nums text-status-danger">{formatDzd(r.outstandingAmount)}</span>
       ),
     },
     {
@@ -406,7 +407,7 @@ export function DebtAgingTab() {
   return (
     <div className="space-y-4">
       {/* ── KPI strip: the status distribution (clickable filters) ── */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5 [&_button>div]:h-full">
         <TooltipHint content="Toutes les familles avec un reste à payer"><button
           type="button"
           onClick={() => setStatusFilter("all")}

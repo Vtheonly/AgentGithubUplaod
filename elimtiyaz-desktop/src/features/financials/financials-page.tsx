@@ -543,7 +543,7 @@ export function FinancialsPage() {
       )}
 
       <div className="px-6 pb-3">
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4 [&_button>div]:h-full">
           <TooltipHint content={`Total du registre, toutes dates : ${formatDzd(validatedPaymentsTotal)}. Distinct du Payé à ce jour.`}><button
             type="button"
             onClick={() => setTab("payments")}
@@ -606,7 +606,7 @@ export function FinancialsPage() {
         onValueChange={(v) => setTab(v as FinanceTab)}
         className="flex-1 flex flex-col px-6 pb-6 min-h-0"
       >
-        <PageTabList scrollable>
+        <PageTabList scrollable className="min-w-0 max-w-full shrink-0">
           <PageTab value="payments" label="Paiements" icon={CreditCard} />
           <PageTab value="installments" label="Tranches" icon={CalendarClock} />
           <PageTab

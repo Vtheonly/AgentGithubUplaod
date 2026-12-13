@@ -402,6 +402,8 @@ describe("Payment journal table usability", () => {
       { header: "Montant", accessor: "amount", className: "text-right" },
     ]} onRowClick={open} actions={[{ label: "Action", onClick: action }]} />);
     const row = screen.getByText("Famille test").closest("tr")!;
+    expect(screen.getByRole("region", { name: "Tableau de données" }).tabIndex).toBe(0);
+    expect(screen.getByRole("columnheader", { name: "Montant" }).getAttribute("scope")).toBe("col");
     expect(row.tabIndex).toBe(0);
     fireEvent.keyDown(row, { key: "Enter" });
     expect(open).toHaveBeenCalledTimes(1);
