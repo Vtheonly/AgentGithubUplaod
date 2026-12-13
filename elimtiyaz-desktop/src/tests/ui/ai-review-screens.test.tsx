@@ -396,6 +396,7 @@ describe("T-249 — UnifiedPaymentModal (quick-pay chips + change calculator)", 
     // The chip shows the open tranche amount derived from the REAL stream
     // (T-578: the seed's par-002 open row is Tranche 3).
     expect(screen.getByText(/Payer Tranche 3/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Tout régler/i })).toBeNull();
   });
 
   it("change calculator: Montant remis → Monnaie à rendre (cash only)", async () => {

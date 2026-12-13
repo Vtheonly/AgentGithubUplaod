@@ -5,7 +5,7 @@
  * point fabricated a consolidated `lineItems` entry with
  * `alreadyPaidAmount: 0`; the modal's lineItems-take-precedence branch
  * then rendered the strip and the DebtMeter from THAT fabrication — the
- * family's real payment history was erased ("Déjà réglé (historique): 0"
+ * family's real payment history was erased ("Déjà payé sur les tranches affichées: 0"
  * while the launching dashboard showed a 463-day-old last payment) and
  * the tranche strip collapsed to ONE consolidated segment (the owner's
  * "missing progress bar").
@@ -14,7 +14,7 @@
  *
  *   S1  the BUG-046 regression: a context that STILL carries a fabricated
  *       consolidated lineItem (alreadyPaidAmount: 0) does NOT erase
- *       history — the modal derives "Déjà réglé (historique)" and the
+ *       history — the modal derives "Déjà payé sur les tranches affichées" and the
  *       strip from the REAL installments stream it loads itself.
  *   S2  targetItemId focuses the strip on the targeted tranche.
  *   S3  a student-scoped context (studentId) scopes the strip to that
@@ -34,7 +34,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import * as React from "react";
-import { render, screen, cleanup, waitFor } from "@testing-library/react";
+import { render, screen, cleanup, waitFor, fireEvent } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -192,7 +192,7 @@ describe("T-578 / BUG-046 — the modal derives from the REAL installments strea
     // pre-T-578 modal showed "0" here (BUG-046's erased history). The row's
     // figure is read from the DOM (the fr-FR group separator is U+202F —
     // never hardcode a plain space in the assertion).
-    const historyRow = screen.getByText("Déjà réglé (historique)");
+    const historyRow = screen.getByText("Déjà payé sur les tranches affichées");
     const historyFigure = historyRow.nextElementSibling?.textContent ?? "";
     expect(historyFigure.replace(/[\s\u202f]/g, "")).toBe("30000");
     // The fabricated item NEVER renders as a strip segment: the strip's
@@ -213,7 +213,7 @@ describe("T-578 / BUG-046 — the modal derives from the REAL installments strea
     });
     // The strip is EXACTLY the targeted tranche: its history figure is
     // inst-2's real 10 000 DZD paid (not the family-wide 30 000).
-    const historyRow = screen.getByText("Déjà réglé (historique)");
+    const historyRow = screen.getByText("Déjà payé sur les tranches affichées");
     expect((historyRow.nextElementSibling?.textContent ?? "").replace(/[\s\u202f]/g, "")).toBe("10000");
   });
 
@@ -230,6 +230,47 @@ describe("T-578 / BUG-046 — the modal derives from the REAL installments strea
     expect(screen.queryAllByText("Tranche 2").length).toBe(0);
   });
 
+  it("keeps distinct standalone, cumulative and full payment shortcuts in one place", async () => {
+    render(<UnifiedPaymentModal open context={fabricatedConsolidatedContext()} onOpenChange={() => {}} />);
+    await screen.findByText("Montants proposés");
+    const remaining = () => screen.getByText("Reste après saisie").nextElementSibling?.textContent?.replace(/\s/g, "");
+    for (const [name, after] of [
+      [/Payer Tranche 1/, "90000"],
+      [/Montant de Tranche 2/, "80000"],
+      [/Jusqu’à Tranche 2/, "50000"],
+      [/Tout régler/, "0"],
+    ] as const) {
+      fireEvent.click(screen.getByRole("button", { name }));
+      await waitFor(() => expect(remaining()).toBe(after));
+    }
+  });
+
+  it("uses pending coverage in the preview without calling it paid", async () => {
+    const row = makeInstallment({ id: "pending", label: "Tranche 1", amountPending: 12_000 });
+    const spy = vi.spyOn(STABLE_REPOS.installments, "observeByParent").mockReturnValue(obs([row]));
+    try {
+      const ctx = buildFamilyCollectContext(PARENT_ID, { presetAmount: 8_000, originRoute: "test.pending" });
+      render(<UnifiedPaymentModal open context={ctx} onOpenChange={() => {}} />);
+      const figure = (label: string) => screen.getByText(label).nextElementSibling?.textContent?.replace(/\s/g, "");
+      await waitFor(() => expect(figure("Reste après saisie")).toBe("10000"));
+      expect(figure("Déjà payé sur les tranches affichées")).toBe("20000");
+      expect(screen.getByText(/En attente \(12\s000\)/)).toBeTruthy();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("labels a payment without any open tranche as an advance", async () => {
+    const spy = vi.spyOn(STABLE_REPOS.installments, "observeByParent").mockReturnValue(obs<Installment[]>([]));
+    try {
+      const ctx = buildFamilyCollectContext(PARENT_ID, { presetAmount: 8_000, originRoute: "test.advance" });
+      render(<UnifiedPaymentModal open context={ctx} onOpenChange={() => {}} />);
+      expect(await screen.findByRole("button", { name: /Enregistrer une avance de/ })).toBeTruthy();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it("S4: single_item QUOTES keep their explicit lineItems (no installment row exists)", async () => {
     const quote: PaymentNavigationContext = {
       parentId: PARENT_ID,
@@ -241,8 +282,8 @@ describe("T-578 / BUG-046 — the modal derives from the REAL installments strea
           itemId: "club-chess",
           category: "extracurricular",
           label: "Club Échecs — inscription annuelle",
-          grossAmount: 9_000,
-          discountAmount: 0,
+          grossAmount: 10_000,
+          discountAmount: 1_000,
           netAmount: 9_000,
           alreadyPaidAmount: 0,
           remainingAmount: 9_000,
@@ -255,6 +296,7 @@ describe("T-578 / BUG-046 — the modal derives from the REAL installments strea
     await waitFor(() => {
       expect(screen.getAllByText("Club Échecs — inscription annuelle").length).toBeGreaterThan(0);
     });
+    expect(screen.getByText("Total avant remise").nextElementSibling?.textContent?.replace(/\s/g, "")).toBe("10000");
     // The quote does NOT fall through to the family's installment stream.
     expect(screen.queryAllByText("Tranche 1").length).toBe(0);
   });

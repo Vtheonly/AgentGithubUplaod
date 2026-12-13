@@ -236,7 +236,10 @@ describe("T-498 §5 — installmentRemaining is structural and INV-4-correct", (
 
   it("the modal's chips/summary use the canonical helper (source pins)", () => {
     const modal = SRC("src/features/financials/unified-payment-modal.tsx");
-    expect(modal).toContain("Payer {t.label} ({formatDzdPlain(installmentRemaining(t))})");
+    const slider = SRC("src/features/financials/payment-slider.tsx");
+    expect(slider).toContain("shortcuts.set(installmentRemaining(t)");
+    expect(slider).toContain("shortcuts.set(snaps[i + 1], label)");
+    expect(modal).toContain("remainingBefore={totalRemaining}");
     expect(modal).toContain("totalRemaining");
     // The stale "cleared-funds convention" claim must be gone (the
     // auto-suggest uses INV-4 — the comment lied).

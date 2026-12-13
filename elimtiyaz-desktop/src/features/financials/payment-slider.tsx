@@ -221,13 +221,19 @@ export function PaymentSlider({
     );
   }
 
-  // Cumulative REMAINING boundaries — drive the tranche strip overlay widths.
-  const cumulativeRemainingBoundaries: number[] = [];
-  let cumRem = 0;
-  for (const t of tranches) {
-    cumRem += installmentRemaining(t);
-    cumulativeRemainingBoundaries.push(cumRem);
+  // One button per amount. A shortcut changes the amount, never the
+  // allocation target. Keep the second standalone amount when distinct.
+  const cumulativeRemainingBoundaries = snaps.slice(1);
+  const openTranches = tranches.filter((t) => installmentRemaining(t) > 0);
+  const shortcuts = new Map<number, string>();
+  for (const t of openTranches.slice(0, 2)) {
+    shortcuts.set(installmentRemaining(t), `Montant de ${t.label}`);
   }
+  openTranches.forEach((t, i) => {
+    const last = i === openTranches.length - 1;
+    const label = i === 0 ? `Payer ${t.label}` : last ? "Tout régler" : `Jusqu’à ${t.label}`;
+    shortcuts.set(snaps[i + 1], label);
+  });
 
   // Slider value as a percentage of maxAmount.
   const sliderPct = maxAmount > 0 ? Math.min(100, (value / maxAmount) * 100) : 0;
@@ -355,29 +361,18 @@ export function PaymentSlider({
           <MoneyInput value={value} onChange={(v) => onChange(v)} disabled={disabled} />
         </div>
         <div>
-          <p className="text-[10px] uppercase text-muted-foreground mb-1">Raccourcis tranche</p>
+          <p className="text-[10px] uppercase text-muted-foreground mb-1">Montants proposés</p>
           <div className="flex flex-wrap gap-1.5">
             <SnapButton label="0" onClick={() => onChange(0)} disabled={disabled} />
-            {tranches.map((t, i) => {
-              // Snap buttons also use REMAINING boundaries (bug fix, INV-4).
-              const remaining = installmentRemaining(t);
-              if (remaining <= 0) return null; // skip fully-paid
-              return (
-                <SnapButton
-                  key={t.id}
-                  label={t.label}
-                  amount={cumulativeRemainingBoundaries[i]}
-                  onClick={() => onChange(cumulativeRemainingBoundaries[i])}
-                  disabled={disabled}
-                />
-              );
-            })}
-            <SnapButton
-              label="Solde Total"
-              amount={totalRemaining}
-              onClick={() => onChange(totalRemaining)}
-              disabled={disabled}
-            />
+            {Array.from(shortcuts, ([target, label]) => (
+              <SnapButton
+                key={target}
+                label={label}
+                amount={target}
+                onClick={() => onChange(target)}
+                disabled={disabled}
+              />
+            ))}
           </div>
         </div>
       </div>
@@ -404,14 +399,15 @@ export function PaymentSlider({
                 <div className="min-w-0 text-muted-foreground">
                   <p>Dû : <span className="font-mono">{formatDzdPlain(t.amountDue)}</span></p>
                   <p>Déjà payé : <span className="font-mono">{formatDzdPlain(t.amountPaid)}</span></p>
+                  {!!t.amountPending && <p>En attente : <span className="font-mono">{formatDzdPlain(t.amountPending)}</span></p>}
                 </div>
                 <div className="min-w-0 text-primary">
-                  <p>+ Maintenant :</p>
+                  <p>Montant saisi</p>
                   <p className="font-mono font-semibold">{formatDzdPlain(allocated)}</p>
                 </div>
                 <div className="min-w-0 text-right">
                   {willComplete ? (
-                    <span className="text-status-success font-medium">✓ Soldée</span>
+                    <span className="text-status-success font-medium">✓ Couverte après saisie</span>
                   ) : (
                     <p className="text-muted-foreground">
                       Reste : <span className="font-mono">{formatDzdPlain(remainingAfter)}</span>

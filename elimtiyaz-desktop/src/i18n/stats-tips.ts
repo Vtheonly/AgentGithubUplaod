@@ -616,10 +616,10 @@ const FR = {
   },
   debtMeter: {
     card: {
-      title: "Reste à payer après le paiement",
-      measures: "La répartition du montant annuel dû : déjà payé (vert), en cours de paiement (bleu), reste à payer (gris) — plus le crédit parent éventuel.",
-      calc: "Largeurs = parts du total dû (payé + en cours + reste = 100%) ; le crédit non alloué provient de la dérivation canonique des allocations (jamais du solde brut).", // (ADR-010 — the canonical allocation derivation)
-      status: "Les badges : « Compte soldé » (reste ≤ 0,5 DZD), « Excédent » (surpaiement → crédit parent), « Tranche cible » (l'échéance visée par le versement).",
+      title: "Reste à payer après saisie",
+      measures: "Le vert indique les paiements déjà effectués, l’orange les montants en attente, le bleu la saisie et le gris le reste à payer.",
+      calc: "Le reste tient compte des chèques et virements en attente sur chaque tranche. Le crédit parent est affiché séparément.", // (ADR-010 — the canonical allocation derivation)
+      status: "La couverture prévue ne confirme pas l’encaissement. Vérifiez tout excédent avant de valider.",
     },
   },
   pareto: {
@@ -1299,10 +1299,10 @@ export const STAT_TIPS_EN: StatsTipDictionary = {
   },
   debtMeter: {
     card: {
-      title: "Debt meter (payment modal)",
-      measures: "The annual amount due's split: already paid (green), paying now (blue), remaining (gray) — plus any banked parent credit.",
-      calc: "Widths = shares of the total due (paid + paying + remaining = 100%); the unallocated credit comes from the canonical allocation derivation (never the raw balance).", // (ADR-010 — the canonical allocation derivation)
-      status: "The badges: “Debt fully settled” (remaining ≤ 0.5 DZD), “Surplus” (overpayment → parent credit), “Target tranche” (the installment this payment settles).",
+      title: "Balance due after this entry",
+      measures: "Green shows paid amounts, amber pending amounts, blue the entry and grey the remaining amount.",
+      calc: "Each installment accounts for pending cheques and transfers. Parent credit is shown separately.", // (ADR-010 — the canonical allocation derivation)
+      status: "Projected coverage does not confirm clearance. Check any excess before saving.",
     },
   },
   pareto: {
@@ -1956,10 +1956,10 @@ export const STAT_TIPS_AR: StatsTipDictionary = {
   },
   debtMeter: {
     card: {
-      title: "مقياس الدين (نافذة الدفع)",
-      measures: "توزيع المبلغ السنوي المستحق: مدفوع (أخضر)، قيد الدفع الآن (أزرق)، المتبقي (رمادي) — مع رصيد الوالد المصرفي إن وُجد.",
-      calc: "العروض = حصص من الإجمالي المستحق (المدفوع + قيد الدفع + المتبقي = 100%)؛ الرصيد غير المخصص من الاشتقاق المعياري للتخصيص (أبدًا ليس الرصيد الخام).", // (ADR-010 — the canonical allocation derivation)
-      status: "الشارات: «الدين مسدَّد بالكامل» (المتبقي ≤ 0.5 دج)، «فائض» (الدفع الزائد → رصيد الوالد)، «الدفعة المستهدفة» (القسط الذي يسدّده هذا الدفع).",
+      title: "المتبقي بعد إدخال المبلغ",
+      measures: "الأخضر للمدفوع، والبرتقالي للمعلّق، والأزرق للمبلغ المدخل، والرمادي للمتبقي.",
+      calc: "تُحتسب الشيكات والتحويلات المعلّقة لكل قسط. يظهر رصيد الولي الدائن بشكل منفصل.", // (ADR-010 — the canonical allocation derivation)
+      status: "التغطية المتوقعة لا تؤكد التحصيل. تحقّق من أي فائض قبل الحفظ.",
     },
   },
   pareto: {

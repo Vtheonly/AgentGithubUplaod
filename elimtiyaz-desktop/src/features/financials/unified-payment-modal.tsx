@@ -396,6 +396,7 @@ export function UnifiedPaymentModal({
   }, [installments, amount, category, effectiveParentId]);
 
   const overpayingNow = allocationPreview ? allocationPreview.unallocatedAmount > 0.5 : false;
+  const advanceOnly = overpayingNow && allocationPreview?.allocations.length === 0 && mode !== "single_item";
   const focusedTrancheLabel = useMemo(() => {
     if (!effectiveParentId) return null;
     // T-060 + ADR-023: same category scope as the actual collection
@@ -625,7 +626,7 @@ export function UnifiedPaymentModal({
         {selectedParent && (
           <span className="truncate">
             {parentDisplayName(selectedParent)} ·{" "}
-            <strong className="text-foreground font-mono">{formatDzdPlain(amount)}</strong> à régler
+            <strong className="text-foreground font-mono">{formatDzdPlain(amount)}</strong> {advanceOnly ? "en avance" : "à régler"}
           </span>
         )}
         {singleItemViolation && (
@@ -641,6 +642,8 @@ export function UnifiedPaymentModal({
             <>
               <Loader2 className="h-4 w-4 animate-spin" /> Enregistrement…
             </>
+          ) : advanceOnly ? (
+            <>Enregistrer une avance de {formatDzd(amount)}</>
           ) : (
             <>Enregistrer {formatDzd(amount)}</>
           )}
@@ -832,24 +835,24 @@ export function UnifiedPaymentModal({
             {/* --- Line-item / tranche summary --- */}
             {selectedParent && sliderTranches.length > 0 && (
               <div className="rounded-lg border border-border bg-muted/20 p-3 space-y-1.5 text-xs">
-                <div className="flex justify-between text-muted-foreground">
-                  <span>Total brut engagé</span>
-                  <span className="font-mono">{formatDzdPlain(totalDue)}</span>
-                </div>
-                {context?.lineItems?.[0]?.discountAmount ? (
-                  <div className="flex justify-between text-status-success">
-                    <span>Remises appliquées</span>
-                    <span className="font-mono">
-                      −{formatDzdPlain(context.lineItems[0].discountAmount)}
-                    </span>
-                  </div>
-                ) : null}
+                {mode === "single_item" && context?.lineItems.some((item) => item.discountAmount > 0) && (
+                  <>
+                    <div className="flex justify-between text-muted-foreground">
+                      <span>Total avant remise</span>
+                      <span className="font-mono">{formatDzdPlain(context.lineItems.reduce((sum, item) => sum + item.grossAmount, 0))}</span>
+                    </div>
+                    <div className="flex justify-between text-status-success">
+                      <span>Remises appliquées</span>
+                      <span className="font-mono">−{formatDzdPlain(context.lineItems.reduce((sum, item) => sum + item.discountAmount, 0))}</span>
+                    </div>
+                  </>
+                )}
                 <div className="flex justify-between font-medium">
-                  <span>Net dû</span>
+                  <span>Total dû</span>
                   <span className="font-mono">{formatDzdPlain(totalDue)}</span>
                 </div>
                 <div className="flex justify-between text-status-success">
-                  <span>Déjà réglé (historique)</span>
+                  <span>Déjà payé sur les tranches affichées</span>
                   <span className="font-mono">{formatDzdPlain(alreadyPaid)}</span>
                 </div>
                 <div className="flex justify-between border-t border-border/60 pt-1 text-sm font-semibold">
@@ -867,46 +870,6 @@ export function UnifiedPaymentModal({
               </div>
             )}
 
-            {/* --- T-249: 1-click quick-pay shortcut chips (AI-review Screen 7) ---
-                Snap the amount to the exact open tranche balance or the full
-                remaining balance — the cashier desk's two most frequent
-                actions. T-498 (INV-4): amounts use the canonical remaining
-                (due − paid − pending, clamped) — the SAME convention as the
-                auto-suggest effect, the single-item minimum and the slider
-                snap points (the previous due − paid chips overstated by
-                amountPending when an uncleared cheque covered a tranche). */}
-            {selectedParent && sliderTranches.length > 0 && (
-              <div className="space-y-1.5">
-                <span className="text-[10px] uppercase font-semibold text-muted-foreground tracking-wider">
-                  Montants proposés
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {sliderTranches
-                    .filter((t) => installmentRemaining(t) > 0)
-                    .slice(0, 2)
-                    .map((t) => (
-                      <button
-                        key={t.id}
-                        type="button"
-                        onClick={() => setAmount(installmentRemaining(t))}
-                        className="px-2.5 py-1 text-xs rounded border border-border bg-surface-panel hover:border-primary hover:text-primary transition-colors font-mono"
-                      >
-                        Payer {t.label} ({formatDzdPlain(installmentRemaining(t))})
-                      </button>
-                    ))}
-                  {totalRemaining > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setAmount(totalRemaining)}
-                      className="px-2.5 py-1 text-xs rounded border border-primary/40 bg-primary/10 text-primary font-semibold hover:bg-primary/20 transition-colors font-mono"
-                    >
-                      Soldé total ({formatDzdPlain(totalRemaining)})
-                    </button>
-                  )}
-                </div>
-              </div>
-            )}
-
             {/* --- Adaptive payment slider --- */}
             {selectedParent && sliderTranches.length > 0 ? (
               <div className="rounded-lg border border-border bg-card p-3.5">
@@ -920,9 +883,8 @@ export function UnifiedPaymentModal({
                 />
               </div>
             ) : selectedParent ? (
-              <div className="rounded-md border border-status-success/40 bg-status-success/5 p-3 text-xs text-status-success">
-                ✓ Aucune tranche impayée pour cette catégorie — le versement sera enregistré
-                comme crédit parent (avance).
+              <div role="status" className="rounded-md border border-status-warning/40 bg-status-warning/5 p-3 text-xs text-status-warning">
+                Aucune tranche à payer dans cette sélection. Vérifiez la répartition avant de confirmer.
               </div>
             ) : null}
 
@@ -930,13 +892,13 @@ export function UnifiedPaymentModal({
             {selectedParent && allocationPreview && allocationPreview.allocations.length > 0 && (
               <div className="rounded-md border border-border p-3 space-y-1 text-xs">
                 <p className="font-medium text-foreground">
-                  Affectation waterfall — {allocationPreview.allocations.length} tranche(s)
+                  Répartition du paiement — {allocationPreview.allocations.length} tranche(s)
                 </p>
                 <ul className="space-y-0.5">
                   {allocationPreview.allocations.slice(0, 6).map((a) => (
                     <li key={a.installmentId} className="flex justify-between text-muted-foreground">
                       <span className="truncate">
-                        {installments.find((i) => i.id === a.installmentId)?.label ?? a.installmentId}
+                        {installments.find((i) => i.id === a.installmentId)?.label ?? "Tranche"}
                       </span>
                       <span className="font-mono">{formatDzdPlain(a.allocatedAmount)}</span>
                     </li>
@@ -1177,14 +1139,15 @@ export function UnifiedPaymentModal({
               <DebtMeter
                 totalDue={totalDue}
                 alreadyPaid={alreadyPaid}
+                remainingBefore={totalRemaining}
                 payingNow={amount}
                 currentTrancheLabel={focusedTrancheLabel}
                 unallocatedCredit={bankedCredit}
                 statusNote={
                   allocationPreview && allocationPreview.allocations.length > 0
-                    ? `Affectation automatique chronologique à ${allocationPreview.allocations.length} tranche(s).`
+                    ? `Répartition par date sur ${allocationPreview.allocations.length} tranche(s).`
                     : overpayingNow
-                      ? "Paiement supérieur aux échéances : excédent conservé en crédit parent (avance)."
+                      ? "La somme non affectée sera conservée en crédit parent."
                       : null
                 }
               />

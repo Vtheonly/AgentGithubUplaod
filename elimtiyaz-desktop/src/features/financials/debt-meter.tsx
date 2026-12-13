@@ -5,6 +5,7 @@
  * Shows:
  *   - Total amount due
  *   - Already-paid amount (green)
+ *   - Pending checks and transfers (amber)
  *   - Paying-now amount (blue)
  *   - Remaining debt after this payment (gray)
  *   - Current tranche focus indicator
@@ -15,9 +16,9 @@
  *   - New optional `unallocatedCredit` prop displays the parent's banked
  *     credit balance (from prior overpayments) as a distinct row, making
  *     it clear when future invoices will be auto-absorbed.
- *   - Enhanced status badges: "Compte soldé" (when remaining
+ *   - Projected coverage badges: "Montant couvert après saisie" (when remaining
  *     hits 0), "Excédent de +X (Crédit Parent)" (when overpaying), and
- *     "Tranche cible : [Label]" (when paying toward a specific tranche).
+ *     the current tranche label (when paying toward a specific tranche).
  *   - `UnifiedDebtMeter` is exported as an alias for `DebtMeter` so
  *     callers adopting the unified architecture can use the new name.
  *
@@ -37,6 +38,8 @@ export interface DebtMeterProps {
   totalDue: number;
   /** Cumulative amount already paid across all cleared installments. */
   alreadyPaid: number;
+  /** Sum of per-tranche installmentRemaining, already net of pending funds. */
+  remainingBefore: number;
   /** Amount being paid right now (the slider's current value). */
   payingNow: number;
   /** Label of the tranche currently being satisfied (e.g. "Tranche 2"). */
@@ -60,19 +63,23 @@ export interface DebtMeterProps {
 export function DebtMeter({
   totalDue,
   alreadyPaid,
+  remainingBefore,
   payingNow,
   currentTrancheLabel,
   statusNote,
   unallocatedCredit = 0,
 }: DebtMeterProps) {
-  const remainingAfter = Math.max(0, totalDue - alreadyPaid - payingNow);
-  const totalProjected = alreadyPaid + payingNow;
-  const overpayment = Math.max(0, totalProjected - totalDue);
+  const pendingCoverage = totalDue - alreadyPaid - remainingBefore;
+  const pending = pendingCoverage > 0.001 ? pendingCoverage : 0;
+  const remainingAfter = Math.max(0, remainingBefore - payingNow);
+  const overpayment = Math.max(0, payingNow - remainingBefore);
 
   // Segment widths (clamped 0..100, percentages of totalDue).
   const paidPct = totalDue > 0 ? Math.min(100, (alreadyPaid / totalDue) * 100) : 0;
-  const payingPct = totalDue > 0 ? Math.min(100 - paidPct, (payingNow / totalDue) * 100) : 0;
-  const remainingPct = Math.max(0, 100 - paidPct - payingPct);
+  const pendingPct = totalDue > 0 ? Math.min(100 - paidPct, (pending / totalDue) * 100) : 0;
+  const coveredPct = paidPct + pendingPct;
+  const payingPct = totalDue > 0 ? Math.min(100 - coveredPct, (payingNow / totalDue) * 100) : 0;
+  const remainingPct = Math.max(0, 100 - coveredPct - payingPct);
 
   // Status badge selection (enhanced with new badges).
   let badge: { tone: "success" | "warning" | "danger" | "neutral"; label: string };
@@ -81,17 +88,17 @@ export function DebtMeter({
   } else if (overpayment > 0.5) {
     badge = {
       tone: "warning",
-      label: `Excédent de +${formatDzdPlain(overpayment)} (Crédit Parent)`,
+      label: `Excédent de ${formatDzdPlain(overpayment)}`,
     };
   } else if (remainingAfter <= 0.5) {
     badge = {
       tone: "success",
-      label: "Compte soldé",
+      label: "Montant couvert après saisie",
     };
   } else if (payingNow > 0) {
     badge = {
       tone: "neutral",
-      label: currentTrancheLabel ? `Tranche cible : ${currentTrancheLabel}` : "Paiement partiel",
+      label: currentTrancheLabel || "Paiement partiel",
     };
   } else {
     badge = {
@@ -127,7 +134,7 @@ export function DebtMeter({
           <p className="font-mono font-semibold text-primary">+{formatDzdPlain(payingNow)}</p>
         </div>
         <div>
-          <p className="text-[10px] uppercase text-muted-foreground">Reste après</p>
+          <p className="text-[10px] uppercase text-muted-foreground">Reste après saisie</p>
           <p className="font-mono font-semibold text-status-danger">{formatDzdPlain(remainingAfter)}</p>
         </div>
         {unallocatedCredit > 0 && (
@@ -147,15 +154,19 @@ export function DebtMeter({
           className="absolute inset-y-0 left-0 bg-status-success transition-all duration-300"
           style={{ width: `${paidPct}%` }}
         />
+        {pending > 0 && (
+          <div className="absolute inset-y-0 bg-status-warning"
+            style={{ left: `${paidPct}%`, width: `${pendingPct}%` }} />
+        )}
         {/* Paying-now segment (blue) */}
         <div
           className="absolute inset-y-0 bg-primary/80 transition-all duration-300"
-          style={{ left: `${paidPct}%`, width: `${payingPct}%` }}
+          style={{ left: `${coveredPct}%`, width: `${payingPct}%` }}
         />
         {/* Remaining segment (gray) — implicit via parent bg-muted */}
         <div
           className="absolute inset-y-0 bg-muted-foreground/20"
-          style={{ left: `${paidPct + payingPct}%`, width: `${remainingPct}%` }}
+          style={{ left: `${coveredPct + payingPct}%`, width: `${remainingPct}%` }}
         />
       </div>
 
@@ -165,9 +176,15 @@ export function DebtMeter({
           <span className="inline-block h-2 w-2 rounded-full bg-status-success" />
           Payé ({formatDzdPlain(alreadyPaid)})
         </span>
+        {pending > 0 && (
+          <span className="flex items-center gap-1">
+            <span className="inline-block h-2 w-2 rounded-full bg-status-warning" />
+            En attente ({formatDzdPlain(pending)})
+          </span>
+        )}
         <span className="flex items-center gap-1">
           <span className="inline-block h-2 w-2 rounded-full bg-primary/80" />
-          En cours (+{formatDzdPlain(payingNow)})
+          Saisie (+{formatDzdPlain(payingNow)})
         </span>
         <span className="flex items-center gap-1">
           <span className="inline-block h-2 w-2 rounded-full bg-muted-foreground/30" />
