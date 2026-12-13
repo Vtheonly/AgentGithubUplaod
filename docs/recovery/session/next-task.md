@@ -1,5 +1,7 @@
 ## Session 92 — 2026-12-13
 
+T-658 / UI-363 IN_PROGRESS — Repair three-language dictionary and tooltip coverage checks.
+
 T-657 / UI-362 IN_PROGRESS — Match the amount preview to pending coverage and distinguish advance payments.
 
 T-656 / UI-361 IN_PROGRESS — Distinguish net account balance from remaining installments and preserve credit display.

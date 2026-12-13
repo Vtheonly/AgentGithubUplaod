@@ -23,6 +23,7 @@ export const fr = {
     crm: "Élèves & Parents",
     academics: "Pédagogie",
     financials: "Finances",
+    routing: "Tournées",
     personnel: "Personnel",
     workflow: "Automatisations",
     settings: "Paramètres",

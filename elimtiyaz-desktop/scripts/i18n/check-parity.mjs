@@ -2,7 +2,7 @@
 /**
  * check-parity.mjs — fr/ar/en key-set parity for the desktop dictionaries.
  * Flattens each locale's nested object into dotted keys and diffs the sets.
- * Exit 1 on any gap or duplicate.
+ * Fail on missing keys or unreadable dictionaries. Report identical labels separately.
  */
 import { readFileSync } from "node:fs";
 import { join, dirname, resolve } from "node:path";
@@ -12,20 +12,18 @@ import ts from "typescript";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "..", "..");
 
-function loadDict(rel, varName) {
-  try {
-    const src = readFileSync(join(ROOT, rel), "utf8");
-    const name = varName ?? rel.split("/").pop().replace(".ts", "");
-    const stripped = src.replace("export const", "const").replace(/as const;/, ";");
-    const js = ts.transpileModule(stripped + `\nmodule.exports = ${name};\n`, {
-      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
-    }).outputText;
-    const mod = { exports: {} };
-    new Function("module", "exports", js)(mod, mod.exports);
-    return mod.exports;
-  } catch {
-    return null;
+function loadDict(rel, name) {
+  const src = readFileSync(join(ROOT, rel), "utf8");
+  const js = ts.transpileModule(src, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+  }).outputText;
+  const mod = { exports: {} };
+  new Function("module", "exports", js)(mod, mod.exports);
+  const dict = mod.exports[name];
+  if (!dict || Object.keys(flatten(dict)).length === 0) {
+    throw new Error(`Missing or empty dictionary ${name} in ${rel}`);
   }
+  return dict;
 }
 
 function flatten(obj, prefix = "", out = {}) {
@@ -42,16 +40,12 @@ function flatten(obj, prefix = "", out = {}) {
 // parity gate covers it too (belt-and-braces on top of the compile-time
 // StatsTipDictionary lock).
 function loadLocale(base) {
-  const b = flatten(loadDict(`src/i18n/${base}.ts`, base) ?? {});
-  const g = flatten(loadDict(`src/i18n/gen/${base}.ts`, `gen${base[0].toUpperCase()}${base.slice(1)}`) ?? {});
-  const s = flatten(loadDict(`src/i18n/stats-tips.ts`, `STAT_TIPS_${base[0].toUpperCase()}${base.slice(1)}`) ?? {});
-  if (Object.keys(g).length === 0) {
-    console.log(`  ⚠ gen/${base}.ts loaded EMPTY — check the gen emission (var must be gen${base[0].toUpperCase()}${base.slice(1)})`);
-  }
-  if (Object.keys(s).length === 0) {
-    console.log(`  ⚠ stats-tips.ts loaded EMPTY for ${base} — check the var name (STAT_TIPS_${base[0].toUpperCase()}${base.slice(1)})`);
-  }
-  return { ...g, ...s, ...b }; // base wins on collision (hand-maintained is authoritative)
+  const b = flatten(loadDict(`src/i18n/${base}.ts`, base));
+  const g = flatten(loadDict(`src/i18n/gen/${base}.ts`, `gen${base[0].toUpperCase()}${base.slice(1)}`));
+  // Match the case-sensitive exports and the namespace used in i18n.ts.
+  const s = flatten(loadDict("src/i18n/stats-tips.ts", `STAT_TIPS_${base.toUpperCase()}`), "statsTips");
+  console.log(`${base}: ${Object.keys(s).length} tooltip keys`);
+  return { ...b, ...g, ...s };
 }
 
 const fr = loadLocale("fr");
