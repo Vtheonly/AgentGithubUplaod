@@ -537,30 +537,24 @@ describe("T-417 / PERF-503 — Excel import performance (issue #19)", () => {
     expect(repos.installments.rows.size).toBe(census.installments);
   }, 240_000);
 
-  it("5 — atomicity: a mid-import FLUSH failure rolls the store back to EMPTY", async () => {
+  it.each(["preflight", "lost response"])("5 — preserve links only after financial dispatch (%s)", async phase => {
     if (!XLSX_PATH) throw new Error("Workbook not found");
     const repos = buildRepos(INSTANT);
-    // A ledger that THROWS at flush time (commitTransaction) — the exact
-    // VAULT §14.02 probe the IMPORT-106 suite uses: the per-row writes
-    // already landed, so ONLY the compensating rollback can restore the
-    // pre-import state. (Per-row parent/student create ERRORS are the
-    // legacy skip-and-continue path — they do NOT abort the import; the
-    // abort path is a thrown error, which is what this probes.)
-    const originalBulk = repos.ledger.bulkAppend.bind(repos.ledger);
-    repos.ledger.bulkAppend = async (): Promise<Result<readonly LedgerEntry[]>> => {
-      void originalBulk;
-      throw new Error("simulated mid-import ledger flush failure");
-    };
-    const engine = buildEngine(repos);
-    const bytes = readWorkbookBytes();
-    await expect(
-      engine.importFile(bytes, XLSX_PATH!, { dryRun: false }),
-    ).rejects.toThrow();
-
-    // The compensating rollback deleted every created parent + student
-    // (students BEFORE parents — the FK order) — the store is EMPTY again.
-    expect(repos.students.rows.size).toBe(0);
-    expect(repos.parents.rows.size).toBe(0);
+    if (phase === "preflight") {
+      Object.assign(repos.ledger, {
+        async listImportLedgerSourceKeys() { throw new Error("ledger read failed"); },
+      });
+    } else {
+      const append = repos.ledger.bulkAppend.bind(repos.ledger);
+      repos.ledger.bulkAppend = async entries => {
+        await append(entries);
+        throw new Error("lost response");
+      };
+    }
+    await expect(buildEngine(repos).importFile(readWorkbookBytes(), XLSX_PATH, { dryRun: false }))
+      .rejects.toThrow(phase === "preflight" ? /ledger read failed/ : /lost response/);
+    expect(repos.students.rows.size).toBe(phase === "preflight" ? 0 : 390);
+    expect(repos.parents.rows.size).toBe(phase === "preflight" ? 0 : 253);
   }, 240_000);
 
   it("6 — per-row error reporting: a createStudent failure skips exactly that row with its rowIndex", async () => {
