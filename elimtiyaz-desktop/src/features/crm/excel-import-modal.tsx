@@ -931,10 +931,10 @@ export function ExcelImportModal({
                         )}
                         {f.incomingAmount !== null && (
                           <span className="text-xs font-mono">
-                            {formatDzd(f.incomingAmount, { compact: true })}
+                            {formatDzd(f.incomingAmount)}
                             {f.existingAmount !== null && (
                               <span className="text-muted-foreground">
-                                {" "}vs {formatDzd(f.existingAmount, { compact: true })}
+                                {" "}vs {formatDzd(f.existingAmount)}
                               </span>
                             )}
                           </span>
@@ -967,33 +967,34 @@ export function ExcelImportModal({
                   <summary className="cursor-pointer select-none">
                     Situation par famille — {conflictReport.families.length} groupe(s) concerné(s)
                   </summary>
-                  <div className="mt-1 max-h-48 overflow-y-auto">
-                    <table className="w-full text-[11px]">
-                      <thead>
-                        <tr className="text-left text-muted-foreground">
-                          <th className="py-1 pr-2 font-medium">Famille / élève</th>
-                          <th className="py-1 pr-2 font-medium">Objet</th>
-                          <th className="py-1 pr-2 font-medium text-right">Actuel</th>
-                          <th className="py-1 pr-2 font-medium text-right">Import</th>
-                          <th className="py-1 pr-2 font-medium text-right">Projeté</th>
-                          <th className="py-1 font-medium text-right">Attendu</th>
+                  <div role="region" aria-label="Montants par famille" tabIndex={0}
+                    className="mt-2 max-h-56 max-w-full overflow-auto rounded-sm border border-border/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+                    <table className="w-full border-collapse text-xs leading-5 tabular-nums [&_tbody_tr]:border-t [&_tbody_tr]:border-border/60 [&_tbody_tr:hover]:bg-muted/40 [&_th]:whitespace-nowrap [&_th]:font-medium">
+                      <thead className="sticky top-0 bg-background">
+                        <tr className="bg-muted/50 text-left text-muted-foreground">
+                          <th scope="col" className="p-2 font-medium">Famille / élève</th>
+                          <th scope="col" className="p-2 font-medium">Objet</th>
+                          <th scope="col" className="p-2 font-medium text-right">Actuel</th>
+                          <th scope="col" className="p-2 font-medium text-right">Import</th>
+                          <th scope="col" className="p-2 font-medium text-right">Projeté</th>
+                          <th scope="col" className="p-2 font-medium text-right">Attendu</th>
                         </tr>
                       </thead>
                       <tbody>
                         {conflictReport.families.map((r, i) => (
                           <tr key={i} className={r.overpaid ? "text-amber-700 dark:text-amber-400" : undefined}>
-                            <td className="py-1 pr-2 truncate max-w-[180px]">
+                            <td className="p-2 min-w-40 break-words [overflow-wrap:anywhere]">
                               {r.parentLabel}
                               {r.studentLabel ? ` · ${r.studentLabel}` : ""}
                             </td>
-                            <td className="py-1 pr-2">
+                            <td className="p-2">
                               {r.category ? paymentCategoryLabelFr(r.category as PaymentCategory) : "—"}
                             </td>
-                            <td className="py-1 pr-2 text-right font-mono">{formatDzd(r.currentPaid, { compact: true })}</td>
-                            <td className="py-1 pr-2 text-right font-mono">{formatDzd(r.incoming, { compact: true })}</td>
-                            <td className="py-1 pr-2 text-right font-mono font-medium">{formatDzd(r.projectedPaid, { compact: true })}</td>
-                            <td className="py-1 text-right font-mono">
-                              {r.expectedTotal !== null ? formatDzd(r.expectedTotal, { compact: true }) : "—"}
+                            <td className="p-2 text-right whitespace-nowrap">{formatDzd(r.currentPaid)}</td>
+                            <td className="p-2 text-right whitespace-nowrap">{formatDzd(r.incoming)}</td>
+                            <td className="p-2 text-right whitespace-nowrap font-medium">{formatDzd(r.projectedPaid)}</td>
+                            <td className="p-2 text-right whitespace-nowrap">
+                              {r.expectedTotal !== null ? formatDzd(r.expectedTotal) : "—"}
                             </td>
                           </tr>
                         ))}
@@ -1024,27 +1025,26 @@ export function ExcelImportModal({
 
           {/* Per-sheet stats */}
           {previewCtx.sheetResults.length > 0 && (
-            <div className="rounded-md border border-border overflow-hidden">
-              <table className="w-full text-xs">
-                <thead className="bg-muted/30 text-muted-foreground">
+            <div role="region" aria-label="Lignes par feuille" tabIndex={0}
+              className="max-w-full overflow-auto rounded-sm border border-border/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+              <table className="w-full border-collapse text-xs leading-5 tabular-nums [&_tbody_tr]:border-t [&_tbody_tr]:border-border/60 [&_tbody_tr:hover]:bg-muted/40 [&_th]:whitespace-nowrap [&_th]:font-medium">
+                <thead className="bg-muted/50 text-muted-foreground">
                   <tr>
-                    <th className="text-left p-2">Feuille</th>
-                    <th className="text-left p-2">Schéma</th>
-                    <th className="text-right p-2">Lues</th>
-                    <th className="text-right p-2">À examiner</th>
-                    <th className="text-right p-2">Ignorées</th>
-                    <th className="text-right p-2">Rejetées</th>
+                    <th scope="col" className="text-left p-2">Feuille</th>
+                    <th scope="col" className="text-right p-2">Lues</th>
+                    <th scope="col" className="text-right p-2">À examiner</th>
+                    <th scope="col" className="text-right p-2">Ignorées</th>
+                    <th scope="col" className="text-right p-2">Rejetées</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border">
+                <tbody>
                   {previewCtx.sheetResults.map((s, i) => (
                     <tr key={i}>
                       <td className="p-2 font-medium">{s.sheet}</td>
-                      <td className="p-2 uppercase text-muted-foreground">{s.schema}</td>
-                      <td className="p-2 text-right font-mono">{s.rowsRead}</td>
-                      <td className="p-2 text-right font-mono text-status-success">{s.rowsImported}</td>
-                      <td className="p-2 text-right font-mono text-muted-foreground">{s.rowsSkipped}</td>
-                      <td className="p-2 text-right font-mono text-status-danger">{s.rowsRejected}</td>
+                      <td className="p-2 text-right whitespace-nowrap">{s.rowsRead}</td>
+                      <td className="p-2 text-right whitespace-nowrap text-status-success">{s.rowsImported}</td>
+                      <td className="p-2 text-right whitespace-nowrap text-muted-foreground">{s.rowsSkipped}</td>
+                      <td className="p-2 text-right whitespace-nowrap text-status-danger">{s.rowsRejected}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -1130,34 +1130,19 @@ export function ExcelImportModal({
           {/* Skip errors — the actual reason rows were dropped */}
           {skipErrors.length > 0 && (
             <div className="rounded-md border border-status-danger/30 bg-status-danger/5 p-3 max-h-48 overflow-y-auto">
-              <p className="text-xs font-medium text-status-danger mb-1">
-                {skipErrors.length} ligne(s) ignorée(s) à cause d'erreurs (affichage des 20 premières) :
+              <p className="text-xs font-medium text-status-danger">
+                {skipErrors.length} ligne(s) non enregistrée(s). Vérifiez les lignes concernées avant de reprendre.
               </p>
-              <ul className="space-y-0.5 text-xs">
-                {skipErrors.slice(0, 20).map((e, i) => (
-                  <li key={i} className="flex gap-2">
-                    <span className="font-mono text-status-danger shrink-0">
-                      L{e.rowIndex} ({e.identity}):
-                    </span>
-                    <span className="text-muted-foreground break-all">
-                      {typeof e.error === "object" ? JSON.stringify(e.error) : String(e.error)}
-                    </span>
-                  </li>
-                ))}
-                {skipErrors.length > 20 && (
-                  <li className="text-muted-foreground italic">
-                    + {skipErrors.length - 20} autre(s) erreur(s)… (voir la console avec Ctrl+Shift+I)
-                  </li>
-                )}
-              </ul>
-              <div className="mt-2 pt-2 border-t border-status-danger/20 text-[11px] text-muted-foreground">
-                <p className="font-medium text-foreground mb-0.5">Causes possibles :</p>
-                <ul className="list-disc list-inside space-y-0.5">
-                  <li>La migration <code className="font-mono">0028_shared_schema_extensions.sql</code> n'est pas appliquée sur Supabase → les paramètres <code className="font-mono">p_transport_destination</code> / <code className="font-mono">p_grade_level_code</code> sont rejetés.</li>
-                  <li>Le <code className="font-mono">tenant_id</code> de la session n'existe pas dans la table <code className="font-mono">tenants</code> → violation de clé étrangère.</li>
-                  <li>RLS bloque l'écriture (vérifiez que l'utilisateur est authentifié).</li>
+              <details className="mt-2 text-xs">
+                <summary className="cursor-pointer">Détails pour l’assistance (20 premières erreurs)</summary>
+                <ul className="mt-2 space-y-1 break-words">
+                  {skipErrors.slice(0, 20).map((e, i) => (
+                    <li key={i}>
+                      Ligne {e.rowIndex} ({e.identity}) — {typeof e.error === "object" ? JSON.stringify(e.error) : String(e.error)}
+                    </li>
+                  ))}
                 </ul>
-              </div>
+              </details>
             </div>
           )}
 

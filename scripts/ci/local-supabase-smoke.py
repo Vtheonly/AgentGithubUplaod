@@ -550,6 +550,23 @@ values (:'tenant','{start}-{start+1}','{start}-{start+1}','{start}-09-01','{star
         page.locator("input[type=file]").set_input_files(workbook)
         commit = page.get_by_role("button", name=re.compile(r"^Importer \("))
         commit.wait_for(timeout=90000)
+        if turn == 1:
+            viewport = page.viewport_size
+            try:
+                page.set_viewport_size({"width": 800, "height": 720})
+                summary = page.get_by_role("region", name="Lignes par feuille")
+                expect(summary).to_be_visible()
+                summary.focus()
+                expect(summary).to_be_focused()
+                expect(summary.get_by_role("columnheader")).to_have_count(5)
+                assert summary.evaluate("""el => {
+                    el.scrollLeft = el.scrollWidth;
+                    return el.querySelector('th:last-child').getBoundingClientRect().right
+                        <= Math.min(innerWidth, el.getBoundingClientRect().right) + 1;
+                }"""), "last preview column unreachable"
+            finally:
+                if viewport:
+                    page.set_viewport_size(viewport)
         # Exercise the UI acknowledgement in this throwaway fixture only.
         ack = page.get_by_role("checkbox", name=re.compile("J'ai examiné"))
         if ack.is_visible():

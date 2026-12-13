@@ -1,3 +1,5 @@
+T-659 IN_PROGRESS — Session 98 Excel preview tables, full labels and keyboard scrolling.
+
 # Session 98 — T-661 IN_PROGRESS
 
 Protect parent and student links on interrupted financial writes. Reproduce job 151291070176 before retry.
