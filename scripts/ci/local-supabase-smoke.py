@@ -160,7 +160,158 @@ def verify_review_retry(request, anon, accounts, cases, finding):
         read = path + "?finding_key=eq." + finding + "&select=" + ",".join(saved)
         assert request(read, anon, bearer=token) == [saved], "review retry readback mismatch"
 
-def workbook_acceptance(context, account, tenant, origin, workbook, request, anon, service_key):
+def workbook_signature(sql):
+    # Compare stable business fields across two independent tenant imports.
+    # UUIDs, generated receipt numbers and execution timestamps are not identity
+    # evidence across tenants. Each stream retains multiplicity and family links.
+    # Only hashes and counts leave the database, and neither is printed.
+    return sql("""
+with families as (
+  select id, jsonb_build_array(first_name,last_name,primary_phone) identity
+  from parents where tenant_id=:'tenant' and deleted_at is null
+), children as (
+  select s.id,s.parent_id,
+         jsonb_build_array(p.identity,s.first_name,s.last_name,s.grade_level_code) identity
+  from students s left join families p on p.id=s.parent_id
+  where s.tenant_id=:'tenant' and s.deleted_at is null
+), records as (
+  select 'parents' stream,identity payload from families
+  union all select 'students',identity from children
+  union all select 'payments',jsonb_build_array(p.identity,s.identity,
+    f.student_id is null or s.parent_id=f.parent_id,f.amount,f.category,f.method,
+    f.status,f.collected_at::date,ay.code)
+  from payments f left join families p on p.id=f.parent_id
+  left join children s on s.id=f.student_id
+  left join academic_years ay on ay.id=f.academic_year_id and ay.tenant_id=f.tenant_id
+  where f.tenant_id=:'tenant'
+  union all select 'ledger',jsonb_build_array(p.identity,s.identity,
+    f.student_id is null or s.parent_id=f.parent_id,f.entry_type,f.amount,f.category,
+    f.source_type,f.method,f.payment_status,f.entry_date::date)
+  from ledger_entries f left join families p on p.id=f.parent_id
+  left join children s on s.id=f.student_id
+  where f.tenant_id=:'tenant'
+  union all select 'installments',jsonb_build_array(p.identity,s.identity,
+    s.parent_id=f.parent_id,f.tranche_number,f.label,f.category,
+    f.amount_due,f.amount_paid,f.amount_pending,f.due_date,f.status,ay.code)
+  from installments f left join families p on p.id=f.parent_id
+  left join children s on s.id=f.student_id
+  left join academic_years ay on ay.id=f.academic_year_id and ay.tenant_id=f.tenant_id
+  where f.tenant_id=:'tenant'
+)
+select stream,count(*),md5(jsonb_agg(payload order by payload)::text)
+from records group by stream order by stream;
+""")
+
+
+def workbook_first_import_race(browser, account, tenant, origin, workbook, request, anon,
+                               service_key, sql, expected):
+    # Independent storage, separate authenticated staff and a previously empty
+    # tenant. Hold the first parent-write requests until BOTH previews have
+    # passed confirmation and reached the actual mutation boundary.
+    import time
+    from playwright.sync_api import expect
+
+    other = create_account(request, service_key)
+    uid = uuid.UUID(other[0])
+    sql(f"""
+with activated as (
+  update public.user_profiles set tenant_id=:'tenant'::uuid, status='active'
+  where auth_user_id='{uid}' returning id, tenant_id
+)
+insert into public.role_assignments(user_profile_id,tenant_id,role_id)
+select p.id,p.tenant_id,r.id from activated p cross join public.roles r where r.code='super_admin';
+""")
+    assert workbook_signature(sql) == "", "race tenant was not empty"
+    contexts, pages, commits = [], [], []
+    held, reached = [], set()
+    released = False
+
+    def gate(index, route):
+        nonlocal released
+        req = route.request
+        if not req.url.startswith((origin + "/", "http://localhost:54321/")):
+            return route.abort()
+        if (not released and req.method == "POST"
+                and urllib.parse.urlsplit(req.url).path == "/rest/v1/rpc/upsert_parent_from_import"):
+            held.append(route)
+            reached.add(index)
+            if len(reached) == 2:
+                released = True
+                for waiting in held:
+                    waiting.continue_()
+                held.clear()
+            return
+        route.continue_()
+
+    try:
+        for index, actor in enumerate((account, other)):
+            ctx = browser.new_context(service_workers="block", viewport={"width": 1600, "height": 1000})
+            contexts.append(ctx)
+            config = dict(supabase_url="http://localhost:54321", supabase_anon_key=anon,
+                          supabase_use_supabase=True)
+            ctx.add_init_script("localStorage.setItem('el-imtiyaz.local-config', JSON.stringify("
+                                + json.dumps(config) + "))")
+            ctx.route("**/*", lambda route, i=index: gate(i, route))
+            page = ctx.new_page()
+            pages.append(page)
+            page.set_default_timeout(30000)
+            page.goto(origin)
+            page.locator("input[type=email]").fill(actor[1])
+            page.locator("input[type=password]").fill(actor[2])
+            page.get_by_text("Se connecter", exact=True).click()
+            page.get_by_text("Élèves & Parents", exact=True).first.click()
+            page.get_by_text("Inscription groupée", exact=True).first.click()
+            page.get_by_role("button", name="Import Excel", exact=True).first.click()
+            page.locator("input[type=file]").set_input_files(workbook)
+            commit = page.get_by_role("button", name=re.compile(r"^Importer \("))
+            commit.wait_for(timeout=90000)
+            ack = page.get_by_role("checkbox", name=re.compile("J'ai examiné"))
+            if ack.is_visible():
+                ack.check()
+            expect(commit).to_be_enabled()
+            commits.append(commit)
+        assert workbook_signature(sql) == "", "preview modified the business streams"
+        for commit in commits:
+            commit.click()
+        deadline = time.monotonic() + 90
+        while not released and time.monotonic() < deadline:
+            pages[0].wait_for_timeout(200)
+        assert released, "both first imports did not reach the parent mutation boundary"
+        print("Two independently authenticated first imports reached the write boundary", flush=True)
+        deadline = time.monotonic() + 600
+        while time.monotonic() < deadline:
+            if all(p.get_by_role("button", name="Terminé", exact=True).is_visible() for p in pages):
+                break
+            if any(p.get_by_text("Import interrompu", exact=False).is_visible() for p in pages):
+                raise AssertionError("first-import race interrupted")
+            pages[0].wait_for_timeout(250)
+        for page in pages:
+            expect(page.get_by_role("button", name="Terminé", exact=True)).to_be_visible(timeout=1000)
+            expect(page.get_by_text("Import réussi", exact=True)).to_be_visible(timeout=1000)
+        assert workbook_signature(sql) == expected, "first-import race differs from sequential control"
+        print("First-import race matched all five business stream signatures", flush=True)
+        # Retry through the first actual renderer, not an owner SQL mutation.
+        page = pages[0]
+        page.get_by_role("button", name="Terminé", exact=True).click()
+        page.get_by_role("button", name="Import Excel", exact=True).first.click()
+        page.locator("input[type=file]").set_input_files(workbook)
+        commit = page.get_by_role("button", name=re.compile(r"^Importer \("))
+        commit.wait_for(timeout=90000)
+        ack = page.get_by_role("checkbox", name=re.compile("J'ai examiné"))
+        if ack.is_visible():
+            ack.check()
+        commit.click()
+        expect(page.get_by_role("button", name="Terminé", exact=True)).to_be_visible(timeout=600000)
+        expect(page.get_by_text("Import réussi", exact=True)).to_be_visible()
+        assert workbook_signature(sql) == expected, "retry after first-import race changed business streams"
+        print("Identical retry after first-import race preserved every stream", flush=True)
+    finally:
+        for ctx in contexts:
+            ctx.close()
+
+
+def workbook_acceptance(context, account, tenant, origin, workbook, request, anon, service_key,
+                        race_against=None):
     # Mirror T-626's isolated tenant and administrator. Neither the browser
     # nor the importer receives the database owner or service credential.
     from datetime import date
@@ -178,7 +329,7 @@ def workbook_acceptance(context, account, tenant, origin, workbook, request, ano
     start = now.year if now.month >= 9 else now.year - 1
     print("Preparing disposable workbook tenant", flush=True)
     sql(f"""
-insert into public.tenants(id,slug,name) values (:'tenant','ci-book','Local workbook test');
+insert into public.tenants(id,slug,name) values (:'tenant','ci-book-' || :'tenant','Local workbook test');
 with profile as (
   update public.user_profiles set tenant_id=:'tenant'::uuid, status='active'
   where auth_user_id=:'uid'::uuid returning id, tenant_id
@@ -188,6 +339,10 @@ select p.id,p.tenant_id,r.id from profile p cross join public.roles r where r.co
 insert into public.academic_years(tenant_id,code,label,start_date,end_date,term_structure,is_current,is_archived)
 values (:'tenant','{start}-{start+1}','{start}-{start+1}','{start}-09-01','{start+1}-06-30','trimester',true,false);
 """)
+    if race_against is not None:
+        workbook_first_import_race(context.browser, account, tenant, origin, workbook, request,
+                                   anon, service_key, sql, race_against)
+        return
     page = context.new_page()
     page.set_default_timeout(30000)
     page.goto(origin)
@@ -197,6 +352,7 @@ values (:'tenant','{start}-{start+1}','{start}-{start+1}','{start}-09-01','{star
     page.get_by_text("Élèves & Parents", exact=True).first.click()
     page.get_by_text("Inscription groupée", exact=True).first.click()
     snapshots = []
+    signatures = []
     for turn in (1, 2, 3):
         print(f"Workbook preview {turn}", flush=True)
         page.get_by_role("button", name="Import Excel", exact=True).first.click()
@@ -240,9 +396,11 @@ select (select count(*) from public.parents where tenant_id=:'tenant' and delete
         print("Workbook tenant counts (parents, students, ledger, payments, installments)", counts, flush=True)
         assert min(counts) > 0 and counts[1] >= 1100 and counts[2] > 1000 and all(summary[5:])
         snapshots.append(summary)
+        signatures.append(workbook_signature(sql))
         done.click()
         expect(done).not_to_be_visible()
     assert snapshots[0] == snapshots[1], "workbook repeat changed counts or totals"
+    assert signatures[0] == signatures[1], "workbook repeat changed business stream signatures"
     print("Authenticated workbook import and repeat stable across five SQL counts and four sums", flush=True)
 
     # Five independent authenticated sessions, three users, one existing FI.
@@ -309,6 +467,7 @@ select json_object_agg(parent_id, json_build_array(balance,origin)) from (
               for r in rows if r["outstanding_amount"] > 0}
     assert expected and all(v[1] for v in expected.values()) and actual == expected
     print("Origin and open amount matched for", len(actual), "families in", round(time.monotonic()-started, 2), "seconds", flush=True)
+    return signatures[0]
 
 
 def verify_renderer(request, anon, account, tenant, service_key):
@@ -428,8 +587,14 @@ values (:'first', :'tenant', :'parent', 'CI90-A', 'CI90', 53211, 'cash', 'paid',
         importer.add_init_script("localStorage.setItem('el-imtiyaz.local-config', JSON.stringify(" + json.dumps(config) + "))")
         importer.route("**/*", lambda route: route.continue_() if route.request.url.startswith(
             (origin + "/", "http://localhost:54321/")) else route.abort())
-        workbook_acceptance(importer, create_account(request, service_key), str(uuid.uuid4()), origin,
-                            dist.parents[1] / "Excel" / "2027-2026.xlsx", request, anon, service_key)
+        workbook = dist.parents[1] / "Excel" / "2027-2026.xlsx"
+        expected = workbook_acceptance(importer, create_account(request, service_key), str(uuid.uuid4()),
+                                       origin, workbook, request, anon, service_key)
+        importer.close()
+        race_context = browser.new_context(service_workers="block")
+        workbook_acceptance(race_context, create_account(request, service_key), str(uuid.uuid4()),
+                            origin, workbook, request, anon, service_key, race_against=expected)
+        race_context.close()
         browser.close()
         server.shutdown()
     token = sign_in(request, anon, account)
