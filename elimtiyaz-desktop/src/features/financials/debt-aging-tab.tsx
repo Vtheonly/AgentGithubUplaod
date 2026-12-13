@@ -8,7 +8,7 @@
  *     This component performs ZERO financial computation of its own: no
  *     second outstanding formula, no page-local thresholds, no status logic
  *     (the DUP defect class the task forbids).
- *   - the outstanding column is the SAME number the Créances tab shows.
+ *   - the amounts cover open installments. Ledger balances can include other entries.
  *   - Green/Yellow/Orange/Red are PRESENTATION of the canonical
  *     status_level (INV-16c) — labels from DEBT_AGING_STATUS_LABELS_FR.
  *
@@ -234,7 +234,7 @@ export function DebtAgingTab() {
       const parent = parentById.get(a.parentId) ?? null;
       return {
         ...a,
-        parentName: parent ? parentDisplayName(parent) : a.parentId,
+        parentName: parent ? parentDisplayName(parent) : "Famille non renseignée",
         studentNames: a.affectedStudentIds
           .map((id) => studentById.get(id))
           .filter((s): s is Student => !!s)
@@ -288,10 +288,10 @@ export function DebtAgingTab() {
       ),
     },
     {
-      header: fr.dashboard.sections.debt,
+      header: <span className="whitespace-nowrap">{fr.dashboard.sections.debt}</span>,
       accessor: "outstandingAmount",
       cell: (r) => (
-        <span className="font-mono font-bold text-status-danger">{formatDzd(r.outstandingAmount)}</span>
+        <span className="whitespace-nowrap font-mono font-bold text-status-danger">{formatDzd(r.outstandingAmount)}</span>
       ),
     },
     {
@@ -383,7 +383,8 @@ export function DebtAgingTab() {
 
   const actions: readonly DataTableAction<DebtAgingRow>[] = [
     {
-      label: "Fiche famille",
+      label: null,
+      title: "Fiche famille",
       variant: "outline",
       icon: <ChevronRight className="size-3.5" />,
       onClick: (r) => navigate(`/crm?parentId=${r.parentId}`),
@@ -391,7 +392,8 @@ export function DebtAgingTab() {
     ...(canCollect
       ? [
           {
-            label: fr.financials.counterPayment,
+            label: null,
+            title: fr.financials.counterPayment,
             variant: "default" as const,
             icon: <Wallet className="size-3.5" />,
             onClick: (r: DebtAgingRow) =>
@@ -485,7 +487,7 @@ export function DebtAgingTab() {
               <span className="font-medium">
                 {/* T-586 (BUG-057): a section header is NOT a KPI tile — the
                     full-precision formatter (compact stays KPI-only). */}
-                Suivi par famille — {filtered.length} famille(s) · {formatDzd(totalOutstanding)} à payer
+                Reste à payer sur les tranches · {formatDzd(totalOutstanding)} · {filtered.length} famille(s)
               </span>
             </div>
             <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -536,7 +538,7 @@ export function DebtAgingTab() {
             actions={actions}
             searchFields={["parentName"]}
             searchPlaceholder="Rechercher une famille…"
-            emptyMessage="Aucun reste à payer — aucun suivi à afficher."
+            emptyMessage="Aucune tranche à payer pour cette sélection."
             pageSize={10}
             onRowClick={(r) => setDetailParentId(r.parentId)}
             getRowId={(r) => r.parentId}
@@ -637,7 +639,7 @@ function DebtAgingDetailDrawer({
             </div>
           ))}
           <p className="text-xs text-muted-foreground pt-1">
-            Reste à payer : <span className="font-mono font-bold text-status-danger">{formatDzd(a.outstandingAmount)}</span>
+            Reste à payer sur les tranches : <span className="font-mono font-bold text-status-danger">{formatDzd(a.outstandingAmount)}</span>
           </p>
         </div>
       ),
@@ -704,7 +706,7 @@ function DebtAgingDetailDrawer({
   ];
 
   const metadata = (a: DebtAgingRow): EntityDrawerMetaItem[] => [
-    { label: fr.dashboard.sections.debt, value: formatDzd(a.outstandingAmount) },
+    { label: "Reste à payer sur les tranches", value: formatDzd(a.outstandingAmount) },
     { label: "Ancienneté", value: `${a.debtAgeDays} j` },
     { label: "Inactivité", value: `${a.inactivityDays} j` },
     { label: "Élèves", value: a.affectedStudentIds.length > 0 ? `${a.affectedStudentIds.length}` : "—" },

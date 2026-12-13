@@ -162,11 +162,11 @@ export async function generateOutstandingDebtReportPdf(rows: readonly GlobalDebt
   const sorted = [...rows].sort((a, b) => b.outstandingAmount - a.outstandingAmount);
 
   const spec: ReportSpec = {
-    title: "CREANCES PAR TRANCHE D'AGE",
+    title: "RESTE A PAYER PAR ANCIENNETE",
     meta: [
       ["Date", new Date().toLocaleDateString("fr-FR")],
-      ["Familles débitrices", `${rows.length}`],
-      ["Total dû", `${dzd(total)} DZD`],
+      ["Familles", `${rows.length}`],
+      ["Reste à payer", `${dzd(total)} DZD`],
     ],
     sections: [
       {
@@ -174,7 +174,7 @@ export async function generateOutstandingDebtReportPdf(rows: readonly GlobalDebt
         table:
           byBucket.size > 0
             ? {
-                columns: ["Tranche d'ancienneté", "Montant (DZD)", "Débiteurs"],
+                columns: ["Ancienneté", "Montant (DZD)", "Familles"],
                 widths: [3, 2, 1.4],
                 rows: Array.from(byBucket.entries()).map(([k, v]) => [
                   lbl(AGING_BUCKET_LABELS_FR, k),
@@ -185,7 +185,7 @@ export async function generateOutstandingDebtReportPdf(rows: readonly GlobalDebt
             : undefined,
       },
       {
-        heading: "Débiteurs par montant décroissant",
+        heading: "Familles par montant décroissant",
         table: {
           columns: ["Code", "Famille", "Téléphone", "Jours", "Ancienneté", "Montant dû (DZD)"],
           widths: [1.4, 2.4, 1.7, 0.8, 1.3, 1.4],
@@ -201,7 +201,7 @@ export async function generateOutstandingDebtReportPdf(rows: readonly GlobalDebt
       },
     ],
     footnote:
-      "Les montants reflètent l'état du système au moment de la génération (flux canonique des créances).",
+      "Les montants reflètent l'état du système au moment de la génération.",
   };
   return generateReportPdf(spec);
 }

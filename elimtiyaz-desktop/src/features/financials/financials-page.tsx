@@ -487,9 +487,9 @@ export function FinancialsPage() {
       case "installments":
         return "Échéancier par famille et par tranche.";
       case "debt":
-        return "Montants par famille et par niveau scolaire.";
+        return "Soldes nets des familles, toutes années confondues.";
       case "debt-aging":
-        return "Ancienneté et historique des paiements sur plusieurs années.";
+        return "Tranches non soldées et historique des paiements par famille.";
       case "expenses":
         return "Approbation, décaissement et justificatifs.";
       case "receipts":
@@ -569,13 +569,13 @@ export function FinancialsPage() {
               tone="info"
             />
           </button></TooltipHint>
-          <TooltipHint content={`Tranches en retard : ${formatDzd(pastDueDebt)}.`}><button
+          <TooltipHint content={`Soldes des familles après paiements et ajustements. Tranches en retard : ${formatDzd(pastDueDebt)}.`}><button
             type="button"
             onClick={() => setTab("debt")}
             className="text-left rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer transition-transform hover:-translate-y-0.5"
           >
             <KpiCard
-              label={fr.dashboard.sections.debt}
+              label="Reste à payer des familles"
               value={debtSummaryKnown ? formatDzd(outstandingTotal, { compact: true }) : "—"}
               hint={
                 debtSummaryKnown
@@ -1328,7 +1328,7 @@ function DebtTab({ onOpenParent }: { onOpenParent?: (id: string) => void }) {
     },
     { header: "Élèves", accessor: "studentCount", cell: (d) => `${d.studentCount} enfant(s)` },
     {
-      header: "Tranche d'âge",
+      header: "Ancienneté",
       accessor: "bucket",
       cell: (d) => (
         <StatusChip
@@ -1371,7 +1371,7 @@ function DebtTab({ onOpenParent }: { onOpenParent?: (id: string) => void }) {
           <CardContent className="pt-3">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-xs uppercase text-muted-foreground">Reste à payer</p>
+                <p className="text-xs uppercase text-muted-foreground">Reste à payer des familles</p>
                 <p className="break-words text-2xl font-mono font-bold text-status-danger">
                   {formatDzd(debtNow)}
                 </p>

@@ -218,7 +218,7 @@ describe("T-437 UI — the pre-filled ReEnrollModal (issue #18 §5)", () => {
     // Advance to the billing step (the wizard renders the active step only).
     fireEvent.click(screen.getByRole("button", { name: /Suivant/i }));
     expect(
-      await screen.findByText(/restent attachées à leur année d'origine/i),
+      await screen.findByText(/restent attachés à leur année d'origine/i),
     ).toBeInTheDocument();
   });
 });

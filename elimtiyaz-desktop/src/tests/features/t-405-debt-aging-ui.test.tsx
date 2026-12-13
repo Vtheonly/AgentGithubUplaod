@@ -306,8 +306,8 @@ describe("T-405 — DebtAgingTab (the Suivi des Dettes view)", () => {
     expect(screen.getByText(/Tranche 1/)).toBeTruthy();
     expect(screen.getAllByText(/Année : 2024-2025/).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/Retard : 608 j/)).toBeTruthy();
-    // Finance-tab parity note (the canonical amount source).
-    expect(screen.getByText(/Reste à payer :/i)).toBeTruthy();
+    // Open installments are distinct from the net account balance.
+    expect(screen.getByText(/Reste à payer sur les tranches :/i)).toBeTruthy();
 
     // The Comportement tab (plain buttons in the EntityDetailDrawer shell).
     fireEvent.click(screen.getByText("Comportement"));
@@ -346,7 +346,7 @@ describe("T-405 — DebtAgingTab (the Suivi des Dettes view)", () => {
     };
     render(<DebtAgingTab />);
     await waitFor(() => {
-      expect(screen.getByText(/Aucun reste à payer/i)).toBeTruthy();
+      expect(screen.getByText(/Aucune tranche à payer/i)).toBeTruthy();
     });
   });
 

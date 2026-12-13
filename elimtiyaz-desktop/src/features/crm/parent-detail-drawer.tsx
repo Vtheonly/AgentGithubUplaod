@@ -374,8 +374,10 @@ export function ParentDetailDrawer({
     { label: "Téléphone", value: p.phone },
     { label: "Enfants Inscrits", value: `${students.length} élève(s)` },
     {
-      label: fr.dashboard.sections.debt,
-      value: formatDzd(financialProfile?.totalOutstanding ?? 0),
+      label: (financialProfile?.totalOutstanding ?? 0) < 0 ? "Crédit parent" : fr.dashboard.sections.debt,
+      value: financialProfile ? formatDzd(financialProfile.totalOutstanding < 0
+        ? displayParentCredit(financialProfile.totalOutstanding, financialProfile.totalUnallocatedCredit ?? 0)
+        : financialProfile.totalOutstanding) : "—",
     },
   ];
 
@@ -962,7 +964,7 @@ export function FinancesTab({
             label={fr.dashboard.sections.debt}
             value={outstanding}
             tone={outstanding > 0 ? "danger" : "neutral"}
-            sub={outstanding > 0 ? "Solde débiteur" : "Compte soldé"}
+            sub={outstanding > 0 ? "Après paiements et ajustements" : "Compte soldé"}
           />
         )}
       </div>
@@ -1381,7 +1383,7 @@ export function FinancesTab({
               <div className="flex items-center justify-between text-sm pt-1 border-t border-border/60">
                 <span className="text-muted-foreground uppercase text-[11px] font-semibold flex items-center gap-1">
                   {!recon.hasBridge && <CheckCircle2 className="h-3.5 w-3.5 text-status-success" />}
-                  Solde du compte (source : serveur)
+                  Solde du compte
                 </span>
                 <span
                   className={cn(

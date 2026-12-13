@@ -138,7 +138,7 @@ describe("T-368 / REPT-504 — the global report PDF twins", () => {
       },
     ]);
     const text = await extractText(bytes);
-    expect(text).toContain("CREANCES PAR TRANCHE D'AGE");
+    expect(text).toContain("RESTE A PAYER PAR ANCIENNETE");
     expect(text).toContain("BENCHIKH Mourad");
     expect(text).toContain("100 000");
   });

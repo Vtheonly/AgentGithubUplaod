@@ -301,6 +301,7 @@ values (:'first', :'tenant', :'parent', 'CI90-A', 'CI90', 53211, 'cash', 'paid',
         expect(overview).to_have_attribute("aria-pressed", "true")
         history.click()
         expect(history).to_have_attribute("aria-pressed", "true")
+        expect(page.get_by_text(re.compile("^Reste à payer sur les tranches ·"))).to_be_visible()
         expect(balance).to_have_attribute("aria-selected", "true")
         overview.click()
         expect(overview).to_have_attribute("aria-pressed", "true")

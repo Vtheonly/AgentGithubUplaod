@@ -274,7 +274,7 @@ describe("E4.5 — the pinned-output comparison: DEFAULT thresholds = the pre-E4
     expect(d.riskCategory).toBe("triple_critical");
     expect(d.riskScore).toBe(97);
     expect(d.primaryRiskReason).toBe(
-      "Moyenne 5.00/20 (< 10) · Assiduité 50% · 4 absences injustifiées · Créance 50 000 DA (45j)",
+      "Moyenne 5.00/20 (< 10) · Assiduité 50% · 4 absences injustifiées · Reste à payer 50 000 DA (45j)",
     );
 
     // E: healthy — zero score, the regular-profile reason.

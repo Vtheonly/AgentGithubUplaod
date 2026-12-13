@@ -286,15 +286,15 @@ const FR = {
   triage: {
     card: {
       title: "Priorités de relance",
-      measures: "La répartition de l'encours par ancienneté réelle du retard — le triage d'action (relance, intervention).",
-      calc: "Chaque tranche non soldée à reste à payer > 0 est classée par jours de retard (floor) avec les SEUILS CONFIGURABLES du suivi par famille (les mêmes que Finances).",
+      measures: "Reste à payer classé par durée du retard pour organiser les relances.",
+      calc: "Les tranches avec un reste à payer sont classées par jours de retard selon les seuils du suivi par famille.",
       status: "Les bornes des libellés suivent la configuration (Paramètres) — jamais un seuil codé en dur local.",
     },
     notDue: {
       title: "Non échue",
-      measures: "L'encours dont l'échéance n'est pas encore passée (tranches futures — pas une mauvaise dette).",
+      measures: "Montants à payer dont la date d’échéance n’est pas dépassée.",
       calc: "Reste à payer des lignes à échéance ≥ aujourd'hui.", // (INV-4 — the zero-floored per-row remainder)
-      status: "Ce montant explique pourquoi le « Total Dette » brut alarme à tort : il contient l'année entière.",
+      status: "Le reste à payer annuel inclut aussi les tranches à venir.",
     },
     current: {
       title: "Retard ≤ seuil jaune (à surveiller)",
@@ -310,15 +310,15 @@ const FR = {
     },
     chronic: {
       title: "Retard > seuil rouge (intervention)",
-      measures: "La dette chronique au-delà du seuil rouge — verrouillage de compte / intervention de la direction.",
+      measures: "Montants en retard au-delà du seuil critique.",
       calc: "Reste à payer des lignes à jours de retard > redDays.",
       status: "Couche rouge du statut canonique ; alimente la liste d'appel.",
     },
     callList: {
       title: "Liste d'appel",
       measures: "Les familles au-delà du rouge, classées par exposition décroissante.",
-      calc: "Familles dont la pire échéance dépasse redDays ; montant = leur encours TOTAL (toutes couches), top 10.",
-      status: "L'exposition peut dépasser le seul bucket chronique — c'est l'encours complet de la famille.",
+      calc: "Les dix familles avec le plus à payer parmi celles dont le retard dépasse le seuil critique.",
+      status: "Le total de la famille inclut également les tranches qui ne sont pas en retard.",
     },
   },
   erosion: {
@@ -357,20 +357,20 @@ const FR = {
   concentration: {
     card: {
       title: "Concentration du risque familial",
-      reading: "Quelle part des créances dépend des plus grosses familles débitrices ? Une forte part indique où concentrer les relances.",
-      measures: "La part de l'encours total portée par le Top 10 des familles (règle 80/20).",
-      calc: "Encours par famille = Σ du reste à payer sur ses lignes non soldées ; concentration = round(top 10 ÷ total × 100).", // (INV-4 — the zero-floored per-row remainder)
+      reading: "Quelle part du reste à payer concerne les dix premières familles ?",
+      measures: "Part du reste à payer des dix premières familles.",
+      calc: "Reste à payer par famille = Σ du reste à payer sur ses lignes non soldées ; concentration = round(top 10 ÷ total × 100).", // (INV-4 — the zero-floored per-row remainder)
       status: "Une concentration élevée = le non-recouvrement de quelques familles suffirait à creuser le trou.",
     },
     top: {
       title: "Top 10 des familles débitrices",
-      measures: "Les familles classées par encours décroissant, avec leurs enfants actifs et leur pire retard.",
-      calc: "Encours par famille ; « pire retard » = max des jours de retard de leurs lignes.", // (INV-4 — the zero-floored per-row remainder)
+      measures: "Familles classées par reste à payer décroissant, avec les élèves actifs et le retard le plus long.",
+      calc: "Reste à payer par famille ; « pire retard » = max des jours de retard de leurs lignes.", // (INV-4 — the zero-floored per-row remainder)
     },
     pct: {
       title: "Concentration (%)",
-      measures: "La part de l'encours total détenue par le top N.",
-      calc: "round(Σ top N ÷ encours total × 100) — 100 % signifierait que tout l'encours tient dans le top N.",
+      measures: "La part du reste à payer total détenue par le top N.",
+      calc: "Part des premières familles dans le reste à payer total. À 100 %, elles représentent tout le montant.",
     },
     worst: {
       title: "Pire retard (jours)",
@@ -379,8 +379,8 @@ const FR = {
     },
     referenceMode: {
       title: "Population de référence (colonne « Part »)",
-      measures: "La base de la colonne Part : la dette globale de l'école, ou l'encours des seules familles du Top 10.",
-      calc: "Mode « Tout le dataset » : encours de la famille ÷ encours TOTAL (non normalisé). Mode « Top 10 » : encours de la famille ÷ total du Top 10 (répartition interne, sommant à 100%).",
+      measures: "La part est calculée sur toutes les familles ou sur les dix premières.",
+      calc: "Divisez le reste à payer de la famille par celui du groupe choisi.",
       status: "Le classement et la sélection du Top 10 restent fixes ; seul le dénominateur de la colonne change.",
     },
   },
@@ -454,9 +454,9 @@ const FR = {
   risk: {
     card: {
       title: "Radar de vigilance multi-critères",
-      reading: "Repère les élèves qui cumulent difficultés scolaires, absences et dette familiale. C’est une invitation à examiner le dossier, jamais une décision automatique.",
+      reading: "Repère les élèves qui cumulent difficultés scolaires, absences et reste à payer familial. C’est une invitation à examiner le dossier, jamais une décision automatique.",
       measures: "La synthèse du triple risque : pédagogique, assiduité, financier — et les élèves en tension sur les trois axes.",
-      calc: "Une seule évaluation des profils (evaluateStudentRiskProfiles) : moyenne < 10, absences ≥ 3, dette ouverte ; le compteur triple = les trois à la fois.",
+      calc: "Une seule évaluation des profils (evaluateStudentRiskProfiles) : moyenne < 10, absences ≥ 3, reste à payer positif ; le compteur triple = les trois à la fois.",
       status: "Chaque compteur est cliquable vers la console pour la liste nominative.",
     },
     academic: {
@@ -470,9 +470,9 @@ const FR = {
       calc: "Comptage des profils à absences ≥ 3 sur la période du filtre.",
     },
     financial: {
-      title: "Dette ouverte",
-      measures: "Les élèves dont la famille a un encours ouvert.",
-      calc: "Comptage des profils avec encours familial > 0 (toutes années).", // (INV-4 — the zero-floored per-row remainder)
+      title: "Reste à payer",
+      measures: "Élèves dont la famille a encore un montant à payer.",
+      calc: "Nombre d’élèves concernés, toutes années confondues.", // (INV-4 — the zero-floored per-row remainder)
     },
   },
   methodMix: {
@@ -531,55 +531,55 @@ const FR = {
   },
   aging: {
     card: {
-      title: "Vieillissement des créances",
+      title: "Ancienneté du reste à payer",
       reading: "Lisez de gauche à droite : plus le retard est ancien, plus la relance mérite votre attention. Les montants regroupent les échéances en retard.",
-      measures: "La répartition de l'encours non recouvré par ancienneté (0–30, 31–60, 61–90, 91–180, > 180 jours).",
-      calc: "Buckets du référentiel (debtByAagingForRange) : chaque tranche non soldée alimente le bucket de ses jours de retard ; la barre empilée = 100 % de l'encours.",
+      measures: "Reste à payer selon le retard (0–30, 31–60, 61–90, 91–180 ou plus de 180 jours).",
+      calc: "Chaque tranche non soldée est classée selon le nombre de jours de retard.",
       formula: "V_{[a,b]}=\\sum_{i:\\ a\\le\\ell_i\\le b} R_i \\quad\\text{et}\\quad \\sum_{b} V_b = V_{\\text{OUTSTetING}}",
       vars: "$\\ell_i$ = jours de retard de la ligne $i$ · $R_i=\\max(0,\\ d_i-p_i-\\pi_i)$ = reste à payer · les 5 bandes : $[1{,}30]$, $[31{,}60]$, $[61{,}90]$, $[91{,}180]$, $>180$.", // (INV-4 — the zero-floored per-row remainder)
-      status: "Plus la bande est à droite, plus le recouvrement devient improbable — > 180 j = dette quasi-perdue.",
+      status: "Les retards les plus anciens apparaissent à droite.",
     },
     b0_30: {
       title: "0–30 jours",
-      measures: "L'encours en retard de moins d'un mois.",
+      measures: "Le montant en retard de moins d'un mois.",
       calc: "Reste à payer des lignes à 1–30 jours de retard — la couche la plus récupérable.", // (INV-4 — the zero-floored per-row remainder)
     },
     b31_60: {
       title: "31–60 jours",
-      measures: "L'encours en retard d'un à deux mois.",
+      measures: "Le montant en retard d'un à deux mois.",
       calc: "Reste à payer des lignes à 31–60 jours de retard — relance active.",
     },
     b61_90: {
       title: "61–90 jours",
-      measures: "L'encours en retard de deux à trois mois.",
+      measures: "Le montant en retard de deux à trois mois.",
       calc: "Reste à payer des lignes à 61–90 jours de retard.",
     },
     b91_180: {
       title: "91–180 jours",
-      measures: "L'encours en retard de trois à six mois.",
+      measures: "Le montant en retard de trois à six mois.",
       calc: "Reste à payer des lignes à 91–180 jours de retard — pression forte requise.",
     },
     b180plus: {
       title: "> 180 jours",
-      measures: "L'encours au-delà de six mois de retard.",
-      calc: "Reste à payer des lignes à plus de 180 jours — candidat provision/perte ; alimente le verrouillage des comptes délinquants (> 90 j, Finances → Créances).",
+      measures: "Le montant au-delà de six mois de retard.",
+      calc: "Reste à payer sur les tranches en retard de plus de 180 jours.",
     },
   },
   funnel: {
     card: {
-      title: "Entonnoir de dérive des créances",
-      measures: "L'escalade des foyers débiteurs : encours > 0 → en retard → au-delà du seuil jaune → critique.",
-      calc: "Dérivé du triage canonique (deriveDebtTriage) sur les tranches de l'année : chaque famille est classée selon sa pire échéance contre les seuils CONFIGURÉS (Réglages du reste à payer — jamais des bornes codées en dur).", // (INV-4 — the zero-floored per-row remainder)
+      title: "Suivi du reste à payer",
+      measures: "Familles avec un reste à payer, puis en retard, au-delà du seuil jaune et au seuil critique.",
+      calc: "Pour chaque famille, le retard le plus long détermine le niveau de suivi selon les seuils configurés.", // (INV-4 — the zero-floored per-row remainder)
       formula: "F_k=\\left|\\left\\{f:\\ \\operatorname{triage}(f)\\ge k\\right\\}\\right|",
-      vars: "$\\operatorname{triage}(f)$ = le pire niveau de la famille $f$ (encours $>$ 0 $\\to$ en retard $\\to$ seuil jaune $\\to$ critique, bornes CONFIGURÉES) · les étages sont emboîtés : $F_{k+1}\\subseteq F_k$.",
+      vars: "$\\operatorname{triage}(f)$ = le pire niveau de la famille $f$ (reste à payer $>$ 0 $\\to$ en retard $\\to$ seuil jaune $\\to$ critique, bornes CONFIGURÉES) · les étages sont emboîtés : $F_{k+1}\\subseteq F_k$.",
       status: "Les libellés des étapes portent les seuils configurés (ex. « Retard 15-60 j ») : changer la configuration change l'entonnoir — la carte suit la même source que le Suivi par famille.",
     },
   },
   overview: {
     students: {
       title: "Élèves actifs",
-      measures: "Le nombre d'élèves actifs de l'établissement (+ le nombre de foyers/tuteurs).",
-      calc: "Comptage du flux canonique des élèves (status = actif) ; les foyers = les parents distincts.",
+      measures: "Nombre d’élèves actifs et de familles.",
+      calc: "Les élèves actifs et les parents distincts sont comptés séparément.",
       status: "« — » = flux non encore chargé (jamais un zéro fabriqué).",
     },
     revenue: {
@@ -616,27 +616,27 @@ const FR = {
   },
   debtMeter: {
     card: {
-      title: "Jauge de dette (modal de paiement)",
+      title: "Reste à payer après le paiement",
       measures: "La répartition du montant annuel dû : déjà payé (vert), en cours de paiement (bleu), reste à payer (gris) — plus le crédit parent éventuel.",
       calc: "Largeurs = parts du total dû (payé + en cours + reste = 100%) ; le crédit non alloué provient de la dérivation canonique des allocations (jamais du solde brut).", // (ADR-010 — the canonical allocation derivation)
-      status: "Les badges : « Dette entièrement soldée » (reste ≤ 0,5 DZD), « Excédent » (surpaiement → crédit parent), « Tranche cible » (l'échéance visée par le versement).",
+      status: "Les badges : « Compte soldé » (reste ≤ 0,5 DZD), « Excédent » (surpaiement → crédit parent), « Tranche cible » (l'échéance visée par le versement).",
     },
   },
   pareto: {
     card: {
       title: "Pareto des familles débitrices",
       reading: "Les barres montrent les familles qui doivent le plus. La courbe additionne leurs parts de gauche à droite. Cliquez sur une famille pour ouvrir son dossier.",
-      measures: "Le 80/20 : la part de l'encours total portée par les plus grosses familles (toutes années).",
-      calc: "Sommaires de dettes du référentiel, classés par encours décroissant ; la courbe cumulée = round(cumulé ÷ total affiché × 100).",
-      status: "Si ~20 % des familles portent ~80 % de l'encours, prioriser le recouvrement sur la tête.",
+      measures: "Part du reste à payer des premières familles, toutes années confondues.",
+      calc: "Familles classées par reste à payer décroissant. La part cumulée divise le cumul par le total affiché.",
+      status: "Si quelques familles concentrent les montants à payer, examinez leurs dossiers en priorité.",
     },
     cum: {
       title: "Courbe cumulée (%)",
       reading: "La courbe monte à chaque famille ajoutée. Si elle atteint vite 70 %, quelques familles portent déjà 70 % du montant de référence.",
-      measures: "La part cumulative de l'encours captée en descendant le classement.",
-      calc: "Σ glissante des encours ÷ Σ des familles affichées × 100.",
+      measures: "Part du reste à payer cumulée en descendant le classement.",
+      calc: "Somme des montants jusqu’à cette ligne, divisée par le total affiché et multipliée par 100.",
       formula: "C_k=\\operatorname{round}\\!\\left(\\frac{\\sum_{j\\le k} r_j}{\\sum_{j} r_j}\\times 100\\right)",
-      vars: "$r_j$ = encours de la $j$-ième famille du classement décroissant · $C_k$ = part cumulée après $k$ familles · si $C_{20\\%}\\approx 80\\%$, le 80/20 s'applique.",
+      vars: "$r_j$ = reste à payer de la $j$-ième famille du classement décroissant · $C_k$ = part cumulée après $k$ familles · si $C_{20\\%}\\approx 80\\%$, le 80/20 s'applique.",
     },
     referenceMode: {
       title: "Population de référence des pourcentages",
@@ -673,18 +673,18 @@ const FR = {
       title: "Console de requêtes opérationnelles",
       measures: "L'exploration nominative des profils de risque : recherche, filtres, tri, et la fiche 360° par élève.",
       calc: "Les profils sont l'objet partagé unique évalué une fois (jamais recalculé) ; la console filtre/trie ce même objet.",
-      status: "Les compteurs de la barre de stats reflètent le filtre courant (dossiers, créances cumulées, moyenne).",
+      status: "Les compteurs de la barre de stats reflètent le filtre courant (dossiers, reste à payer cumulé, moyenne).",
     },
     stats: {
       title: "Barre de statistiques de la console",
-      measures: "Dossiers filtrés, créances cumulées de la sélection, moyenne de cohorte.",
+      measures: "Dossiers filtrés, reste à payer cumulé de la sélection, moyenne de cohorte.",
       calc: "Comptage/Σ sur les profils filtrés — mêmes définitions que le radar multi-critères.",
     },
   },
   crossRisk: {
     card: {
       title: "Matrice croisée de risque",
-      reading: "Chaque élève est classé selon son motif principal : difficultés cumulées, puis notes, puis absences, puis dette. Ouvrez son dossier pour voir les autres difficultés.",
+      reading: "Chaque élève est classé selon son motif principal : difficultés cumulées, puis notes, puis absences, puis reste à payer. Ouvrez son dossier pour voir les autres difficultés.",
       measures: "Le croisement des axes de risque (pédagogie × assiduité, pédagogie × finances, etc.).",
       calc: "Croisement des indicateurs binaires du profil partagé (mêmes seuils que le radar).",
     },
@@ -1252,7 +1252,7 @@ export const STAT_TIPS_EN: StatsTipDictionary = {
     card: {
       title: "Debt drift funnel",
       measures: "The debtor families' escalation: outstanding > 0 → past due → beyond yellow → critical.",
-      calc: "Derived from the canonical triage (deriveDebtTriage) over the year's tranches: each family is classified by its worst due date against the CONFIGURED thresholds (the Créances configuration — never hardcoded edges).", // (INV-4 — the zero-floored per-row remainder)
+      calc: "Derived from the canonical triage (deriveDebtTriage) over the year's tranches: each family is classified by its worst due date against the CONFIGURED thresholds (the balance due settings — never hardcoded edges).", // (INV-4 — the zero-floored per-row remainder)
       formula: "F_k=\\left|\\left\\{f:\\ \\operatorname{triage}(f)\\ge k\\right\\}\\right|",
       vars: "$\\operatorname{triage}(f)$ = family $f$'s worst level (outstanding $>$ 0 $\\to$ late $\\to$ yellow threshold $\\to$ critical, CONFIGURED bounds) · the tiers nest: $F_{k+1}\\subseteq F_k$.",
       status: "The stage labels carry the configured edges (e.g. « Retard 15-60 j »): changing the configuration changes the funnel — the card follows the same source as the debt-aging surface.",

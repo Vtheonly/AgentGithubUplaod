@@ -292,7 +292,7 @@ export function AlertDetailModal({
                   onClick={() => setCollectOpen(true)}
                 >
                   <Wallet className="h-3.5 w-3.5 mr-1" />
-                  Encaisser{" "}
+                  Enregistrer un paiement{" "}
                   {installmentCtx.presetAmount
                     ? formatDzd(installmentCtx.presetAmount)
                     : ""}

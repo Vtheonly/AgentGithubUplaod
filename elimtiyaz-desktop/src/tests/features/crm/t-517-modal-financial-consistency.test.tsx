@@ -363,7 +363,7 @@ describe("T-517 / BUSINESS-111 — the Family Account modal's financial consiste
     const body = norm(document.body.textContent ?? "");
     expect(body).not.toContain("Pont — autres écritures");
     // The reconciliation footer still balances to the server figure.
-    expect(body).toContain("Solde du compte (source : serveur)");
+    expect(body).toContain("Solde du compte");
     expect(body).toContain("869 000");
   });
 

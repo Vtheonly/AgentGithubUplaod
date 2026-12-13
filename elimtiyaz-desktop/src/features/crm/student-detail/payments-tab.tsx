@@ -12,6 +12,7 @@
  * Epic 6.3 (this revision): added "Enregistrer un paiement pour l’élève" button that opens
  * `UnifiedPaymentModal` in `installment_tranche` mode scoped to this student.
  */
+import { displayParentCredit } from "../../../domain/calc/ledger/balance";
 import { useState } from "react";
 import { ArrowRight, Wallet } from "lucide-react";
 import { useRepositories } from "../../../app/providers/repository-provider";
@@ -140,8 +141,12 @@ export function PaymentsTab({
         </Card>
         <Card>
           <CardContent className="p-4">
-            <p className="text-xs uppercase tracking-wide text-muted-foreground">Reste à payer de la famille</p>
-            <p className="text-xl font-mono font-bold text-foreground mt-1">{formatDzdPlain(familyOutstanding)}</p>
+            <p className="text-xs uppercase tracking-wide text-muted-foreground">
+              {familyOutstanding < 0 ? "Crédit parent" : "Reste à payer de la famille"}
+            </p>
+            <p className="text-xl font-mono font-bold text-foreground mt-1">{familyProfile ? formatDzdPlain(familyOutstanding < 0
+              ? displayParentCredit(familyOutstanding, familyProfile.totalUnallocatedCredit ?? 0)
+              : familyOutstanding) : "—"}</p>
             <p className="text-[10px] text-muted-foreground mt-1">
               En retard : {formatDzdPlain(familyOverdue)} — voir le parent
             </p>
