@@ -1,3 +1,7 @@
+## Session 95 — completed independent regression evidence
+
+[Run 49162960705 offline job 151235923083](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/49162960705/job/151235923083) completed SUCCESS on the prior race-test commit. Desktop 6,464 passed / 8 skipped (416 files passed, one skipped); Website 781 passed (62 files). Desktop renderer and Electron types, lint, build, migration guard, financial equivalence, local personas, sibling Website parity output, Website types, lint and build all passed (exit 0). These are the independent loopback-only regression results, not a successful native first-import acceptance. T-661 remains IN_PROGRESS. No fresh verification of diagnostic commit 3bcef45 yet.
+
 # Session 95 handoff — T-661 IN_PROGRESS
 
 Read [Session 95 report](../Session%20Reports/session-95-report.md), [failed native job](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/49162960705/job/151235923348) and [diagnostic rerun](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/49164552204). At closeout the latter had no result. Use its fixed phase, per-client mutation status/SQLSTATE, terminal UI and stream-count/equality diagnostics to identify the actual failure. Reproduce the failing operation and fix only the canonical writer/boundary; do not change business semantics based on unconfirmed source hypotheses.

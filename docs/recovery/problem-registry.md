@@ -1,3 +1,7 @@
+## Session 95 — completed independent regression evidence
+
+[Run 49162960705 offline job 151235923083](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/49162960705/job/151235923083) completed SUCCESS on the prior race-test commit. Desktop 6,464 passed / 8 skipped (416 files passed, one skipped); Website 781 passed (62 files). Desktop renderer and Electron types, lint, build, migration guard, financial equivalence, local personas, sibling Website parity output, Website types, lint and build all passed (exit 0). These are the independent loopback-only regression results, not a successful native first-import acceptance. T-661 remains IN_PROGRESS. No fresh verification of diagnostic commit 3bcef45 yet.
+
 ## Session 95 checkpoint — T-661 remains IN_PROGRESS (2026-12-13)
 
 [Native Session 94 job](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/49162960705/job/151235923348) FAILED at 9b28c77 after both authenticated first imports reached the write boundary (21:02:51Z); final AssertionError at 21:03:46Z did not name the failed assertion. Before that, projected local PG15 chain, renderer build, Auth/REST, exact payment drawers/retry, original expanded workbook and identical repeat passed. Five counts 741/1137/3342/2198/5956, four sums and normalized signatures stable on repeat; stale preview rejected; five existing-FI retries across three accounts passed; 634 origins and balances matched in 7.57s. This does not establish first-import safety. Offline suite job 151235923083 still running at checkpoint.

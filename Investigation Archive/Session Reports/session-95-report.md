@@ -1,3 +1,7 @@
+## Session 95 — completed independent regression evidence
+
+[Run 49162960705 offline job 151235923083](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/49162960705/job/151235923083) completed SUCCESS on the prior race-test commit. Desktop 6,464 passed / 8 skipped (416 files passed, one skipped); Website 781 passed (62 files). Desktop renderer and Electron types, lint, build, migration guard, financial equivalence, local personas, sibling Website parity output, Website types, lint and build all passed (exit 0). These are the independent loopback-only regression results, not a successful native first-import acceptance. T-661 remains IN_PROGRESS. No fresh verification of diagnostic commit 3bcef45 yet.
+
 # Session 95 — native first-import failure isolation
 
 13 December 2026. T-661 IN_PROGRESS. No new product repair or test pass claimed for the race.
