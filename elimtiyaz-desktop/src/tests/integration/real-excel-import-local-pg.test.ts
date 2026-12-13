@@ -638,4 +638,74 @@ describeOrSkip("Real Excel import + re-import against the LOCAL OFFLINE PostgreS
     }
     console.info(`Exact financial parity: SQL/Desktop ${sample.length} families; Website ${portal ? sample.length : "NOT RUN"}.`);
   }, IMPORT_TIMEOUT);
+
+  // Full RPC census is expensive on PGlite. Native Supabase CI also checks it.
+  it.runIf(process.env.ETAT_ORIGIN_CENSUS === "1")("T-660: every imported outstanding balance and its origin match the oldest open SQL obligation", async () => {
+    const result = await client.query(`
+      with open as (
+        select i.parent_id, i.id, i.due_date, ay.label,
+          i.amount_due-i.amount_paid-i.amount_pending as remaining
+        from installments i left join academic_years ay on ay.id=i.academic_year_id
+        where i.tenant_id=$1 and i.amount_due > i.amount_paid + i.amount_pending
+      ), expected as (
+        select parent_id, sum(remaining) balance, (array_agg(label order by due_date,id))[1] origin
+        from open group by parent_id
+      )
+      select count(*) n, count(*) filter (where e.origin is null or
+        e.origin is distinct from a.origin_academic_year or e.balance is distinct from a.outstanding_amount) mismatches
+      from expected e full join (select * from compute_debt_aging_summary() where outstanding_amount>0) a
+      using(parent_id)`, [tenantId]);
+    console.info("Origin census", result.rows[0]);
+    expect(Number(result.rows[0].n)).toBeGreaterThan(0);
+    expect(Number(result.rows[0].mismatches)).toBe(0);
+  }, IMPORT_TIMEOUT);
+
+  // The generator writes only to a private directory. These controls are opt-in
+  // so that a normal test run does not require Python or leave copies of student data.
+  const variants = process.env.ETAT_VARIANTS;
+  it.runIf(!!variants)("T-661: original ETAT edits against a populated database", async () => {
+    const totals = async () => (await client.query(`select
+      (select sum(amount) from payments where tenant_id=$1) paid,
+      (select sum(amount) from ledger_entries where tenant_id=$1) ledger,
+      sum(amount_due) due, sum(amount_paid) covered, sum(amount_pending) pending
+      from installments where tenant_id=$1`, [tenantId])).rows[0];
+    const before = await totals();
+    for (const name of ["header", "older-year", "truncated", "missing", "invalid", "reordered", "duplicate", "removed",
+      "changed", "conflict", "additional", "added", "overlap"]) {
+      const bytes = new Uint8Array(fs.readFileSync(path.join(variants!, "expanded", name + ".xlsx")));
+      await client.query("begin");
+      try {
+        const run = () => engine.importFile(bytes, name + ".xlsx", { dryRun: false, checkEtat: true });
+        if (["missing", "invalid"].includes(name)) {
+          const preview = await engine.importFile(bytes, name + ".xlsx", { dryRun: true, checkEtat: true });
+          expect(preview.errors.some(error => error.rowIndex === 2)).toBe(true);
+        } else if (["header", "older-year", "truncated"].includes(name)) {
+          await expect(run()).rejects.toThrow();
+        } else {
+          const result = await run();
+          expect(result.errors.length).toBe(0);
+          console.info("ETAT copy", name, result.reconciliation?.conflicts, await dbCounts());
+          if (["changed", "conflict"].includes(name)) expect(result.reconciliation?.conflicts).toBe(3);
+        }
+        if (["additional", "added", "overlap"].includes(name)) {
+          const counts = await dbCounts();
+          const posted = await totals();
+          if (name === "additional") expect(Number(posted.paid) - Number(before.paid)).toBe(400);
+          else {
+            expect(counts.students).toBe(countsAfter1.students + 1);
+            expect(counts.parents).toBe(countsAfter1.parents + 1);
+          }
+          await run();
+          expect(await totals()).toEqual(posted);
+          expect(await dbCounts()).toEqual(counts);
+        } else {
+          expect(await dbCounts()).toEqual(countsAfter1);
+          expect(await totals()).toEqual(before);
+        }
+      } finally {
+        await client.query("rollback");
+      }
+      expect(await totals()).toEqual(before);
+    }
+  }, IMPORT_TIMEOUT);
 });

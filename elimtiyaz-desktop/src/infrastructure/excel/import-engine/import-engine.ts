@@ -657,6 +657,12 @@ export class ImportEngine {
     // sequential await per row). Per-row results come back in row order,
     // so counters and events stay exactly as the sequential path produced
     // them.
+    if (options.checkEtat && !options.dryRun && ctx.errors.length) {
+      throw new ImportEngineError(
+        `Corrigez les ${ctx.errors.length} erreur(s) signalée(s) avant de poursuivre.`,
+        "VALIDATION_ERROR",
+      );
+    }
     if (batchRows.length > 0) {
       const batchResults = await this.storage.upsertRecordsBatch(
         schema,

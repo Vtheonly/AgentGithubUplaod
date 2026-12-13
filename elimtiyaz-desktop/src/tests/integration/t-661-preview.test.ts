@@ -1,4 +1,7 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
+import ExcelJS from "exceljs";
+import { ImportEngine } from "../../infrastructure/excel/import-engine/import-engine";
+import { etatAcademicPeriodAnchors } from "../../infrastructure/excel/import-engine/etat-identity";
 import { previewVersion } from "../../infrastructure/excel/import-engine/preview-version";
 import { checkEtatLayout } from "../../infrastructure/excel/import-engine/etat-preflight";
 
@@ -27,4 +30,28 @@ it("guards both grids at rollover and rejects a displaced payment column", () =>
   }
   headers.unshift("");
   expect(() => check(new Date(2026, 10, 1))).toThrow(/Colonnes/);
+});
+
+it.each(["missing", "invalid"])("blocks a %s ETAT value before sending valid siblings to storage", async kind => {
+  const workbook = new ExcelJS.Workbook();
+  const [first, , last] = etatAcademicPeriodAnchors();
+  const sheet = workbook.addWorksheet(`ETAT ${first.slice(0, 4)}${last.slice(0, 4)}`);
+  const cells = {
+    D1: "NEM", E1: "TUTEUR", F1: "NOM", G1: "niveau", H1: "CLASSE",
+    L1: "DEVIS ANNUEL", R1: "FI", S1: "V2", T1: "2V", U1: "v3",
+    D2: "0555000001", F2: "Test Valide", S2: 100,
+    D3: "0555000002", F3: kind === "missing" ? "" : "Test Montant", S3: kind === "invalid" ? "illisible" : 100,
+  };
+  for (const [key, value] of Object.entries(cells)) sheet.getCell(key).value = value;
+  const bytes = new Uint8Array(await workbook.xlsx.writeBuffer());
+  const engine = new ImportEngine({ generateReports: false });
+  const write = vi.spyOn(engine.getStorage(), "upsertRecordsBatch");
+  const progress: number[][] = [];
+  engine.on("sheet:progress", ({ read, total }) => { progress.push([read, total]); });
+  const preview = await engine.importFile(bytes, "test.xlsx", { dryRun: true, checkEtat: true });
+  expect(progress.at(-1)).toEqual([2, 2]);
+  expect(preview.stats.rowsImported).toBe(1);
+  expect(preview.errors.map(error => error.rowIndex)).toEqual([3]);
+  await expect(engine.importFile(bytes, "test.xlsx", { checkEtat: true })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+  expect(write).not.toHaveBeenCalled();
 });

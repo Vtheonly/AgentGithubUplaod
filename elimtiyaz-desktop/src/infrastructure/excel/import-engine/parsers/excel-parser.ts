@@ -186,10 +186,17 @@ export class ExcelParser {
 
     const { dataStartRow, headers } = this.findHeaderRow(ws, schema);
 
-    const total = ws.rowCount || 0;
+    // Count scanned worksheet positions separately from accepted records.
+    // Exclude the headers, include gaps, and let the renderer paint between batches.
+    const total = Math.max(0, ws.rowCount - dataStartRow + 1);
     let read = 0;
 
     for (let r = dataStartRow; r <= ws.rowCount; r++) {
+      const scanned = r - dataStartRow;
+      if (onProgress && scanned && scanned % 100 === 0) {
+        onProgress(scanned, total);
+        if (typeof window !== "undefined") await new Promise<void>(resolve => setTimeout(resolve, 0));
+      }
       const row = ws.getRow(r);
       if (!row || row.cellCount === 0) continue;
 
@@ -221,10 +228,9 @@ export class ExcelParser {
 
       if (onRow) await onRow(obj, r);
       read++;
-      if (onProgress && read % 50 === 0) onProgress(read, total);
     }
 
-    if (onProgress) onProgress(read, total);
+    if (onProgress) onProgress(total, total);
 
     return { rowsRead: read, headers };
   }
