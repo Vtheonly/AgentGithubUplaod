@@ -411,8 +411,92 @@ select p.id,p.tenant_id,r.id from activated p cross join public.roles r where r.
             ctx.close()
 
 
+def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, expected):
+    # A separate fresh tenant from the two-writer race. Fail at an actual
+    # durable installment boundary, not during preview or before any writes.
+    # The same account on new browser storage must recover without SQL repairs.
+    from playwright.sync_api import expect
+
+    config = dict(supabase_url="http://localhost:54321", supabase_anon_key=anon,
+                  supabase_use_supabase=True)
+    attempted = 0
+    blocked = 0
+
+    def local_only(route, interrupt):
+        nonlocal attempted, blocked
+        req = route.request
+        if not req.url.startswith((origin + "/", "http://localhost:54321/")):
+            return route.abort()
+        if (interrupt and req.method == "POST"
+                and urllib.parse.urlsplit(req.url).path == "/rest/v1/installments"):
+            attempted += 1
+            if attempted > 1:
+                blocked += 1
+                return route.abort("failed")
+        route.continue_()
+
+    def run_import(interrupt=False):
+        ctx = browser.new_context(service_workers="block", viewport={"width": 1600, "height": 1000})
+        try:
+            ctx.add_init_script("localStorage.setItem('el-imtiyaz.local-config', JSON.stringify("
+                                + json.dumps(config) + "))")
+            ctx.route("**/*", lambda route: local_only(route, interrupt))
+            page = ctx.new_page()
+            page.set_default_timeout(30000)
+            page.goto(origin)
+            page.locator("input[type=email]").fill(account[1])
+            page.locator("input[type=password]").fill(account[2])
+            page.get_by_text("Se connecter", exact=True).click()
+            page.get_by_text("Élèves & Parents", exact=True).first.click()
+            page.get_by_text("Inscription groupée", exact=True).first.click()
+            page.get_by_role("button", name="Import Excel", exact=True).first.click()
+            page.locator("input[type=file]").set_input_files(workbook)
+            commit = page.get_by_role("button", name=re.compile(r"^Importer \("))
+            commit.wait_for(timeout=90000)
+            ack = page.get_by_role("checkbox", name=re.compile("J'ai examiné"))
+            if ack.is_visible():
+                ack.check()
+            expect(commit).to_be_enabled()
+            if interrupt:
+                assert workbook_signature(sql) == "", "interruption preview mutated business streams"
+            commit.click()
+            if interrupt:
+                expect(page.get_by_text(re.compile(r"Import interrompu|Import partiel")).first).to_be_visible(
+                    timeout=600000)
+                expect(page.get_by_text("Import réussi", exact=True)).not_to_be_visible()
+                assert attempted > 1 and blocked > 0, "installment failure was not injected"
+            else:
+                expect(page.get_by_role("button", name="Terminé", exact=True)).to_be_visible(timeout=600000)
+                expect(page.get_by_text("Import réussi", exact=True)).to_be_visible()
+        finally:
+            ctx.close()
+
+    assert workbook_signature(sql) == "", "interruption tenant was not empty"
+    print("Starting controlled durable installment interruption", flush=True)
+    run_import(interrupt=True)
+    partial = workbook_signature(sql)
+    report_race_signatures(expected, partial)
+    def parse(value):
+        return {row.split("|", 1)[0]: row for row in value.splitlines()}
+    reference, observed = parse(expected), parse(partial)
+    assert set(reference) == set(observed), "missing stream after installment interruption"
+    for stream in ("parents", "students", "payments", "ledger"):
+        assert observed[stream] == reference[stream], "non-installment stream differs after interruption"
+    assert int(observed["installments"].split("|")[1]) == 500, "first durable installment batch not isolated"
+    assert observed["installments"] != reference["installments"], "interruption did not leave a partial stream"
+    print("Controlled interruption: one durable batch, four reconciled streams, no false success", flush=True)
+
+    for turn in (1, 2):
+        print("Fresh workstation recovery attempt", turn, flush=True)
+        run_import()
+        actual = workbook_signature(sql)
+        report_race_signatures(expected, actual)
+        assert actual == expected, "fresh workstation recovery differs from sequential control"
+    print("Interrupted workbook recovered and identical retry preserved all five streams", flush=True)
+
+
 def workbook_acceptance(context, account, tenant, origin, workbook, request, anon, service_key,
-                        race_against=None):
+                        race_against=None, recovery_against=None):
     # Mirror T-626's isolated tenant and administrator. Neither the browser
     # nor the importer receives the database owner or service credential.
     from datetime import date
@@ -440,6 +524,10 @@ select p.id,p.tenant_id,r.id from profile p cross join public.roles r where r.co
 insert into public.academic_years(tenant_id,code,label,start_date,end_date,term_structure,is_current,is_archived)
 values (:'tenant','{start}-{start+1}','{start}-{start+1}','{start}-09-01','{start+1}-06-30','trimester',true,false);
 """)
+    if recovery_against is not None:
+        workbook_interrupted_import(context.browser, account, origin, workbook, anon, sql,
+                                    recovery_against)
+        return
     if race_against is not None:
         workbook_first_import_race(context.browser, account, tenant, origin, workbook, request,
                                    anon, service_key, sql, race_against)
@@ -692,12 +780,24 @@ values (:'first', :'tenant', :'parent', 'CI90-A', 'CI90', 53211, 'cash', 'paid',
         expected = workbook_acceptance(importer, create_account(request, service_key), str(uuid.uuid4()),
                                        origin, workbook, request, anon, service_key)
         importer.close()
-        race_context = browser.new_context(service_workers="block")
-        workbook_acceptance(race_context, create_account(request, service_key), str(uuid.uuid4()),
-                            origin, workbook, request, anon, service_key, race_against=expected)
-        race_context.close()
+        # Both acceptance cases remain mandatory, but a failure in either must
+        # not prevent the other from collecting its independent local evidence.
+        failed_cases = []
+        for case, options in (("first-import race", {"race_against": expected}),
+                              ("durable batch recovery", {"recovery_against": expected})):
+            scenario_context = browser.new_context(service_workers="block")
+            try:
+                workbook_acceptance(scenario_context, create_account(request, service_key),
+                                    str(uuid.uuid4()), origin, workbook, request, anon,
+                                    service_key, **options)
+            except Exception as exc:
+                failed_cases.append(case)
+                print("Workbook acceptance case failed:", case, type(exc).__name__, flush=True)
+            finally:
+                scenario_context.close()
         browser.close()
         server.shutdown()
+        assert not failed_cases, "one or more mandatory workbook acceptance cases failed"
     token = sign_in(request, anon, account)
     row, = request("/rest/v1/payment_conflict_reviews?select=tenant_id,note,resolution,payment_ids&finding_key=eq." + key,
                    anon, bearer=token)
