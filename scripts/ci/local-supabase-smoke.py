@@ -203,12 +203,32 @@ from records group by stream order by stream;
 """)
 
 
+def report_race_signatures(expected, actual):
+    # Never print hashes or raw workbook rows. Only fixed stream names,
+    # aggregate counts and equality verdicts are safe in public CI logs.
+    def parse(value):
+        streams = {}
+        for line in value.splitlines():
+            name, count, digest = line.split("|")
+            assert name in ("parents", "students", "payments", "ledger", "installments")
+            streams[name] = (int(count), digest)
+        return streams
+
+    reference, observed = parse(expected), parse(actual)
+    for stream in ("parents", "students", "payments", "ledger", "installments"):
+        before = reference.get(stream, (0, None))
+        after = observed.get(stream, (0, None))
+        print("Race stream", stream, "expected", before[0], "actual", after[0],
+              "signature_equal", before == after, flush=True)
+
+
 def workbook_first_import_race(browser, account, tenant, origin, workbook, request, anon,
                                service_key, sql, expected):
     # Independent storage, separate authenticated staff and a previously empty
     # tenant. Hold the first parent-write requests until BOTH previews have
     # passed confirmation and reached the actual mutation boundary.
     import time
+    from collections import Counter
     from playwright.sync_api import expect
 
     other = create_account(request, service_key)
@@ -225,6 +245,60 @@ select p.id,p.tenant_id,r.id from activated p cross join public.roles r where r.
     contexts, pages, commits = [], [], []
     held, reached = [], set()
     released = False
+    phase = "opening previews"
+    outcomes = [Counter(), Counter()]
+    endpoint_names = {
+        "/rest/v1/rpc/upsert_parent_from_import": "parent RPC",
+        "/rest/v1/rpc/upsert_student_from_import": "student RPC",
+        "/rest/v1/rpc/upsert_payment_from_import": "payment RPC",
+        "/rest/v1/rpc/upsert_ledger_entry_from_import": "ledger RPC",
+        "/rest/v1/rpc/upsert_installment_from_import": "installment RPC",
+        "/rest/v1/parents": "parents",
+        "/rest/v1/students": "students",
+        "/rest/v1/payments": "payments",
+        "/rest/v1/ledger_entries": "ledger",
+        "/rest/v1/installments": "installments",
+        "/rest/v1/payment_conflict_reviews": "reviews",
+    }
+    safe_codes = {"23505", "23503", "23502", "23514", "42501", "40001",
+                  "40P01", "57014", "42P10", "PGRST116", "PGRST202"}
+
+    def observe(index, response):
+        req = response.request
+        endpoint = endpoint_names.get(urllib.parse.urlsplit(req.url).path)
+        if endpoint is None or req.method not in ("POST", "PATCH", "DELETE", "PUT"):
+            return
+        status = response.status
+        code = "-"
+        if status >= 400:
+            try:
+                candidate = response.json().get("code")
+                if candidate in safe_codes:
+                    code = candidate
+            except Exception:
+                pass  # Never log response bodies or parsing errors.
+        outcomes[index][(endpoint, req.method, str(status), code)] += 1
+
+    def failed_request(index, req):
+        endpoint = endpoint_names.get(urllib.parse.urlsplit(req.url).path)
+        if endpoint is not None and req.method in ("POST", "PATCH", "DELETE", "PUT"):
+            outcomes[index][(endpoint, req.method, "network failure", "-")] += 1
+
+    def report_outcomes():
+        for index, outcome in enumerate(outcomes):
+            for (endpoint, method, status, code), count in sorted(outcome.items()):
+                print("Race client", index + 1, endpoint, method, status, code, count, flush=True)
+
+    def report_pages():
+        for index, page in enumerate(pages):
+            for label, locator in (
+                ("interrupted", page.get_by_text("Import interrompu", exact=False)),
+                ("partial", page.get_by_text("Import partiel", exact=True)),
+                ("success", page.get_by_text("Import réussi", exact=True)),
+                ("stale", page.get_by_text("Les données ont changé", exact=True)),
+                ("done", page.get_by_role("button", name="Terminé", exact=True)),
+            ):
+                print("Race client", index + 1, label, locator.first.is_visible(), flush=True)
 
     def gate(index, route):
         nonlocal released
@@ -254,6 +328,8 @@ select p.id,p.tenant_id,r.id from activated p cross join public.roles r where r.
             ctx.route("**/*", lambda route, i=index: gate(i, route))
             page = ctx.new_page()
             pages.append(page)
+            page.on("response", lambda response, i=index: observe(i, response))
+            page.on("requestfailed", lambda req, i=index: failed_request(i, req))
             page.set_default_timeout(30000)
             page.goto(origin)
             page.locator("input[type=email]").fill(actor[1])
@@ -270,7 +346,9 @@ select p.id,p.tenant_id,r.id from activated p cross join public.roles r where r.
                 ack.check()
             expect(commit).to_be_enabled()
             commits.append(commit)
+        phase = "empty tenant after previews"
         assert workbook_signature(sql) == "", "preview modified the business streams"
+        phase = "first parent write barrier"
         for commit in commits:
             commit.click()
         deadline = time.monotonic() + 90
@@ -278,6 +356,7 @@ select p.id,p.tenant_id,r.id from activated p cross join public.roles r where r.
             pages[0].wait_for_timeout(200)
         assert released, "both first imports did not reach the parent mutation boundary"
         print("Two independently authenticated first imports reached the write boundary", flush=True)
+        phase = "both imports completing"
         deadline = time.monotonic() + 600
         while time.monotonic() < deadline:
             if all(p.get_by_role("button", name="Terminé", exact=True).is_visible() for p in pages):
@@ -285,12 +364,18 @@ select p.id,p.tenant_id,r.id from activated p cross join public.roles r where r.
             if any(p.get_by_text("Import interrompu", exact=False).is_visible() for p in pages):
                 raise AssertionError("first-import race interrupted")
             pages[0].wait_for_timeout(250)
+        phase = "both terminal UI outcomes"
+        report_pages()
         for page in pages:
             expect(page.get_by_role("button", name="Terminé", exact=True)).to_be_visible(timeout=1000)
             expect(page.get_by_text("Import réussi", exact=True)).to_be_visible(timeout=1000)
-        assert workbook_signature(sql) == expected, "first-import race differs from sequential control"
+        phase = "first-import stream equality"
+        actual = workbook_signature(sql)
+        report_race_signatures(expected, actual)
+        assert actual == expected, "first-import race differs from sequential control"
         print("First-import race matched all five business stream signatures", flush=True)
         # Retry through the first actual renderer, not an owner SQL mutation.
+        phase = "retry preview and execution"
         page = pages[0]
         page.get_by_role("button", name="Terminé", exact=True).click()
         page.get_by_role("button", name="Import Excel", exact=True).first.click()
@@ -303,8 +388,24 @@ select p.id,p.tenant_id,r.id from activated p cross join public.roles r where r.
         commit.click()
         expect(page.get_by_role("button", name="Terminé", exact=True)).to_be_visible(timeout=600000)
         expect(page.get_by_text("Import réussi", exact=True)).to_be_visible()
-        assert workbook_signature(sql) == expected, "retry after first-import race changed business streams"
+        phase = "retry stream equality"
+        actual = workbook_signature(sql)
+        report_race_signatures(expected, actual)
+        assert actual == expected, "retry after first-import race changed business streams"
         print("Identical retry after first-import race preserved every stream", flush=True)
+        report_outcomes()
+    except Exception:
+        print("First-import acceptance failed at:", phase, flush=True)
+        try:
+            report_outcomes()
+            report_pages()
+        except Exception:
+            print("Race UI outcome diagnostic unavailable", flush=True)
+        try:
+            report_race_signatures(expected, workbook_signature(sql))
+        except Exception:
+            print("Race SQL signature diagnostic unavailable", flush=True)
+        raise
     finally:
         for ctx in contexts:
             ctx.close()
