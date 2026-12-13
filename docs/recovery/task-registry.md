@@ -1,3 +1,7 @@
+## Session 93 — IN_PROGRESS
+
+T-659 shared tables, T-660 Origin Year parity, T-661 Excel validation and stale preview protection for multiple desktops. Local testing only.
+
 ## Session 92 — 2026-12-13
 
 T-653 through T-658 (UI-358 through UI-363) RESOLVED-TESTED. Desktop 6,457 passed and five skipped. Website 779 passed. Both builds and typechecks passed. [Offline CI](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/49089588713) includes authenticated repeat import and both exact payment links. See session-92-report.md and handoff-session-92.md.

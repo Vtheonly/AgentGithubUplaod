@@ -301,22 +301,25 @@ export function resolveAcademicYearForDate(
   // July(7)..December(12) → the school year STARTS this calendar year.
   const derivedCode = month >= 7 ? `${year}-${year + 1}` : `${year - 1}-${year}`;
 
+  // SQL compares dates inclusively and resolves overlaps by latest start.
+  let match: AcademicYearWindow | undefined;
   if (Number.isFinite(t)) {
+    const day = Date.UTC(year, month - 1, d.getUTCDate());
     for (const y of years) {
       const start = new Date(y.startDate).getTime();
       const end = new Date(y.endDate).getTime();
-      if (!Number.isFinite(start) || !Number.isFinite(end) || t < start || t > end) continue;
+      if (!Number.isFinite(start) || !Number.isFinite(end) || day < start || day > end) continue;
 
       // A configured date range must not let a row labelled 2026-2027 claim
       // a calendar date from 2024. Keep custom/nonstandard codes compatible.
       const codeYears = /^(\d{4})-(\d{4})$/.exec(y.code);
       const codeMatchesDate =
         !codeYears || (year >= Number(codeYears[1]) && year <= Number(codeYears[2]));
-      if (codeMatchesDate) return y.code;
+      if (codeMatchesDate && (!match || y.startDate > match.startDate)) match = y;
     }
   }
 
-  return derivedCode;
+  return match?.code ?? derivedCode;
 }
 
 /** Numeric sort key of a "YYYY-YYYY" code (the start year). */

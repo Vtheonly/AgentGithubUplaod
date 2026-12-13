@@ -537,3 +537,12 @@ describe("T-405 debt aging — Finance-tab parity", () => {
     expect(DEBT_AGING_EPSILON_DZD).toBe(0.001);
   });
 });
+
+it("includes the final UTC day and prefers the latest opening window in either order", () => {
+  const old = { code: "2024-2025", startDate: "2024-09-01", endDate: "2025-08-31" };
+  const next = { code: "2025-2026", startDate: "2025-08-15", endDate: "2026-08-31" };
+  expect(resolveAcademicYearForDate("2025-08-31T23:59:59Z", [old])).toBe(old.code);
+  for (const windows of [[old, next], [next, old]]) {
+    expect(resolveAcademicYearForDate("2025-08-20", windows)).toBe(next.code);
+  }
+});
