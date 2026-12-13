@@ -199,6 +199,7 @@ export interface UserAccountRepository {
 }
 
 export interface ParentRepository {
+  refresh?(): Promise<void>;
   observe(): Observable<Parent[]>;
   observeById(id: string): Observable<Parent | null>;
   search(query: string): Promise<Result<Parent[]>>;
@@ -223,6 +224,7 @@ export interface ParentRepository {
 }
 
 export interface StudentRepository {
+  refresh?(): Promise<void>;
   observe(): Observable<Student[]>;
   observeByParent(parentId: string): Observable<Student[]>;
   observeByClass(classId: string): Observable<Student[]>;

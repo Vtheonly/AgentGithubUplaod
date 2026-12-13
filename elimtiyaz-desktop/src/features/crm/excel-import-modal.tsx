@@ -40,6 +40,8 @@ import {
 import { UnifiedModal, type UnifiedModalProps } from "../../shared/ui/unified-modal";
 import { Button } from "../../shared/ui/button";
 import { Badge } from "../../shared/ui/badge";
+import { previewVersion } from "../../infrastructure/excel/import-engine/preview-version";
+import { getSeedDiagnostics, getSeedHealth } from "../../infrastructure/supabase/repositories/supabase-shared-repositories";
 import { ImportEngine } from "../../infrastructure/excel/import-engine";
 import { RepositoryStorageAdapter } from "../../infrastructure/excel/import-engine/storage/repository-adapter";
 import type { ImportContext } from "../../infrastructure/excel/import-engine";
@@ -142,8 +144,8 @@ export function ExcelImportModal({
   /** The collected ETAT rows from the dry-run (the review surface's join data). */
   const [erRows, setErRows] = useState<ReadonlyArray<{ record: ImportRecord; rowIndex: number }>>([]);
   const [erBusy, setErBusy] = useState(false);
-  /** T-638: the dry-run financial conflict report (null = not analyzed —
-   * an analysis failure degrades honestly and never blocks the import). */
+  const reviewedVersion = useRef<string | null>(null);
+  const [inspection, setInspection] = useState("");
   const [conflictReport, setConflictReport] = useState<ImportPaymentConflictReport | null>(null);
   /** T-638: the explicit review acknowledgment gating the commit when the
    * analysis found anything requiring a human decision. */
@@ -246,7 +248,30 @@ export function ExcelImportModal({
     return engineRef.current;
   }
 
+  async function snapshot() {
+    const started = Date.now();
+    const sources = ["parents", "students", "payments", "installments"];
+    await Promise.all([repos.parents.refresh?.(), repos.students.refresh?.(),
+      repos.payments.refresh?.(), repos.installments.refresh?.()]);
+    const [parents, students] = await Promise.all([repos.parents.search(""), repos.students.search("")]);
+    const failed = isSupabaseConfigured() && (
+      getSeedDiagnostics().some(d => d.at >= started && sources.includes(d.source)) ||
+      sources.some(source => getSeedHealth(source)?.state === "degraded")
+    );
+    if (!parents.ok || !students.ok || failed) throw new Error("Données indisponibles");
+    const payments = repos.payments.observe().get();
+    const installments = repos.installments.observe().get();
+    const version = await previewVersion([session?.tenantId ?? "", session?.userId ?? ""],
+      parents.value, students.value, payments, installments);
+    return { parents: parents.value, students: students.value, payments, installments, version };
+  }
+
   async function handleFile(file: File) {
+    if (parsing || stage === "committing") return;
+    reset();
+    reviewedVersion.current = null;
+    engineRef.current = null;
+    setInspection("Lecture du fichier…");
     setParsing(true);
     setAlert(null);
     try {
@@ -254,6 +279,7 @@ export function ExcelImportModal({
       // commit() step can re-use them without depending on the file input.
       // The File object itself is also fine to keep, but Uint8Array is
       // plain serializable memory that survives any React re-render.
+      if (!/\.xls[xm]$/i.test(file.name) || !file.size) throw new Error("Choisissez un classeur Excel .xlsx ou .xlsm non vide.");
       const buf = new Uint8Array(await file.arrayBuffer());
       setFileBytes(buf);
       setFileName(file.name);
@@ -275,52 +301,32 @@ export function ExcelImportModal({
       };
       const stopCollecting = engine.on("sheet:row", collectRow);
 
-      // Dry-run import — validates + shows stats without writing to storage.
+      const stopProgress = engine.on("sheet:progress", ({ sheet, read, total }) =>
+        setInspection(`Vérification · ${sheet} · ${read}/${total}`));
       const ctx = await engine.importFile(buf, file.name, {
+        checkEtat: true,
         dryRun: true,
         source: { user: session?.email ?? "unknown" },
-      });
+      }).finally(() => { stopCollecting(); stopProgress(); });
       setPreviewCtx(ctx);
-      setStage("preview");
-      stopCollecting?.();
       setErRows(collectedRows);
-      setConflictReport(null);
-      setConflictAcknowledged(false);
-
-      // T-638 (FIN-115): the financial conflict analysis — pure snapshots
-      // in, report out. An analysis failure is an ENHANCEMENT failure: it
-      // degrades honestly (no report, no gate) and never blocks the import
-      // (the ER precedent's honest-degradation rule). The snapshots are
-      // read the SAME way the commit path reads them: search("") for the
-      // identity stores (the documented full-list read), and an awaited
-      // refresh for the financial streams (the Supabase observe() cache is
-      // lazy — reading .get() cold would silently compare against NOTHING
-      // and mislabel every payment as new).
-      if (collectedRows.length > 0) {
+      if (ctx.errors.length || !ctx.stats.rowsImported) {
+        setStage("preview");
+        setAlert({ tone: "error", title: "Import bloqué",
+          description: "Vérifiez les feuilles, les colonnes et les lignes signalées avant de réessayer." });
+        return;
+      }
+      if (collectedRows.length) {
+        setInspection("Comparaison des familles et des paiements…");
         try {
-          const [parentsRes, studentsRes] = await Promise.all([
-            repos.parents.search(""),
-            repos.students.search(""),
-          ]);
-          if (repos.payments.refresh) await repos.payments.refresh();
-          if (repos.installments.refresh) await repos.installments.refresh();
-          const [payments, installments] = await Promise.all([
-            repos.payments.observe().get(),
-            repos.installments.observe().get(),
-          ]);
-          setConflictReport(
-            analyzeImportPaymentConflicts({
-              records: collectedRows,
-              parents: parentsRes.ok ? parentsRes.value : [],
-              students: studentsRes.ok ? studentsRes.value : [],
-              existingPayments: payments,
-              installments,
-              sourceFile: file.name,
-            }),
-          );
-        } catch (conflictErr) {
-          console.warn("[ExcelImportModal] financial conflict analysis failed — continuing without it:", conflictErr);
-          setConflictReport(null);
+          const data = await snapshot();
+          setConflictReport(analyzeImportPaymentConflicts({
+            records: collectedRows, parents: data.parents, students: data.students,
+            existingPayments: data.payments, installments: data.installments, sourceFile: file.name,
+          }));
+          reviewedVersion.current = data.version;
+        } catch {
+          throw new Error("Comparaison impossible. Vérifiez la connexion et rechargez le fichier.");
         }
       }
 
@@ -350,25 +356,12 @@ export function ExcelImportModal({
         setErRows([]);
       }
 
-      if (ctx.stats.rowsRead === 0) {
-        setAlert({
-          tone: "warning",
-          title: "Aucune ligne à importer",
-          description: "Le fichier est vide ou aucune feuille ne correspond à un schéma connu.",
-        });
-      } else if (ctx.stats.warnings > 0) {
-        setAlert({
-          tone: "info",
-          title: `${ctx.stats.rowsRead} ligne(s) prête(s) à importer (${ctx.stats.warnings} avertissement(s))`,
-          description: "Toutes les lignes seront importées. Les avertissements indiquent des données manquantes ou non standard qui ont été corrigées automatiquement (ex: CLASSE manquant → « Non assignée »).",
-        });
-      } else {
-        setAlert({
-          tone: "info",
-          title: `${ctx.stats.rowsRead} ligne(s) prête(s) à importer`,
-          description: "Vérifiez l'aperçu puis cliquez sur 'Importer atomiquement'.",
-        });
-      }
+      setStage("preview");
+      setAlert({
+        tone: "info",
+        title: `${ctx.stats.rowsImported} ligne(s) à examiner · ${ctx.stats.rowsSkipped} ignorée(s)`,
+        description: "Vérifiez les montants et les avertissements avant de confirmer.",
+      });
     } catch (e) {
       setAlert({
         tone: "error",
@@ -381,7 +374,7 @@ export function ExcelImportModal({
   }
 
   async function commit() {
-    if (!previewCtx || !session) return;
+    if (!previewCtx || !session || !canCommit) return;
     if (!fileBytes || !fileName) {
       // Should never happen — handleFile() populates both before enabling
       // commit — but guard anyway so the user sees a clear message instead
@@ -397,6 +390,16 @@ export function ExcelImportModal({
     }
     setStage("committing");
     setAlert(null);
+    if (reviewedVersion.current) {
+      setCommitProgress({ phase: "importing", current: 0, total: 0, label: "Vérification des modifications récentes…" });
+      const latest = await snapshot().catch(() => null);
+      if (!latest || latest.version !== reviewedVersion.current) {
+        reset();
+        setAlert({ tone: "warning", title: latest ? "Les données ont changé" : "Vérification impossible",
+          description: "Aucune ligne importée. Rechargez le fichier pour actualiser l’aperçu." });
+        return;
+      }
+    }
     // T-638 (FIN-115): the review acknowledgment is itself an audited
     // decision — the worker CONFIRMED seeing the financial findings before
     // the commit ran. The record preserves the summary + the finding keys;
@@ -456,12 +459,18 @@ export function ExcelImportModal({
         if (bindings.size > 0) erMatcher = new ConfirmedEntityMatcher(bindings);
       }
       const engine = getEngine(erMatcher);
+      const stop = engine.on("sheet:progress", ({ sheet, read, total, writing }) =>
+        setCommitProgress({ phase: "importing", current: read, total,
+          label: `${writing ? "Enregistrement" : "Lecture"} · ${sheet}` }));
+      const flushing = engine.on("import:flush", () => setCommitProgress({
+        phase: "flushing", current: 0, total: 0, label: "Enregistrement des opérations financières…",
+      }));
       const ctx = await engine.importFile(fileBytes, fileName, {
+        checkEtat: true,
         dryRun: false,
         source: { user: session?.email ?? "unknown" },
-      });
-
-      setCommitProgress({ phase: "flushing", current: ctx.stats.rowsImported, total: ctx.stats.rowsRead, label: "Écriture en base (flush bulk)..." });
+      }).finally(() => { stop(); flushing(); });
+      setCommitProgress({ phase: "reports", current: 0, total: 0, label: "Synchronisation…" });
 
       // SYNC QUEUE FIX: When Supabase IS configured, the importer's
       // RepositoryStorageAdapter has ALREADY written all data to Supabase
@@ -536,7 +545,7 @@ export function ExcelImportModal({
         );
       } else {
         toast.showSuccess(
-          "Import atomique réussi",
+          "Import terminé",
           `${inserted} inséré(s), ${updated} mis à jour, ${skipped} ignoré(s) en ${ctx.durationMs ?? 0} ms. ${enqueuedForSync} enregistrement(s) en file d'attente de synchronisation.`,
         );
       }
@@ -550,10 +559,10 @@ export function ExcelImportModal({
         console.warn("[ExcelImportModal] sync.syncNow() failed — data is queued and will sync later:", syncErr);
       }
     } catch (e) {
-      setStage("preview");
+      reset();
       setAlert({
         tone: "error",
-        title: "Échec de l'import atomique",
+        title: "Import interrompu · Vérifiez les opérations déjà enregistrées",
         description: e instanceof Error ? e.message : String(e),
       });
     } finally {
@@ -628,22 +637,13 @@ export function ExcelImportModal({
   const showFooter = stage === "preview" || stage === "done";
   const totalRows = previewCtx?.stats.rowsRead ?? 0;
   const totalErrors = previewCtx?.errors.length ?? 0;
-  const totalWarnings = previewCtx?.stats.warnings ?? 0;
-  // Iteration 21: "Import student no matter what" — allow commit even with
-  // validation errors. Errors are now downgraded to warnings by the validator,
-  // so `totalErrors` should always be 0. But even if some slip through, we
-  // only block commit when there are zero rows to import.
-  // T-638 (FIN-115): when the financial conflict analysis found anything
-  // requiring a human decision, the commit ALSO requires the explicit
-  // review acknowledgment (the checkbox in the conflict panel). No
-  // findings → no gate → the button behaves exactly as before.
-  const canCommit = importCommitGate(conflictReport, totalRows, conflictAcknowledged).canCommit;
+  const canCommit = !parsing && !erBusy && !totalErrors && !!previewCtx?.stats.rowsImported && importCommitGate(conflictReport, totalRows, conflictAcknowledged).canCommit;
 
   return (
     <UnifiedModal
       open={open}
       onOpenChange={(o) => {
-        if (!o && stage === "committing") return; // don't close while committing
+        if (!o && (parsing || stage === "committing")) return; // don't close while committing
         onOpenChange(o);
         if (!o) setTimeout(reset, 200);
       }}
@@ -652,7 +652,7 @@ export function ExcelImportModal({
       icon={FileSpreadsheet}
       iconTone="primary"
       title="Import Excel — Suivis clients"
-      description="Pipeline 5 étapes: sélection → parse → mapping → validation → insertion atomique. Moteur intégré avec audit log + rapports JSON/Excel."
+      description="Choisissez un classeur et vérifiez l’aperçu avant de confirmer."
       alert={alert}
       onDismissAlert={() => setAlert(null)}
       footer={
@@ -663,7 +663,7 @@ export function ExcelImportModal({
             </Button>
             {stage === "preview" && (
               <Button onClick={commit} disabled={!canCommit}>
-                <FileUp className="h-4 w-4" /> Importer atomiquement ({totalRows})
+                <FileUp className="h-4 w-4" /> Importer ({previewCtx?.stats.rowsImported})
               </Button>
             )}
             {stage === "done" && (
@@ -714,7 +714,7 @@ export function ExcelImportModal({
             </div>
             <div className="text-center">
               <p className="text-sm font-medium">
-                {parsing ? "Lecture du fichier…" : "Cliquez ou déposez un fichier .xlsx"}
+                {parsing ? inspection : "Cliquez ou déposez un fichier .xlsx"}
               </p>
               <p className="text-xs text-muted-foreground mt-1">
                 Format attendu : Suivis clients — feuilles ETAT / BON / Devis / REF.
@@ -722,17 +722,7 @@ export function ExcelImportModal({
             </div>
           </label>
           <div className="rounded-md bg-muted/30 p-3 text-xs text-muted-foreground">
-            <p className="font-medium text-foreground mb-1">Règles d'import (plan §14 + moteur intégré):</p>
-            <ul className="space-y-0.5 list-disc list-inside">
-              <li>4 schémas supportés : ETAT (clients), BON (reçus), Devis, REF (références).</li>
-              <li>Identité : NEM + NOM pour ETAT ; eleve + client pour BON ; etc.</li>
-              <li>Idempotent : ré-importer le même fichier ne crée pas de doublons (checksum SHA-256).</li>
-              <li>Tolérant aux #REF! dans les montants (warning, pas erreur).</li>
-              <li>Numéros de téléphone algériens (06/07 +213).</li>
-              <li>Tableau mensuel REGLEMENTS DETTES agrégé en 12 colonnes sep..aug.</li>
-              <li>Audit log : chaque run émet import.run_started + import.run_completed.</li>
-              <li>Rapports JSON + Excel générés automatiquement après l'import.</li>
-            </ul>
+            Feuilles acceptées · ETAT, BON, Devis et REF. Conservez les en-têtes du modèle.
           </div>
         </div>
       )}
@@ -753,7 +743,7 @@ export function ExcelImportModal({
                 <Badge variant="destructive">{totalErrors} erreur(s)</Badge>
               )}
               {previewCtx.stats.warnings > 0 && (
-                <Badge variant="secondary">{previewCtx.stats.warnings} warning(s)</Badge>
+                <Badge variant="secondary">{previewCtx.stats.warnings} avertissement(s)</Badge>
               )}
               <Button size="sm" variant="ghost" onClick={() => fileInputRef.current?.click()}>
                 <X className="h-3 w-3" /> Changer
@@ -1084,16 +1074,15 @@ export function ExcelImportModal({
             </div>
           )}
 
-          {/* Run metadata */}
-          <div className="rounded-md bg-muted/30 p-3 text-xs text-muted-foreground">
-            <p className="font-medium text-foreground mb-1">Métadonnées du run :</p>
+          <details className="text-xs text-muted-foreground">
+            <summary>Diagnostic technique</summary>
             <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 font-mono">
               <span>Run ID :</span><span className="text-foreground">{previewCtx.runId}</span>
               <span>Checksum :</span><span className="text-foreground truncate">{previewCtx.fileChecksum?.slice(0, 24)}…</span>
               <span>Taille :</span><span className="text-foreground">{previewCtx.fileSize} octets</span>
               <span>Durée :</span><span className="text-foreground">{previewCtx.durationMs ?? 0} ms</span>
             </div>
-          </div>
+          </details>
         </div>
       )}
 
@@ -1101,24 +1090,10 @@ export function ExcelImportModal({
       {stage === "committing" && (
         <div className="flex flex-col items-center justify-center gap-4 py-8">
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
-          <p className="text-sm font-medium">{commitProgress?.label ?? "Insertion atomique en cours…"}</p>
-          <p className="text-xs text-muted-foreground">
-            Phase: <span className="font-mono">{commitProgress?.phase ?? "importing"}</span>
-            {commitProgress && commitProgress.total > 0 && (
-              <> · {commitProgress.current}/{commitProgress.total} lignes</>
-            )}
-          </p>
+          <p role="status" className="text-sm font-medium">{commitProgress?.label ?? "Préparation…"}</p>
           {commitProgress && commitProgress.total > 0 && (
-            <div className="w-full max-w-md h-2 rounded-full bg-muted overflow-hidden">
-              <div
-                className="h-full rounded-full bg-primary transition-all duration-300"
-                style={{ width: `${Math.min(100, Math.round((commitProgress.current / commitProgress.total) * 100))}%` }}
-              />
-            </div>
+            <span className="text-xs tabular-nums">{commitProgress.current} / {commitProgress.total} lignes</span>
           )}
-          <p className="text-xs text-muted-foreground">
-            BEGIN…COMMIT — tout réussit ou tout échoue. Rapports générés après commit.
-          </p>
         </div>
       )}
 
@@ -1221,21 +1196,14 @@ export function ExcelImportModal({
 
           {/* Audit log entry confirmation */}
           <div className="rounded-md bg-muted/30 p-3 text-xs text-muted-foreground">
-            <p className="font-medium text-foreground mb-1">Audit log :</p>
-            <p>
-              Deux entrées ont été écrites dans le journal d'audit :
-              <span className="font-mono text-foreground"> import.run_started</span> et
-              <span className="font-mono text-foreground"> import.run_completed</span>
-              (run ID : <span className="font-mono text-foreground">{commitCtx.runId}</span>).
-              Consultez Paramètres → Audit pour les consulter.
-            </p>
+            Historique disponible dans Paramètres → Audit.
           </div>
 
           {commitCtx.errors.length > 0 && (
             <div className="rounded-md border border-status-warning/30 bg-status-warning/5 p-3 flex items-start gap-2">
               <AlertTriangle className="h-4 w-4 text-status-warning mt-0.5 shrink-0" />
               <p className="text-xs text-muted-foreground">
-                Note: {commitCtx.errors.length} ligne(s) avec erreurs ont été ignorées (rollback atomique par feuille).
+                Note: {commitCtx.errors.length} ligne(s) avec erreurs ont été ignorées.
               </p>
             </div>
           )}

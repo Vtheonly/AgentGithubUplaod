@@ -162,6 +162,8 @@ export interface ImportSource {
 
 /** Options passed to `ImportEngine.importFile`. */
 export interface ImportOptions {
+  /** Require the clerk workbook layout and supported attribution period. */
+  readonly checkEtat?: boolean;
   /** Restrict processing to these sheet names. */
   readonly sheets?: readonly string[];
   /** Restrict processing to these schema names. */

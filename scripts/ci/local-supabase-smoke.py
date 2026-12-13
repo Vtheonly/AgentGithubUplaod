@@ -197,16 +197,29 @@ values (:'tenant','{start}-{start+1}','{start}-{start+1}','{start}-09-01','{star
     page.get_by_text("Élèves & Parents", exact=True).first.click()
     page.get_by_text("Inscription groupée", exact=True).first.click()
     snapshots = []
-    for turn in (1, 2):
+    for turn in (1, 2, 3):
         print(f"Workbook preview {turn}", flush=True)
         page.get_by_role("button", name="Import Excel", exact=True).first.click()
         page.locator("input[type=file]").set_input_files(workbook)
-        commit = page.get_by_role("button", name=re.compile("^Importer atomiquement"))
+        commit = page.get_by_role("button", name=re.compile(r"^Importer \("))
         commit.wait_for(timeout=90000)
         # Exercise the UI acknowledgement in this throwaway fixture only.
         ack = page.get_by_role("checkbox", name=re.compile("J'ai examiné"))
         if ack.is_visible():
             ack.check()
+        if turn == 3:
+            # Simulate a separate writer between preview and confirmation.
+            sql("""
+update public.parents set email='concurrent-edit@example.invalid'
+where id=(select id from public.parents where tenant_id=:'tenant' order by id limit 1);
+""")
+            commit.click()
+            expect(page.get_by_text("Les données ont changé", exact=True)).to_be_visible(timeout=90000)
+            assert sql("""
+select count(*) from public.parents where tenant_id=:'tenant' and email='concurrent-edit@example.invalid';
+""") == "1"
+            print("Concurrent parent edit invalidated reviewed preview", flush=True)
+            break
         commit.click()
         print(f"Workbook commit {turn}", flush=True)
         done = page.get_by_role("button", name="Terminé", exact=True)

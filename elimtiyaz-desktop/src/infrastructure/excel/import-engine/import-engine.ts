@@ -1,3 +1,4 @@
+import { checkEtatLayout } from "./etat-preflight";
 import type {
   ImportSchema,
   ImportRecord,
@@ -44,7 +45,8 @@ export interface ImportEngineConfig {
 export type ImportEventMap = {
   start: { runId: string; filePath: string; fileChecksum: string | null };
   "sheet:start": { sheet: string; schema: string };
-  "sheet:progress": { sheet: string; read: number; total: number };
+  "sheet:progress": { sheet: string; read: number; total: number; writing?: boolean };
+  "import:flush": undefined;
   "sheet:row": {
     sheet: string;
     row: ImportRecord;
@@ -95,6 +97,7 @@ export class ImportEngine {
     start: new Set(),
     "sheet:start": new Set(),
     "sheet:progress": new Set(),
+    "import:flush": new Set(),
     "sheet:row": new Set(),
     "sheet:warn": new Set(),
     "sheet:error": new Set(),
@@ -201,6 +204,14 @@ export class ImportEngine {
         });
       }
 
+      if (options.checkEtat) {
+        for (const sheet of targetSheets) {
+          const headers = this.parser.readSheetHeaderRow(sheet, 1);
+          if (this.detector.detect(sheet.name, headers)?.name === "etat" || /^\s*etat/i.test(sheet.name)) {
+            checkEtatLayout(sheet.name, headers);
+          }
+        }
+      }
       if (!options.dryRun) await this.storage.beginTransaction();
 
       try {
@@ -224,7 +235,10 @@ export class ImportEngine {
             { errorsCount: ctx.errors.length, firstErrors: ctx.errors.slice(0, 5) },
           );
         }
-        if (!options.dryRun) await this.storage.commitTransaction();
+        if (!options.dryRun) {
+          this.emit("import:flush", undefined);
+          await this.storage.commitTransaction();
+        }
         // T-640 (the multi-version workbook reconciliation): the commit
         // classified every pending financial row whose identity already
         // existed — surface each conflict as a plain-French import warning
@@ -641,6 +655,7 @@ export class ImportEngine {
           // responsiveness").
           this.emit("sheet:progress", {
             sheet: sheetName,
+            writing: true,
             read: written,
             total,
           });
