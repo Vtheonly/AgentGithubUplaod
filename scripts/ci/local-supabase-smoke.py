@@ -301,12 +301,14 @@ select json_object_agg(parent_id, json_build_array(balance,origin)) from (
   group by i.parent_id
 ) open_rows;
 """))
+    import time
+    started = time.monotonic()
     rows = request("/rest/v1/rpc/compute_debt_aging_summary?select=parent_id,outstanding_amount,origin_academic_year",
                    anon, bearer=tokens[0], data={})
     actual = {r["parent_id"]: [r["outstanding_amount"], r["origin_academic_year"]]
               for r in rows if r["outstanding_amount"] > 0}
     assert expected and all(v[1] for v in expected.values()) and actual == expected
-    print("Origin and open amount matched for", len(actual), "families", flush=True)
+    print("Origin and open amount matched for", len(actual), "families in", round(time.monotonic()-started, 2), "seconds", flush=True)
 
 
 def verify_renderer(request, anon, account, tenant, service_key):
