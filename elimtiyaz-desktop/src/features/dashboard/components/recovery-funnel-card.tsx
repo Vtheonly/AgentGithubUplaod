@@ -225,10 +225,10 @@ export type RecoveryMessageTemplates = Record<RecoveryStageIndex, string>;
  * gone with it; the per-message draft edit remains the only customization.
  */
 export const DEFAULT_RECOVERY_MESSAGE_TEMPLATES: RecoveryMessageTemplates = {
-  0: "Bonjour {parentName}, sauf erreur de notre part, le solde de {amountDzd} DZD de votre foyer reste à régulariser. Notre équipe El-Imtiyaz reste disponible pour vous accompagner.",
+  0: "Bonjour {parentName}, sauf erreur de notre part, le solde de {amountDzd} DZD de votre famille reste à régulariser. Notre équipe El-Imtiyaz reste disponible pour vous accompagner.",
   1: "Bonjour {parentName}, notre suivi indique un solde de {amountDzd} DZD et un retard de {daysOverdue} jour(s). Merci de nous contacter afin de convenir d'une régularisation. El-Imtiyaz.",
-  2: "Bonjour {parentName}, le solde de {amountDzd} DZD de votre foyer dépasse notre seuil de suivi habituel ({daysOverdue} jour(s) de retard). Merci de prendre contact avec El-Imtiyaz.",
-  3: "Bonjour {parentName}, le dossier de votre foyer présente un solde de {amountDzd} DZD avec {daysOverdue} jour(s) de retard. Nous vous invitons à contacter rapidement l'administration El-Imtiyaz.",
+  2: "Bonjour {parentName}, le solde de {amountDzd} DZD de votre famille dépasse notre seuil de suivi habituel ({daysOverdue} jour(s) de retard). Merci de prendre contact avec El-Imtiyaz.",
+  3: "Bonjour {parentName}, le dossier de votre famille présente un solde de {amountDzd} DZD avec {daysOverdue} jour(s) de retard. Nous vous invitons à contacter rapidement l'administration El-Imtiyaz.",
 };
 
 export function renderRecoveryMessage(
@@ -299,7 +299,7 @@ export function deriveRecoveryFunnel(triage: DebtTriage): FunnelStage[] {
   const beyondYellow = counts.beyondYellow;
   return [
     {
-      name: "Débiteurs (encours > 0)",
+      name: "Familles avec un reste à payer",
       count: total,
       rateFromPrevious: 100,
       color: chartPalette.gold,
@@ -503,11 +503,11 @@ export function RecoveryFunnelCard({
         <div className="min-w-0">
           <CardTitle className="flex items-center gap-2 text-sm font-semibold text-foreground">
             <Filter className="h-3.5 w-3.5 text-primary" />
-            Suivi des créances
+            Suivi du reste à payer
             <InfoTip tip="funnel.card" />
           </CardTitle>
           <CardDescription className="text-xs text-muted-foreground">
-            Du solde à recouvrer au retard critique. Un foyer peut figurer à plusieurs niveaux.
+            Du solde à recouvrer au retard critique. Une famille peut figurer à plusieurs niveaux.
           </CardDescription>
         </div>
 
@@ -539,7 +539,7 @@ export function RecoveryFunnelCard({
                   (idx + 1) +
                   " : " +
                   stage.count +
-                  " foyers"
+                  " familles"
                 }
                 className="group relative flex min-w-0 w-full flex-col gap-2 rounded-md border border-border/70 p-3 text-left transition-colors hover:border-primary/50 hover:bg-surface-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
               >
@@ -548,7 +548,7 @@ export function RecoveryFunnelCard({
                     Étape {idx + 1}
                   </span>
                   <span className="text-xs text-muted-foreground tabular-nums">
-                    {idx === 0 ? "100%" : stage.rateFromPrevious + "%"} des foyers débiteurs
+                    {idx === 0 ? "100%" : stage.rateFromPrevious + "%"} des familles avec un reste à payer
                   </span>
                 </div>
 
@@ -587,7 +587,7 @@ export function RecoveryFunnelCard({
         }
         description={
           households
-            ? "Foyers réels de cette étape · montants et retards issus des données financières canoniques."
+            ? "Familles de cette étape, montants et retards."
             : "Le détail nominatif nécessite le flux des tranches connecté (le tableau de bord opérationnel le fournit)."
         }
         size="xl"
@@ -598,7 +598,7 @@ export function RecoveryFunnelCard({
             <div className="grid grid-cols-1 gap-2 rounded-lg border border-border/70 bg-muted/20 p-3 sm:grid-cols-3">
               <div>
                 <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                  Foyers dans cette étape
+                  Familles dans cette étape
                 </div>
                 <div
                   data-testid="production-stage-household-count"
@@ -609,7 +609,7 @@ export function RecoveryFunnelCard({
               </div>
               <div>
                 <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                  Encours cumulé (réel)
+                  Reste à payer cumulé
                 </div>
                 <div className="mt-0.5 text-lg font-semibold tabular-nums text-foreground">
                   {formatDzd(
@@ -641,8 +641,8 @@ export function RecoveryFunnelCard({
                     setSearchTerm(event.target.value);
                     setPage(0);
                   }}
-                  placeholder="Rechercher un foyer, un élève ou un identifiant…"
-                  aria-label="Rechercher dans les foyers réels de cette étape"
+                  placeholder="Rechercher une famille, un élève ou un identifiant…"
+                  aria-label="Rechercher dans les familles de cette étape"
                   className="pl-9"
                 />
               </div>
@@ -654,7 +654,7 @@ export function RecoveryFunnelCard({
             {productionPageRows.length === 0 ? (
               <div className="rounded-lg border border-dashed border-border p-8 text-center">
                 <Users className="mx-auto mb-2 h-5 w-5 text-muted-foreground" />
-                <p className="text-sm font-medium text-foreground">Aucun foyer trouvé</p>
+                <p className="text-sm font-medium text-foreground">Aucune famille trouvée</p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {productionStageHouseholds.length === 0
                     ? "Aucune famille ne répond aux critères de cette étape sur la période sélectionnée."
@@ -666,9 +666,9 @@ export function RecoveryFunnelCard({
                 <table className="w-full min-w-[760px] border-collapse text-sm">
                   <thead className="bg-muted/45 text-left text-[10px] uppercase tracking-wide text-muted-foreground">
                     <tr>
-                      <th className="px-3 py-2.5 font-semibold">Foyer / responsable</th>
+                      <th className="px-3 py-2.5 font-semibold">Famille / responsable</th>
                       <th className="px-3 py-2.5 font-semibold">Élève(s)</th>
-                      <th className="px-3 py-2.5 text-right font-semibold">Encours</th>
+                      <th className="px-3 py-2.5 text-right font-semibold">Reste à payer</th>
                       <th className="px-3 py-2.5 text-right font-semibold">Retard</th>
                       <th className="px-3 py-2.5 text-right font-semibold">Bande montant</th>
                       <th className="px-3 py-2.5 text-right font-semibold">Actions</th>
@@ -759,7 +759,7 @@ export function RecoveryFunnelCard({
 
             <div className="flex flex-col gap-2 border-t border-border/60 pt-3 sm:flex-row sm:items-center sm:justify-between">
               <span className="text-xs text-muted-foreground">
-                Page {Math.min(page + 1, pageCount)} sur {pageCount} · {PAGE_SIZE} foyers maximum par page
+                Page {Math.min(page + 1, pageCount)} sur {pageCount} · {PAGE_SIZE} familles maximum par page
               </span>
               <div className="flex items-center justify-end gap-2">
                 <Button
@@ -804,7 +804,7 @@ export function RecoveryFunnelCard({
           if (!open) setMessageTarget(null);
         }}
         title="Prévisualiser le message"
-        description="Aperçu sur les données réelles du foyer · la confirmation ouvre WhatsApp (remise en main propre, aucun envoi automatique)."
+        description="Aperçu sur les données réelles de la famille · la confirmation ouvre WhatsApp (remise en main propre, aucun envoi automatique)."
         size="lg"
         hideFooter
       >
@@ -873,7 +873,7 @@ export function RecoveryFunnelCard({
                 disabled={!messageTarget.contactPhone}
                 title={
                   !messageTarget.contactPhone
-                    ? "Aucun numéro de contact enregistré pour ce foyer."
+                    ? "Aucun numéro de contact enregistré pour cette famille."
                     : undefined
                 }
                 onClick={continueToConfirmation}

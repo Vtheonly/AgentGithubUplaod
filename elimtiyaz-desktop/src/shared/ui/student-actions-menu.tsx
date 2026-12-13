@@ -126,7 +126,7 @@ export function StudentActionsMenu({
               <Wallet className="h-4 w-4 text-status-success" />
               <span className="flex flex-col">
                 <span className="text-xs font-semibold text-foreground">Finances & Tranches</span>
-                <span className="text-[10px] text-muted-foreground">Règlements & créances familiales</span>
+                <span className="text-[10px] text-muted-foreground">Paiements et reste à payer</span>
               </span>
             </DropdownMenuItem>
           </>

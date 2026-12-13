@@ -12,6 +12,7 @@
  *     launch an instant AI audit in Copilot!
  */
 
+import { fr } from "@/i18n/fr";
 import { useState, useMemo } from "react";
 import {
   Search,
@@ -118,12 +119,12 @@ export function FinancialQueryConsole({
       .slice(0, 5)
       .map(
         (f) =>
-          `- ${f.parentName} (Tél: ${f.parentPhone}) : Dette ${formatDzdPlain(f.totalDebt)} DZD (${f.daysOverdue}j retard) | ${f.anomalySummary}`,
+          `- ${f.parentName} (Tél: ${f.parentPhone}) : Reste à payer ${formatDzdPlain(f.totalDebt)} DZD (${f.daysOverdue}j retard) | ${f.anomalySummary}`,
       )
       .join("\n");
 
     const prompt =
-      `Je consulte la sélection financière « ${activePreset} » (${filteredDiagnoses.length} familles identifiées, dette totale : ${formatDzdPlain(queryTotals.totalDebt)} DZD).\n` +
+      `Je consulte la sélection financière « ${activePreset} » (${filteredDiagnoses.length} familles identifiées, reste à payer total : ${formatDzdPlain(queryTotals.totalDebt)} DZD).\n` +
       `Voici un échantillon de dossiers :\n${sample}\n\n` +
       `Analyse la nature de ces anomalies financières et propose un plan d'action d'apurement et de relance ciblé pour le service comptabilité.`;
 
@@ -156,7 +157,7 @@ export function FinancialQueryConsole({
               Console d'Investigation & Diagnostic Financier
             </CardTitle>
             <CardDescription className="text-xs text-muted-foreground">
-              Interrogez les créances, anomalies de paiement et opportunités de
+              Consultez les montants à payer, anomalies de paiement et opportunités de
               compensation
             </CardDescription>
           </div>
@@ -223,7 +224,7 @@ export function FinancialQueryConsole({
                 }
               }}
             >
-              Dette
+              Reste à payer
               <ArrowUpDown className="h-3 w-3 ml-0.5" />
             </Button>
             <Button
@@ -253,7 +254,7 @@ export function FinancialQueryConsole({
           <div className="flex items-center gap-4">
             {queryTotals.totalDebt > 0 && (
               <span>
-                Créances :{" "}
+                Reste à payer :{" "}
                 <strong className="text-status-danger font-mono">
                   {formatDzdPlain(queryTotals.totalDebt)} DA
                 </strong>
@@ -295,7 +296,7 @@ export function FinancialQueryConsole({
                       Parent & Contact
                     </th>
                     <th className="text-right font-medium py-2 px-3">
-                      Solde Dû
+                      Reste à payer
                     </th>
                     <th className="text-right font-medium py-2 px-3">
                       Crédit Dispo
@@ -397,9 +398,9 @@ export function FinancialQueryConsole({
                               onClick={() =>
                                 onCollectPayment(f.parentId, f.totalDebt)
                               }
-                              title="Encaisser"
+                              title={fr.financials.counterPayment}
                             >
-                              <Wallet className="h-3 w-3 mr-1" /> Encaisser
+                              <Wallet className="h-3 w-3 mr-1" /> {fr.financials.counterPayment}
                             </Button>
                           )}
 

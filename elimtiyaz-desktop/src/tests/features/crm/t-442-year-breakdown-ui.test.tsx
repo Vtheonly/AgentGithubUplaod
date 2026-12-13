@@ -180,7 +180,7 @@ function t442Props() {
 describe("T-442 — ParentYearHistorySection: the per-year debt-origin breakdown", () => {
   it("the prior-years banner enumerates the debt PER YEAR beside the total (the \"how much for EACH year\" chips)", () => {
     render(<ParentYearHistorySection {...t442Props()} />);
-    const banner = screen.getByText(/Dette des années antérieures encore due aujourd'hui/);
+    const banner = screen.getByText(/Reste à payer des années précédentes/);
     expect(banner).toBeInTheDocument();
     // The per-year chips: 2024-2025 : 95,000 and 2025-2026 : 80,000.
     expect(screen.getByText(/2024-2025 : 95[\s\u00A0\u202F]?000/)).toBeInTheDocument();
@@ -251,14 +251,14 @@ describe("T-442 — ParentYearHistorySection: the per-year debt-origin breakdown
     cleanup();
   });
 
-  it("each payment shows WHAT it covered — the coverage lines with labels, amounts, and the cross-year target tagged \"(dette 2024-2025)\"", () => {
+  it("each payment shows WHAT it covered — the coverage lines with labels, amounts, and the cross-year target tagged \"(montant dû en 2024-2025)\"", () => {
     render(<ParentYearHistorySection {...t442Props()} />);
     const card2026 = screen.getByText("2026-2027").closest("button");
     fireEvent.click(card2026!);
 
     // The OLD-debt coverage line is tagged with the target year (the tag
     // lives in a nested span — assert the line's row content).
-    const oldDebtTag = screen.getByText(/\(dette 2024-2025\)/);
+    const oldDebtTag = screen.getByText(/\(montant dû en 2024-2025\)/);
     const oldDebtLine = oldDebtTag.closest("li");
     expect(oldDebtLine?.textContent).toContain("Tranche 1 — Scolarité (V1)");
     expect(oldDebtLine?.textContent).toContain("10");

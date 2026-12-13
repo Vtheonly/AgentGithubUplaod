@@ -192,7 +192,7 @@ function YearCard({
                   variant="outline"
                   className="h-4 px-1.5 text-[10px] text-amber-600"
                 >
-                  réinscrit avec dette
+                  réinscrit avec un reste à payer
                 </Badge>
               )}
               {record.leftOwing && (
@@ -200,7 +200,7 @@ function YearCard({
                   variant="outline"
                   className="h-4 px-1.5 text-[10px] text-rose-600"
                 >
-                  parti avec dette
+                  parti avec un reste à payer
                 </Badge>
               )}
             </div>
@@ -405,7 +405,7 @@ function YearCard({
                             {l.targetYear !== record.academicYear && (
                               <span className="font-medium">
                                 {" "}
-                                (dette {l.targetYear})
+                                (montant dû en {l.targetYear})
                               </span>
                             )}
                           </span>
@@ -432,7 +432,7 @@ function YearCard({
           <div className="rounded-sm border border-amber-200 bg-amber-50/60 px-2 py-1.5 dark:border-amber-900/60 dark:bg-amber-950/30">
             <p className="mb-1 text-[11px] font-medium text-amber-800 dark:text-amber-400">
               <ArrowLeftRight className="mr-1 inline h-3 w-3" aria-hidden />
-              Dette réglée par des paiements d&apos;années suivantes —{" "}
+              Montant réglé par des paiements d&apos;années suivantes —{" "}
               {formatDzd(record.settlementsReceivedFromLaterYearsTotal)}
             </p>
             <ul className="space-y-1">
@@ -556,10 +556,10 @@ export function ParentYearHistorySection({
       className="h-6 px-2 text-[11px] gap-1 shrink-0"
       onClick={() => setManualDebtOpen(true)}
       data-testid="manual-debt-open-button"
-      title="Enregistrer une créance préexistante (avec son motif, son service et sa référence)"
+      title="Ajouter un montant déjà dû et absent du dossier"
     >
       <Plus className="h-3 w-3" aria-hidden />
-      Dette manuelle
+      Ajouter un montant dû
     </Button>
   );
 
@@ -617,7 +617,7 @@ export function ParentYearHistorySection({
       {history.priorYearsStillOwed.length > 0 && (
         <p className="rounded-sm border border-rose-200 bg-rose-50/60 px-2 py-1 text-xs text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-400">
           <CheckCircle2 className="mr-1 inline h-3 w-3" aria-hidden />
-          Dette des années antérieures encore due aujourd&apos;hui :{" "}
+          Reste à payer des années précédentes :{" "}
           <span className="font-semibold tabular-nums">
             {formatDzd(history.priorYearOutstandingStillOwed)}
           </span>

@@ -19,7 +19,7 @@
  *       structured check/wire fields, proof upload (VAULT §12.07),
  *       DebtMeter, notes and status preview.
  *   The modal shell caps the dialog at `max-h-[88vh]` with a scroll-bounded
- *   body, so the footer ("Annuler" / "Encaisser") is ALWAYS visible and
+ *   body, so the footer ("Annuler" / "Enregistrer un paiement") is ALWAYS visible and
  *   clickable regardless of screen resolution — the old single-column layout
  *   overflowed the form boundaries and cut the footer off.
  *
@@ -32,6 +32,7 @@
  * the legacy preset props (`presetParentId`, `presetCategory`, etc.) into
  * a `PaymentNavigationContext` and forwards to `UnifiedPaymentModal`.
  */
+import { fr } from "@/i18n/fr";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Loader2, CheckCircle2, Share2, X, Upload, Wallet, FileDown, MessageCircle,
@@ -479,7 +480,7 @@ export function UnifiedPaymentModal({
       setAlert({
         tone: "warning",
         title: "Champs chèque manquants",
-        description: "Le numéro de chèque et le nom de la banque sont obligatoires (plan §07.01).",
+        description: "Le numéro de chèque et le nom de la banque sont obligatoires.",
       });
       return;
     }
@@ -487,7 +488,7 @@ export function UnifiedPaymentModal({
       setAlert({
         tone: "warning",
         title: "Référence manquante",
-        description: "La référence de transaction est obligatoire pour un virement (plan §07.01).",
+        description: "La référence de transaction est obligatoire pour un virement.",
       });
       return;
     }
@@ -495,7 +496,7 @@ export function UnifiedPaymentModal({
       setAlert({
         tone: "warning",
         title: "Montant insuffisant",
-        description: "Ce service nécessite un règlement complet — ajustez le montant au net dû.",
+        description: "Ce service nécessite un paiement complet — ajustez le montant au net dû.",
       });
       return;
     }
@@ -530,14 +531,14 @@ export function UnifiedPaymentModal({
       if (!result.ok) {
         setAlert({
           tone: "error",
-          title: "Échec de l'encaissement",
+          title: "Paiement non enregistré",
           description: result.error.userMessage,
         });
         return;
       }
       if (result.value.status === "paid") {
         toast.showSuccess(
-          "Paiement encaissé",
+          "Paiement enregistré",
           `${formatDzdPlain(result.value.amount)} DZD encaissés. Reçu ${result.value.receiptNumber}. Répartition automatique sur les échéances appliquée.`,
         );
       } else {
@@ -549,7 +550,7 @@ export function UnifiedPaymentModal({
       // === Generate receipt (DB record + PDF bytes) ===
       const receipt = await repos.payments.generateReceipt(result.value.id, session.userId);
       if (!receipt.ok) {
-        toast.showWarning("Paiement encaissé", "La génération du reçu a échoué.");
+        toast.showWarning("Paiement enregistré", "La génération du reçu a échoué.");
       }
       // T-579 (the every-detail contract): resolve the fresh payment's REAL
       // allocations through the canonical chain + the family context, then
@@ -638,10 +639,10 @@ export function UnifiedPaymentModal({
         <Button onClick={submit} disabled={!canSubmit || submitting}>
           {submitting ? (
             <>
-              <Loader2 className="h-4 w-4 animate-spin" /> Encaissement…
+              <Loader2 className="h-4 w-4 animate-spin" /> Enregistrement…
             </>
           ) : (
-            <>Encaisser {formatDzd(amount)}</>
+            <>Enregistrer {formatDzd(amount)}</>
           )}
         </Button>
       </div>
@@ -667,11 +668,11 @@ export function UnifiedPaymentModal({
       : mode === "installment_tranche"
         ? "Tranche (engagement annuel)"
         : mode === "consolidated_debt"
-          ? "Dette consolidée famille"
+          ? "Famille"
           : "Ajustement de compte";
 
   const itemTitle = context?.lineItems?.[0]?.label
-    ?? (mode === "consolidated_debt" ? "Solde familial" : "Paiement comptoir");
+    ?? (mode === "consolidated_debt" ? "Reste à payer de la famille" : "Paiement");
 
   return (
     <UnifiedModal
@@ -681,10 +682,10 @@ export function UnifiedPaymentModal({
       variant="dialog"
       icon={Wallet}
       iconTone="success"
-      title={stage === "form" ? `Encaissement — ${modeLabel}` : "Paiement encaissé"}
+      title={stage === "form" ? `${fr.financials.counterPayment} — ${modeLabel}` : "Paiement enregistré"}
       description={
         stage === "form"
-          ? `${itemTitle} · saisie en temps réel et affectation comptable (plan §07.05)`
+          ? itemTitle
           : "Reçu généré — prêt à partager."
       }
       alert={alert}
@@ -877,7 +878,7 @@ export function UnifiedPaymentModal({
             {selectedParent && sliderTranches.length > 0 && (
               <div className="space-y-1.5">
                 <span className="text-[10px] uppercase font-semibold text-muted-foreground tracking-wider">
-                  Raccourcis d'encaissement direct :
+                  Montants proposés
                 </span>
                 <div className="flex flex-wrap gap-1.5">
                   {sliderTranches
@@ -953,7 +954,7 @@ export function UnifiedPaymentModal({
             {/* --- Single-item full-settlement warning --- */}
             {singleItemViolation && sliderTranches[0] && (
               <div className="rounded-md border border-status-warning/40 bg-status-warning/5 p-3 text-xs text-status-warning">
-                Ce service nécessite un règlement complet ({formatDzdPlain(
+                Ce service nécessite un paiement complet ({formatDzdPlain(
                   installmentRemaining(sliderTranches[0]),
                 )}) — le montant sera ajusté.
               </div>
@@ -967,7 +968,7 @@ export function UnifiedPaymentModal({
               <div className="rounded-lg border border-border bg-card p-3.5 space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    Mode de règlement *
+                    Mode de paiement *
                   </span>
                   <StatusChip
                     label={PAYMENT_STATUS_LABELS_FR[method === "cash" ? "paid" : "pending"]}
@@ -1214,7 +1215,7 @@ export function UnifiedPaymentModal({
           <div className="rounded-lg border border-status-success/40 bg-status-success/5 p-4 space-y-3">
             <div className="flex items-center gap-2 text-status-success font-medium text-base">
               <CheckCircle2 className="h-5 w-5" />
-              Paiement encaissé avec succès
+              Paiement enregistré avec succès
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2 text-sm">
               <div className="flex justify-between border-b border-border/40 pb-1">

@@ -198,7 +198,7 @@ describe("T-436 — ParentYearHistorySection (the « Historique par Année Scola
 
   it("shows the re-enrollment flag on the debt year + the open/closed chips", () => {
     render(<ParentYearHistorySection {...ownerProps()} />);
-    expect(screen.getByText(/réinscrit avec dette/i)).toBeInTheDocument();
+    expect(screen.getByText(/réinscrit avec un reste à payer/i)).toBeInTheDocument();
     expect(screen.getByText("clôturée")).toBeInTheDocument();
     expect(screen.getByText("en cours")).toBeInTheDocument();
     cleanup();
@@ -228,9 +228,9 @@ describe("T-436 — ParentYearHistorySection (the « Historique par Année Scola
     // The payments made in the year (the 80,000 itemized: 2 payments).
     expect(screen.getByText(/Paiements de l'année \(2\)/)).toBeInTheDocument();
 
-    // The cross-year settlement block: "Dette réglée par des paiements
+    // The cross-year settlement block: "Montant réglé par des paiements
     // d'années suivantes" with the paying year.
-    expect(screen.getByText(/Dette réglée par des paiements d'années suivantes/)).toBeInTheDocument();
+    expect(screen.getByText(/Montant réglé par des paiements d'années suivantes/)).toBeInTheDocument();
     expect(screen.getByText(/\(année 2026-2027\)/)).toBeInTheDocument();
     cleanup();
   });
@@ -242,7 +242,7 @@ describe("T-436 — ParentYearHistorySection (the « Historique par Année Scola
       i.id === "ins-T3-25" ? { ...i, amountPaid: 10_000, status: "partial" as const } : i,
     );
     render(<ParentYearHistorySection {...props} />);
-    expect(screen.getByText(/Dette des années antérieures encore due aujourd'hui/)).toBeInTheDocument();
+    expect(screen.getByText(/Reste à payer des années précédentes/)).toBeInTheDocument();
     cleanup();
   });
 

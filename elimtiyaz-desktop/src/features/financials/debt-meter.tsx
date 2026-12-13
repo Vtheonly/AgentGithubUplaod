@@ -15,7 +15,7 @@
  *   - New optional `unallocatedCredit` prop displays the parent's banked
  *     credit balance (from prior overpayments) as a distinct row, making
  *     it clear when future invoices will be auto-absorbed.
- *   - Enhanced status badges: "Dette entièrement soldée" (when remaining
+ *   - Enhanced status badges: "Compte soldé" (when remaining
  *     hits 0), "Excédent de +X (Crédit Parent)" (when overpaying), and
  *     "Tranche cible : [Label]" (when paying toward a specific tranche).
  *   - `UnifiedDebtMeter` is exported as an alias for `DebtMeter` so
@@ -86,7 +86,7 @@ export function DebtMeter({
   } else if (remainingAfter <= 0.5) {
     badge = {
       tone: "success",
-      label: "Dette entièrement soldée",
+      label: "Compte soldé",
     };
   } else if (payingNow > 0) {
     badge = {
@@ -106,7 +106,7 @@ export function DebtMeter({
           widths and the badges (what the colors represent). */}
       <div className="flex items-center justify-between">
         <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground flex items-center gap-1.5">
-          Compteur de dette
+          Reste à payer
           <InfoTip tip="debtMeter.card" />
         </p>
         <StatusChip tone={badge.tone} label={badge.label} />
@@ -123,7 +123,7 @@ export function DebtMeter({
           <p className="font-mono font-semibold text-status-success">{formatDzdPlain(alreadyPaid)}</p>
         </div>
         <div>
-          <p className="text-[10px] uppercase text-muted-foreground">Encaissement en cours</p>
+          <p className="text-[10px] uppercase text-muted-foreground">Montant saisi</p>
           <p className="font-mono font-semibold text-primary">+{formatDzdPlain(payingNow)}</p>
         </div>
         <div>

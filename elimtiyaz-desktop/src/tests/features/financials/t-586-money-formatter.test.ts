@@ -12,7 +12,7 @@
  *   S3  the domain-calc strings that reach operators (anomaly signals,
  *       financial-query engine notes, webhook evidence) render through the
  *       canonical formatter — behavioral pins with fixtures.
- *   S4  the de-jargonized labels: "Reste dû" (not "Reste (INV-4)"), the
+ *   S4  the de-jargonized labels: "Reste à payer" (not "Reste (INV-4)"), the
  *       tooltip texts without "(T-502)"/"(modèle officiel T-425)",
  *       "(plan §18.03)", and the waterfall toast rewritten (source pins).
  */
@@ -69,7 +69,7 @@ describe("T-586 / BUG-057 — no raw money formatting on the card's surfaces", (
 
   it("S4: the de-jargonized user-visible labels (the direct purge sites)", () => {
     // Reste dû — not "Reste (INV-4)".
-    expect(read("features/financials/tranche-amount-edit-modal.tsx")).toContain(">Reste dû<");
+    expect(read("features/financials/tranche-amount-edit-modal.tsx")).toContain(">Reste à payer<");
     expect(read("features/financials/tranche-amount-edit-modal.tsx")).not.toContain("Reste (INV-4)");
     // The (T-502) tooltip leak — both copies.
     expect(read("features/crm/student-detail/payments-tab.tsx")).not.toContain("(T-502)");
@@ -258,7 +258,7 @@ describe("T-586 incr.2 — compact stays KPI-only (the A1.4 illusion fix)", () =
 
   it("C2: the KPI surfaces keep compact (the financials-page tiles, the radar boxes)", () => {
     const page = read("features/financials/financials-page.tsx");
-    expect(page).toContain("formatDzd(totalToday, { compact: true })");
+    expect(page).toContain("formatDzd(validatedPaymentsTotal, { compact: true })");
     const radar = read("features/financials/cash-flow-radar.tsx");
     expect(radar).toContain("formatDzd(treasury.netOperatingCashFlow, { compact: true })");
   });

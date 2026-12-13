@@ -73,14 +73,14 @@ export const en = {
       totalParents: "Parents",
       totalStaff: "Staff",
       monthlyRevenue: "Monthly revenue",
-      outstandingDebt: "Total annual receivables",
+      outstandingDebt: "Annual balance due",
       pendingExpenses: "Pending expenses",
       attendanceRate: "Attendance rate",
       overdueAlerts: "Overdue alerts"
     },
     charts: {
       revenue: "Revenue (last 12 months)",
-      debtAging: "Receivables by age group",
+      debtAging: "Age of balance due",
       demographics: "Demographic distribution",
       gradeDistribution: "Distribution by grade level",
       genderDistribution: "Distribution by gender"
@@ -89,7 +89,7 @@ export const en = {
       revenue: "Revenue",
       departments: "Departments",
       demographics: "Demographics",
-      debt: "Receivables"
+      debt: "Balance due"
     }
   },
   settings: {
@@ -121,7 +121,7 @@ export const en = {
     adjustAccount: "Adjust account"
   },
   financials: {
-    counterPayment: "Counter payment",
+    counterPayment: "Record a payment",
     expenseSubmit: "New expense",
     expenseDetail: "Expense details",
     installmentSchedule: "Installments"

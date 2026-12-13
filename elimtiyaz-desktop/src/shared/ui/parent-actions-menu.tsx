@@ -131,7 +131,7 @@ export function ParentActionsMenu({
         >
           <Hourglass className="h-4 w-4 text-status-danger" />
           <span className="flex flex-col">
-            <span className="text-xs font-semibold text-foreground">Suivi des dettes</span>
+            <span className="text-xs font-semibold text-foreground">Suivi du reste à payer</span>
             <span className="text-[10px] text-muted-foreground">Ancienneté et historique par année</span>
           </span>
         </DropdownMenuItem>

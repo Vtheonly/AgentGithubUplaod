@@ -263,7 +263,7 @@ export function PaymentSlider({
         <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
           {mode === "single_item" && "Article / Service unique"}
           {mode === "installment_tranche" && "Tranches (engagement annuel)"}
-          {mode === "consolidated_debt" && "Dette consolidée famille"}
+          {mode === "consolidated_debt" && "Reste à payer de la famille"}
         </p>
         <p className="text-[10px] text-muted-foreground flex items-center gap-1">
           <Magnet className="h-3 w-3" />
@@ -274,7 +274,7 @@ export function PaymentSlider({
       {/* Labels get a readable column even for a nearly settled tranche.
           Only the track geometry follows the remaining balances. */}
       <div className="space-y-2">
-        <p className="text-xs text-muted-foreground">Affectation du versement</p>
+        <p className="text-xs text-muted-foreground">Répartition du paiement</p>
         <ul
           aria-label="Couverture par tranche"
           className="grid gap-2"
@@ -344,7 +344,7 @@ export function PaymentSlider({
       {/* single_item + !allowPartial warning */}
       {mode === "single_item" && !allowPartial && value > 0 && value < totalRemaining && (
         <p className="text-[11px] text-status-warning">
-          Ce service nécessite un règlement complet — le montant sera ajusté à {formatDzdPlain(totalRemaining)}.
+          Ce service nécessite un paiement complet — le montant sera ajusté à {formatDzdPlain(totalRemaining)}.
         </p>
       )}
 

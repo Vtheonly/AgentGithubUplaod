@@ -1,3 +1,9 @@
+## Session 92 — 2026-12-13
+
+T-653 / UI-358 IN_PROGRESS — Frontend vocabulary inventory, portal alignment and contract map.
+
+T-654 / UI-359 IN_PROGRESS — One Reste à payer workspace, preserved routes, receipt and payment actions.
+
 ## Session 91 — 2026-12-12
 
 T-651 and T-652 RESOLVED-TESTED. [Authenticated acceptance](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/49025693446/job/150797543517) passed both exact payment rows, optional drawers, draft returns, retry and real workbook re-import. See session-91-report.md and handoff-session-91.md.

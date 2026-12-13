@@ -39,7 +39,7 @@ export const CATEGORY_CARDS: readonly CategoryCardConfig[] = [
     // consumes (migration 0125's seed: grace 5 / yellow 15 / red 60 /
     // active-payer window 15).
     category: "debt",
-    title: "Configuration des Créances",
+    title: "Réglages du reste à payer",
     description: "Seuils du moteur de vieillissement des créances : délai de grâce, seuils « À surveiller » et « Critique / Contentieux », fenêtre « payeur actif ». Les modifications s'appliquent au prochain calcul (aucun effet rétroactif sur les statuts déjà affichés).",
     icon: Scale,
   },

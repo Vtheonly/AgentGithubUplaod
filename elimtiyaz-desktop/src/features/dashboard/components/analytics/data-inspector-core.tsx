@@ -556,7 +556,7 @@ export function DataInspectorProvider({
                     <b className="text-foreground">
                       {resolved.reference.remainderCount}
                     </b>{" "}
-                    foyers ·{" "}
+                    familles ·{" "}
                     {formatDzdPlain(resolved.reference.remainderAmount)} (
                     {resolved.reference.remainderPct.toFixed(1)}%)
                   </span>

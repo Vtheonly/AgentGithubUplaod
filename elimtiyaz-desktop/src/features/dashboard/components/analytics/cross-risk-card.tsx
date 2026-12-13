@@ -114,7 +114,7 @@ export function CrossRiskCard({
               {counts.triple}
             </div>
             <p className="text-[10px] text-muted-foreground">
-              Notes + Absences + Dette
+              Notes, absences et reste à payer
             </p>
           </button>
 
@@ -163,7 +163,7 @@ export function CrossRiskCard({
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-foreground">
-                Tension Dette
+                Reste à payer élevé
               </span>
               <Wallet className="h-4 w-4 text-muted-foreground" />
             </div>
@@ -171,7 +171,7 @@ export function CrossRiskCard({
               {counts.financial}
             </div>
             <p className="text-[10px] text-muted-foreground">
-              Solde dû ≥ 25 000 DA
+              Reste à payer ≥ 25 000 DA
             </p>
           </button>
         </div>

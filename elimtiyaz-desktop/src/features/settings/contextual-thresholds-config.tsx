@@ -143,19 +143,19 @@ export const THRESHOLD_PARAMS: Readonly<
     settingKey: "debt.amount_threshold_yellow_dzd",
     labelFr: "Seuil montant « À surveiller »",
     unit: "DZD",
-    hint: "Encours au-delà duquel le MONTANT dû passe « à surveiller » (0 = dimension désactivée).",
+    hint: "Seuil au-delà duquel le reste à payer passe « à surveiller » (0 = dimension désactivée).",
   },
   amountRedDzd: {
     settingKey: "debt.amount_threshold_red_dzd",
     labelFr: "Seuil montant « Critique »",
     unit: "DZD",
-    hint: "Encours au-delà duquel le MONTANT dû est « critique » (0 = dimension désactivée).",
+    hint: "Seuil au-delà duquel le reste à payer est « critique » (0 = dimension désactivée).",
   },
   severeDebtDzd: {
     settingKey: "debt.severe_debt_dzd",
-    labelFr: "Seuil « Créances Critiques » — Console",
+    labelFr: "Seuil « Reste à payer élevé » — Console",
     unit: "DZD",
-    hint: "Encours familial au-delà duquel le dossier apparaît dans la requête rapide « Créances Critiques » de la Console d'Investigation.",
+    hint: "Reste à payer familial au-delà duquel le dossier apparaît dans la requête rapide « Reste à payer élevé » de la Console d'Investigation.",
   },
 };
 
@@ -534,8 +534,8 @@ export function ThresholdsConfigModal({
             Aperçu en direct sur ce composant avant enregistrement. La
             configuration est PARTAGÉE : « Enregistrer » met à jour les mêmes
             paramètres pour toutes les vues (Paramètres → Configuration →
-            « Configuration des Créances » reste la source de vérité). Les
-            statuts du tableau « Suivi des dettes » sont recalculés côté
+            « Réglages du reste à payer » reste la source de vérité). Les
+            statuts du tableau « Suivi par famille » sont recalculés côté
             serveur à l'enregistrement.
           </p>
           {readOnly && rowsError && (

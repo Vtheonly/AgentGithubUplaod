@@ -178,7 +178,7 @@ export function InsightsRail({
             {formatDzd(achieved, { compact: true })} encaissés
           </p>
           <p className="text-xs text-muted-foreground font-mono truncate">
-            Créances : {formatDzd(outstanding, { compact: true })}
+            Reste à payer : {formatDzd(outstanding, { compact: true })}
           </p>
           <div className="h-1 w-full rounded-full bg-muted/60 overflow-hidden mt-1">
             <div

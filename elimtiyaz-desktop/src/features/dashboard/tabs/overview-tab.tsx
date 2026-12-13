@@ -2,6 +2,7 @@
 // FILE: elimtiyaz-desktop/src/features/dashboard/tabs/overview-tab.tsx
 // ============================================================================
 
+import { fr } from "@/i18n/fr";
 import { useTranslation } from "react-i18next";
 import { SparklineKpiCard } from "../components/sparkline-kpi-card";
 import {
@@ -51,7 +52,7 @@ const RECOVERY_FUNNEL_SCOPE: ThresholdsConfigScope = {
     "amountYellowDzd",
     "amountRedDzd",
   ],
-  hint: "L’escalade des phases suit la hiérarchie de seuils en jours configurée ; les bandes de montant par foyer suivent les seuils DZD configurés.",
+  hint: "L’escalade des phases suit la hiérarchie de seuils en jours configurée ; les bandes de montant par famille suivent les seuils DZD configurés.",
 };
 
 export function OverviewTab({
@@ -102,7 +103,7 @@ export function OverviewTab({
   const items: DashboardLayoutItem[] = [
     {
       id: "kpi-students",
-      label: "Élèves / foyers",
+      label: "Élèves / familles",
       x: 0,
       y: 0,
       w: 3,
@@ -116,7 +117,7 @@ export function OverviewTab({
           label={t("dashboard.kpi.totalStudents")}
           tip="overview.students"
           value={kpis ? String(kpis.totalStudents) : "—"}
-          subValue={kpis ? `${kpis.totalParents} foyers` : undefined}
+          subValue={kpis ? `${kpis.totalParents} familles` : undefined}
           tone="primary"
           gradientKey="students"
           onClick={() => onDrillDown("students")}
@@ -149,7 +150,7 @@ export function OverviewTab({
     },
     {
       id: "kpi-debt",
-      label: "Encours total annuel",
+      label: fr.dashboard.kpi.outstandingDebt,
       x: 6,
       y: 0,
       w: 3,

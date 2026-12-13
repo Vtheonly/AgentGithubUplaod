@@ -255,7 +255,7 @@ describe("T-442 — the Debt Aging drawer's « Par année » tab (the per-year d
     });
     fireEvent.click(screen.getByText(/Famille A/i));
     await waitFor(() => {
-      expect(screen.getByText("Suivi des dettes")).toBeTruthy();
+      expect(screen.getByText("Suivi du reste à payer")).toBeTruthy();
     });
     expect(screen.getByText("Par année")).toBeTruthy();
   });
@@ -300,7 +300,7 @@ describe("T-442 — the Debt Aging drawer's « Par année » tab (the per-year d
     });
 
     // The per-year prior-debt banner enumerates EACH year's debt.
-    expect(screen.getByText(/Dette des années antérieures encore due aujourd'hui/)).toBeTruthy();
+    expect(screen.getByText(/Reste à payer des années précédentes/)).toBeTruthy();
     expect(screen.getByText(/2024-2025 : 40[\s\u00A0\u202F]?000/)).toBeTruthy(); // 20,000 tuition + 20,000 transport
     expect(screen.getByText(/2025-2026 : 80[\s\u00A0\u202F]?000/)).toBeTruthy();
 
@@ -348,9 +348,9 @@ describe("T-442 — the Debt Aging drawer's « Par année » tab (the per-year d
     fireEvent.click(screen.getByText(/Famille A/i));
     fireEvent.click(screen.getByText("Par année"));
     await waitFor(() => {
-      expect(screen.getByText(/Dette des années antérieures encore due aujourd'hui/)).toBeTruthy();
+      expect(screen.getByText(/Reste à payer des années précédentes/)).toBeTruthy();
     });
-    const banner = screen.getByText(/Dette des années antérieures encore due aujourd'hui/);
+    const banner = screen.getByText(/Reste à payer des années précédentes/);
     expect(banner.textContent).toContain("120");
   });
 });

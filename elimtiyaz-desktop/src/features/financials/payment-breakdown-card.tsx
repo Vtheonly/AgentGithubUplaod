@@ -192,7 +192,7 @@ export function PaymentBreakdownCard({
             )}
             {situation.totals.remaining !== null && (
               <div className="border-t border-border mt-1.5 pt-1.5 flex items-center justify-between text-xs font-semibold">
-                <span>Reste dû</span>
+                <span>Reste à payer</span>
                 <span
                   className={`font-mono ${
                     situation.totals.remaining > 0 ? "text-status-danger" : "text-status-success"

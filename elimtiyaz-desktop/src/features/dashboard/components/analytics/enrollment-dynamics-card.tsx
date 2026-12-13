@@ -99,7 +99,7 @@ export function EnrollmentDynamicsCard({
             </div>
             <div className="rounded-lg bg-surface-elevated/40 p-2 border border-border/40">
               <span className="text-[10px] uppercase text-muted-foreground block">
-                Foyers Inscrits
+                Familles inscrites
               </span>
               <span className="text-lg font-bold font-mono">
                 {dynamics.totalFamilies}

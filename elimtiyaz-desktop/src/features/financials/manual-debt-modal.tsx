@@ -66,13 +66,13 @@ const MANUAL_DEBT_CATEGORIES: readonly PaymentCategory[] = [
 ];
 
 const ManualDebtSchema = z.object({
-  studentId: z.string().min(1, "L'élève concerné est requis (la dette est ancrée sur un élève de la famille)."),
+  studentId: z.string().min(1, "L'élève concerné est requis."),
   category: z.enum(["tuition", "transport", "canteen", "uniform", "books", "extracurricular", "therapy_psychology", "therapy_speech", "second_apron", "other"] as const satisfies readonly PaymentCategory[]),
   label: z.string().min(3, "Le motif est requis (min. 3 caractères) — ex. « Achat uniforme », « Frais de cantine impayés »."),
   amountDue: z
     .number({ invalid_type_error: "Le montant est requis." })
     .positive("Le montant doit être strictement positif (DZD)."),
-  dueDate: z.string().min(1, "La date de la dette est requise."),
+  dueDate: z.string().min(1, "La date d’échéance est requise."),
   academicYear: z.string().default(""),
   note: z.string().default(""),
   reference: z.string().default(""),
@@ -160,7 +160,7 @@ export function ManualDebtModal({
         required: true,
         options: studentOptions,
         wide: true,
-        help: "La dette appartient à la famille ; l'élève ancre l'écriture (obligation du registre canonique).",
+        help: "Choisissez l’élève concerné dans cette famille.",
       },
       {
         name: "category",
@@ -182,14 +182,14 @@ export function ManualDebtModal({
       },
       {
         name: "label",
-        label: "Motif (ce que représente la dette)",
+        label: "Motif",
         type: "text",
         required: true,
         wide: true,
         placeholder: "Ex. Achat uniforme · Frais de cantine impayés · Dégradation matériel",
         help: "Ce texte devient le libellé de l'écriture — visible sur l'échéancier, le suivi par année et la lignée d'inspection.",
       },
-      { name: "dueDate", label: "Date de la dette", type: "date", required: true },
+      { name: "dueDate", label: "Date d’échéance", type: "date", required: true },
       {
         name: "academicYear",
         label: "Année scolaire",
@@ -221,7 +221,7 @@ export function ManualDebtModal({
     // carry the canonical write path, surface the unavailability honestly.
     if (typeof repos.installments.createManualDebt !== "function") {
       throw new Error(
-        "La création manuelle de dette n'est pas disponible sur ce dépôt de données (chemin canonique absent).",
+        "Impossible d’ajouter un montant dû ici.",
       );
     }
     if (effectiveParentId === null) {
@@ -244,8 +244,8 @@ export function ManualDebtModal({
       throw new Error(res.error.userMessage);
     }
     toast.showSuccess(
-      "Dette enregistrée",
-      `${formatDzd(data.amountDue)} — « ${data.label.trim()} » rattachée à ${effectiveParentName ?? "la famille"}. L'obligation est visible dans le Suivi des Dettes, le suivi par année, les statistiques et l'échéancier.`,
+      "Montant dû ajouté",
+      `${formatDzd(data.amountDue)} — « ${data.label.trim()} » pour ${effectiveParentName ?? "la famille"}.`,
     );
     // The unlocked (family-picker) flow restarts cleanly for the next use.
     if (!familyLocked) setPickedParentId(null);
@@ -275,8 +275,8 @@ export function ManualDebtModal({
         onOpenChange={(o) => {
           if (!o) onOpenChange(false);
         }}
-        title="Nouvelle dette manuelle — choisir la famille"
-        description="La créance sera rattachée à la famille choisie (le débiteur), ancrée sur un de ses élèves, avec son motif exact."
+        title="Ajouter un montant dû — choisir la famille"
+        description="Choisissez la famille, puis l’élève concerné."
         hideFooter
       >
         <div className="space-y-3" data-testid="manual-debt-family-picker">
@@ -295,8 +295,7 @@ export function ManualDebtModal({
             </Select>
           </FormField>
           <p className="text-[11px] text-muted-foreground">
-            Une famille sans dette existante reste sélectionnable — le cas exact d'une créance
-            préexistante jamais enregistrée.
+            Vous pouvez choisir une famille même si son compte est soldé.
           </p>
         </div>
       </UnifiedModal>
@@ -319,11 +318,11 @@ export function ManualDebtModal({
         if (!o && !familyLocked) setPickedParentId(null);
         onOpenChange(o);
       }}
-      title="Nouvelle dette manuelle"
+      title="Ajouter un montant dû"
       description={
         effectiveParentName
-          ? `Enregistrer une créance préexistante pour la famille ${effectiveParentName} — avec son motif exact, son service associé et sa référence.`
-          : "Enregistrer une créance préexistante — avec son motif exact, son service associé et sa référence."
+          ? `Famille ${effectiveParentName} · Montant déjà dû et absent du dossier.`
+          : "Montant déjà dû et absent du dossier."
       }
       schema={ManualDebtSchema}
       fields={fields}
@@ -332,7 +331,7 @@ export function ManualDebtModal({
         academicYear: defaultAcademicYear ?? "",
       }}
       onSubmit={handleSubmit}
-      submitLabel="Enregistrer la dette"
+      submitLabel="Ajouter le montant dû"
     />
   );
 }

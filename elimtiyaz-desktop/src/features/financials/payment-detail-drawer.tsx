@@ -197,7 +197,7 @@ export function PaymentDetailDrawer({
   const tabs: readonly EntityDrawerTab<Payment>[] = [
     {
       id: "details",
-      label: "Règlement & Affectation",
+      label: "Répartition du paiement",
       content: () => (
         <div className="space-y-4 text-sm">
           {/* Hero Amount Tile */}
@@ -414,7 +414,7 @@ export function PaymentDetailDrawer({
         title="Marquer le paiement comme rejeté"
         description={
           <div className="space-y-2">
-            <p>La dette correspondante sera immédiatement rouverte.</p>
+            <p>Le montant sera de nouveau à payer.</p>
             <input
               value={bounceReason}
               onChange={(e) => setBounceReason(e.target.value)}

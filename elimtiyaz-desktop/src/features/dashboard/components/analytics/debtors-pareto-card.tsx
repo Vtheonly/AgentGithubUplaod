@@ -98,11 +98,11 @@ export function DebtorsParetoCard({
         <div>
           <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
             <Users className="h-4 w-4 text-status-danger" />
-            Concentration des Impayés par Foyer
+            Concentration des Impayés par Famille
             <InfoTip tip="pareto.card" />
           </CardTitle>
           <CardDescription className="text-xs text-muted-foreground">
-            Cumul des créances par foyer débiteur · {basisLabel}
+            Reste à payer cumulé par famille · {basisLabel}
           </CardDescription>
         </div>
 
@@ -115,7 +115,7 @@ export function DebtorsParetoCard({
 
         {paretoCut > 0 && (
           <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-full bg-status-warning/15 text-status-warning border border-status-warning/30">
-            {paretoCut} foyer(s) = 80%{" "}
+            {paretoCut} famille(s) = 80%{" "}
             {effectiveMode === "top10" ? "des top débiteurs" : "du dataset"}
           </span>
         )}
@@ -190,7 +190,7 @@ export function DebtorsParetoCard({
                     if (name === "amount") {
                       return [
                         `${formatDzdPlain(val)} DZD`,
-                        entry?.payload?.name ?? "Dette",
+                        entry?.payload?.name ?? "Reste à payer",
                       ];
                     }
                     return [

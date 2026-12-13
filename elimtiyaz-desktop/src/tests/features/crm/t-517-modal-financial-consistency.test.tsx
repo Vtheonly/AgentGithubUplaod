@@ -342,7 +342,7 @@ describe("T-517 / BUSINESS-111 — the Family Account modal's financial consiste
     expect(drawerSrc).toContain("pas comptés comme encaissés à ce jour");
 
     const reconRow = screen.getByTestId("future-recorded-recon-row");
-    expect(norm(reconRow.textContent ?? "")).toContain("Encaissements enregistrés à échéance future");
+    expect(norm(reconRow.textContent ?? "")).toContain("Paiements datés à venir");
     expect(norm(reconRow.textContent ?? "")).toContain("869 000");
   });
 
@@ -350,7 +350,7 @@ describe("T-517 / BUSINESS-111 — the Family Account modal's financial consiste
     renderFinancesTab();
     const warning = screen.getByTestId("overdue-warning");
     const text = norm(warning.textContent ?? "");
-    expect(text).toContain("Créance échue en retard : 949 000 DZD");
+    expect(text).toContain("En retard : 949 000 DZD");
     const note = screen.getByTestId("overdue-credit-note");
     const noteText = norm(note.textContent ?? "");
     expect(noteText).toContain("80 000"); // the offset

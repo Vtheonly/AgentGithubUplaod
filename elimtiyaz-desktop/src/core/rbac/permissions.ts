@@ -182,7 +182,7 @@ export const PERMISSION_LABELS_FR: Record<Permission, string> = {
   [Permission.ManageOrthophonie]: "Gérer l'orthophonie",
   [Permission.ConductOrthophonieSession]: "Mener une séance d'orthophonie",
   [Permission.ViewFinancials]: "Consulter les finances",
-  [Permission.CollectPayment]: "Encaisser un paiement",
+  [Permission.CollectPayment]: "Enregistrer un paiement",
   [Permission.RefundPayment]: "Rembourser un paiement",
   [Permission.AdjustAccount]: "Ajuster un compte",
   [Permission.GenerateReceipt]: "Générer un reçu",

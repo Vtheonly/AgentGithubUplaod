@@ -70,11 +70,11 @@ export function PivotMatrixCard({
         <div>
           <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
             <Layers className="h-4 w-4 text-primary" />
-            Analyse Croisée des Effectifs &amp; Créances
+            Effectifs et reste à payer
             <InfoTip tip="pivot.card" />
           </CardTitle>
           <CardDescription className="text-xs text-muted-foreground">
-            Performances académiques, assiduité et créances par segment
+            Performances académiques, assiduité et reste à payer par segment
           </CardDescription>
         </div>
 
@@ -137,7 +137,7 @@ export function PivotMatrixCard({
                   setSortAsc(!sortAsc);
                 }}
               >
-                Créances <ArrowUpDown className="h-2.5 w-2.5 inline ml-0.5" />
+                Reste à payer <ArrowUpDown className="h-2.5 w-2.5 inline ml-0.5" />
               </th>
               <th
                 className="py-2.5 px-3 text-center font-medium cursor-pointer"

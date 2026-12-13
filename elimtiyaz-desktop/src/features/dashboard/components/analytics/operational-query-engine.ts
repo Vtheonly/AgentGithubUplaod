@@ -142,7 +142,7 @@ export function operationalPresetsFor(
     },
     {
       id: "severe_debt",
-      title: `Créances Critiques (≥ ${dzd(severeDebtDzd)} DA)`,
+      title: `Reste à payer élevé (≥ ${dzd(severeDebtDzd)} DA)`,
       subtitle: "Familles en retard financier important",
       iconName: "wallet",
       // 0 disables the edge (the 0138 amount-band convention — no family

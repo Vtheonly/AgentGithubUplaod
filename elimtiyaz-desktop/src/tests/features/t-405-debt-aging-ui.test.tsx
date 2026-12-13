@@ -284,7 +284,7 @@ describe("T-405 — DebtAgingTab (the Suivi des Dettes view)", () => {
       expect(screen.queryByText(/FAMILLE P-ARCHETYPE-A/i)).toBeNull();
       expect(screen.queryByText(/FAMILLE P-ARCHETYPE-B/i)).toBeNull();
     });
-    fireEvent.click(screen.getByRole("button", { name: /Familles endettées/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Familles avec un reste à payer/i }));
     await waitFor(() => {
       expect(screen.getByText(/FAMILLE P-ARCHETYPE-A/i)).toBeTruthy();
     });
@@ -299,7 +299,7 @@ describe("T-405 — DebtAgingTab (the Suivi des Dettes view)", () => {
     // Row click opens the investigation drawer.
     fireEvent.click(screen.getByText(/FAMILLE P-ARCHETYPE-A/i));
     await waitFor(() => {
-      expect(screen.getByText("Suivi des dettes")).toBeTruthy();
+      expect(screen.getByText("Suivi du reste à payer")).toBeTruthy();
     });
 
     // The Obligations tab: the origin-year obligation with its facts.
@@ -307,7 +307,7 @@ describe("T-405 — DebtAgingTab (the Suivi des Dettes view)", () => {
     expect(screen.getAllByText(/Année : 2024-2025/).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/Retard : 608 j/)).toBeTruthy();
     // Finance-tab parity note (the canonical amount source).
-    expect(screen.getByText(/même montant que l'onglet Créances/i)).toBeTruthy();
+    expect(screen.getByText(/Reste à payer :/i)).toBeTruthy();
 
     // The Comportement tab (plain buttons in the EntityDetailDrawer shell).
     fireEvent.click(screen.getByText("Comportement"));
@@ -346,7 +346,7 @@ describe("T-405 — DebtAgingTab (the Suivi des Dettes view)", () => {
     };
     render(<DebtAgingTab />);
     await waitFor(() => {
-      expect(screen.getByText(/Aucune famille endettée/i)).toBeTruthy();
+      expect(screen.getByText(/Aucun reste à payer/i)).toBeTruthy();
     });
   });
 

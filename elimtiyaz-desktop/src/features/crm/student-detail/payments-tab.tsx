@@ -9,7 +9,7 @@
  * etc.) and any overpayment with remark. The old single-line display
  * showed only the amount without explanation.
  *
- * Epic 6.3 (this revision): added "Encaisser part élève" button that opens
+ * Epic 6.3 (this revision): added "Enregistrer un paiement pour l’élève" button that opens
  * `UnifiedPaymentModal` in `installment_tranche` mode scoped to this student.
  */
 import { useState } from "react";
@@ -85,11 +85,11 @@ export function PaymentsTab({
   // ledger's pending-payment credits, so the inline sum is acceptable.
   const individualPending = payments.filter((p) => p.status === "pending").reduce((s, p) => s + p.amount, 0);
   const unpaidInstallments = installments.filter((i) => i.status !== "paid");
-  const individualOverdue = totalOutstanding(unpaidInstallments);
+  const individualOutstanding = totalOutstanding(unpaidInstallments);
   const familyOutstanding = familyProfile?.totalOutstanding ?? 0;
   const familyOverdue = familyProfile?.overdueAmount ?? 0;
 
-  // Build the navigation context for "Encaisser part élève" — scoped to
+  // Build the navigation context for "Enregistrer un paiement pour l’élève" — scoped to
   // this student's unpaid installments only. T-578 (BUG-046): the ONE
   // builder — the modal derives the strip from the REAL installments
   // stream, student-scoped through context.studentId.
@@ -100,7 +100,7 @@ export function PaymentsTab({
         parentCode: parent?.code,
         studentId: student.id,
         studentName: `${student.firstName} ${student.lastName}`,
-        presetAmount: individualOverdue,
+        presetAmount: individualOutstanding,
         allowPartial: true,
         originRoute: "crm.student_drawer.payments",
       })
@@ -133,17 +133,17 @@ export function PaymentsTab({
         </Card>
         <Card>
           <CardContent className="p-4">
-            <p className="text-xs uppercase tracking-wide text-muted-foreground">Tranches restantes</p>
-            <p className="text-xl font-mono font-bold text-status-danger mt-1">{formatDzdPlain(individualOverdue)}</p>
+            <p className="text-xs uppercase tracking-wide text-muted-foreground">Reste à payer de l’élève</p>
+            <p className="text-xl font-mono font-bold text-status-danger mt-1">{formatDzdPlain(individualOutstanding)}</p>
             <p className="text-[10px] text-muted-foreground mt-1">Sur les tranches affectées à cet élève</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4">
-            <p className="text-xs uppercase tracking-wide text-muted-foreground">Solde famille</p>
+            <p className="text-xs uppercase tracking-wide text-muted-foreground">Reste à payer de la famille</p>
             <p className="text-xl font-mono font-bold text-foreground mt-1">{formatDzdPlain(familyOutstanding)}</p>
             <p className="text-[10px] text-muted-foreground mt-1">
-              Dont {formatDzdPlain(familyOverdue)} en retard — voir le parent
+              En retard : {formatDzdPlain(familyOverdue)} — voir le parent
             </p>
           </CardContent>
         </Card>
@@ -158,14 +158,14 @@ export function PaymentsTab({
             </CardDescription>
           </div>
           <div className="flex items-center gap-2">
-            {/* Epic 6.3 — Encaisser part élève → UnifiedPaymentModal (installment_tranche) */}
+            {/* Epic 6.3 — Enregistrer un paiement pour l’élève → UnifiedPaymentModal (installment_tranche) */}
             <Button
               size="sm"
               variant="default"
               onClick={() => setCollectOpen(true)}
-              disabled={individualOverdue <= 0}
+              disabled={individualOutstanding <= 0}
             >
-              <Wallet className="h-3.5 w-3.5" /> Encaisser part élève
+              <Wallet className="h-3.5 w-3.5" /> Enregistrer un paiement pour l’élève
             </Button>
             {student && onOpenParent && (
               <Button size="sm" variant="outline" onClick={() => onOpenParent(student.parentId)}>

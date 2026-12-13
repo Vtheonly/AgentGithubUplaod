@@ -402,7 +402,7 @@ export function RbacMatrixEditor() {
           {/* E2.6 / BUG-027: derived, never hardcoded — the role and
               permission catalogs have both grown since §02.07 was
               written (both old counts were stale). */}
-          {staffRoleList.length} rôles × {Object.values(Permission).length} permissions. Les rôles Parent et Étudiant ne sont pas éditables ici (portail web).
+          {staffRoleList.length} rôles × {Object.values(Permission).length} permissions. Les rôles Parent et Élève ne sont pas éditables ici (portail web).
         </p>
       </CardContent>
     </Card>

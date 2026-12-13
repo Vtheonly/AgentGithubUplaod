@@ -81,7 +81,7 @@ export function TripleRiskSummaryCard({
       title="Radar de Vigilance Multi-Critères"
       headerClassName="flex-col items-start"
       infoTip="risk.card"
-      description="Élèves cumulant difficultés scolaires, absences et dette familiale"
+      description="Élèves cumulant difficultés scolaires, absences et reste à payer familial"
       headerActions={headerActions}
       contentClassName="p-4 space-y-3.5 flex-1 flex flex-col justify-between"
     >
@@ -125,7 +125,7 @@ export function TripleRiskSummaryCard({
         </div>
         <div className="rounded-lg bg-surface-elevated/40 p-2 border border-border/40">
           <span className="text-[10px] text-muted-foreground block flex items-center gap-0.5">
-            Dette ouverte
+            Reste à payer
             <InfoTip tip="risk.financial" size={10} className="shrink-0" />
           </span>
           <span className="text-sm font-bold font-mono text-status-danger">

@@ -6,8 +6,8 @@
  *
  *   1. REAL ENTITIES — search + pick actual parents (e.g. « Karim Benali »)
  *      with their REAL ledger-derived debt and restriction status;
- *   2. PRESETS — one-click scenarios (« Dette > 40k », « 3 Absences »,
- *      « 0 Dette »);
+ *   2. PRESETS — one-click scenarios (« Reste à payer > 40 000 », « 3 Absences »,
+ *      « Compte soldé »);
  *   3. CUSTOM OVERRIDES — sliders for debt.amount and
  *      student.absence_count (live values, no code);
  *   4. LIVE VISUAL EXECUTION PATH — the simulation result drives the
@@ -86,9 +86,9 @@ interface Preset {
 }
 
 const PRESETS: readonly Preset[] = [
-  { id: "debt-high", label: "Dette > 40k", hint: "Créance 65 000 DZD — branche TRUE", debt: 65_000, absences: 2 },
+  { id: "debt-high", label: "Reste à payer > 40 000", hint: "Reste à payer de 65 000 DZD — branche TRUE", debt: 65_000, absences: 2 },
   { id: "absences-3", label: "3 Absences", hint: "3 absences non justifiées ce trimestre", debt: 20_000, absences: 3 },
-  { id: "debt-zero", label: "0 Dette", hint: "Compte à jour — branche FALSE", debt: 0, absences: 0 },
+  { id: "debt-zero", label: "Compte soldé", hint: "Compte à jour — branche FALSE", debt: 0, absences: 0 },
 ];
 
 const STATUS_TONE = {
@@ -247,7 +247,7 @@ export function TestStudioDrawer({
           {picked && (
             <p className="mt-1.5 text-[11px] text-muted-foreground flex items-center gap-1.5 flex-wrap">
               <Info className="h-3 w-3 shrink-0" />
-              {picked.label} — dette réelle {formatDzdPlain(picked.debtAmount)} DZD
+              {picked.label} — reste à payer {formatDzdPlain(picked.debtAmount)} DZD
               {picked.isRestricted ? " · compte déjà restreint" : ""}
               {picked.studentLabels.length > 0 ? ` · ${picked.studentLabels.join(", ")}` : ""}
             </p>
@@ -295,7 +295,7 @@ export function TestStudioDrawer({
                 setDebt(v[0] ?? 0);
                 setPresetId(null);
               }}
-              aria-label="Montant de la créance"
+              aria-label="Reste à payer"
             />
           </div>
           <div>

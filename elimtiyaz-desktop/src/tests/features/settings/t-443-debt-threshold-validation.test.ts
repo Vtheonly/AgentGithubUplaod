@@ -124,11 +124,11 @@ describe("T-443 — validateDebtThresholdUpdate (the INV-16a pre-write guard)", 
   });
 
   it("the category card config still carries the debt card (the UI entry point)", () => {
-    // A light source-scan pin: the "Configuration des Créances" card stays
+    // A light source-scan pin: the "Réglages du reste à payer" card stays
     // registered so the thresholds remain editable from Settings.
     const cards: readonly CategoryCardConfig[] = CATEGORY_CARDS;
     const debt = cards.find((c) => c.category === "debt");
     expect(debt).toBeDefined();
-    expect(debt!.title).toBe("Configuration des Créances");
+    expect(debt!.title).toBe("Réglages du reste à payer");
   });
 });

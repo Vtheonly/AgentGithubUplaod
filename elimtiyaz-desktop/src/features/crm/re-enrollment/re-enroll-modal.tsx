@@ -378,7 +378,7 @@ export function ReEnrollModal({
                 ))}
               </div>
               <p className="text-[11px] text-muted-foreground pt-1">
-                Les dettes de {candidate.sourceAcademicYear} restent attachées à leur année
+                Les montants dus de {candidate.sourceAcademicYear} restent attachés à leur année
                 d'origine — ce devis ne couvre que {candidate.targetAcademicYear}.
               </p>
             </div>

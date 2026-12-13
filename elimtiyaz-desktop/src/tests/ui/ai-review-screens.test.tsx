@@ -290,8 +290,8 @@ describe("T-247 — SeeDetailsModal render", () => {
     // rewrite renamed the trio — "Encaissé annuel" → "Encaissé effectif
     // (PAID)", "Taux de recouvrement" → "Taux d'Atteinte Annuel". The REAL
     // derivation assertions (53% from 780/1480) are unchanged.
-    expect(screen.getByText("Encaissé effectif (PAID)")).toBeInTheDocument();
-    expect(screen.getByText("Créances restantes")).toBeInTheDocument();
+    expect(screen.getByText("Paiements validés")).toBeInTheDocument();
+    expect(screen.getByText("Reste à payer annuel")).toBeInTheDocument();
     expect(screen.getByText("Taux d'Atteinte Annuel")).toBeInTheDocument();
     // 780 collected / 1480 expected → 53%.
     expect(screen.getByText("53%")).toBeInTheDocument();
@@ -391,7 +391,7 @@ describe("T-249 — UnifiedPaymentModal (quick-pay chips + change calculator)", 
   it("renders the quick-pay shortcut chips with the tranche label", async () => {
     await renderModal();
     await waitFor(() => {
-      expect(screen.getByText(/Raccourcis d'encaissement direct/i)).toBeInTheDocument();
+      expect(screen.getByText(/Montants proposés/i)).toBeInTheDocument();
     });
     // The chip shows the open tranche amount derived from the REAL stream
     // (T-578: the seed's par-002 open row is Tranche 3).
@@ -495,7 +495,7 @@ describe("T-252 — ParentDetailDrawer (coverage + 1-click tranche collect)", ()
     await waitFor(
       () => {
         // The 1-click collect buttons exist on open tranches.
-        expect(screen.getAllByText(/^Encaisser\s/i).length).toBeGreaterThan(0);
+        expect(screen.getAllByText(/^Enregistrer\s/i).length).toBeGreaterThan(0);
       },
       { timeout: 5000 },
     );

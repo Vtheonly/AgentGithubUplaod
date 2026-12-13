@@ -74,7 +74,7 @@ interface PredicateRow {
 
 /** Context fields offered by the builder (authoring affordance). */
 const CONTEXT_FIELDS: readonly { value: string; label: string }[] = [
-  { value: "debt.amount", label: "debt.amount — créance (DZD)" },
+  { value: "debt.amount", label: "Reste à payer (DZD)" },
   { value: "debt.days_overdue", label: "debt.days_overdue — jours de retard" },
   { value: "payment.amount", label: "payment.amount — montant (DZD)" },
   { value: "payment.method", label: "payment.method — méthode" },
@@ -646,8 +646,8 @@ function TypeSpecificFields({
           <Select value={str("event", "bounced")} onValueChange={(v) => set("event", v)} disabled={!canEdit}>
             <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="cleared">Compensé (clôturer la dette)</SelectItem>
-              <SelectItem value="bounced">Rejeté (réouvrir la dette + alerter)</SelectItem>
+              <SelectItem value="cleared">Compensé (valider le paiement)</SelectItem>
+              <SelectItem value="bounced">Rejeté (rétablir le montant dû et alerter)</SelectItem>
             </SelectContent>
           </Select>
         </F>

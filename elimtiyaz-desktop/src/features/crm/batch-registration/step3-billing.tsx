@@ -82,9 +82,9 @@ export function Step3({
           />
         </div>
         <div className="rounded-md border border-border p-3">
-          <p className="text-sm font-medium">Dettes antérieures</p>
+          <p className="text-sm font-medium">Reste à payer des années précédentes</p>
           <p className="text-xs text-muted-foreground mb-2">
-            Solde dû reporté de l'année précédente (DETTES) — suivi séparément.
+            Reste à payer de l’année précédente, suivi séparément.
           </p>
           <input
             className="w-full rounded-md border border-border bg-background px-3 py-1.5 text-sm font-mono"
@@ -178,7 +178,7 @@ export function Step3({
           )}
           {billing.priorDebt > 0 && (
             <div className="flex justify-between text-sm text-status-danger">
-              <span>Dettes antérieures (suivi séparé)</span>
+              <span>Reste à payer des années précédentes (suivi séparé)</span>
               <span className="font-mono">{formatDzd(billing.priorDebt)}</span>
             </div>
           )}

@@ -308,7 +308,7 @@ export function WaveVelocityCard({
                     </div>
                     <div className="min-w-0 py-1">
                       <span className="text-xs text-muted-foreground block">
-                        Reste dû
+                        Reste à payer
                         <InfoTip
                           tip="waveVelocity.remaining"
                           size={10}
@@ -376,7 +376,7 @@ export function WaveVelocityCard({
 
                   {/* T-447, restored by T-536: the reconciliation line —
                         the mandate's Total dû = Encaissé + En cours +
-                        Reste dû, stated with the wave's own numbers; the
+                        Reste à payer, stated with the wave's own numbers; the
                         over-coverage leg appears only when funds exceed the
                         due (parent credit ON the rows) so the identity is
                         exact. */}
@@ -391,7 +391,7 @@ export function WaveVelocityCard({
                     />
                     Total dû {formatDzdPlain(w.dueTotal)} = Encaissé{" "}
                     {formatDzdPlain(w.paidTotal)} + En cours{" "}
-                    {formatDzdPlain(w.pendingTotal)} + Reste dû{" "}
+                    {formatDzdPlain(w.pendingTotal)} + Reste à payer{" "}
                     {formatDzdPlain(w.remainingTotal)}
                     {w.overCoverageTotal > 0
                       ? ` (+ ${formatDzdPlain(w.overCoverageTotal)} couverts au-delà)`

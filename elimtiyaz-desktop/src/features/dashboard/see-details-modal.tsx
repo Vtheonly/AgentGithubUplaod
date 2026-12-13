@@ -320,7 +320,7 @@ export function SeeDetailsModal({
       icon={BarChart3}
       iconTone="primary"
       title={t("dashboard.seeDetails")}
-      description="Synthèse analytique globale — performances financières, effectifs et créances"
+      description="Synthèse analytique globale — performances financières, effectifs et reste à payer"
       hideFooter
     >
       <PageTabs defaultValue={initialTab} variant="elevated">
@@ -356,15 +356,15 @@ export function SeeDetailsModal({
                 count) removed — one number, one home.) */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <MetricSummaryTile
-                label="Encaissé effectif (PAID)"
+                label="Paiements validés"
                 value={formatDzd(annualRevenue)}
-                subtext="Total des règlements encaissés"
+                subtext="Total annuel"
                 tone="success"
               />
               <MetricSummaryTile
-                label="Créances restantes"
+                label="Reste à payer annuel"
                 value={data.kpis ? formatDzd(outstanding) : "—"}
-                subtext="Encours impayé consolidé"
+                subtext="Toutes les familles"
                 tone="danger"
               />
               <MetricSummaryTile
@@ -702,7 +702,7 @@ export function SeeDetailsModal({
                   (data.debtAging.find((b) => b.bucket === "91_180")?.debtorCount ?? 0) +
                   (data.debtAging.find((b) => b.bucket === "180_plus")?.debtorCount ?? 0),
                 )}
-                subtext="Foyers en phase d'arbitrage"
+                subtext="Familles en phase d'arbitrage"
                 tone="danger"
               />
               <MetricSummaryTile
@@ -733,8 +733,8 @@ export function SeeDetailsModal({
                       <thead className="bg-muted/30 text-left text-muted-foreground">
                         <tr className="border-b border-border/60">
                           <th className="px-3.5 py-2.5 font-medium">Tranche</th>
-                          <th className="px-3 py-2.5 text-right font-medium">Encours</th>
-                          <th className="px-3 py-2.5 text-right font-medium">Foyers</th>
+                          <th className="px-3 py-2.5 text-right font-medium">Reste à payer</th>
+                          <th className="px-3 py-2.5 text-right font-medium">Familles</th>
                           <th className="px-3.5 py-2.5 text-right font-medium">Niveau</th>
                         </tr>
                       </thead>
@@ -803,7 +803,7 @@ export function SeeDetailsModal({
                             <th className="px-3 py-2.5 font-medium">Famille</th>
                             <th className="px-3 py-2.5 font-medium">Contact</th>
                             <th className="px-3 py-2.5 text-right font-medium">Retard</th>
-                            <th className="px-3 py-2.5 text-right font-medium">Créance</th>
+                            <th className="px-3 py-2.5 text-right font-medium">Reste à payer</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-border/40">

@@ -83,7 +83,7 @@ const RISK_LABELS_FR: Record<StudentRiskProfile["riskCategory"], string> = {
   triple_critical: "Difficultés cumulées",
   academic_alert: "Résultats à suivre",
   attendance_alert: "Absences à suivre",
-  financial_tension: "Dette familiale à suivre",
+  financial_tension: "Reste à payer à surveiller",
 };
 
 interface Props {
@@ -571,7 +571,7 @@ function Student360Modal({
                 value={String(profile.unexcusedAbsences)}
               />
               <Metric
-                label="Dette famille"
+                label="Reste à payer de la famille"
                 value={`${formatDzdPlain(
                   debt?.outstandingAmount ?? profile.debtAmount,
                 )} DA`}
@@ -700,11 +700,11 @@ function Student360Modal({
             <SectionCard
               icon={Wallet}
               title="Situation financière"
-              description="Dette, échéances, remise et services"
+              description="Reste à payer, échéances, remise et services"
             >
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <Info
-                  label="Dette famille"
+                  label="Reste à payer de la famille"
                   value={`${formatDzdPlain(
                     debt?.outstandingAmount ?? profile.debtAmount,
                   )} DA`}
@@ -1089,11 +1089,11 @@ export function OperationalQueryConsole({
       .slice(0, 5)
       .map(
         (p) =>
-          `- ${p.studentName} (${p.className}) : GPA ${p.gpa ?? "N/A"}/20, ${p.unexcusedAbsences} abs., Dette : ${formatDzdPlain(p.debtAmount)} DZD`,
+          `- ${p.studentName} (${p.className}) : GPA ${p.gpa ?? "N/A"}/20, ${p.unexcusedAbsences} abs., Reste à payer : ${formatDzdPlain(p.debtAmount)} DZD`,
       )
       .join("\n");
     const prompt =
-      `Analyse de la cohorte sous le filtre « ${activePreset ?? effectiveSelectedCategory} » (${filteredProfiles.length} élèves identifiés, dette cumulée : ${formatDzdPlain(queryStats.totalDebt)} DZD) :\n${topSample}\n\n` +
+      `Analyse de la cohorte sous le filtre « ${activePreset ?? effectiveSelectedCategory} » (${filteredProfiles.length} élèves identifiés, reste à payer cumulé : ${formatDzdPlain(queryStats.totalDebt)} DZD) :\n${topSample}\n\n` +
       `Donne un diagnostic synthétique et 3 actions prioritaires.`;
     openCopilot(true);
     void askAgent(prompt);
@@ -1104,7 +1104,7 @@ export function OperationalQueryConsole({
       `Diagnostic personnalisé pour l'élève ${profile.studentName} (${profile.className}) :\n` +
       `- Moyenne : ${profile.gpa ?? "N/A"}/20\n` +
       `- Assiduité : ${(profile.attendanceRate * 100).toFixed(0)}% (${profile.unexcusedAbsences} absences)\n` +
-      `- Créance : ${formatDzdPlain(profile.debtAmount)} DZD (${profile.daysOverdue} j retard)\n` +
+      `- Reste à payer : ${formatDzdPlain(profile.debtAmount)} DZD (${profile.daysOverdue} j retard)\n` +
       `Propose une recommandation concrète pour la direction.`;
     openCopilot(true);
     void askAgent(prompt);
@@ -1211,7 +1211,7 @@ export function OperationalQueryConsole({
                   }
                 }}
               >
-                Créance <ArrowUpDown className="h-3 w-3 ml-1" />
+                Reste à payer <ArrowUpDown className="h-3 w-3 ml-1" />
               </Button>
               <Button
                 variant={sortField === "gpa" ? "default" : "outline"}
@@ -1255,7 +1255,7 @@ export function OperationalQueryConsole({
             <div className="flex items-center gap-4">
               {queryStats.totalDebt > 0 && (
                 <span>
-                  Créances cumulées :{" "}
+                  Reste à payer cumulé :{" "}
                   <strong className="text-status-danger font-mono font-bold">
                     {formatDzdPlain(queryStats.totalDebt)} DA
                   </strong>
@@ -1299,7 +1299,7 @@ export function OperationalQueryConsole({
                         Présence
                       </th>
                       <th className="py-2.5 px-3 text-right font-medium">
-                        Créance
+                        Reste à payer
                       </th>
                       <th className="py-2.5 px-3 font-medium">
                         Facteur d'Alerte

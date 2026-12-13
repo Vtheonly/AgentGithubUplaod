@@ -72,7 +72,7 @@ const FR = {
   viewMode: {
     pilotage: {
       title: "Vue Pilotage Exécutif",
-      measures: "Les déclencheurs opérationnels de la direction : vagues de tranches, triage des créances, concentration du risque familial.",
+      measures: "Les déclencheurs opérationnels de la direction : vagues de tranches, priorités de relance, concentration du risque familial.",
       calc: "Chaque carte dérive les mêmes flux de données de référence que Finances (installments, payments, ledger) via les moteurs canoniques du domaine.",
       status: "L'onglet actif est surligné ; les autres vues restent accessibles sans rechargement.",
     },
@@ -183,9 +183,9 @@ const FR = {
     card: {
       title: "Vélocité de Recouvrement par Vague",
       reading: "Chaque tranche distingue l’argent encaissé, les paiements en attente et ce qui reste à payer. Regardez la date avant de relancer.",
-      measures: "L'analyse T1/T2/T3 TOUTES CATÉGORIES : ce qui a été facturé, encaissé, en cours et reste dû par vague saisonnière.",
+      measures: "L'analyse T1/T2/T3 TOUTES CATÉGORIES : ce qui a été facturé, encaissé, en cours et reste à payer par vague saisonnière.",
       calc: "Chaque carte est le POOL canonique (domain/calc/payment/tranche-waves) de toutes les catégories de la vague — l'EXACT objet que l'onglet Finances → Tranches consomme : parité au dinar près par construction.",
-      status: "Clôturée = reste dû nul · En retard = au moins une échéance non soldée dépassée · En cours = le reste.",
+      status: "Clôturée = reste à payer nul · En retard = au moins une échéance non soldée dépassée · En cours = le reste.",
     },
     collectedPct: {
       title: "Taux de recouvrement",
@@ -199,16 +199,16 @@ const FR = {
     dossiers: {
       title: "Dossiers (X/Y)",
       measures: "Les engagements soldés sur le total d'engagements de la vague, toutes catégories.",
-      calc: "Comptage du prédicat canonique isInstallmentSettled : statut « payé » OU reste dû nul (les fonds en instance couvrent aussi).", // (INV-4 — the settled predicate)
+      calc: "Comptage du prédicat canonique isInstallmentSettled : statut « payé » OU reste à payer nul (les fonds en instance couvrent aussi).", // (INV-4 — the settled predicate)
       formula: "X=\\left|\\left\\{i\\in W:\\\ s_i=\\text{payé}\\ \\lor\\ R_i=0\\right\\}\\right|",
-      vars: "$s_i$ = statut de la ligne · $R_i=\\max(0,\\ d_i-p_i-\\pi_i)$ = reste dû de la ligne.", // (INV-4 — the zero-floored per-row remainder)
+      vars: "$s_i$ = statut de la ligne · $R_i=\\max(0,\\ d_i-p_i-\\pi_i)$ = reste à payer de la ligne.", // (INV-4 — the zero-floored per-row remainder)
     },
     due: {
       title: "Facturé",
       measures: "Le total facturé de la vague, toutes catégories confondues.",
       calc: "Σ amountDue des lignes de la vague (arrondi par ligne, domaine DZD entier).",
       formula: "D=\\sum_{i\\in W}\\operatorname{round}(d_i)",
-      vars: "Identité de contrôle de la carte : $D=P+\\Pi+R$ (facturé = encaissé + en cours + reste dû).",
+      vars: "Identité de contrôle de la carte : $D=P+\\Pi+R$ (facturé = encaissé + en cours + reste à payer).",
     },
     paid: {
       title: "Encaissé",
@@ -221,19 +221,19 @@ const FR = {
       title: "En cours",
       reading: "Paiements reçus mais pas encore validés par la banque. Vérifiez leur encaissement avant de demander à nouveau cet argent.",
       measures: "Les fonds NON compensés posés sur les tranches de la vague (chèques/virements en attente de validation bancaire).",
-      calc: "Σ amountPending des lignes de la vague ; la ligne de contrôle de la carte prouve : Facturé = Encaissé + En cours + Reste dû.",
+      calc: "Σ amountPending des lignes de la vague ; la ligne de contrôle de la carte prouve : Facturé = Encaissé + En cours + Reste à payer.",
       formula: "\\Pi=\\sum_{i\\in W}\\operatorname{round}(\\pi_i)",
       vars: "$\\pi_i$ = amountPending de la ligne (chèques/virements non encore compensés).",
       status: "Ces fonds deviennent « Encaissé » quand le paiement passe réglé, ou sont annulés si le chèque est rejeté.",
     },
     remaining: {
-      title: "Reste dû",
+      title: "Reste à payer",
       reading: "Somme que les familles doivent encore verser. Les chèques déjà déposés mais non encaissés sont comptés à part, pas demandés une seconde fois.",
       measures: "Le solde encore à recouvrer sur la vague.",
-      calc: "Σ du reste dû par ligne : max(0, amountDue − amountPaid − amountPending).", // (INV-4 — the zero-floored per-row remainder)
+      calc: "Σ du reste à payer par ligne : max(0, amountDue − amountPaid − amountPending).", // (INV-4 — the zero-floored per-row remainder)
       formula: "R=\\sum_{i\\in W}\\max\\!\\left(0,\\ d_i-p_i-\\pi_i\\right)",
-      vars: "Le reste dû par ligne est plancher à zéro : un surpaiement local ne compense JAMAIS le déficit d'une autre ligne.", // (INV-4 — the zero-floored per-row remainder)
-      status: "Rouge quand > 0 ; une vague à reste dû nul est « Clôturée ».",
+      vars: "Le reste à payer par ligne est plancher à zéro : un surpaiement local ne compense JAMAIS le déficit d'une autre ligne.", // (INV-4 — the zero-floored per-row remainder)
+      status: "Rouge quand > 0 ; une vague à reste à payer nul est « Clôturée ».",
     },
     families: {
       title: "Familles (débitrices / totales)",
@@ -243,15 +243,15 @@ const FR = {
     },
     categories: {
       title: "Catégories (compteur + chips)",
-      measures: "Le nombre de catégories de facturation présentes dans la vague, et leur détail (taux + reste dû par catégorie).",
-      calc: "Chips = les lignes canoniques par (catégorie × vague) ; chaque chip : round(encaissé ÷ facturé × 100) et le reste dû compact.",
-      status: "La chip rouge signale un reste dû ; les chips prouvent qu'AUCUNE catégorie n'est silencieusement exclue.",
+      measures: "Le nombre de catégories de facturation présentes dans la vague, et leur détail (taux + reste à payer par catégorie).",
+      calc: "Chips = les lignes canoniques par (catégorie × vague) ; chaque chip : round(encaissé ÷ facturé × 100) et le reste à payer compact.",
+      status: "La chip rouge signale un reste à payer ; les chips prouvent qu'AUCUNE catégorie n'est silencieusement exclue.",
     },
     identity: {
       title: "Ligne de contrôle (réconciliation)",
       reading: "Les montants expliquent-ils bien la totalité de la facture ? Le détail sépare les fonds reçus, en attente et encore dus.",
-      measures: "La preuve arithmétique de la carte : Total dû = Encaissé + En cours + Reste dû.",
-      calc: "Identité exacte par ligne : due + max(0, payé + en instance − dû) = payé + en instance + reste dû. Le terme « couverts au-delà » n'apparaît que si des fonds excèdent le dû (crédit posé sur la ligne).",
+      measures: "La preuve arithmétique de la carte : Total dû = Encaissé + En cours + Reste à payer.",
+      calc: "Identité exacte par ligne : due + max(0, payé + en instance − dû) = payé + en instance + reste à payer. Le terme « couverts au-delà » n'apparaît que si des fonds excèdent le dû (crédit posé sur la ligne).",
     },
     echeance: {
       title: "Échéance (plage)",
@@ -262,7 +262,7 @@ const FR = {
     phase: {
       title: "Statut de la vague",
       measures: "Le verdict de la vague : Clôturée, En retard, ou En cours.",
-      calc: "Clôturée = reste dû nul · En retard = au moins une ligne non soldée à échéance dépassée · En cours = le reste.", // (INV-4 — the zero-floored per-row remainder)
+      calc: "Clôturée = reste à payer nul · En retard = au moins une ligne non soldée à échéance dépassée · En cours = le reste.", // (INV-4 — the zero-floored per-row remainder)
       status: "Vert (clôturée) · Rouge (en retard) · Bleu (en cours). Un verdict sans sa cause visible serait indiscernable d'un bug (UI-316).",
     },
     breakdown: {
@@ -275,43 +275,43 @@ const FR = {
       title: "Hors Tranches — FI & engagements non-tranches",
       measures: "Les frais d'inscription (FI) et les engagements hors modèle 3-tranches : « Année complète », échéanciers personnalisés, lignes héritées hors bornes.",
       calc: "Les lignes à tranche 0 (FI), sans numéro ou hors 1..3, regroupées par (type × catégorie) — exclues des vagues PAR CONCEPTION, jamais silencieusement.",
-      status: "« soldé » = reste dû nul sur le groupe ; rouge = reste dû ouvert.",
+      status: "« soldé » = reste à payer nul sur le groupe ; rouge = reste à payer ouvert.",
     },
     globalBadges: {
       title: "Badges globaux",
-      measures: "Le taux de recouvrement global, les fonds en instance et le reste dû total des trois vagues.",
-      calc: "Σ sur les trois vagues du pool canonique : round(encaissé ÷ facturé × 100), Σ en instance (badge info), Σ reste dû (badge rouge).",
+      measures: "Le taux de recouvrement global, les fonds en instance et le reste à payer total des trois vagues.",
+      calc: "Σ sur les trois vagues du pool canonique : round(encaissé ÷ facturé × 100), Σ en instance (badge info), Σ reste à payer (badge rouge).",
     },
   },
   triage: {
     card: {
-      title: "Triage des créances",
+      title: "Priorités de relance",
       measures: "La répartition de l'encours par ancienneté réelle du retard — le triage d'action (relance, intervention).",
-      calc: "Chaque tranche non soldée à reste dû > 0 est classée par jours de retard (floor) avec les SEUILS CONFIGURABLES du suivi des dettes (les mêmes que Finances).",
+      calc: "Chaque tranche non soldée à reste à payer > 0 est classée par jours de retard (floor) avec les SEUILS CONFIGURABLES du suivi par famille (les mêmes que Finances).",
       status: "Les bornes des libellés suivent la configuration (Paramètres) — jamais un seuil codé en dur local.",
     },
     notDue: {
       title: "Non échue",
       measures: "L'encours dont l'échéance n'est pas encore passée (tranches futures — pas une mauvaise dette).",
-      calc: "Reste dû des lignes à échéance ≥ aujourd'hui.", // (INV-4 — the zero-floored per-row remainder)
+      calc: "Reste à payer des lignes à échéance ≥ aujourd'hui.", // (INV-4 — the zero-floored per-row remainder)
       status: "Ce montant explique pourquoi le « Total Dette » brut alarme à tort : il contient l'année entière.",
     },
     current: {
       title: "Retard ≤ seuil jaune (à surveiller)",
       measures: "Le retard transitoire (cycle de salaire) sous le seuil jaune configuré.",
-      calc: "Reste dû des lignes avec 0 < jours de retard ≤ yellowDays (défaut 15 j).",
+      calc: "Reste à payer des lignes avec 0 < jours de retard ≤ yellowDays (défaut 15 j).",
       status: "Couche jaune du statut canonique 4 niveaux.",
     },
     reminder: {
       title: "Retard jaune→rouge (relance)",
       measures: "Le retard soutenu qui justifie une relance active (WhatsApp).",
-      calc: "Reste dû des lignes avec yellowDays < jours de retard ≤ redDays (défaut 60 j).",
+      calc: "Reste à payer des lignes avec yellowDays < jours de retard ≤ redDays (défaut 60 j).",
       status: "Couche orange du statut canonique.",
     },
     chronic: {
       title: "Retard > seuil rouge (intervention)",
       measures: "La dette chronique au-delà du seuil rouge — verrouillage de compte / intervention de la direction.",
-      calc: "Reste dû des lignes à jours de retard > redDays.",
+      calc: "Reste à payer des lignes à jours de retard > redDays.",
       status: "Couche rouge du statut canonique ; alimente la liste d'appel.",
     },
     callList: {
@@ -359,7 +359,7 @@ const FR = {
       title: "Concentration du risque familial",
       reading: "Quelle part des créances dépend des plus grosses familles débitrices ? Une forte part indique où concentrer les relances.",
       measures: "La part de l'encours total portée par le Top 10 des familles (règle 80/20).",
-      calc: "Encours par famille = Σ du reste dû sur ses lignes non soldées ; concentration = round(top 10 ÷ total × 100).", // (INV-4 — the zero-floored per-row remainder)
+      calc: "Encours par famille = Σ du reste à payer sur ses lignes non soldées ; concentration = round(top 10 ÷ total × 100).", // (INV-4 — the zero-floored per-row remainder)
       status: "Une concentration élevée = le non-recouvrement de quelques familles suffirait à creuser le trou.",
     },
     top: {
@@ -425,7 +425,7 @@ const FR = {
     },
     routes: {
       title: "Lignes par destination",
-      measures: "Les effectifs et la santé financière par ligne (facturé, encaissé, reste dû).",
+      measures: "Les effectifs et la santé financière par ligne (facturé, encaissé, reste à payer).",
       calc: "Σ sur les lignes de transport des familles conductrices de la ligne ; taux = round(encaissé ÷ facturé × 100).",
     },
     unresolved: {
@@ -536,43 +536,43 @@ const FR = {
       measures: "La répartition de l'encours non recouvré par ancienneté (0–30, 31–60, 61–90, 91–180, > 180 jours).",
       calc: "Buckets du référentiel (debtByAagingForRange) : chaque tranche non soldée alimente le bucket de ses jours de retard ; la barre empilée = 100 % de l'encours.",
       formula: "V_{[a,b]}=\\sum_{i:\\ a\\le\\ell_i\\le b} R_i \\quad\\text{et}\\quad \\sum_{b} V_b = V_{\\text{OUTSTetING}}",
-      vars: "$\\ell_i$ = jours de retard de la ligne $i$ · $R_i=\\max(0,\\ d_i-p_i-\\pi_i)$ = reste dû · les 5 bandes : $[1{,}30]$, $[31{,}60]$, $[61{,}90]$, $[91{,}180]$, $>180$.", // (INV-4 — the zero-floored per-row remainder)
+      vars: "$\\ell_i$ = jours de retard de la ligne $i$ · $R_i=\\max(0,\\ d_i-p_i-\\pi_i)$ = reste à payer · les 5 bandes : $[1{,}30]$, $[31{,}60]$, $[61{,}90]$, $[91{,}180]$, $>180$.", // (INV-4 — the zero-floored per-row remainder)
       status: "Plus la bande est à droite, plus le recouvrement devient improbable — > 180 j = dette quasi-perdue.",
     },
     b0_30: {
       title: "0–30 jours",
       measures: "L'encours en retard de moins d'un mois.",
-      calc: "Reste dû des lignes à 1–30 jours de retard — la couche la plus récupérable.", // (INV-4 — the zero-floored per-row remainder)
+      calc: "Reste à payer des lignes à 1–30 jours de retard — la couche la plus récupérable.", // (INV-4 — the zero-floored per-row remainder)
     },
     b31_60: {
       title: "31–60 jours",
       measures: "L'encours en retard d'un à deux mois.",
-      calc: "Reste dû des lignes à 31–60 jours de retard — relance active.",
+      calc: "Reste à payer des lignes à 31–60 jours de retard — relance active.",
     },
     b61_90: {
       title: "61–90 jours",
       measures: "L'encours en retard de deux à trois mois.",
-      calc: "Reste dû des lignes à 61–90 jours de retard.",
+      calc: "Reste à payer des lignes à 61–90 jours de retard.",
     },
     b91_180: {
       title: "91–180 jours",
       measures: "L'encours en retard de trois à six mois.",
-      calc: "Reste dû des lignes à 91–180 jours de retard — pression forte requise.",
+      calc: "Reste à payer des lignes à 91–180 jours de retard — pression forte requise.",
     },
     b180plus: {
       title: "> 180 jours",
       measures: "L'encours au-delà de six mois de retard.",
-      calc: "Reste dû des lignes à plus de 180 jours — candidat provision/perte ; alimente le verrouillage des comptes délinquants (> 90 j, Finances → Créances).",
+      calc: "Reste à payer des lignes à plus de 180 jours — candidat provision/perte ; alimente le verrouillage des comptes délinquants (> 90 j, Finances → Créances).",
     },
   },
   funnel: {
     card: {
       title: "Entonnoir de dérive des créances",
       measures: "L'escalade des foyers débiteurs : encours > 0 → en retard → au-delà du seuil jaune → critique.",
-      calc: "Dérivé du triage canonique (deriveDebtTriage) sur les tranches de l'année : chaque famille est classée selon sa pire échéance contre les seuils CONFIGURÉS (Configuration des Créances — jamais des bornes codées en dur).", // (INV-4 — the zero-floored per-row remainder)
+      calc: "Dérivé du triage canonique (deriveDebtTriage) sur les tranches de l'année : chaque famille est classée selon sa pire échéance contre les seuils CONFIGURÉS (Réglages du reste à payer — jamais des bornes codées en dur).", // (INV-4 — the zero-floored per-row remainder)
       formula: "F_k=\\left|\\left\\{f:\\ \\operatorname{triage}(f)\\ge k\\right\\}\\right|",
       vars: "$\\operatorname{triage}(f)$ = le pire niveau de la famille $f$ (encours $>$ 0 $\\to$ en retard $\\to$ seuil jaune $\\to$ critique, bornes CONFIGURÉES) · les étages sont emboîtés : $F_{k+1}\\subseteq F_k$.",
-      status: "Les libellés des étapes portent les seuils configurés (ex. « Retard 15-60 j ») : changer la configuration change l'entonnoir — la carte suit la même source que le Suivi des Dettes.",
+      status: "Les libellés des étapes portent les seuils configurés (ex. « Retard 15-60 j ») : changer la configuration change l'entonnoir — la carte suit la même source que le Suivi par famille.",
     },
   },
   overview: {
@@ -591,9 +591,9 @@ const FR = {
       status: "La pastille de variation compare au mois précédent (null quand il vaut 0 — jamais de −100% fallacieux).",
     },
     debt: {
-      title: "Encours total annuel",
+      title: "Reste à payer annuel",
       measures: "Ce que les familles doivent encore sur l'année scolaire sélectionnée.",
-      calc: "Σ du reste dû (max(0, dû − payé − en attente)) sur les tranches non soldées de la fenêtre de facturation de l'année.", // (INV-4 — the zero-floored per-row remainder)
+      calc: "Σ du reste à payer (max(0, dû − payé − en attente)) sur les tranches non soldées de la fenêtre de facturation de l'année.", // (INV-4 — the zero-floored per-row remainder)
       formula: "E=\\sum_{i\\in A} \\max\\!\\left(0,\\ d_i-p_i-\\pi_i\\right)",
       vars: "$A$ = tranches non soldées de la fenêtre de facturation de l'année sélectionnée (1er sept → 1er sept suivant) · plancher zéro par ligne.", // (INV-4 — the zero-floored per-row remainder)
       status: "Le sous-texte énumère l'échéant (en retard) ou les urgents (au-delà du seuil rouge) ; les familles concernées sont comptées.",
@@ -617,7 +617,7 @@ const FR = {
   debtMeter: {
     card: {
       title: "Jauge de dette (modal de paiement)",
-      measures: "La répartition du montant annuel dû : déjà payé (vert), en cours de paiement (bleu), reste dû (gris) — plus le crédit parent éventuel.",
+      measures: "La répartition du montant annuel dû : déjà payé (vert), en cours de paiement (bleu), reste à payer (gris) — plus le crédit parent éventuel.",
       calc: "Largeurs = parts du total dû (payé + en cours + reste = 100%) ; le crédit non alloué provient de la dérivation canonique des allocations (jamais du solde brut).", // (ADR-010 — the canonical allocation derivation)
       status: "Les badges : « Dette entièrement soldée » (reste ≤ 0,5 DZD), « Excédent » (surpaiement → crédit parent), « Tranche cible » (l'échéance visée par le versement).",
     },

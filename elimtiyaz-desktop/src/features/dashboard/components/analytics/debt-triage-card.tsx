@@ -87,7 +87,7 @@ export function DebtTriageCard({
     <ExecutiveCard
       testId="debt-triage-card"
       icon={<PhoneCall className="h-4 w-4 text-status-danger" />}
-      title="Triage des Créances & File de Relance"
+      title="Priorités de relance"
       infoTip="triage.card"
       description="Ventilation par degré d'urgence et dossiers à traiter en priorité"
       headerExtra={
@@ -105,7 +105,7 @@ export function DebtTriageCard({
           className="text-xs text-muted-foreground text-center py-8"
           data-testid="debt-triage-empty"
         >
-          Toutes les créances sont à jour — aucun dossier en retard.
+          Aucun dossier en retard.
         </p>
       ) : (
         <>

@@ -104,14 +104,14 @@ const WAVE_METER_SCOPE: ThresholdsConfigScope = {
   hint: "Les compteurs « En retard / À échoir » de ce composant suivent le délai de grâce configuré.",
 };
 const DEBT_TRIAGE_SCOPE: ThresholdsConfigScope = {
-  title: "Triage des créances",
+  title: "Priorités de relance",
   params: ["gracePeriodDays", "yellowDays", "redDays"],
   hint: "La ventilation par degré d'urgence et la file d'appel suivent la hiérarchie de seuils en jours configurée.",
 };
 const OPERATIONAL_CONSOLE_SCOPE: ThresholdsConfigScope = {
   title: "Console d'Investigation",
   params: ["severeDebtDzd"],
-  hint: "La requête rapide « Créances Critiques » suit ce seuil (encours familial configuré).",
+  hint: "La requête rapide « Reste à payer élevé » suit ce seuil (seuil familial configuré).",
 };
 
 export function AnalyticsTab({
@@ -425,7 +425,7 @@ export function AnalyticsTab({
           headerActions={
             <>
               <InspectTrigger label="Encaissements" request={inspection({ domain: "revenue", title: `Revenus ${academicYear}`, metric: "annual_revenue", sourceValue: currentRevenueTotal })} />
-              <InspectTrigger label="Tranche 1" request={inspection({ domain: "tranche", title: `Vague 1 — reste dû ${academicYear}`, metric: "tranche_1_remaining", sourceValue: trancheOneRemaining, filters: { trancheNumber: 1, mode: "remaining", scope: "academic-year" } })} />
+              <InspectTrigger label="Tranche 1" request={inspection({ domain: "tranche", title: `Vague 1 — reste à payer ${academicYear}`, metric: "tranche_1_remaining", sourceValue: trancheOneRemaining, filters: { trancheNumber: 1, mode: "remaining", scope: "academic-year" } })} />
               <ThresholdsConfigTrigger scope={WAVE_METER_SCOPE} config={thresholdsConfig} />
             </>
           }
@@ -434,7 +434,7 @@ export function AnalyticsTab({
     },
     {
       id: "pilotage-debt",
-      label: "Triage des créances",
+      label: "Priorités de relance",
       x: 0,
       y: 19,
       w: 7,
@@ -449,7 +449,7 @@ export function AnalyticsTab({
           parents={parents}
           headerActions={
             <>
-              <InspectTrigger request={inspection({ domain: "debt", title: `Créances ${academicYear}`, metric: "outstanding_debt", sourceValue: yearOutstandingDebt, filters: { scope: "academic-year" } })} />
+              <InspectTrigger request={inspection({ domain: "debt", title: `Reste à payer · ${academicYear}`, metric: "outstanding_debt", sourceValue: yearOutstandingDebt, filters: { scope: "academic-year" } })} />
               <ThresholdsConfigTrigger scope={DEBT_TRIAGE_SCOPE} config={thresholdsConfig} />
             </>
           }
@@ -488,7 +488,7 @@ export function AnalyticsTab({
       content: (
         <FamilyConcentrationCard
           concentration={concentration}
-          headerActions={<InspectTrigger request={inspection({ domain: "debt", title: "Créances toutes années (Pareto)", metric: "outstanding_debt_all_years", sourceValue: currentDebtTotal, filters: { scope: "all" } })} />}
+          headerActions={<InspectTrigger request={inspection({ domain: "debt", title: "Reste à payer · toutes années (Pareto)", metric: "outstanding_debt_all_years", sourceValue: currentDebtTotal, filters: { scope: "all" } })} />}
         />
       ),
     },
@@ -710,7 +710,7 @@ export function AnalyticsTab({
     },
     {
       id: "charts-aging",
-      label: "Vieillissement des créances",
+      label: "Ancienneté du reste à payer",
       x: 0,
       y: 37,
       w: 12,
@@ -722,13 +722,13 @@ export function AnalyticsTab({
       content: (
         <AgingCompositionCard
           debtAging={debtAging}
-          headerActions={<InspectTrigger request={inspection({ domain: "debt", title: "Vieillissement des créances (total)", metric: "debt_aging", sourceValue: debtAging.reduce((sum, bucket) => sum + bucket.amount, 0), filters: { scope: "academic-year", overdueOnly: true } })} />}
+          headerActions={<InspectTrigger request={inspection({ domain: "debt", title: "Ancienneté du reste à payer (total)", metric: "debt_aging", sourceValue: debtAging.reduce((sum, bucket) => sum + bucket.amount, 0), filters: { scope: "academic-year", overdueOnly: true } })} />}
           rowActions={{
-            "0_30": <InspectTrigger request={inspection({ domain: "debt", title: "Créances 0–30 j", metric: "debt_aging_0_30", sourceValue: debtAging.find((bucket) => bucket.bucket === "0_30")?.amount ?? 0, filters: { agingBucket: "0_30", scope: "academic-year" } })} />,
-            "31_60": <InspectTrigger request={inspection({ domain: "debt", title: "Créances 31–60 j", metric: "debt_aging_31_60", sourceValue: debtAging.find((bucket) => bucket.bucket === "31_60")?.amount ?? 0, filters: { agingBucket: "31_60", scope: "academic-year" } })} />,
-            "61_90": <InspectTrigger request={inspection({ domain: "debt", title: "Créances 61–90 j", metric: "debt_aging_61_90", sourceValue: debtAging.find((bucket) => bucket.bucket === "61_90")?.amount ?? 0, filters: { agingBucket: "61_90", scope: "academic-year" } })} />,
-            "91_180": <InspectTrigger request={inspection({ domain: "debt", title: "Créances 91–180 j", metric: "debt_aging_91_180", sourceValue: debtAging.find((bucket) => bucket.bucket === "91_180")?.amount ?? 0, filters: { agingBucket: "91_180", scope: "academic-year" } })} />,
-            "180_plus": <InspectTrigger request={inspection({ domain: "debt", title: "Créances > 180 j", metric: "debt_aging_180_plus", sourceValue: debtAging.find((bucket) => bucket.bucket === "180_plus")?.amount ?? 0, filters: { agingBucket: "180_plus", scope: "academic-year" } })} />,
+            "0_30": <InspectTrigger request={inspection({ domain: "debt", title: "Reste à payer · 0–30 j", metric: "debt_aging_0_30", sourceValue: debtAging.find((bucket) => bucket.bucket === "0_30")?.amount ?? 0, filters: { agingBucket: "0_30", scope: "academic-year" } })} />,
+            "31_60": <InspectTrigger request={inspection({ domain: "debt", title: "Reste à payer · 31–60 j", metric: "debt_aging_31_60", sourceValue: debtAging.find((bucket) => bucket.bucket === "31_60")?.amount ?? 0, filters: { agingBucket: "31_60", scope: "academic-year" } })} />,
+            "61_90": <InspectTrigger request={inspection({ domain: "debt", title: "Reste à payer · 61–90 j", metric: "debt_aging_61_90", sourceValue: debtAging.find((bucket) => bucket.bucket === "61_90")?.amount ?? 0, filters: { agingBucket: "61_90", scope: "academic-year" } })} />,
+            "91_180": <InspectTrigger request={inspection({ domain: "debt", title: "Reste à payer · 91–180 j", metric: "debt_aging_91_180", sourceValue: debtAging.find((bucket) => bucket.bucket === "91_180")?.amount ?? 0, filters: { agingBucket: "91_180", scope: "academic-year" } })} />,
+            "180_plus": <InspectTrigger request={inspection({ domain: "debt", title: "Reste à payer · > 180 j", metric: "debt_aging_180_plus", sourceValue: debtAging.find((bucket) => bucket.bucket === "180_plus")?.amount ?? 0, filters: { agingBucket: "180_plus", scope: "academic-year" } })} />,
           }}
         />
       ),

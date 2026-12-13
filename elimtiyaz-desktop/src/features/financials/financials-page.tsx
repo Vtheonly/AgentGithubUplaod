@@ -4,7 +4,7 @@
 /**
  * Financials hub — Hub 4. Plan §07.
  *
- * Tabs: Paiements / Tranches / Créances / Suivi des Dettes / Dépenses / Reçus / Diagnostic.
+ * Tabs: Paiements / Tranches / Reste à payer / Dépenses / Reçus / Diagnostic.
  *
  * Fully integrated with the global Person Navigation System:
  *   - Parent and student names are interactive across all financial tables.
@@ -13,6 +13,7 @@
  *   - Full drawer support for payments, expenses, and family accounts.
  */
 
+import { fr } from "@/i18n/fr";
 import { useState, useMemo, useEffect, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
@@ -136,7 +137,7 @@ const SEED_SOURCE_LABELS_FR: Record<string, string> = {
   payments: "paiements",
   installments: "tranches",
   ledger: "grand livre",
-  debtSummary: "créances",
+  debtSummary: "reste à payer",
   allocations: "ventilations",
 };
 
@@ -412,10 +413,10 @@ export function FinancialsPage() {
     }
   }, [searchParams, setSearchParams]);
 
-  const totalToday = sumPaidPayments(payments);
+  const validatedPaymentsTotal = sumPaidPayments(payments);
   const pendingExpenses = expenses.filter((e) => e.status === "submitted").length;
-  const overdueDebt = debtSummary.reduce((s, d) => s + d.outstandingAmount, 0);
-  // T-498 (DATA-025 family): "Dont échues (en retard)" is the PAST-DUE
+  const outstandingTotal = debtSummary.reduce((s, d) => s + d.outstandingAmount, 0);
+  // T-498 (DATA-025 family): "Dont en retard" is the PAST-DUE
   // amount — the canonical per-row basis (overdueAmount: Σ INV-4 remaining
   // over isInstallmentOverdue rows — due date strictly past), NOT the
   // family-level outstanding of families whose oldest row is late (the
@@ -484,13 +485,13 @@ export function FinancialsPage() {
       case "payments":
         return "Paiements, échéances et situation des familles";
       case "installments":
-        return "Échéancier des tranches par famille — encaissement en un clic.";
+        return "Échéancier par famille et par tranche.";
       case "debt":
-        return "Top 20 débiteurs familiaux + répartition par niveau scolaire.";
+        return "Montants par famille et par niveau scolaire.";
       case "debt-aging":
-        return "Suivi des dettes multi-années — ancienneté, comportement de paiement et statut canonique par famille.";
+        return "Ancienneté et historique des paiements sur plusieurs années.";
       case "expenses":
-        return "Demandes de dépenses — workflow Approbation → Décaissement → Justificatif.";
+        return "Approbation, décaissement et justificatifs.";
       case "receipts":
         return "Reçus générés — téléchargement PDF et régénération à la demande.";
       case "diagnostic":
@@ -543,14 +544,14 @@ export function FinancialsPage() {
 
       <div className="px-6 pb-3">
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <TooltipHint content={`Total du registre, toutes dates : ${formatDzd(totalToday)}. Distinct du Payé à ce jour.`}><button
+          <TooltipHint content={`Total du registre, toutes dates : ${formatDzd(validatedPaymentsTotal)}. Distinct du Payé à ce jour.`}><button
             type="button"
             onClick={() => setTab("payments")}
             className="text-left rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer transition-transform hover:-translate-y-0.5"
           >
             <KpiCard
-              label="Encaissé (cumul)"
-              value={paymentsKnown ? formatDzd(totalToday, { compact: true }) : "—"}
+              label="Paiements validés"
+              value={paymentsKnown ? formatDzd(validatedPaymentsTotal, { compact: true }) : "—"}
               icon={<Wallet className="h-5 w-5" />}
               tone="success"
               hint="Toutes dates"
@@ -568,17 +569,17 @@ export function FinancialsPage() {
               tone="info"
             />
           </button></TooltipHint>
-          <TooltipHint content={`Encours des tranches — dont ${formatDzd(pastDueDebt)} échues (en retard).`}><button
+          <TooltipHint content={`Tranches en retard : ${formatDzd(pastDueDebt)}.`}><button
             type="button"
             onClick={() => setTab("debt")}
             className="text-left rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer transition-transform hover:-translate-y-0.5"
           >
             <KpiCard
-              label="Créances à recouvrer"
-              value={debtSummaryKnown ? formatDzd(overdueDebt, { compact: true }) : "—"}
+              label={fr.dashboard.sections.debt}
+              value={debtSummaryKnown ? formatDzd(outstandingTotal, { compact: true }) : "—"}
               hint={
                 debtSummaryKnown
-                  ? `dont ${formatDzd(pastDueDebt, { compact: true })} échues`
+                  ? `Tranches en retard : ${formatDzd(pastDueDebt, { compact: true })}`
                   : undefined
               }
               icon={<AlertTriangle className="h-5 w-5" />}
@@ -601,7 +602,7 @@ export function FinancialsPage() {
       </div>
 
       <PageTabs
-        value={tab}
+        value={tab === "debt-aging" ? "debt" : tab}
         onValueChange={(v) => setTab(v as FinanceTab)}
         className="flex-1 flex flex-col px-6 pb-6 min-h-0"
       >
@@ -610,12 +611,11 @@ export function FinancialsPage() {
           <PageTab value="installments" label="Tranches" icon={CalendarClock} />
           <PageTab
             value="debt"
-            label="Créances"
+            label={fr.dashboard.sections.debt}
             icon={AlertCircle}
             count={debtSummary.length}
-            countTone={overdueDebt > 0 ? "danger" : "default"}
+            countTone={outstandingTotal > 0 ? "danger" : "default"}
           />
-          <PageTab value="debt-aging" label="Suivi des Dettes" icon={Hourglass} />
           <PageTab
             value="expenses"
             label="Dépenses"
@@ -653,10 +653,17 @@ export function FinancialsPage() {
           />
         </PageTabContent>
         <PageTabContent value="debt">
-          <DebtTab onOpenParent={openParent} />
-        </PageTabContent>
-        <PageTabContent value="debt-aging">
-          <DebtAgingTab />
+          <div role="group" aria-label="Vues du reste à payer" className="mb-3 flex flex-wrap gap-2">
+            <Button type="button" size="sm" aria-pressed={tab === "debt"}
+              variant={tab === "debt" ? "default" : "outline"} onClick={() => setTab("debt")}>
+              Vue d’ensemble
+            </Button>
+            <Button type="button" size="sm" aria-pressed={tab === "debt-aging"}
+              variant={tab === "debt-aging" ? "default" : "outline"} onClick={() => setTab("debt-aging")}>
+              <Hourglass className="size-4" /> Suivi par famille
+            </Button>
+          </div>
+          {tab === "debt-aging" ? <DebtAgingTab /> : <DebtTab onOpenParent={openParent} />}
         </PageTabContent>
         <PageTabContent value="expenses">
           <ExpensesTab expenses={expenses} personnel={payrollPersonnel} onOpenExpense={openExpense} />
@@ -767,7 +774,7 @@ function TabActions({
     case "debt-aging":
       return canCollect ? (
         <Button size="sm" onClick={onCollect}>
-          <Plus className="h-4 w-4" /> Encaissement
+          <Plus className="h-4 w-4" /> {fr.financials.counterPayment}
         </Button>
       ) : null;
     case "expenses":
@@ -1149,7 +1156,7 @@ function DebtTab({ onOpenParent }: { onOpenParent?: (id: string) => void }) {
   const { session } = useAuth();
   const { openParent } = usePersonNavigation();
   const debt = useObservable(() => repos.debt.observeSummary(), []);
-  // T-498 (DATA-025 family): the tab header's "Dont échues (en retard)" is
+  // T-498 (DATA-025 family): the tab header's "Dont en retard" is
   // the canonical past-due amount (overdueAmount — Σ INV-4 remaining over
   // dynamically-overdue rows), consistent with the page-level KPI hint and
   // the aging chart's basis. The previous family-level filter summed a
@@ -1197,7 +1204,7 @@ function DebtTab({ onOpenParent }: { onOpenParent?: (id: string) => void }) {
       if (r.ok) {
         const debtor = debt.find((d) => d.parentId === parentId);
         if (debtor) {
-          const msg = `Bonjour ${name}, votre solde dû envers El-Imtiyaz est de ${formatDzd(debtor.outstandingAmount)}. Merci de régulariser dans les meilleurs délais.`;
+          const msg = `Bonjour ${name}, il vous reste à payer ${formatDzd(debtor.outstandingAmount)}. Merci de régulariser dans les meilleurs délais.`;
           // E2.5 / S-U5: the no-phone WhatsApp share form — the canonical
           // builder (was a hand-rolled share construction).
           window.open(buildWhatsAppShareUrl(msg));
@@ -1215,7 +1222,7 @@ function DebtTab({ onOpenParent }: { onOpenParent?: (id: string) => void }) {
       if (r.ok) {
         toast.showSuccess(
           "Rappels diffusés",
-          `${r.value} rappel(s) envoyé(s) aux débiteurs — notifications portail + journal d'audit.`,
+          `${r.value} rappel(s) envoyé(s) aux familles sur le portail.`,
         );
       } else {
         toast.showError("Échec de la diffusion", r.error.userMessage);
@@ -1232,8 +1239,8 @@ function DebtTab({ onOpenParent }: { onOpenParent?: (id: string) => void }) {
       const r = await repos.debt.lockDelinquentAccounts(90, session?.userId);
       if (r.ok) {
         toast.showWarning(
-          "Comptes délinquants verrouillés",
-          `${r.value} compte(s) marqué(s) FINANCIALLY_RESTRICTED (> 90 jours de retard). Chaque restriction est journalisée.`,
+          "Accès restreints",
+          `${r.value} compte(s) à accès restreint (> 90 jours de retard). Chaque restriction est journalisée.`,
         );
       } else {
         toast.showError("Échec du verrouillage", r.error.userMessage);
@@ -1332,7 +1339,7 @@ function DebtTab({ onOpenParent }: { onOpenParent?: (id: string) => void }) {
     },
     { header: "Retard", accessor: "daysOverdue", cell: (d) => `${d.daysOverdue} j` },
     {
-      header: "Créance",
+      header: fr.dashboard.sections.debt,
       accessor: "outstandingAmount",
       cell: (d) => <span className="font-mono font-bold text-status-danger">{formatDzd(d.outstandingAmount)}</span>,
     },
@@ -1345,7 +1352,7 @@ function DebtTab({ onOpenParent }: { onOpenParent?: (id: string) => void }) {
       onClick: (d) => setConfirmReminderFor(d),
     },
     {
-      label: "Encaisser",
+      label: fr.financials.counterPayment,
       variant: "default",
       icon: <Wallet className="size-3.5" />,
       onClick: (d) =>
@@ -1364,12 +1371,12 @@ function DebtTab({ onOpenParent }: { onOpenParent?: (id: string) => void }) {
           <CardContent className="pt-3">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-xs uppercase text-muted-foreground">Encours total (toutes créances)</p>
+                <p className="text-xs uppercase text-muted-foreground">Reste à payer</p>
                 <p className="break-words text-2xl font-mono font-bold text-status-danger">
                   {formatDzd(debtNow)}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  Dont échues (en retard) : {formatDzd(pastDueDebt)} · Il y a 30 jours : {formatDzd(debtPrevMonth)}
+                  Tranches en retard : {formatDzd(pastDueDebt)} · Il y a 30 jours : {formatDzd(debtPrevMonth)}
                 </p>
               </div>
               {debtTrend && (
@@ -1407,7 +1414,7 @@ function DebtTab({ onOpenParent }: { onOpenParent?: (id: string) => void }) {
                 disabled={bulkBusy || top20Debtors.length === 0}
                 onClick={() => setConfirmLock(true)}
               >
-                <Lock className="h-4 w-4" /> Verrouiller comptes délinquants
+                <Lock className="h-4 w-4" /> Restreindre les accès
               </Button>
               {/* T-466 (DEBT-102): the explicit manual-debt write path — the
                   owner's "manually assign a pre-existing debt" mandate. */}
@@ -1417,14 +1424,11 @@ function DebtTab({ onOpenParent }: { onOpenParent?: (id: string) => void }) {
                 onClick={() => setManualDebtOpen(true)}
                 data-testid="manual-debt-tab-open-button"
               >
-                <Plus className="h-4 w-4" /> Nouvelle dette manuelle
+                <Plus className="h-4 w-4" /> Ajouter un montant dû
               </Button>
             </div>
             <p className="mt-2 text-[11px] text-muted-foreground">
-              Rappels : notification portail à chaque débiteur. Verrouillage : FINANCIALLY_RESTRICTED
-              pour les retards supérieurs à 90 jours (plan §07.06 / §10.07). Dette manuelle :
-              enregistre une créance préexistante (motif, service, année, référence) — visible sur
-              toutes les surfaces financières.
+              Les familles reçoivent les rappels sur le portail. La restriction concerne les retards de plus de 90 jours.
             </p>
           </CardContent>
         </Card>
@@ -1434,7 +1438,7 @@ function DebtTab({ onOpenParent }: { onOpenParent?: (id: string) => void }) {
         <CardContent className="pt-3">
           <h3 className="text-sm font-medium text-foreground flex items-center gap-2 mb-3">
             <AlertCircle className="h-4 w-4 text-status-danger" />
-            Top 20 débiteurs familiaux
+            Les 20 familles avec le plus à payer
             <span className="text-[10px] text-muted-foreground font-normal">
               (cliquez un parent pour ouvrir son dossier)
             </span>
@@ -1500,7 +1504,7 @@ function DebtTab({ onOpenParent }: { onOpenParent?: (id: string) => void }) {
         title="Diffuser les rappels de paiement"
         description={
           <>
-            Un rappel sera envoyé à <b>chaque débiteur</b> de la liste (notification portail +
+            Un rappel sera envoyé à <b>chaque famille concernée</b> de la liste (notification portail +
             journal d'audit). Cette action groupée s'applique aux {top20Debtors.length} famille(s)
             endettées affichées.
           </>
@@ -1512,11 +1516,10 @@ function DebtTab({ onOpenParent }: { onOpenParent?: (id: string) => void }) {
         open={confirmLock}
         onOpenChange={setConfirmLock}
         destructive
-        title="Verrouiller les comptes délinquants"
+        title="Restreindre les accès"
         description={
           <>
-            Tous les comptes avec plus de <b>90 jours</b> de retard seront marqués
-            FINANCIALLY_RESTRICTED (accès restreint). Chaque restriction est journalisée.
+            L’accès aux comptes ayant plus de <b>90 jours</b> de retard sera restreint. Chaque restriction est journalisée.
           </>
         }
         confirmLabel="Verrouiller"
@@ -1528,8 +1531,8 @@ function DebtTab({ onOpenParent }: { onOpenParent?: (id: string) => void }) {
         title={`Envoyer un rappel à ${confirmReminderFor?.parentName ?? ""}`}
         description={
           <>
-            Un rappel WhatsApp sera préparé et un événement d'audit sera enregistré pour la
-            créance de <b>{confirmReminderFor ? formatDzd(confirmReminderFor.outstandingAmount) : ""}</b>
+            Un rappel WhatsApp sera préparé et un événement d'audit sera enregistré pour le
+            reste à payer de <b>{confirmReminderFor ? formatDzd(confirmReminderFor.outstandingAmount) : ""}</b>
             (retard : {confirmReminderFor?.daysOverdue ?? 0} jours).
           </>
         }

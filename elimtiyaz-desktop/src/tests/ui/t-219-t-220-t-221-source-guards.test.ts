@@ -44,7 +44,7 @@ describe("T-219 — 16:9 wide payment modal (source guard)", () => {
   });
 
   it("the form footer keeps the payer/amount recap + actions (always visible)", () => {
-    expect(modal).toContain("Encaisser");
+    expect(modal).toContain("Enregistrer {formatDzd(amount)}");
     expect(modal).toContain("Annuler");
     expect(modal).toContain("à régler");
   });

@@ -371,7 +371,7 @@ describe("UI-339 — the production stage dialog", () => {
     renderProductionCard();
     fireEvent.click(screen.getByRole("button", { name: /ouvrir la liste de l’étape 1/i }));
 
-    fireEvent.change(screen.getByLabelText(/rechercher dans les foyers réels/i), {
+    fireEvent.change(screen.getByLabelText(/rechercher dans les familles/i), {
       target: { value: "cherif" },
     });
     expect(screen.getByText("Amina Cherif")).toBeInTheDocument();
@@ -381,7 +381,7 @@ describe("UI-339 — the production stage dialog", () => {
     // header + 1 data row
     expect(rows.length).toBe(2);
 
-    fireEvent.change(screen.getByLabelText(/rechercher dans les foyers réels/i), {
+    fireEvent.change(screen.getByLabelText(/rechercher dans les familles/i), {
       target: { value: "" },
     });
     expect(screen.getByText("BENALI Karim")).toBeInTheDocument();
@@ -393,10 +393,10 @@ describe("UI-339 — the production stage dialog", () => {
     // Use stage 2 with a search that matches nothing instead — plus verify
     // an ACTUAL empty stage via the tight-thresholds render below.
     fireEvent.click(screen.getByRole("button", { name: /ouvrir la liste de l’étape 3/i }));
-    fireEvent.change(screen.getByLabelText(/rechercher dans les foyers réels/i), {
+    fireEvent.change(screen.getByLabelText(/rechercher dans les familles/i), {
       target: { value: "zzz-inexistant" },
     });
-    expect(screen.getByText("Aucun foyer trouvé")).toBeInTheDocument();
+    expect(screen.getByText("Aucune famille trouvée")).toBeInTheDocument();
   });
 
   it("navigates Finance with the REAL parent id through the consumed familyId route", () => {
@@ -430,7 +430,7 @@ describe("UI-339 — the production message flow (the WhatsApp handoff)", () => 
     expect(within(preview).getByText(/Contact : \+213 555 111 222/)).toBeInTheDocument();
     // The rendered preview carries the REAL numbers (the message paragraph
     // includes the formatted 90 000 DZD outstanding and the 70-day age).
-    const messageBody = within(preview).getByText(/BENALI Karim, le dossier de votre foyer/);
+    const messageBody = within(preview).getByText(/BENALI Karim, le dossier de votre famille/);
     expect(messageBody.textContent).toMatch(/70/);
 
     fireEvent.click(

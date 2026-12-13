@@ -83,7 +83,7 @@ export function ReportsTab() {
     },
     {
       code: "creances-agees",
-      title: "Balance Âgée des Créances",
+      title: "Ancienneté du reste à payer",
       desc: "Recensement exhaustif des impayés par famille, coordonnées, jours de retard et sévérité.",
       icon: AlertTriangle,
       formats: ["XLSX", "PDF"] as const,

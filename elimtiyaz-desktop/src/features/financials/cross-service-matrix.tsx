@@ -49,7 +49,7 @@ export function CrossServiceMatrix({ services, onFilterService }: Props) {
               <th className="py-2 px-3 text-center font-medium w-36">
                 Taux de Rentrée
               </th>
-              <th className="py-2 px-2 text-right font-medium">Créances</th>
+              <th className="py-2 px-2 text-right font-medium">Reste à payer</th>
               <th className="py-2 px-2 text-right font-medium">Débiteurs</th>
             </tr>
           </thead>

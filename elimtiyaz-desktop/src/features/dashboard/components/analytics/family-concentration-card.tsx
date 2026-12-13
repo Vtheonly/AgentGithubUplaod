@@ -82,7 +82,7 @@ export function FamilyConcentrationCard({
           <strong className="text-foreground">
             {concentration.topConcentrationPct}%
           </strong>{" "}
-          de la dette globale
+          du reste à payer total
         </>
       }
       descriptionExtra={
@@ -103,7 +103,7 @@ export function FamilyConcentrationCard({
           className="text-xs text-muted-foreground text-center py-8"
           data-testid="family-concentration-empty"
         >
-          Aucune créance familiale enregistrée.
+          Aucune famille avec un reste à payer.
         </p>
       ) : (
         <div className="overflow-x-auto">
@@ -112,7 +112,7 @@ export function FamilyConcentrationCard({
               <tr className="border-b border-border/60 text-muted-foreground text-left">
                 <th className="py-2 px-1 font-medium">Famille</th>
                 <th className="py-2 px-1 text-center font-medium">Enfants</th>
-                <th className="py-2 px-1 text-right font-medium">Encours</th>
+                <th className="py-2 px-1 text-right font-medium">Reste à payer</th>
                 <th className="py-2 px-1 text-right font-medium">Part</th>
               </tr>
             </thead>

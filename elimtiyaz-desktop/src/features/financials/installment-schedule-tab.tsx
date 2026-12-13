@@ -30,6 +30,7 @@
  * produced different numbers on two screens — the label twin is gone;
  * every wave card on every surface now derives from the same column.
  */
+import { fr } from "@/i18n/fr";
 import { useState, useMemo, useEffect } from "react";
 import type { ReactNode } from "react";
 import {
@@ -686,7 +687,7 @@ export function InstallmentScheduleTab({
 
   const actions: readonly DataTableAction<Row>[] = [
     {
-      label: "Encaisser",
+      label: fr.financials.counterPayment,
       variant: "outline",
       icon: <Wallet className="size-3.5" />,
       // T-424: the canonical settled predicate (INV-4) — the same rule

@@ -28,7 +28,7 @@
  * T-469 REALIGNMENT (2026-10-03): the render assertions were STALE against
  * the current intentional UI — the owner's 32be0c8 "okay" dashboard rewrite
  * renamed the funnel card / the rail gauge, T-426 renamed the debt KPI
- * ("Créances en retard" → "Encours total annuel"), and the sparkline moved
+ * ("Créances en retard" → "Reste à payer annuel"), and the sparkline moved
  * from <polyline> to a bezier <path>. The suite had been RED on main since;
  * this repair re-pins the SAME invariants onto the current texts (TEST-501
  * in the problem registry — never a silent green).
@@ -264,7 +264,7 @@ describe("deriveRecoveryFunnel — the canonical triage → config-driven escala
     const stages = deriveRecoveryFunnel(TRIAGE);
     expect(stages).toHaveLength(4);
     // 11 debtor families total.
-    expect(stages[0]).toMatchObject({ name: "Débiteurs (encours > 0)", count: 11, rateFromPrevious: 100 });
+    expect(stages[0]).toMatchObject({ name: "Familles avec un reste à payer", count: 11, rateFromPrevious: 100 });
     // Past due (days > 0): 3 + 4 + 2 = 9.
     expect(stages[1]).toMatchObject({ name: "En retard (échus)", count: 9, rateFromPrevious: 82 });
     // Beyond yellow (15 j): 4 + 2 = 6 — the label carries the configured edge.
@@ -354,7 +354,7 @@ describe("OverviewTab — T-243 3-zone layout", () => {
     expect(screen.getByText("Revenu mensuel")).toBeInTheDocument();
     // T-426/T-469: the debt KPI is the TOTAL receivables ("Encours total
     // annuel") — "Créances en retard" was the pre-T-426 mislabel.
-    expect(screen.getByText("Encours total annuel")).toBeInTheDocument();
+    expect(screen.getByText("Reste à payer annuel")).toBeInTheDocument();
     expect(screen.getByText("Assiduité Globale")).toBeInTheDocument();
     expect(screen.getByText("94%")).toBeInTheDocument();
   });
@@ -399,11 +399,11 @@ describe("OverviewTab — T-243 3-zone layout", () => {
     // stages now derive from the canonical triage (the WAVES fixture: one
     // family, worst tranche ~383 days → chronic) and carry the CONFIGURED
     // edges in their labels.
-    expect(screen.getByText("Suivi des créances")).toBeInTheDocument();
+    expect(screen.getByText("Suivi du reste à payer")).toBeInTheDocument();
     expect(screen.getByText("Rythme d'Encaissement Hebdomadaire")).toBeInTheDocument();
     expect(screen.getByTestId("dashboard-calendar-stub")).toBeInTheDocument();
     // Funnel stages from the canonical triage over the real installments.
-    expect(screen.getByText("Débiteurs (encours > 0)")).toBeInTheDocument();
+    expect(screen.getByText("Familles avec un reste à payer")).toBeInTheDocument();
     expect(screen.getByText("En retard (échus)")).toBeInTheDocument();
     expect(screen.getByText(/Au-delà du seuil jaune — Retard 15–60 j/)).toBeInTheDocument();
     expect(screen.getByText(/Critique — Retard > 60 j/)).toBeInTheDocument();

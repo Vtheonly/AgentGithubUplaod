@@ -341,7 +341,7 @@ function serviceLabelFor(field: string): string | null {
     case "MARS":
       return "Tranche trimestrielle";
     case "REGLEMENTS_DETTES":
-      return "Règlement dettes antérieures";
+      return "Paiement pour les années précédentes";
     default:
       return null;
   }

@@ -24,6 +24,7 @@
  * record (CRM parent drawer Finances tab) and one-click Encaissement
  * (the same UnifiedPaymentModal the Créances tab uses).
  */
+import { fr } from "@/i18n/fr";
 import { useMemo, useState } from "react";
 import {
   Hourglass,
@@ -169,7 +170,7 @@ const STATUS_ORDER: readonly DebtAgingStatusLevel[] = ["red", "orange", "yellow"
  * legend, KPI tooltips, status chips, amount bands, and level messages all
  * derive from the seven configurable parameters. */
 const DEBT_AGING_TAB_SCOPE: ThresholdsConfigScope = {
-  title: "Suivi des dettes multi-années",
+  title: "Suivi par famille",
   params: [
     "gracePeriodDays",
     "yellowDays",
@@ -287,7 +288,7 @@ export function DebtAgingTab() {
       ),
     },
     {
-      header: "Encours",
+      header: fr.dashboard.sections.debt,
       accessor: "outstandingAmount",
       cell: (r) => (
         <span className="font-mono font-bold text-status-danger">{formatDzd(r.outstandingAmount)}</span>
@@ -390,7 +391,7 @@ export function DebtAgingTab() {
     ...(canCollect
       ? [
           {
-            label: "Encaisser",
+            label: fr.financials.counterPayment,
             variant: "default" as const,
             icon: <Wallet className="size-3.5" />,
             onClick: (r: DebtAgingRow) =>
@@ -404,7 +405,7 @@ export function DebtAgingTab() {
     <div className="space-y-4">
       {/* ── KPI strip: the status distribution (clickable filters) ── */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <TooltipHint content="Toutes les familles endettées"><button
+        <TooltipHint content="Toutes les familles avec un reste à payer"><button
           type="button"
           onClick={() => setStatusFilter("all")}
           className={cn(
@@ -412,7 +413,7 @@ export function DebtAgingTab() {
           )}
         >
           <KpiCard
-            label="Familles endettées"
+            label="Familles avec un reste à payer"
             value={rows.length}
             icon={<Users className="h-5 w-5" />}
             tone={totalOutstanding > 0 ? "danger" : "default"}
@@ -441,7 +442,7 @@ export function DebtAgingTab() {
         >
           <KpiCard label="À surveiller" value={statusCounts.yellow} icon={<AlertTriangle className="h-5 w-5" />} tone="warning" />
         </button></TooltipHint>
-        <TooltipHint content={`Soldé ou à échoir : encours réglé, ou retard ≤ ${effectiveThresholds.gracePeriodDays} j (le délai de grâce configuré)`}><button
+        <TooltipHint content={`Soldé ou à échoir : montant réglé, ou retard ≤ ${effectiveThresholds.gracePeriodDays} j (le délai de grâce configuré)`}><button
           type="button"
           onClick={() => setStatusFilter("green")}
         >
@@ -484,7 +485,7 @@ export function DebtAgingTab() {
               <span className="font-medium">
                 {/* T-586 (BUG-057): a section header is NOT a KPI tile — the
                     full-precision formatter (compact stays KPI-only). */}
-                Suivi des dettes multi-années — {filtered.length} famille(s) · {formatDzd(totalOutstanding)} d'encours
+                Suivi par famille — {filtered.length} famille(s) · {formatDzd(totalOutstanding)} à payer
               </span>
             </div>
             <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -535,7 +536,7 @@ export function DebtAgingTab() {
             actions={actions}
             searchFields={["parentName"]}
             searchPlaceholder="Rechercher une famille…"
-            emptyMessage="Aucune famille endettée — aucun suivi à afficher."
+            emptyMessage="Aucun reste à payer — aucun suivi à afficher."
             pageSize={10}
             onRowClick={(r) => setDetailParentId(r.parentId)}
             getRowId={(r) => r.parentId}
@@ -636,8 +637,7 @@ function DebtAgingDetailDrawer({
             </div>
           ))}
           <p className="text-xs text-muted-foreground pt-1">
-            Reste dû total : <span className="font-mono font-bold text-status-danger">{formatDzd(a.outstandingAmount)}</span> —
-            même montant que l'onglet Créances (calcul canonique, règles financières §15).
+            Reste à payer : <span className="font-mono font-bold text-status-danger">{formatDzd(a.outstandingAmount)}</span>
           </p>
         </div>
       ),
@@ -670,7 +670,7 @@ function DebtAgingDetailDrawer({
               <dd>{a.lastPaymentAt ? `${formatDate(a.lastPaymentAt)} (${formatRelative(a.lastPaymentAt)})` : "Jamais"}</dd>
               <dt className="text-muted-foreground">Inactivité</dt>
               <dd className="font-mono">{a.inactivityDays} j</dd>
-              <dt className="text-muted-foreground">Ancienneté de la dette</dt>
+              <dt className="text-muted-foreground">Ancienneté du reste à payer</dt>
               <dd className="font-mono">{a.debtAgeDays} j (depuis le {formatDate(a.oldestDueDate ?? "")})</dd>
               <dt className="text-muted-foreground">Paiements années suivantes</dt>
               <dd>
@@ -691,11 +691,11 @@ function DebtAgingDetailDrawer({
               <p className="text-sm leading-relaxed">{a.status.explanationFr}</p>
             </div>
             <p className="text-xs text-muted-foreground mt-2">
-              Statut canonique (règles financières §15, INV-16) — les seuils appliqués (grâce{" "}
+              Les seuils appliqués (grâce{" "}
               {thresholds.gracePeriodDays} j / à surveiller {thresholds.yellowDays} j / critique{" "}
-              {thresholds.redDays} j) sont configurables dans Paramètres → Configuration ;
-              l'ancienneté n'est jamais réinitialisée par un paiement partiel, et un paiement
-              récent n'influence jamais le niveau (l'annotation « Payeur actif » seulement).
+              {thresholds.redDays} j) sont configurables dans Paramètres → Configuration.
+              Un paiement partiel ne remet pas l’ancienneté à zéro. Un paiement
+              récent ajoute seulement la mention « Payeur actif ».
             </p>
           </div>
         </div>
@@ -704,7 +704,7 @@ function DebtAgingDetailDrawer({
   ];
 
   const metadata = (a: DebtAgingRow): EntityDrawerMetaItem[] => [
-    { label: "Encours", value: formatDzd(a.outstandingAmount) },
+    { label: fr.dashboard.sections.debt, value: formatDzd(a.outstandingAmount) },
     { label: "Ancienneté", value: `${a.debtAgeDays} j` },
     { label: "Inactivité", value: `${a.inactivityDays} j` },
     { label: "Élèves", value: a.affectedStudentIds.length > 0 ? `${a.affectedStudentIds.length}` : "—" },
@@ -715,7 +715,7 @@ function DebtAgingDetailDrawer({
       open={open}
       onOpenChange={onOpenChange}
       entity={analysis}
-      title={() => "Suivi des dettes"}
+      title={() => "Suivi du reste à payer"}
       subtitle={(a) => a.parentName}
       avatar={(a) => ({ initials: a.parentName.slice(0, 2).toUpperCase() })}
       metadata={metadata}
@@ -730,7 +730,7 @@ function DebtAgingDetailDrawer({
         ...(onCollect
           ? [
               {
-                label: "Encaisser",
+                label: fr.financials.counterPayment,
                 icon: <Wallet className="h-4 w-4" />,
                 onClick: onCollect,
               },

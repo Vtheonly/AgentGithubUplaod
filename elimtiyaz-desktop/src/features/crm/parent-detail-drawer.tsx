@@ -2,6 +2,7 @@
 // FILE: elimtiyaz-desktop/src/features/crm/parent-detail-drawer.tsx
 // ============================================================================
 
+import { fr } from "@/i18n/fr";
 import { useState, useMemo, useEffect } from "react";
 import {
   MessageCircle,
@@ -275,7 +276,7 @@ export function ParentDetailDrawer({
     }
     try {
       // T-579 (the every-detail contract): the statement's coverage input —
-      // per-payment allocation sub-rows + the Prix justifié / Reste dû
+      // per-payment allocation sub-rows + the Prix justifié / Reste à payer
       // synthèse. The preloaded `allocations` observable short-circuits the
       // canonical chain for the payments it covers. Failure degrades to the
       // pre-T-579 statement layout (non-fatal).
@@ -373,7 +374,7 @@ export function ParentDetailDrawer({
     { label: "Téléphone", value: p.phone },
     { label: "Enfants Inscrits", value: `${students.length} élève(s)` },
     {
-      label: "Solde Créance",
+      label: fr.dashboard.sections.debt,
       value: formatDzd(financialProfile?.totalOutstanding ?? 0),
     },
   ];
@@ -678,7 +679,7 @@ export function ParentDetailDrawer({
     }
 
     list.push({
-      label: "Encaisser / Régler",
+      label: fr.financials.counterPayment,
       onClick: () => {
         const outstandingTotal = financialProfile?.totalOutstanding ?? 0;
         setCollectContext(
@@ -958,7 +959,7 @@ export function FinancesTab({
           />
         ) : (
           <BalanceCard
-            label="Reste à payer"
+            label={fr.dashboard.sections.debt}
             value={outstanding}
             tone={outstanding > 0 ? "danger" : "neutral"}
             sub={outstanding > 0 ? "Solde débiteur" : "Compte soldé"}
@@ -974,7 +975,7 @@ export function FinancesTab({
           <div className="flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 text-status-danger shrink-0" />
             <span className="text-status-danger font-semibold">
-              Créance échue en retard : {formatDzd(overdue)}
+              En retard : {formatDzd(overdue)}
             </span>
           </div>
           {/* T-517 / BUSINESS-111: when the overdue figure EXCEEDS the net
@@ -994,7 +995,7 @@ export function FinancesTab({
             >
               Dont {formatDzd(overdue - outstanding)} déjà couverts par des
               avances non affectées (versements par service sans facture
-              associée) — la dette nette s'établit à {formatDzd(outstanding)}.
+              associée) — il reste à payer {formatDzd(outstanding)}.
             </span>
           )}
         </div>
@@ -1256,12 +1257,12 @@ export function FinancesTab({
                               onClick={() => onCollectTranche(child, t)}
                               title={
                                 t.installment
-                                  ? `Encaisser ${formatDzdPlain(t.remaining)} DZD sur cette tranche (cible exacte)`
-                                  : `Encaisser ${formatDzdPlain(t.remaining)} DZD (échéancier déduit — affectation waterfall)`
+                                  ? `Enregistrer ${formatDzdPlain(t.remaining)} DZD sur cette tranche`
+                                  : `Enregistrer ${formatDzdPlain(t.remaining)} DZD (répartition automatique)`
                               }
                             >
                               <Wallet className="h-3 w-3 mr-1" />
-                              Encaisser {formatDzdPlain(t.remaining)}
+                              Enregistrer {formatDzdPlain(t.remaining)}
                             </Button>
                           )}
                         </div>
@@ -1358,7 +1359,7 @@ export function FinancesTab({
                 data-testid="future-recorded-recon-row"
               >
                 <span className="text-primary">
-                  ⊕ Encaissements enregistrés à échéance future (non encaissés à ce jour — ancre de période d'import)
+                  Paiements datés à venir, exclus du total payé à ce jour
                 </span>
                 <span className="font-mono font-bold text-primary">
                   {formatDzdPlain(recon.futureRecordedPaid)}
@@ -1449,7 +1450,7 @@ export function FinancesTab({
             • <strong className="text-status-success font-mono">− En vert (Négatif) :</strong> Remise ou déduction qui <u>diminue</u> ce que doit la famille.
           </p>
           <p>
-            • <strong className="text-status-danger font-mono">+ En rouge (Positif) :</strong> Majoration, ou <u>annulation d'une remise précédente</u> (qui <u>rajoute</u> de dette).
+            • <strong className="text-status-danger font-mono">+ En rouge (Positif) :</strong> Majoration, ou <u>annulation d'une remise précédente</u> (qui augmente le reste à payer).
           </p>
           <p className="pt-1 border-t border-border/40 mt-1">
             <span className="font-medium text-foreground">Origine de chaque écriture (badge) :</span>

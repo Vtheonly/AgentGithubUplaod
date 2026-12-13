@@ -343,7 +343,7 @@ describe("T-503 (UI-335) — CrossRiskCard consumes the canonical summary + the 
     expect(onSelectCategory).toHaveBeenCalledWith("triple_critical");
     fireEvent.click(screen.getByText("Assiduité"));
     expect(onSelectCategory).toHaveBeenCalledWith("attendance_alert");
-    fireEvent.click(screen.getByText("Tension Dette"));
+    fireEvent.click(screen.getByText("Reste à payer élevé"));
     expect(onSelectCategory).toHaveBeenCalledWith("financial_tension");
   });
 

@@ -44,11 +44,11 @@ export function AgingCompositionCard({
         <div>
           <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
             <Hourglass className="h-4 w-4 text-primary" />
-            Ancienneté des Créances
+            Ancienneté du reste à payer
             <InfoTip tip="aging.card" />
           </CardTitle>
           <CardDescription className="text-xs text-muted-foreground">
-            Créances de l’année sélectionnée : les retards les plus anciens sont à droite
+            Reste à payer de l’année sélectionnée : les retards les plus anciens sont à droite
           </CardDescription>
         </div>
 
@@ -68,7 +68,7 @@ export function AgingCompositionCard({
             className="text-xs text-muted-foreground text-center py-10"
             data-testid="aging-empty"
           >
-            Aucune créance ouverte sur la période active.
+            Aucun reste à payer pour cette période.
           </p>
         ) : (
           <>
@@ -108,7 +108,7 @@ export function AgingCompositionCard({
                   <tr className="text-muted-foreground border-b border-border/60 text-left">
                     <th className="py-2 px-2 font-medium">Tranche de Retard</th>
                     <th className="py-2 px-2 text-right font-medium">
-                      Encours
+                      Reste à payer
                     </th>
                     <th className="py-2 px-2 text-right font-medium">
                       Familles

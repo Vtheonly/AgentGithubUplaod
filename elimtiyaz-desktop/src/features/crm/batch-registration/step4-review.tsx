@@ -103,7 +103,7 @@ export function Step4({
           )}
           {billing.priorDebt > 0 && (
             <div className="flex justify-between text-status-danger">
-              <span className="text-muted-foreground">Dettes antérieures (suivi séparé)</span>
+              <span className="text-muted-foreground">Reste à payer des années précédentes (suivi séparé)</span>
               <span className="font-mono">{formatDzd(billing.priorDebt)}</span>
             </div>
           )}
