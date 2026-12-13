@@ -666,7 +666,7 @@ describe("classifyAdjustmentHistory — provenance classification", () => {
     expect(c.provenance).toBe("documented");
     expect(c.provenanceLabel).toBe("Documenté");
     expect(c.pairedWithId).toBeNull();
-    expect(c.meaningLabel).toContain("réduit le solde dû");
+    expect(c.meaningLabel).toContain("réduit le reste à payer");
     expect(c.reasonLabel).toBe("Remise fratrie (3 enfants)");
   });
 

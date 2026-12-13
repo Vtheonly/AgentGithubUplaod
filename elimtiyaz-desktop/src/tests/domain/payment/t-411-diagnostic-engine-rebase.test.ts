@@ -22,6 +22,7 @@
 import { describe, it, expect } from "vitest";
 import {
   evaluateFamilyFinancialDiagnoses,
+  FINANCIAL_PRESETS,
   computeCrossServicePerformance,
   computeTreasuryHealth,
 } from "../../../domain/calc/payment/financial-query-engine";
@@ -383,5 +384,39 @@ describe("T-411 Phase 2 — FA-07 honest 30-day inflow forecast (no ×0.85)", ()
     // 20k (overdue ≤30j) + 30k (due within 30d, INV-4 remaining) = 50k.
     // The old engine: 100k × 0.85 = 85k (all debtors incl. 90d + never-overdue).
     expect(t.expectedInflow30d).toBe(50_000);
+  });
+});
+
+describe("Financial preset labels match their filters", () => {
+  const preset = (id: string) => FINANCIAL_PRESETS.find((item) => item.id === id)!;
+  function diagnose(amountDue: number, payment: Payment) {
+    return evaluateFamilyFinancialDiagnoses({
+      parents: [makeParent()], students: [makeStudent("p-1")],
+      installments: [makeInstallment({ amountDue })], payments: [payment],
+      ledgerEntries: [], debtSummaries: [],
+    })[0];
+  }
+
+  it("includes the displayed balance and cash thresholds", () => {
+    const balance = preset("high_debt_chronic");
+    const cash = preset("large_cash");
+    expect(balance.title).toContain("≥ 50 000");
+    expect(cash.title).toContain("≥ 150 000");
+    const exact = diagnose(50_000, makePayment({ amount: 150_000 }));
+    const below = diagnose(49_999, makePayment({ amount: 149_999 }));
+    for (const item of [balance, cash]) {
+      expect(item.filter(exact)).toBe(true);
+      expect(item.filter(below)).toBe(false);
+    }
+  });
+
+  it.each(["check", "transfer"] as const)("includes a pending %s older than 15 days", (method) => {
+    const pending = preset("pending_check_risk");
+    expect(pending.title).toContain("Chèques et virements");
+    const row = diagnose(100_000, makePayment({
+      method, status: "pending", collectedAt: new Date(Date.now() - 16 * 86400000).toISOString(),
+    }));
+    expect(pending.filter(row)).toBe(true);
+    expect(row.pendingNonCashAmount).toBe(50_000);
   });
 });

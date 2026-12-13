@@ -62,7 +62,7 @@ export const ROLE_LABELS_AR: Record<Role, string> = {
 /** Short French description shown in role pickers and the onboarding wizard. */
 export const ROLE_DESCRIPTIONS_FR: Record<Role, string> = {
   [Role.SuperAdmin]: "Accès complet à toute la plateforme. Gère l'organisation, le personnel, les paramètres et la sécurité.",
-  [Role.FinancialOfficer]: "Gère les paiements, les dépenses, les créances et la comptabilité.",
+  [Role.FinancialOfficer]: "Gère les paiements, les dépenses, le reste à payer et la comptabilité.",
   [Role.Teacher]: "Effectue tout son travail pédagogique depuis le module Personnel : classes, devoirs, notes, appel, bulletins.",
   [Role.SupportStaff]: "Inscrit les parents/élèves, encaisse les paiements à l'accueil, saisit les dépenses.",
   [Role.Parent]: "Portail web — consulte les relevés, paie en ligne, suit la scolarité.",

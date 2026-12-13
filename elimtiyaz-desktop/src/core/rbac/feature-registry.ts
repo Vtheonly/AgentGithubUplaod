@@ -100,9 +100,9 @@ export const Financials: FeatureNode = {
   requirement: requiresPermission(P.ViewFinancials),
   children: [
     { id: "fin.payments", label: "Paiements", requirement: requiresPermission(P.ViewFinancials) },
-    { id: "fin.counter_payment", label: "Encaissement", requirement: requiresPermission(P.CollectPayment) },
+    { id: "fin.counter_payment", label: "Enregistrer un paiement", requirement: requiresPermission(P.CollectPayment) },
     { id: "fin.installments", label: "Tranches", requirement: requiresPermission(P.ViewFinancials) },
-    { id: "fin.debt", label: "Créances", requirement: requiresPermission(P.ViewDebt) },
+    { id: "fin.debt", label: "Reste à payer", requirement: requiresPermission(P.ViewDebt) },
     { id: "fin.expenses", label: "Dépenses", requirement: requiresPermission(P.ViewFinancials) },
     { id: "fin.receipts", label: "Reçus", requirement: requiresPermission(P.GenerateReceipt) },
   ],

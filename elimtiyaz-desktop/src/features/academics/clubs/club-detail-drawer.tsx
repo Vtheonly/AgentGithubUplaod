@@ -385,7 +385,7 @@ function EnrollMemberModal({
   const [notes, setNotes] = useState("");
   const [alert, setAlert] = useState<Alert | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  // === Epic 6.5 — Inscrire & Encaisser ===
+  // === Epic 6.5 — Inscrire et enregistrer le paiement ===
   const [collectCtx, setCollectCtx] = useState<PaymentNavigationContext | null>(null);
   const [collectOpen, setCollectOpen] = useState(false);
 
@@ -430,7 +430,7 @@ function EnrollMemberModal({
   }
 
   /**
-   * Epic 6.5 — Inscrire & Encaisser:
+   * Epic 6.5 — Inscrire et enregistrer le paiement:
    *   1. Enrolls the student (same as `handleSubmit`).
    *   2. Closes the enrollment modal.
    *   3. Opens `UnifiedPaymentModal` in `single_item` mode with the club
@@ -526,14 +526,14 @@ function EnrollMemberModal({
             Annuler
           </Button>
           <div className="flex-1" />
-          {/* Epic 6.5 — Inscrire & Encaisser (single_item mode) */}
+          {/* Epic 6.5 — Inscrire et enregistrer le paiement (single_item mode) */}
           <Button
             variant="default"
             onClick={handleEnrollAndCollect}
             disabled={submitting || !studentId}
-            title="Inscrire l'élève et encaisser le tarif du club"
+            title="Inscrire l'élève et enregistrer le paiement du club"
           >
-            <Wallet className="h-3.5 w-3.5" /> Inscrire & Encaisser
+            <Wallet className="h-3.5 w-3.5" /> Inscrire et enregistrer le paiement
           </Button>
           <Button
             variant="default"

@@ -224,7 +224,7 @@ export async function generateFamilyStatementPdf(
   const boxes: Array<[string, string, ReturnType<typeof rgb>]> = [
     ["Devis annuel (source)", dzd(totalDevis), TEXT_PRIMARY],
     ["Total réglé", dzd(totalPaid), SUCCESS],
-    ["Solde dû (reconstitué)", dzd(totalDue - totalPaid), DANGER],
+    ["Solde reconstitué", dzd(totalDue - totalPaid), DANGER],
   ];
   boxes.forEach(([label, value, color], i) => {
     const bx = MARGIN + i * (BOX_W + BOX_GAP);
@@ -308,14 +308,14 @@ export async function generateFamilyStatementPdf(
     // The spelled-out balance reconstruction.
     const stuPaid = s.payments.reduce((a, p) => a + p.amount, 0);
     ensureSpace(14);
-    const recon = `Solde dû pour ${s.name} = À payer ${dzd(sumDue)} − Réglé ${dzd(stuPaid)} = ${dzd(sumDue - stuPaid)}`;
+    const recon = `Solde pour ${s.name} = À payer ${dzd(sumDue)} − Réglé ${dzd(stuPaid)} = ${dzd(sumDue - stuPaid)}`;
     text(page, recon, MARGIN + 4, y, 9, fontBold, TEXT_PRIMARY, CONTENT_W - 8);
     y -= 14;
 
     // Payments history.
     if (s.payments.length > 0) {
       ensureSpace(16 + s.payments.length * (FEE_ROW_H + 1) + 6);
-      text(page, `Historique des règlements (${s.payments.length})`, MARGIN + 4, y, 9, fontBold, TEXT_MUTED, CONTENT_W - 8);
+      text(page, `Historique des paiements (${s.payments.length})`, MARGIN + 4, y, 9, fontBold, TEXT_MUTED, CONTENT_W - 8);
       y -= 14;
       for (const pay of s.payments) {
         ensureSpace(FEE_ROW_H + 1);

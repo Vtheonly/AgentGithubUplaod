@@ -255,7 +255,7 @@ function CreateOrthoFollowUpModal({
   const [notes, setNotes] = useState("");
   const [alert, setAlert] = useState<Alert | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  // === Epic 6.5 — Ouvrir & Encaisser (therapy single_item mode) ===
+  // === Epic 6.5 — Ouvrir et enregistrer le paiement (therapy single_item mode) ===
   const [collectCtx, setCollectCtx] = useState<PaymentNavigationContext | null>(null);
   const [collectOpen, setCollectOpen] = useState(false);
 
@@ -325,7 +325,7 @@ function CreateOrthoFollowUpModal({
   }
 
   /**
-   * Epic 6.5 — Ouvrir & Encaisser (orthophonie):
+   * Epic 6.5 — Ouvrir et enregistrer le paiement (orthophonie):
    *   1. Creates the follow-up (which appends a `therapy_speech` charge
    *      to the ledger via Epic 4.4).
    *   2. Closes the create modal.
@@ -423,7 +423,7 @@ function CreateOrthoFollowUpModal({
     setTimeout(() => setCollectOpen(true), 100);
     toast.showSuccess(
       "Suivi ouvert — encaissement en cours",
-      `Forfait semestre: ${forfaitPrice.toLocaleString("fr-FR")} DA à encaisser.`,
+      `Forfait semestre: ${forfaitPrice.toLocaleString("fr-FR")} DA à payer.`,
     );
   }
 
@@ -449,14 +449,14 @@ function CreateOrthoFollowUpModal({
             Annuler
           </Button>
           <div className="flex-1" />
-          {/* Epic 6.5 — Ouvrir & Encaisser (single_item mode) */}
+          {/* Epic 6.5 — Ouvrir et enregistrer le paiement (single_item mode) */}
           <Button
             variant="default"
             onClick={handleCreateAndCollect}
             disabled={submitting || !studentId || !reason.trim()}
-            title="Ouvrir le suivi et encaisser le forfait semestre"
+            title="Ouvrir le suivi et enregistrer le paiement du semestre"
           >
-            <Wallet className="h-3.5 w-3.5" /> Ouvrir & Encaisser
+            <Wallet className="h-3.5 w-3.5" /> Ouvrir et enregistrer le paiement
           </Button>
           <Button
             variant="default"

@@ -55,7 +55,7 @@ export type FinancialAnomalyType =
   | "pending_check_risk" // Check/transfer pending > 15 days
   | "unabsorbed_credit" // Parent has credit balance but also open debt
   | "early_default_critical" // Initial tuition tranche (T1/FI) still unpaid past 60 days
-  | "large_cash_volume" // Single cash payment > 150,000 DA
+  | "large_cash_volume" // Single cash payment ≥ 150,000 DA
   | "healthy";
 
 export interface FamilyFinancialDiagnosis {
@@ -65,10 +65,10 @@ export interface FamilyFinancialDiagnosis {
   studentCount: number;
   totalDue: number;
   totalPaid: number;
-  totalDebt: number;
+  outstandingAmount: number;
   unallocatedCredit: number;
   daysOverdue: number;
-  pendingChecksAmount: number;
+  pendingNonCashAmount: number;
   tuitionPaid: boolean;
   auxiliaryDebt: number; // Transport, therapy, etc.
   anomalies: FinancialAnomalyType[];
@@ -153,43 +153,43 @@ export interface FinancialPresetQuery {
 export const FINANCIAL_PRESETS: FinancialPresetQuery[] = [
   {
     id: "service_leakage",
-    title: "Fuite de Revenus Services",
+    title: "Services impayés",
     description: "Scolarité payée mais Transport / services annexes impayés",
     badgeTone: "warning",
     filter: (f) => f.anomalies.includes("service_leakage"),
   },
   {
     id: "unabsorbed_credit",
-    title: "Compensations Immédiates",
-    description: "Crédit parent disponible pouvant solder une dette ouverte",
+    title: "Crédit disponible",
+    description: "Crédit disponible pour réduire le reste à payer",
     badgeTone: "info",
     filter: (f) => f.anomalies.includes("unabsorbed_credit"),
   },
   {
     id: "pending_check_risk",
-    title: "Risque Chèques Flottants (> 15j)",
-    description: "Paiements par chèque non compensés depuis plus de 2 semaines",
+    title: "Chèques et virements en attente (> 15 j)",
+    description: "Paiements non compensés depuis plus de 15 jours",
     badgeTone: "danger",
     filter: (f) => f.anomalies.includes("pending_check_risk"),
   },
   {
     id: "early_default_critical",
-    title: "Défaut Lourd (Tranche 1 Bloquée)",
+    title: "Tranche 1 impayée",
     description: "Tranche initiale de scolarité toujours impayée",
     badgeTone: "danger",
     filter: (f) => f.anomalies.includes("early_default_critical"),
   },
   {
     id: "high_debt_chronic",
-    title: "Créances Majeures (> 50 000 DA)",
-    description: "Dette familiale élevée nécessitant plan de paiement",
+    title: "Reste à payer ≥ 50 000 DA",
+    description: "Familles pour lesquelles envisager un échéancier",
     badgeTone: "danger",
-    filter: (f) => f.totalDebt >= 50_000,
+    filter: (f) => f.outstandingAmount >= 50_000,
   },
   {
     id: "large_cash",
-    title: "Gros Versements Espèces",
-    description: "Paiements uniques en espèces supérieurs à 150 000 DA",
+    title: "Paiements en espèces ≥ 150 000 DA",
+    description: "Au moins un paiement en espèces de 150 000 DA ou plus",
     badgeTone: "info",
     filter: (f) => f.anomalies.includes("large_cash_volume"),
   },
@@ -267,19 +267,19 @@ export function evaluateFamilyFinancialDiagnoses(params: {
     const totalPaid = summary.totalPaid;
     // Debt on the §15 installment basis (the Créances number); the
     // fallback uses the canonical INV-4 helper, never `due − paid`.
-    const totalDebt = pDebt
+    const outstandingAmount = pDebt
       ? pDebt.outstandingAmount
       : pInsts.reduce((s, i) => s + installmentRemaining(i), 0);
     const daysOverdue = pDebt ? pDebt.daysOverdue : 0;
 
     // Check for pending non-cash payments older than 15 days
-    const pendingChecks = pPayments.filter(
+    const pendingNonCash = pPayments.filter(
       (p) =>
         (p.status === "pending" || p.status === "pending_clearance") &&
         (p.method === "check" || p.method === "transfer") &&
         nowMs - new Date(p.collectedAt).getTime() > fifteenDaysMs,
     );
-    const pendingChecksAmount = pendingChecks.reduce((s, p) => s + p.amount, 0);
+    const pendingNonCashAmount = pendingNonCash.reduce((s, p) => s + p.amount, 0);
 
     // Cross-service analysis: Did they pay tuition but default on transport/other?
     const tuitionInsts = pInsts.filter((i) => i.category === "tuition");
@@ -319,17 +319,17 @@ export function evaluateFamilyFinancialDiagnoses(params: {
       );
     }
 
-    if (unallocatedCredit > 0 && totalDebt > 0) {
+    if (unallocatedCredit > 0 && outstandingAmount > 0) {
       anomalies.push("unabsorbed_credit");
       anomalyNotes.push(
-        `Crédit de ${formatDzdPlain(unallocatedCredit)} disponible face à ${formatDzdPlain(totalDebt)} de dette`,
+        `Crédit de ${formatDzdPlain(unallocatedCredit)} disponible face à ${formatDzdPlain(outstandingAmount)} à payer`,
       );
     }
 
-    if (pendingChecksAmount > 0) {
+    if (pendingNonCashAmount > 0) {
       anomalies.push("pending_check_risk");
       anomalyNotes.push(
-        `${formatDzdPlain(pendingChecksAmount)} en chèques non compensés depuis > 15j`,
+        `${formatDzdPlain(pendingNonCashAmount)} en chèques ou virements en attente depuis plus de 15 jours`,
       );
     }
 
@@ -342,7 +342,7 @@ export function evaluateFamilyFinancialDiagnoses(params: {
 
     if (hasLargeCash) {
       anomalies.push("large_cash_volume");
-      anomalyNotes.push("Versement espèces important (traçabilité)");
+      anomalyNotes.push("Paiement en espèces de 150 000 DA ou plus");
     }
 
     // Recommended Action
@@ -352,14 +352,14 @@ export function evaluateFamilyFinancialDiagnoses(params: {
         "Absorber immédiatement le crédit disponible sur les tranches ouvertes.";
     } else if (anomalies.includes("pending_check_risk")) {
       recommendedAction =
-        "Vérifier l'état de compensation bancaire avec l'officier financier.";
+        "Vérifier l'état de compensation bancaire avec le responsable financier.";
     } else if (anomalies.includes("early_default_critical")) {
       recommendedAction =
         "Convoquer le parent pour mise en place d'un échéancier négocié.";
     } else if (anomalies.includes("service_leakage")) {
       recommendedAction =
         "Relancer spécifiquement pour le transport / services annexes.";
-    } else if (totalDebt > 40_000) {
+    } else if (outstandingAmount > 40_000) {
       recommendedAction = "Relance téléphonique prioritaire P1.";
     }
 
@@ -370,10 +370,10 @@ export function evaluateFamilyFinancialDiagnoses(params: {
       studentCount: pStudents.length,
       totalDue,
       totalPaid,
-      totalDebt,
+      outstandingAmount,
       unallocatedCredit,
       daysOverdue,
-      pendingChecksAmount,
+      pendingNonCashAmount,
       tuitionPaid: tuitionAllPaid,
       auxiliaryDebt,
       anomalies: anomalies.length > 0 ? anomalies : ["healthy"],

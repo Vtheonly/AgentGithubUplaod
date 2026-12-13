@@ -40,8 +40,8 @@ export async function generateDebtReportPdf(input: DebtReportInput): Promise<Uin
     meta: [
       ["Date", new Date().toLocaleDateString("fr-FR")],
       ["Critère", `Retard ≥ ${input.minDaysOverdue} jour(s)`],
-      ["Débiteurs listés", `${input.debtors.length} familles`],
-      ["Total dû (liste)", `${dzd(input.totalOutstanding)} DZD`],
+      ["Familles", `${input.debtors.length} familles`],
+      ["Reste à payer (liste)", `${dzd(input.totalOutstanding)} DZD`],
     ],
     sections: [
       {
@@ -49,15 +49,15 @@ export async function generateDebtReportPdf(input: DebtReportInput): Promise<Uin
         table:
           input.agingBuckets.length > 0
             ? {
-                columns: ["Tranche d'ancienneté", "Montant (DZD)", "Débiteurs"],
+                columns: ["Ancienneté", "Montant (DZD)", "Familles"],
                 widths: [3, 2, 1.4],
                 rows: input.agingBuckets.map((b) => [b.bucket, dzd(b.amount), String(b.debtorCount)]),
               }
             : undefined,
-        note: "Composition vieillie des créances — la même répartition que le tableau de bord analytique.",
+        note: "Reste à payer par ancienneté, comme dans le tableau de bord.",
       },
       {
-        heading: "Débiteurs par montant décroissant",
+        heading: "Familles par montant décroissant",
         table: {
           columns: ["Famille", "Téléphone", "Montant dû (DZD)", "Jours", "Ancienneté", "Enfants"],
           widths: [2.8, 1.7, 1.6, 0.8, 1.5, 0.9],
@@ -70,11 +70,11 @@ export async function generateDebtReportPdf(input: DebtReportInput): Promise<Uin
             String(d.studentCount),
           ]),
         },
-        note: "Relances : appel direct pour > 90 jours, rappel écrit sinon. propose_payment_reminder (assistant IA) prépare chaque relance avec validation humaine.",
+        note: "Au-delà de 90 jours, privilégiez un appel. Sinon, validez le rappel écrit avant envoi.",
       },
     ],
     footnote:
-      "Document généré par l'assistant IA à partir du flux canonique des créances. Les montants reflètent l'état du système au moment de la génération.",
+      "Document généré par l’assistant IA. Montants à la date du document.",
   };
 
   return generateReportPdf(spec);

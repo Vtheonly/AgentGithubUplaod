@@ -186,7 +186,7 @@ export const PERMISSION_LABELS_FR: Record<Permission, string> = {
   [Permission.RefundPayment]: "Rembourser un paiement",
   [Permission.AdjustAccount]: "Ajuster un compte",
   [Permission.GenerateReceipt]: "Générer un reçu",
-  [Permission.ViewDebt]: "Consulter les créances",
+  [Permission.ViewDebt]: "Consulter le reste à payer",
   [Permission.SendReminder]: "Envoyer un rappel",
   [Permission.SubmitExpense]: "Soumettre une dépense",
   [Permission.ApproveExpense]: "Approuver une dépense",

@@ -21,7 +21,7 @@
  *      its allocation lines (label + tranche + amount, indented, muted) —
  *      the SAME lines the receipt and the card draw (`buildPaymentCoverage`).
  *   2. SYNTHÈSE extension — "Prix justifié (net)" (the family's Σ
- *      installments due) and "Reste dû" (max(0, Prix justifié − Payé))
+ *      installments due) and "Reste à payer" (max(0, Prix justifié − Payé))
  *      boxes, plus the academic year when one year covers the statement.
  * Without `coverage` the statement renders exactly as before.
  */
@@ -109,7 +109,7 @@ function drawTableHeader(page: PDFPage, font: PDFFont, y: number) {
 export interface StatementCoverageOptions {
   /** Per-payment allocations, keyed by payment id (the canonical chain's output). */
   readonly allocationsByPayment?: ReadonlyMap<string, readonly PaymentAllocation[]>;
-  /** The family's installments — enables Prix justifié / Reste dû + tranche labels. */
+  /** The family's installments — enables Prix justifié / Reste à payer + tranche labels. */
   readonly installments?: readonly Installment[];
   /** The academic years list — resolves the année scolaire subtitle. */
   readonly academicYears?: readonly AcademicYear[];
@@ -170,7 +170,7 @@ export async function generateAccountStatementPdf(
   page.drawText("Remboursé", { x: box3X + 15, y: y - 16, size: 9, font, color: TEXT_MUTED });
   page.drawText(dzdPdf(totalRefunded), { x: box3X + 15, y: y - 34, size: 12, font: fontBold, color: TEXT_PRIMARY });
 
-  // T-579: the every-detail synthèse row — Prix justifié (net) + Reste dû,
+  // T-579: the every-detail synthèse row — Prix justifié (net) + Reste à payer,
   // plus the academic-year subtitle when one year covers the statement.
   if (coverage?.installments && coverage.installments.length > 0) {
     const totalJustified = coverage.installments.reduce((s, i) => s + i.amountDue, 0);
@@ -203,7 +203,7 @@ export async function generateAccountStatementPdf(
     const rboxX = MARGIN + JBOX_W + BOX_GAP;
     const resteColor = resteDu > 0 ? DANGER : SUCCESS;
     drawBox(page, rboxX, y - 118, JBOX_W, 50, undefined, resteColor);
-    page.drawText("Reste dû", { x: rboxX + 15, y: y - 74, size: 9, font, color: TEXT_MUTED });
+    page.drawText("Reste à payer", { x: rboxX + 15, y: y - 74, size: 9, font, color: TEXT_MUTED });
     page.drawText(dzdPdf(resteDu), { x: rboxX + 15, y: y - 92, size: 12, font: fontBold, color: resteColor });
     if (resteDu === 0) {
       page.drawText("Famille à jour", { x: rboxX + 15, y: y - 107, size: 7.5, font, color: SUCCESS });

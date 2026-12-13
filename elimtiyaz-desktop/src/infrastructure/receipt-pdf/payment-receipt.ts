@@ -25,7 +25,7 @@
  *   2. AFFECTATION / COUVERTURE — the allocation lines (labels), the
  *      per-tranche (FI/T1/T2/T3) and per-category breakdowns, and the
  *      totals block: Payé maintenant · Total attendu · Excédent ·
- *      Payé à ce jour · Prix justifié (net) · Reste dû · Année scolaire.
+ *      Payé à ce jour · Prix justifié (net) · Reste à payer · Année scolaire.
  *   3. The collector ("Encaissé par") line.
  * Without `coverage` the receipt renders exactly as before (additive).
  * Sections flow onto "(suite)" continuation pages rather than truncating
@@ -83,9 +83,9 @@ function label(map: Record<string, string>, key: string): string {
 export interface ReceiptCoverageOptions {
   /** The payment's allocations (the canonical chain's output). */
   readonly allocations?: readonly PaymentAllocation[];
-  /** The family's installments — enables Prix justifié / Reste dû. */
+  /** The family's installments — enables Prix justifié / Reste à payer. */
   readonly installments?: readonly Installment[];
-  /** The family's full payment history — enables Payé à ce jour / Reste dû. */
+  /** The family's full payment history — enables Payé à ce jour / Reste à payer. */
   readonly familyPayments?: readonly Payment[];
   /** The academic years list — resolves the année scolaire label. */
   readonly academicYears?: readonly AcademicYear[];
@@ -303,7 +303,7 @@ export async function generatePaymentReceiptPdf(
     }
     if (cov.totals.remaining !== null) {
       totalsRows.push({
-        lab: "Reste dû",
+        lab: "Reste à payer",
         val: dzdPdf(cov.totals.remaining),
         bold: true,
         color: cov.totals.remaining > 0 ? rgb(0xc0 / 255, 0x50 / 255, 0x4d / 255) : SUCCESS,

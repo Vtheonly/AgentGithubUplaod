@@ -796,12 +796,12 @@ function meaningLabelOf(
       return "Écriture annulée par une écriture inverse du même montant (probable ré-import ou correction d'erreur). Effet net sur le solde : nul.";
     case "undocumented":
       return isCredit
-        ? "Entrée héritée sans motif (import système antérieur à la contrainte 0069) : déduction au motif inconnu — à auditer."
-        : "Entrée héritée sans motif (import système antérieur à la contrainte 0069) : rétablissement de dette au motif inconnu — à auditer.";
+        ? "Ancienne déduction sans motif. Dossier à auditer."
+        : "Montant rétabli sans motif. Dossier à auditer.";
     case "documented":
       return isCredit
-        ? "Contenu réel : remise ou déduction appliquée par un opérateur, motif documenté — réduit le solde dû."
-        : "Contenu réel : majoration ou annulation de remise appliquée par un opérateur, motif documenté — augmente le solde dû.";
+        ? "Contenu réel : remise ou déduction appliquée par un opérateur, motif documenté — réduit le reste à payer."
+        : "Contenu réel : majoration ou annulation de remise appliquée par un opérateur, motif documenté — augmente le reste à payer.";
   }
 }
 

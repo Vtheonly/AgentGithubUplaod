@@ -1,5 +1,7 @@
 ## Session 92 — 2026-12-13
 
+T-655 / UI-360 IN_PROGRESS — Align domain descriptions, access labels and financial PDFs with UI terms and actual filter boundaries.
+
 T-653 / UI-358 IN_PROGRESS — Frontend vocabulary inventory, portal alignment and contract map.
 
 T-654 / UI-359 IN_PROGRESS — One Reste à payer workspace, preserved routes, receipt and payment actions.

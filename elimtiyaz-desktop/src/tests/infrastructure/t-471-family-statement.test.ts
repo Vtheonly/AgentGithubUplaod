@@ -295,8 +295,8 @@ describe("t-471 — the family statement's traceable content", () => {
   it("the balance reconstruction SPELLS OUT the arithmetic", async () => {
     const bytes = await generateFamilyStatementPdf(makeStatement());
     const text = (await pagesText(bytes))[0];
-    // "Solde dû pour OUAGED ARIS = À payer 2 674 500 − Réglé 178 000 = 2 496 500"
-    expect(text).toContain(latinized("Solde dû pour OUAGED ARIS = "));
+    // "Solde pour OUAGED ARIS = À payer 2 674 500 − Réglé 178 000 = 2 496 500"
+    expect(text).toContain(latinized("Solde pour OUAGED ARIS = "));
     expect(text).toContain(latinized("− Réglé "));
     // The reconstruction's inputs are the actual sums (verified by code):
     const sumDue = 18_000 + 100_000 + 100_000 + 2_456_500;

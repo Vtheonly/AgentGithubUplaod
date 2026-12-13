@@ -690,7 +690,7 @@ describe("T-579 — the every-detail receipt PDF contract", () => {
     expect(text).toContain("Prix justifié (net)");
     expect(text).toContain("320 000");
     // 4) The EXACT remaining balance: 320k − 150k = 170k.
-    expect(text).toContain("Reste dû");
+    expect(text).toContain("Reste à payer");
     expect(text).toContain("170 000");
     // 8) The academic year (raw label + sanitized value).
     expect(text).toContain("Année scolaire : 2026-2027");
@@ -768,7 +768,7 @@ describe("T-579 — the every-detail account-statement PDF contract", () => {
     expect(text).toContain("20 000");
   });
 
-  it("renders the SYNTHÈSE extension — Prix justifié, Reste dû, année scolaire (single-year statement)", async () => {
+  it("renders the SYNTHÈSE extension — Prix justifié, Reste à payer, année scolaire (single-year statement)", async () => {
     const bytes = await generateAccountStatementPdf(PAYMENTS, makeParent(), {
       allocationsByPayment: ALLOCS_BY_PAYMENT,
       installments: INSTALLMENTS,
@@ -778,8 +778,8 @@ describe("T-579 — the every-detail account-statement PDF contract", () => {
     // Prix justifié: 20k + 100k = 120k.
     expect(text).toContain("Prix justifié (net)");
     expect(text).toContain("120 000");
-    // Reste dû: 120k − 80k paid = 40k.
-    expect(text).toContain("Reste dû");
+    // Reste à payer: 120k − 80k paid = 40k.
+    expect(text).toContain("Reste à payer");
     expect(text).toContain("40 000");
     expect(text).not.toContain("Famille à jour");
     // The single covering year shows.
@@ -790,7 +790,7 @@ describe("T-579 — the every-detail account-statement PDF contract", () => {
     const bytes = await generateAccountStatementPdf(PAYMENTS, makeParent());
     const text = (await extractPageText(await loadPdf(bytes))).join("\n");
     expect(text).not.toContain("Prix justifié (net)");
-    expect(text).not.toContain("Reste dû");
+    expect(text).not.toContain("Reste à payer");
     expect(text).toContain("SYNTHÈSE");
   });
 });

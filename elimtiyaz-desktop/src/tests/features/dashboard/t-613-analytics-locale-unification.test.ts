@@ -107,7 +107,7 @@ describe("Session-70 task 5 (T-613/§16.2.5) — the créance reason line rides 
     // 365 000 DZD, 45 days overdue — past the critical edges (30 000 / 30),
     // so the créance reason line fires.
     const [profile] = profilesForDebt(365_000, 45);
-    expect(profile.primaryRiskReason).toContain("Créance 365 000 DA (45j)");
+    expect(profile.primaryRiskReason).toContain("Reste à payer 365 000 DA (45j)");
     expect(profile.primaryRiskReason).not.toMatch(/[\u202f\u00a0]/);
   });
 

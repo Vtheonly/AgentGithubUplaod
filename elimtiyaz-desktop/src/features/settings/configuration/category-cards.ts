@@ -40,7 +40,7 @@ export const CATEGORY_CARDS: readonly CategoryCardConfig[] = [
     // active-payer window 15).
     category: "debt",
     title: "Réglages du reste à payer",
-    description: "Seuils du moteur de vieillissement des créances : délai de grâce, seuils « À surveiller » et « Critique / Contentieux », fenêtre « payeur actif ». Les modifications s'appliquent au prochain calcul (aucun effet rétroactif sur les statuts déjà affichés).",
+    description: "Délai de grâce, seuils de retard et période de paiement récent. Les changements prennent effet au prochain calcul.",
     icon: Scale,
   },
   {

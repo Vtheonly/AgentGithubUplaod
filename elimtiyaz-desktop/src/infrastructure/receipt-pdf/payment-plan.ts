@@ -37,7 +37,7 @@ export async function generatePaymentPlanPdf(input: PaymentPlanInput): Promise<U
     meta: [
       ["Famille", `${input.parentName} (${input.parentCode})`],
       ["Téléphone", input.parentPhone ?? "—"],
-      ["Solde dû (canonique)", `${dzd(input.outstandingAmount)} DZD`],
+      ["Reste à payer", `${dzd(input.outstandingAmount)} DZD`],
       ["Acompte immédiat", input.downPayment > 0 ? `${dzd(input.downPayment)} DZD` : "aucun"],
       ["Mensualité", `${dzd(input.monthlyAmount)} DZD × ${input.months} mois`],
       ["Total du plan", `${dzd(input.totalPlanned)} DZD`],
@@ -56,7 +56,7 @@ export async function generatePaymentPlanPdf(input: PaymentPlanInput): Promise<U
           ]),
         },
         note:
-          "Plan indicatif établi sur le solde canonique à la date de génération. L'acceptation du plan par l'établissement et la famille vaut engagement de règlement ; les échéances effectives sont suivies via les rappels canoniques.",
+          "Échéancier indicatif établi à la date du document. Son acceptation par la famille et l’établissement vaut engagement de paiement.",
       },
     ],
     footnote:

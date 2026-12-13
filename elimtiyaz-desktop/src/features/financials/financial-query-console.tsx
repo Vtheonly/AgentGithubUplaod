@@ -64,8 +64,8 @@ export function FinancialQueryConsole({
     "service_leakage",
   );
   const [sortField, setSortField] = useState<
-    "totalDebt" | "daysOverdue" | "unallocatedCredit"
-  >("totalDebt");
+    "outstandingAmount" | "daysOverdue" | "unallocatedCredit"
+  >("outstandingAmount");
   const [sortAsc, setSortAsc] = useState(false);
 
   // Filter pipeline
@@ -101,16 +101,16 @@ export function FinancialQueryConsole({
   // Aggregate stats of current query
   const queryTotals = useMemo(() => {
     const count = filteredDiagnoses.length;
-    const totalDebt = filteredDiagnoses.reduce((s, f) => s + f.totalDebt, 0);
+    const outstandingAmount = filteredDiagnoses.reduce((s, f) => s + f.outstandingAmount, 0);
     const totalCredit = filteredDiagnoses.reduce(
       (s, f) => s + f.unallocatedCredit,
       0,
     );
-    const totalFloat = filteredDiagnoses.reduce(
-      (s, f) => s + f.pendingChecksAmount,
+    const totalPendingNonCash = filteredDiagnoses.reduce(
+      (s, f) => s + f.pendingNonCashAmount,
       0,
     );
-    return { count, totalDebt, totalCredit, totalFloat };
+    return { count, outstandingAmount, totalCredit, totalPendingNonCash };
   }, [filteredDiagnoses]);
 
   const handleAskAIAudit = () => {
@@ -119,12 +119,12 @@ export function FinancialQueryConsole({
       .slice(0, 5)
       .map(
         (f) =>
-          `- ${f.parentName} (Tél: ${f.parentPhone}) : Reste à payer ${formatDzdPlain(f.totalDebt)} DZD (${f.daysOverdue}j retard) | ${f.anomalySummary}`,
+          `- ${f.parentName} (Tél: ${f.parentPhone}) : Reste à payer ${formatDzdPlain(f.outstandingAmount)} DZD (${f.daysOverdue}j retard) | ${f.anomalySummary}`,
       )
       .join("\n");
 
     const prompt =
-      `Je consulte la sélection financière « ${activePreset} » (${filteredDiagnoses.length} familles identifiées, reste à payer total : ${formatDzdPlain(queryTotals.totalDebt)} DZD).\n` +
+      `Je consulte la sélection financière « ${activePreset} » (${filteredDiagnoses.length} familles identifiées, reste à payer total : ${formatDzdPlain(queryTotals.outstandingAmount)} DZD).\n` +
       `Voici un échantillon de dossiers :\n${sample}\n\n` +
       `Analyse la nature de ces anomalies financières et propose un plan d'action d'apurement et de relance ciblé pour le service comptabilité.`;
 
@@ -137,9 +137,9 @@ export function FinancialQueryConsole({
       `Audit financier pour la famille de ${f.parentName} (${f.studentCount} enfant(s), Tél: ${f.parentPhone}) :\n` +
       `- Total facturé : ${formatDzdPlain(f.totalDue)} DZD\n` +
       `- Total réglé : ${formatDzdPlain(f.totalPaid)} DZD\n` +
-      `- Solde débiteur actuel : ${formatDzdPlain(f.totalDebt)} DZD (${f.daysOverdue} jours de retard)\n` +
+      `- Reste à payer : ${formatDzdPlain(f.outstandingAmount)} DZD (${f.daysOverdue} jours de retard)\n` +
       `- Crédit parent disponible non absorbé : ${formatDzdPlain(f.unallocatedCredit)} DZD\n` +
-      `- Chèques en cours non compensés : ${formatDzdPlain(f.pendingChecksAmount)} DZD\n` +
+      `- Chèques et virements en attente depuis plus de 15 jours : ${formatDzdPlain(f.pendingNonCashAmount)} DZD\n` +
       `- Diagnostic détecté : ${f.anomalySummary}\n\n` +
       `Propose la meilleure stratégie de régularisation pour cette famille (compensation de crédit, proposition de plan de paiement, ou rappel officiel).`;
 
@@ -213,13 +213,13 @@ export function FinancialQueryConsole({
           <div className="flex items-center gap-2">
             <span className="text-xs text-muted-foreground">Trier par :</span>
             <Button
-              variant={sortField === "totalDebt" ? "default" : "outline"}
+              variant={sortField === "outstandingAmount" ? "default" : "outline"}
               size="sm"
               className="h-8 text-xs gap-1"
               onClick={() => {
-                if (sortField === "totalDebt") setSortAsc(!sortAsc);
+                if (sortField === "outstandingAmount") setSortAsc(!sortAsc);
                 else {
-                  setSortField("totalDebt");
+                  setSortField("outstandingAmount");
                   setSortAsc(false);
                 }
               }}
@@ -252,11 +252,11 @@ export function FinancialQueryConsole({
             <strong className="text-foreground">{queryTotals.count}</strong>
           </span>
           <div className="flex items-center gap-4">
-            {queryTotals.totalDebt > 0 && (
+            {queryTotals.outstandingAmount > 0 && (
               <span>
                 Reste à payer :{" "}
                 <strong className="text-status-danger font-mono">
-                  {formatDzdPlain(queryTotals.totalDebt)} DA
+                  {formatDzdPlain(queryTotals.outstandingAmount)} DA
                 </strong>
               </span>
             )}
@@ -268,11 +268,11 @@ export function FinancialQueryConsole({
                 </strong>
               </span>
             )}
-            {queryTotals.totalFloat > 0 && (
+            {queryTotals.totalPendingNonCash > 0 && (
               <span>
-                Float chèques :{" "}
+                Chèques et virements en attente (&gt; 15 j) :{" "}
                 <strong className="text-status-warning font-mono">
-                  {formatDzdPlain(queryTotals.totalFloat)} DA
+                  {formatDzdPlain(queryTotals.totalPendingNonCash)} DA
                 </strong>
               </span>
             )}
@@ -284,8 +284,7 @@ export function FinancialQueryConsole({
           {filteredDiagnoses.length === 0 ? (
             <div className="text-center py-12 text-muted-foreground text-xs">
               <CheckCircle2 className="h-8 w-8 mx-auto mb-2 text-status-success/60" />
-              Aucun dossier ne correspond à ce diagnostic spécifique. La
-              situation est saine !
+              Aucun dossier ne correspond à ce filtre.
             </div>
           ) : (
             <div className="max-h-[380px] overflow-y-auto">
@@ -325,10 +324,10 @@ export function FinancialQueryConsole({
                       </td>
 
                       <td className="py-2.5 px-3 text-right font-mono">
-                        {f.totalDebt > 0 ? (
+                        {f.outstandingAmount > 0 ? (
                           <div>
                             <span className="font-bold text-status-danger">
-                              {formatDzdPlain(f.totalDebt)}
+                              {formatDzdPlain(f.outstandingAmount)}
                             </span>
                             <div className="text-[10px] text-muted-foreground">
                               {f.daysOverdue} j retard
@@ -390,13 +389,13 @@ export function FinancialQueryConsole({
                             </Button>
                           )}
 
-                          {f.totalDebt > 0 && (
+                          {f.outstandingAmount > 0 && (
                             <Button
                               size="sm"
                               variant="ghost"
                               className="h-7 px-2 text-xs text-status-danger hover:bg-status-danger/10 font-mono"
                               onClick={() =>
-                                onCollectPayment(f.parentId, f.totalDebt)
+                                onCollectPayment(f.parentId, f.outstandingAmount)
                               }
                               title={fr.financials.counterPayment}
                             >

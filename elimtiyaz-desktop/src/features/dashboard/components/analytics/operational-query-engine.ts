@@ -309,7 +309,7 @@ export function evaluateStudentRiskProfiles(params: {
         daysOverdue >= thresholds.criticalDaysOverdue
       ) {
         score += 20;
-        reasons.push(`Créance ${dzd(debtAmount)} DA (${daysOverdue}j)`);
+        reasons.push(`Reste à payer ${dzd(debtAmount)} DA (${daysOverdue}j)`);
       } else {
         score += 10;
       }
