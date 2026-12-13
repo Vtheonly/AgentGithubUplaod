@@ -1,3 +1,7 @@
+# Session 98 — T-661 IN_PROGRESS
+
+Protect parent and student links on interrupted financial writes. Reproduce job 151291070176 before retry.
+
 # Session 97 — T-661 IN_PROGRESS — 2026-12-14
 
 Registered ee6bb52 and 73f445f; regression implementation ad14d0c pushed to main. Added a separate native authenticated recovery case using the original expanded workbook in a new disposable tenant: pass the first installment POST, abort later installment POSTs, require interrupted/partial UI and no success, close the workstation, require exactly 500 persisted installments and the other four normalized SQL signatures equal to the sequential control. Retry twice with the same account in independent browser storage; require all five signatures equal to the sequential control on both attempts. Existing two-writer first-import assertions are unchanged; both scenarios are attempted even when either fails, and either failure fails the job. This deliberately exercises the current durable-chunk contract, not global rollback.

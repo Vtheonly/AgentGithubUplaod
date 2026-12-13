@@ -417,11 +417,8 @@ export class RepositoryStorageAdapter extends StorageAdapter {
   private async flushPendingBatches(): Promise<void> {
     const failures: string[] = [];
     // T-421 (IMPORT-118): the per-table landed-row accounting.
-    let ledgerAttempted = 0;
     let ledgerLanded = 0;
-    let paymentsAttempted = 0;
     let paymentsLanded = 0;
-    let installmentsAttempted = 0;
     let installmentsLanded = 0;
 
     // T-421 (IMPORT-116): the DB-based cross-run preflight sets. All three
@@ -581,8 +578,8 @@ export class RepositoryStorageAdapter extends StorageAdapter {
         seenLedgerKeys.add(key);
         return true;
       });
-      ledgerAttempted = newLedgerEntries.length;
       if (newLedgerEntries.length > 0) {
+        this.preserveFinancialLinks();
         try {
           const result =
             typeof this.deps.ledger.bulkAppendWithProgress === "function"
@@ -676,8 +673,8 @@ export class RepositoryStorageAdapter extends StorageAdapter {
           }
           return true;
         });
-        paymentsAttempted = newPendingPayments.length;
         if (newPendingPayments.length > 0) {
+          this.preserveFinancialLinks();
           // T-421: capture the optional method references once so TS narrows
           // them (the `||` typeof guard cannot narrow through the ternary).
           const bulkWithProgress = this.deps.payments.bulkCollectWithProgress;
@@ -817,8 +814,8 @@ export class RepositoryStorageAdapter extends StorageAdapter {
           seenTrancheKeys.add(key);
           newPendingInstallments.push(input);
         }
-        installmentsAttempted = newPendingInstallments.length;
         if (newPendingInstallments.length > 0) {
+          this.preserveFinancialLinks();
           // T-421: capture the optional method references once so TS narrows
           // them (the `||` typeof guard cannot narrow through the ternary).
           const bulkWithProgress = this.deps.installments.bulkImportInstallmentsWithProgress;
@@ -864,6 +861,7 @@ export class RepositoryStorageAdapter extends StorageAdapter {
     if (failures.length === 0 && this.deps.installments?.refreshImportCoverage) {
       for (const studentId of coverageRefreshStudents) {
         try {
+          this.preserveFinancialLinks();
           coverageRefreshAttempted = true;
           const result = await this.deps.installments.refreshImportCoverage(studentId, this.deps.actorId, this.deps.actorName);
           if (!result.ok) throw new Error(result.error.message);
@@ -891,15 +889,23 @@ export class RepositoryStorageAdapter extends StorageAdapter {
       const landedTotal = ledgerLanded + paymentsLanded + installmentsLanded;
       const stateSentence =
         landedTotal > 0 || coverageRefreshAttempted
-          ? `ATTENTION : ÉTAT PARTIEL — ${ledgerLanded} écriture(s) du journal, ${paymentsLanded} paiement(s) et ${installmentsLanded} tranche(s) de cet import SONT DÉJÀ ÉCRITS en base (blocs commités indépendamment ; les écritures financières sont immuables côté application et le rollback ne peut PAS les annuler). ` +
-            (coverageRefreshAttempted ? "La mise à jour des échéanciers a également été tentée ; certaines tranches peuvent déjà être actualisées. " : "") +
-            `Sur ${ledgerAttempted} / ${paymentsAttempted} / ${installmentsAttempted} tentées. Ne relancez pas l'import avant d'avoir inspecté/nettoyé ces lignes.`
-          : "Aucune ligne financière n'a été écrite (le premier bloc a échoué avant toute insertion) — l'état de la base est intact.";
+          ? `ÉTAT PARTIEL — Enregistrements confirmés : ${ledgerLanded} écriture(s) du journal, ${paymentsLanded} paiement(s), ${installmentsLanded} tranche(s). ` +
+            (coverageRefreshAttempted ? "Vérifiez aussi les échéanciers. " : "") +
+            "Les familles et les élèves sont conservés. Vérifiez les montants avant de reprendre."
+          : "Import à vérifier. Aucune écriture financière confirmée. Contrôlez les familles et les montants avant de reprendre.";
       throw new Error(
         `Échec de l'écriture en base (flush bulk) — ${failures.join(" ; ")}. ` +
-          `L'import a été annulé. ${stateSentence}`,
+          `${stateSentence}`,
       );
     }
+  }
+
+  // T-661: independent financial chunks can commit even if the response
+  // is lost. From the first dispatch, keep the entire identity graph for
+  // reconciliation and retry. Validation failures still compensate normally.
+  private preserveFinancialLinks(): void {
+    this.createdStudentIds = [];
+    this.createdParentIds = [];
   }
 
   async rollbackTransaction(): Promise<void> {

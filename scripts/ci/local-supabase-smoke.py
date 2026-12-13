@@ -479,6 +479,8 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
     def parse(value):
         return {row.split("|", 1)[0]: row for row in value.splitlines()}
     reference, observed = parse(expected), parse(partial)
+    for stream in ("parents", "students"):
+        assert observed.get(stream) == reference[stream], f"interrupted import lost active {stream} links"
     assert set(reference) == set(observed), "missing stream after installment interruption"
     for stream in ("parents", "students", "payments", "ledger"):
         assert observed[stream] == reference[stream], "non-installment stream differs after interruption"

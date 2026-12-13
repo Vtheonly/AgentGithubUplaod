@@ -129,7 +129,7 @@ class StubStudentRepo implements StudentRepository {
   async removeStudentDocument() { return Err(Errors.server("stub")); }
 }
 
-/** A ledger repo whose bulkAppend ALWAYS throws — the flush-failure trigger. */
+/** A ledger repo whose listImportLedgerSourceKeys fails before financial dispatch. */
 class ThrowingLedgerRepo {
   readonly rows: LedgerEntry[] = [];
   observe(): Observable<LedgerEntry[]> { return new SubjectBehavior<LedgerEntry[]>(this.rows); }
@@ -139,8 +139,8 @@ class ThrowingLedgerRepo {
   async appendMany(e: readonly LedgerEntry[]): Promise<Result<readonly LedgerEntry[]>> {
     return Err(Errors.server(`appendMany: ${e.length} échecs (stub)`));
   }
-  async bulkAppend(): Promise<Result<readonly LedgerEntry[]>> {
-    throw new Error("simulated pool-exhausted ledger flush");
+  async listImportLedgerSourceKeys(): Promise<never> {
+    throw new Error("simulated pool-exhausted ledger preflight");
   }
   async reverse(): Promise<Result<LedgerEntry>> { return Err(Errors.server("stub")); }
   async summary() { return Err(Errors.server("stub")); }
@@ -220,11 +220,11 @@ describe("T-420 / IMPORT-114 — partial-rollback surfacing", () => {
     const students = new StubStudentRepo();
     const engine = makeEngine(students);
     const bytes = await oneRowWorkbook();
-    // The ledger flush throws → the import fails → the rollback deletes the
+    // The ledger preflight throws → the import fails → the rollback deletes the
     // 1 created student successfully → the ORIGINAL error propagates as-is.
     await expect(
       engine.importFile(bytes, "rollback-test.xlsx", { dryRun: false }),
-    ).rejects.toThrow(/simulated pool-exhausted ledger flush/);
+    ).rejects.toThrow(/simulated pool-exhausted ledger preflight/);
     // The rollback fully compensated.
     expect(students.rows.size).toBe(0);
   });

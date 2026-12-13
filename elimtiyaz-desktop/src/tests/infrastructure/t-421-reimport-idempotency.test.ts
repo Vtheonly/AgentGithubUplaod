@@ -423,9 +423,14 @@ describe("T-421 / IMPORT-118 — the flush failure message states exactly what l
     const promise = flushWith(adapter, {
       ledger: [ledgerEntry("stu-1:DEVIS_ANNUEL")],
     });
+    const log = adapter as unknown as { createdStudentIds: string[]; createdParentIds: string[] };
+    log.createdStudentIds.push("student");
+    log.createdParentIds.push("parent");
     await expect(promise).rejects.toThrow(/ledger_entries_source_uidx/s);
     await expect(promise).rejects.toThrow(/ÉTAT PARTIEL.*2000 écriture\(s\)/s);
     await expect(promise).rejects.not.toThrow(/aucune écriture partielle/s);
+    await adapter.rollbackTransaction();
+    expect(adapter.getRollbackOutcome()).toMatchObject({ studentsDeleted: 0, parentsDeleted: 0 });
   });
 
   it("never claims 'aucune écriture partielle' when rows landed (the disproven sentence)", async () => {
@@ -455,7 +460,7 @@ describe("T-421 / IMPORT-118 — the flush failure message states exactly what l
     await expect(promise).rejects.toThrow(/1500 paiement\(s\)/s);
   });
 
-  it("a first-chunk failure (nothing landed) truthfully reports an intact base", async () => {
+  it("a lost first response cannot prove that nothing committed", async () => {
     class FirstChunkFailLedger extends ReimportLedgerStub {
       constructor() { super([]); }
       override async bulkAppend(): Promise<Result<readonly LedgerEntry[]>> {
@@ -470,7 +475,7 @@ describe("T-421 / IMPORT-118 — the flush failure message states exactly what l
 
     await expect(
       flushWith(adapter, { ledger: [ledgerEntry("stu-1:DEVIS_ANNUEL")] }),
-    ).rejects.toThrow(/état de la base est intact/s);
+    ).rejects.toThrow(/à vérifier/s);
   });
 });
 
