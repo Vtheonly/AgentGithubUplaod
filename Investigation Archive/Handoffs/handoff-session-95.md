@@ -1,0 +1,5 @@
+# Session 95 handoff — T-661 IN_PROGRESS
+
+Read [Session 95 report](../Session%20Reports/session-95-report.md), [failed native job](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/49162960705/job/151235923348) and [diagnostic rerun](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/49164552204). At closeout the latter had no result. Use its fixed phase, per-client mutation status/SQLSTATE, terminal UI and stream-count/equality diagnostics to identify the actual failure. Reproduce the failing operation and fix only the canonical writer/boundary; do not change business semantics based on unconfirmed source hypotheses.
+
+Preserve the strict first-import/retry reconciliation. Then test divergent previews and interruption between durable batches on a disposable local stack; verify persisted links and totals, multiple users and independent same-account desktops, tenant/year identity, and stale sync rejection. No production access, RLS bypass, applied migration edits, or refreshed FI replay enablement. T-660 historical-year selection, TEST-511 parent isolation and T-659 narrow/custom UI remain open. Preserve Session 90 gates.
