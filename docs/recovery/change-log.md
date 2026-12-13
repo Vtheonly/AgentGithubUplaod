@@ -1,3 +1,16 @@
+## Session 92 — 2026-12-13
+
+T-653 through T-658 (UI-358 through UI-363) RESOLVED-TESTED. Desktop 6,457 passed and five skipped. Website 779 passed. Both builds and typechecks passed. [Offline CI](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/49089588713) includes authenticated repeat import and both exact payment links. See session-92-report.md and handoff-session-92.md.
+
+- T-653 / UI-358 — Scattered balance labels. Aligned the portal and indexed both repositories. See docs/architecture/terminology.md.
+- T-654 / UI-359 — Two tabs split the same workflow. One Reste à payer tab retains overview, family follow-up and legacy routes.
+- T-655 / UI-360 — Incorrect threshold wording and cheque-only label. Inclusive 50,000 and 150,000 DA edges and pending transfers tested. Aligned RBAC and report descriptions.
+- T-656 / UI-361 — Different scopes used the same label. Distinguished signed ledger, positive due, open tranches and parent credit.
+- T-657 / UI-362 — Payment preview ignored pending coverage. Reused installmentRemaining, consolidated shortcuts and identified advances.
+- T-658 / UI-363 — Wrong glossary export case silently skipped checks. All three languages now pass 1,671 keys each including 407 tooltip keys.
+
+Resume T-612/T-613 on imported findings, then TEST-511 parent boundaries. All six Session 90 acceptance gates remain. Preserve the refreshed FI exclusion.
+
 ## Session 91 — 2026-12-12
 
 T-651 and T-652 RESOLVED-TESTED. [Authenticated acceptance](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/49025693446/job/150797543517) passed both exact payment rows, optional drawers, draft returns, retry and real workbook re-import. See session-91-report.md and handoff-session-91.md.

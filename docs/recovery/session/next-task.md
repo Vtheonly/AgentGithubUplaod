@@ -1,16 +1,8 @@
 ## Session 92 — 2026-12-13
 
-T-658 / UI-363 IN_PROGRESS — Repair three-language dictionary and tooltip coverage checks.
+T-653 through T-658 (UI-358 through UI-363) RESOLVED-TESTED. Desktop 6,457 passed and five skipped. Website 779 passed. Both builds and typechecks passed. [Offline CI](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/49089588713) includes authenticated repeat import and both exact payment links. See session-92-report.md and handoff-session-92.md.
 
-T-657 / UI-362 IN_PROGRESS — Match the amount preview to pending coverage and distinguish advance payments.
-
-T-656 / UI-361 IN_PROGRESS — Distinguish net account balance from remaining installments and preserve credit display.
-
-T-655 / UI-360 IN_PROGRESS — Align domain descriptions, access labels and financial PDFs with UI terms and actual filter boundaries.
-
-T-653 / UI-358 IN_PROGRESS — Frontend vocabulary inventory, portal alignment and contract map.
-
-T-654 / UI-359 IN_PROGRESS — One Reste à payer workspace, preserved routes, receipt and payment actions.
+Resume T-612/T-613 on imported findings, then TEST-511 parent boundaries. All six Session 90 acceptance gates remain. Preserve the refreshed FI exclusion.
 
 ## Session 91 — 2026-12-12
 

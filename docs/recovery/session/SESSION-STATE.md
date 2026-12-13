@@ -1,3 +1,9 @@
+## Session 92 — 2026-12-13
+
+T-653 through T-658 (UI-358 through UI-363) RESOLVED-TESTED. Desktop 6,457 passed and five skipped. Website 779 passed. Both builds and typechecks passed. [Offline CI](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/49089588713) includes authenticated repeat import and both exact payment links. See session-92-report.md and handoff-session-92.md.
+
+Resume T-612/T-613 on imported findings, then TEST-511 parent boundaries. All six Session 90 acceptance gates remain. Preserve the refreshed FI exclusion.
+
 ## Session 91 — 2026-12-12
 
 T-651 and T-652 RESOLVED-TESTED. [Authenticated acceptance](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/49025693446/job/150797543517) passed both exact payment rows, optional drawers, draft returns, retry and real workbook re-import. See session-91-report.md and handoff-session-91.md.
