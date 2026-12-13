@@ -1,0 +1,7 @@
+# Session 98 · 2026-12-14 · T-661 IN_PROGRESS
+
+47d0730 and 1a840e7 preserve identities once financial writes start. 94018a5 refines two Excel review tables. [Loopback job 151294923640](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/49181406349/job/151294923640) on 47d0730 confirmed recovery after 500 installments. All four other SQL signatures survived. A fresh same-account workstation and second retry both matched all five control signatures including 5,956 installments. The job FAILED the separate two-writer first import. Payment, ledger and installment POSTs hit 23505 with 2,000/5,956 installments. Other signatures matched. No proof of permanent loss or parent creation failure.
+
+Local SQL passed 12 workbook checks including 634/634 origins, 13 expanded variants and reschedule/settle/rollback. SQL/Desktop/Website matched 25 sampled families. Both builds passed. See session-98-report.md for exact commands, earlier failures and limits. No online testing.
+
+Next inspect [94018a5 CI](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/49181726787) including narrow preview and offline suite. Implement tenant-scoped database admission with a distinct attempt per workstation and stale-write fencing, revalidate after admission, test safe rejection and retry, concurrent ordinary edits and queued replay. Keep the strict race gate. T-659 wider visual and packaged checks, T-660 historical selection and TEST-511 remain open.
