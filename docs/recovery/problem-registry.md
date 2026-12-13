@@ -1,3 +1,11 @@
+## Session 93 — 2026-12-13
+
+- T-659 · TESTED, partial. Shared table headers, spacing, amount alignment, focus and keyboard scrolling. Browser checks at 1440, 1024 and 800. Review narrow shell overflow and custom tables.
+- T-660 · TESTED, partial. Restored saved origin precedence in Website and inclusive closing dates in both apps. Native debt summary failed at 30 seconds before migration 0014. Indexed the text lookup without changing the timeout. [Native rerun](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/49151234897/job/151198355933) matched 634 open origins and balances in 7.02 seconds. Historical year selection and real parent archived-year access remain open.
+- T-661 · TESTED, partial. Failed comparisons, malformed ETAT amounts, missing student names, mismatched years, unavailable installment windows and stale previews now block the clerk workflow. Five sessions on three accounts replayed an existing registration with stable totals. Multiple committed batches can survive an interruption. Next test competing first imports and conflicting updates and enforce safe recovery at the database boundary.
+
+See the [session report](../../Investigation%20Archive/Session%20Reports/session-93-report.md) and [reproduction guide](evidence/session-93/README.md). No production deployment. Keep migration 0014 in the release plan with the preceding chain.
+
 ## Session 92 — 2026-12-13
 
 T-653 through T-658 (UI-358 through UI-363) RESOLVED-TESTED. Desktop 6,457 passed and five skipped. Website 779 passed. Both builds and typechecks passed. [Offline CI](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/49089588713) includes authenticated repeat import and both exact payment links. See session-92-report.md and handoff-session-92.md.

@@ -1,3 +1,9 @@
+## Session 93 — 2026-12-13
+
+T-659, T-660 and T-661 partially TESTED. Native loopback acceptance passed at 3f08d93, including the 634-family origin census in 7.02 seconds, repeat workbook and five concurrent retries. Calendar refresh and missing-window protection at f9f6e1e passed focused local checks. See Investigation Archive/Handoffs/handoff-session-93.md and docs/recovery/evidence/session-93/README.md.
+
+Next T-661. Race two first imports and divergent changes after both previews. Keep RLS enabled. Verify failed batch recovery and identity by tenant and academic year. Then T-660 historical selection and TEST-511 parent boundaries. Preserve all six Session 90 release gates. Include migration 0014 in future release planning. Local test databases only.
+
 ## Session 92 — 2026-12-13
 
 T-653 through T-658 (UI-358 through UI-363) RESOLVED-TESTED. Desktop 6,457 passed and five skipped. Website 779 passed. Both builds and typechecks passed. [Offline CI](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/49089588713) includes authenticated repeat import and both exact payment links. See session-92-report.md and handoff-session-92.md.
