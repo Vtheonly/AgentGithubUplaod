@@ -1,0 +1,39 @@
+name: Packaged Windows Desktop smoke
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/packaged-desktop-smoke.yml'
+      - 'scripts/ci/packaged-desktop-smoke.mjs'
+permissions:
+  contents: read
+jobs:
+  packaged-windows:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: elimtiyaz-desktop
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build disposable loopback-only package
+        shell: bash
+        env:
+          VITE_USE_SUPABASE: 'true'
+          VITE_SUPABASE_URL: http://127.0.0.1:54321
+          VITE_SUPABASE_ANON_KEY: local-ci-public-key
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund
+          npx --no-install vite build
+          npx --no-install tsc -p electron/tsconfig.json
+          npx --no-install electron-builder --win dir --publish never
+      - name: Verify the packaged sign-in form without logging in
+        run: node ../scripts/ci/packaged-desktop-smoke.mjs
