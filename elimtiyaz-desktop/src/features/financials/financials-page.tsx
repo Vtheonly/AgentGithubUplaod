@@ -864,17 +864,16 @@ function PaymentsTab({
         <div className="min-w-[13rem] max-w-[20rem]">
           <div className="grid grid-cols-1 gap-0.5">
             <div className="flex items-center justify-between gap-2">
-              <button
+              <TooltipHint content={p.parentName}><button
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
                   onOpenParent(p.parentId);
                 }}
-                title={p.parentName}
                 className="text-sm font-semibold text-foreground hover:text-primary hover:underline truncate text-left"
               >
                 {p.parentName}
-              </button>
+              </button></TooltipHint>
               <ParentActionsMenu
                 parent={{
                   id: p.parentId,
@@ -888,17 +887,16 @@ function PaymentsTab({
               {p.studentName && (
                 <>
 
-                  <button
+                  <TooltipHint content={p.studentName}><button
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       if (p.studentId) onOpenStudent(p.studentId);
                     }}
-                    title={p.studentName}
                     className="hover:text-primary hover:underline truncate"
                   >
                     {p.studentName}
-                  </button>
+                  </button></TooltipHint>
                   {p.studentId && (
                     <StudentActionsMenu
                       student={{
