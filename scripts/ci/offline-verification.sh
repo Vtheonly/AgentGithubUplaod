@@ -22,11 +22,15 @@ gate() {
   "$@" >"$logs/$label" 2>&1 || rc=$?
   printf '%s exit=%d\n' "$label" "$rc"
   if [[ "$label" == *vitest* ]]; then
-    # Only aggregate counts, never test names or messages.
+    # Only aggregate counts and tracked suite paths, never case names or messages.
     python - "$logs/$label" <<'PY'
-import re, sys
+import re, sys, subprocess
 s = re.sub(r'\x1b\[[0-9;]*m', '', open(sys.argv[1], errors='replace').read())
+tracked = set(subprocess.check_output(["git", "ls-files"], text=True).splitlines())
 for line in s.splitlines():
+    failed = re.match(r'^\s*FAIL\s+([a-zA-Z0-9_./-]+\.test\.tsx?)(?:\s|$)', line)
+    if failed and failed[1] in tracked:
+        print("Failing suite", failed[1])
     if re.fullmatch(r'\s*(?:Test Files|Tests)\s+(?:\d+\s+(?:failed|passed|skipped)(?:\s+\|\s+)?)+\s*(?:\(\d+\))?\s*', line):
         print(line.strip())
 PY

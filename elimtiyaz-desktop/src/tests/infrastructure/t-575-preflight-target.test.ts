@@ -819,6 +819,7 @@ describe("T-575 M — the migrations layout lane + deriveTargetRef", () => {
       "0012_reconcile_student_identities.sql",
       "0013_registration_installment_sync_identity.sql",
       "0014_debt_aging_payment_lookup.sql",
+      "0015_workbook_admission.sql",
     ]);
 
     expect(evaluateMigrationsLayout(["0002_next.sql"]).ok).toBe(false); // the baseline is missing

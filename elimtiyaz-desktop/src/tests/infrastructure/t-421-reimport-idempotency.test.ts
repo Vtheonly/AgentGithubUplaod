@@ -587,3 +587,17 @@ describe("T-421 / IMPORT-119 — the rollback only compensates rows the run CREA
     expect(students.deleted).toEqual(["stu-NEW"]);
   });
 });
+
+it("T-661 stops on a rejected single installment when bulk import is unavailable", async () => {
+  const installments = new ReimportInstallmentStub(new Set());
+  Object.defineProperty(installments, "bulkImportInstallments", { value: undefined });
+  let attempts = 0;
+  installments.importInstallment = async () => {
+    attempts++;
+    return Err(Errors.server("tranche refusée"));
+  };
+  const adapter = reimportAdapter(new ReimportLedgerStub([]), new ReimportPaymentStub(new Set()), installments);
+  await expect(flushWith(adapter, { installments: [installmentInput(1), installmentInput(2)] }))
+    .rejects.toThrow(/tranche refusée/);
+  expect(attempts).toBe(1);
+});

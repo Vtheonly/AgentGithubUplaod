@@ -607,7 +607,8 @@ export class RepositoryStorageAdapter extends StorageAdapter {
       }
       this.pendingLedgerEntries = [];
     }
-    // Flush payments.
+    // T-661: never start a dependent stream after a failed or uncertain write.
+    // Retry reconciles any durable chunks with the preserved family links.
     // T-640 (hoisted): the students whose NEW payments are landing in this
     // flush — their tranche schedule legitimately re-pools (the waterfall
     // redistributes the richer pool), so the installment stream must NOT
@@ -616,7 +617,7 @@ export class RepositoryStorageAdapter extends StorageAdapter {
     // landed payments (a pure schedule/amountDue change, or a non-landing
     // conflicting cell) is a finding.
     const newlyPaidStudentIds = new Set<string>();
-    if (this.pendingPayments.length > 0 && this.deps.payments) {
+    if (failures.length === 0 && this.pendingPayments.length > 0 && this.deps.payments) {
       try {
         // T-421 (IMPORT-116): CROSS-RUN dedup — imported payment rows carry
         // the deterministic receiptNumber `IMP-{studentId}-{field}` (the
@@ -716,7 +717,7 @@ export class RepositoryStorageAdapter extends StorageAdapter {
     // all receipts may already exist, so "new this run" alone is unsafe.
     const coverageRefreshStudents = new Set<string>();
     // Flush installments.
-    if (this.pendingInstallments.length > 0 && this.deps.installments) {
+    if (failures.length === 0 && this.pendingInstallments.length > 0 && this.deps.installments) {
       try {
         // T-421 (IMPORT-116): CROSS-RUN dedup by the canonical tranche
         // identity — (tenant, parent, student, category, tranche_number,
@@ -842,7 +843,8 @@ export class RepositoryStorageAdapter extends StorageAdapter {
             }
           } else {
             for (const input of newPendingInstallments) {
-              await this.deps.installments.importInstallment(input);
+              const result = await this.deps.installments.importInstallment(input);
+              if (!result.ok) throw new Error(result.error.message);
               installmentsLanded++;
             }
           }

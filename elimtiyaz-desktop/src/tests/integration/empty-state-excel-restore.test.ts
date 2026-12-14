@@ -13,8 +13,7 @@
  *     import pipeline); the aggregate totals reconcile EXACTLY;
  *   - no broken relationships: every FK (student→parent, payment→student,
  *     installment→student, ledger→student) resolves;
- *   - no partial imports: a mid-import flush failure rolls the database
- *     back to EMPTY (compensating rollback);
+ *   - compensate before dispatch and stop dependent streams on uncertain writes;
  *   - re-import safety (IMPORT-107/108/109 regressions): importing the same
  *     file a second time is a complete NO-OP in BOTH repository layers.
  *
@@ -504,19 +503,23 @@ describeOrSkip("IMPORT-106 Layer A — empty-state restore through the import pi
     expect(importStatsA.rowsImported).toBe(418);
   }, TEST_TIMEOUT_MS);
 
-  it("rolls back to EMPTY on a mid-import flush failure — no partial import (atomicity)", async () => {
-    // A ledger whose appendMany throws at flush time: the import must fail
-    // AND the compensating rollback must delete every created parent +
-    // student, returning the database to the COMPLETELY EMPTY state.
+  it.each(["preflight", "dispatch"])("protects workbook relationships on ledger failure at %s", async phase => {
     const parents = new FastParentRepo();
     const students = new FastStudentRepo();
+    const payments = new FastPaymentRepo();
+    const installments = new FastInstallmentRepo();
     const failingLedger = new ThrowingLedgerRepo();
+    if (phase === "preflight") {
+      Object.assign(failingLedger, {
+        async listImportLedgerSourceKeys() { throw new Error("ledger preflight failed"); },
+      });
+    }
     const adapter = new RepositoryStorageAdapter({
       parents,
       students,
       ledger: failingLedger,
-      payments: new FastPaymentRepo(),
-      installments: new FastInstallmentRepo(),
+      payments,
+      installments,
       tenantId: "test-tenant",
       actorId: "test-actor",
       actorName: "Atomicity Probe",
@@ -526,11 +529,15 @@ describeOrSkip("IMPORT-106 Layer A — empty-state restore through the import pi
       auditSink: { async logAction() { /* no-op */ } },
     });
     const bytes = new Uint8Array(fs.readFileSync(XLSX_PATH!));
-    await expect(engine.importFile(bytes, XLSX_PATH!, { dryRun: false })).rejects.toThrow();
-    // The database is COMPLETELY EMPTY again — no partial import residue.
-    expect(parents.rows.size).toBe(0);
-    expect(students.rows.size).toBe(0);
+    await expect(engine.importFile(bytes, XLSX_PATH!, { dryRun: false })).rejects.toThrow(
+      phase === "preflight" ? /ledger preflight failed/ : /simulated mid-import ledger failure/);
+    // The server may have committed before the connection broke. Keep the
+    // identities on dispatch, but never start receipts or schedules after failure.
+    expect(parents.rows.size).toBe(phase === "preflight" ? 0 : PINNED.parents);
+    expect(students.rows.size).toBe(phase === "preflight" ? 0 : PINNED.students);
     expect(failingLedger.rows.length).toBe(0);
+    expect(payments.rows.size).toBe(0);
+    expect(installments.rows.size).toBe(0);
   }, TEST_TIMEOUT_MS);
 });
 
