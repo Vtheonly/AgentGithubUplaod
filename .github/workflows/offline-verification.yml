@@ -3,7 +3,7 @@ name: Offline verification and local Supabase readiness
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, session-100-historical-identity]
     paths:
       - '.github/workflows/offline-verification.yml'
       - 'scripts/ci/offline-verification.sh'
@@ -11,6 +11,7 @@ on:
       - 'elimtiyaz-desktop/src/infrastructure/mock/pedagogy-seed.ts'
       - 'elimtiyaz-desktop/src/tests/integration/pedagogy-repositories.test.ts'
       - 'elimtiyaz-desktop/src/tests/integration/t-648-import-year.test.ts'
+      - 'elimtiyaz-desktop/src/tests/integration/t-661-preview.test.ts'
       - 'elimtiyaz-desktop/src/infrastructure/excel/import-engine/**'
       - 'elimtiyaz-desktop/src/features/crm/excel-import-modal.tsx'
       - 'elimtiyaz-desktop/src/infrastructure/supabase/workbook-admission.ts'
