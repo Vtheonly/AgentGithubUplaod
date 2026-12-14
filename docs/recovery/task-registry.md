@@ -1,3 +1,13 @@
+# Session 103 · 2026-12-14 · pricing inspection + T-660 historical posting TESTED
+
+S103 investigation (655fcb50): Settings price matrix exists; the discounts catalogue is inert for charges (the devis engine consumes constant rules); the negotiated remise is per-student, subtracted once, clamped; after posting only the reason-gated tranche editor exists; the actual receipt and reprint show net only — no reduction breakdown anywhere. Owner decision items: sticker-mode family subtotal, Settings transport wiring, receipt breakdown. No discount policy changed.
+
+T-660 (c4ac7aed): explicit historicalPeriod option, checkHistoricalEtatPeriod and the September anchor thread into the adapter so obligations, dues and collection attribution land in the confirmed year. Local offline suite 21/21: census installments 5,956->11,912, payments/ledger duplicated with 2025-2026 provenance, current-year sums byte-identical, repeat idempotent; clean refusals for unconfigured year, normal lane and mismatched period. Positive price-catalogue test (8d9e3586): basis config for 2026-2027 and 2027-2028, documented matrice fallback, honest missing-catalogue finding preserved.
+
+T-661 (8163d9f3): t661-queue-reconciliation.mjs — stale offline batch refused after restore (never drained, never discarded), synced replay no-op, fresh import lands data, replay still gated. t661-workbook-expiry.mjs, t662-portal-isolation.mjs and check:migrations pass. Website f7a4cae unchanged; sibling-checkout parity gate ran: SQL/Desktop/Website 25 families exact.
+
+Open: owner pricing decisions; T-660 backup-restore and mixed-client verification; T-661 whole-workbook atomicity across requests; T-662 packaged editors after restart.
+
 ## Session 102 final checks · 2026-12-14
 
 Application revision 2431d4c, Website f7a4cae. Both jobs in [offline CI 49311222826](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/49311222826) passed. Desktop 6,493 passed and 10 skipped, Website 783 passed. Both builds, lint, typechecks and financial equivalence passed. Local Supabase registered 20/20 migrations with the documented PG15 compatibility projection. Authenticated browser and Linux ASAR repeat imports preserved all five business streams. Five retries across three accounts, competing first imports, stale confirmation and interrupted recovery passed. The separate native workbook run passed 19/19 through 0020. Screenshots are under docs/recovery/evidence/session-102.
