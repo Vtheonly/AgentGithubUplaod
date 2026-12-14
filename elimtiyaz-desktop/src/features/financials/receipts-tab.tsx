@@ -7,7 +7,7 @@ import { receiptLabel } from "./receipt-label";
  * account-statement generator stays as a small Card on top because it's a
  * form-style control, not a list.
  */
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { FileText, Download, Loader2, FileBarChart } from "lucide-react";
 import { useRepositories } from "../../app/providers/repository-provider";
 import { useObservable } from "../../shared/hooks/use-observable";
@@ -32,8 +32,8 @@ import {
   paymentCategoryLabelFr,
   type Payment,
 } from "../../domain/model/payment";
-import { formatDzdPlain } from "../../core/format/currency";
-import { formatRelative } from "../../core/format/date";
+import { formatDzd } from "../../core/format/currency";
+import { formatDateTime } from "../../core/format/date";
 import {
   generatePaymentReceiptPdf,
   generateAccountStatementPdf,
@@ -65,6 +65,7 @@ export function ReceiptsTab() {
   const [downloadingStatement, setDownloadingStatement] = useState(false);
 
   async function downloadReceipt(payment: Payment) {
+    if (downloadingId !== null) return;
     setDownloadingId(payment.id);
     try {
       const parent = parents.find((p) => p.id === payment.parentId) ?? null;
@@ -90,7 +91,7 @@ export function ReceiptsTab() {
       }
       const bytes = await generatePaymentReceiptPdf(payment, parent, coverage);
       downloadPdf(bytes, `${payment.receiptNumber}.pdf`);
-      toast.showSuccess("Reçu téléchargé", `${payment.receiptNumber}.pdf généré.`);
+      toast.showSuccess("Reçu téléchargé", receiptLabel(payment.receiptNumber));
     } catch (e) {
       toast.showError("Échec", e instanceof Error ? e.message : String(e));
     } finally {
@@ -145,42 +146,34 @@ export function ReceiptsTab() {
     }
   }
 
-  const parentNameOf = (p: Payment): string => {
-    const parent = parents.find((par) => par.id === p.parentId);
-    return parent ? parentDisplayName(parent) : "—";
-  };
+  const rows = useMemo(() => {
+    const names = new Map(parents.map(parent => [parent.id, parentDisplayName(parent)]));
+    return payments.map(payment => ({
+      ...payment,
+      parentName: names.get(payment.parentId) ?? "—",
+      reference: receiptLabel(payment.receiptNumber),
+    }));
+  }, [payments, parents]);
+  type ReceiptRow = (typeof rows)[number];
 
-  const columns: readonly DataTableColumn<Payment>[] = [
+  const columns: readonly DataTableColumn<ReceiptRow>[] = [
+    { header: "Parent", accessor: "parentName" },
     {
       header: "Reçu",
-      accessor: "receiptNumber",
-      cell: (p) => <span className="whitespace-nowrap text-xs font-medium">{receiptLabel(p.receiptNumber)}</span>,
-    },
-    {
-      header: "Parent",
-      accessor: (p) => parentNameOf(p),
-      cell: (p) => parentNameOf(p),
-    },
-    {
-      header: "Méthode",
-      accessor: "method",
-      cell: (p) => PAYMENT_METHOD_LABELS_FR[p.method],
-    },
-    {
-      header: "Catégorie",
-      accessor: "category",
-      cell: (p) => paymentCategoryLabelFr(p.category),
+      accessor: "reference",
+      cell: (p) => <span className="whitespace-nowrap text-xs font-medium">{p.reference}</span>,
     },
     {
       header: "Montant",
       accessor: "amount",
       className: "text-right whitespace-nowrap",
-      cell: (p) => <span className="tabular-nums font-semibold">{formatDzdPlain(p.amount)}</span>,
+      cell: (p) => <span className="tabular-nums font-semibold">{formatDzd(p.amount)}</span>,
     },
     {
       header: "Date",
+      className: "whitespace-nowrap text-xs",
       accessor: "collectedAt",
-      cell: (p) => formatRelative(p.collectedAt),
+      cell: (p) => formatDateTime(p.collectedAt),
     },
     {
       header: "Statut",
@@ -192,12 +185,23 @@ export function ReceiptsTab() {
         />
       ),
     },
+    {
+      header: "Méthode",
+      accessor: "method",
+      cell: (p) => PAYMENT_METHOD_LABELS_FR[p.method],
+    },
+    {
+      header: "Catégorie",
+      accessor: "category",
+      cell: (p) => paymentCategoryLabelFr(p.category),
+    },
   ];
 
-  const actions: readonly DataTableAction<Payment>[] = [
+  const actions: readonly DataTableAction<ReceiptRow>[] = [
     {
       label: "PDF",
       variant: "outline",
+      disabled: () => downloadingId !== null,
       icon: <Download className="size-3.5" />,
       onClick: (p) => downloadReceipt(p),
     },
@@ -253,19 +257,17 @@ export function ReceiptsTab() {
           </CardDescription>
         </CardHeader>
         <CardContent className="pt-4">
-          <DataTable<Payment>
-            data={payments}
+          <DataTable<ReceiptRow>
+            data={rows}
             columns={columns}
             actions={actions}
-            searchFields={["receiptNumber"]}
-            searchPlaceholder="Rechercher un numéro de reçu…"
+            searchFields={["parentName", "reference", "receiptNumber"]}
+            searchPlaceholder="Famille, reçu ou tranche…"
             pageSize={15}
             onRowClick={(p) => downloadReceipt(p)}
           />
         </CardContent>
       </Card>
-
-
 
       {/* Loading indicator while a PDF is being generated (subtle visual hint) */}
       {downloadingId && (

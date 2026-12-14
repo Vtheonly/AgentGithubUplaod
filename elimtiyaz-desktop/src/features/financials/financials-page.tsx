@@ -870,6 +870,7 @@ function PaymentsTab({
                   e.stopPropagation();
                   onOpenParent(p.parentId);
                 }}
+                title={p.parentName}
                 className="text-sm font-semibold text-foreground hover:text-primary hover:underline truncate text-left"
               >
                 {p.parentName}
@@ -893,6 +894,7 @@ function PaymentsTab({
                       e.stopPropagation();
                       if (p.studentId) onOpenStudent(p.studentId);
                     }}
+                    title={p.studentName}
                     className="hover:text-primary hover:underline truncate"
                   >
                     {p.studentName}
@@ -916,6 +918,22 @@ function PaymentsTab({
             </div>
           </div>
         </div>
+      ),
+    },
+    {
+      header: "Montant",
+      className: "text-right whitespace-nowrap",
+      accessor: "amount",
+      cell: (p) => <span className="tabular-nums font-semibold">{formatDzd(p.amount)}</span>,
+    },
+    {
+      header: "Statut",
+      accessor: "status",
+      cell: (p) => (
+        <StatusChip
+          label={PAYMENT_STATUS_LABELS_FR[p.status]}
+          tone={PAYMENT_STATUS_TONE[p.status] ?? "neutral"}
+        />
       ),
     },
     {
@@ -970,22 +988,6 @@ function PaymentsTab({
       accessor: "category",
       cell: (p) => (
         <span className="text-xs text-muted-foreground">{paymentCategoryLabelFr(p.category)}</span>
-      ),
-    },
-    {
-      header: "Montant",
-      className: "text-right whitespace-nowrap",
-      accessor: "amount",
-      cell: (p) => <span className="tabular-nums font-semibold">{formatDzd(p.amount)}</span>,
-    },
-    {
-      header: "Statut",
-      accessor: "status",
-      cell: (p) => (
-        <StatusChip
-          label={PAYMENT_STATUS_LABELS_FR[p.status]}
-          tone={PAYMENT_STATUS_TONE[p.status] ?? "neutral"}
-        />
       ),
     },
   ];

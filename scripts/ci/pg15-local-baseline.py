@@ -172,8 +172,8 @@ def main():
         versions = {p.name.split("_",1)[0] for p in source.glob("*.sql")}
         registered = set(sql("select version from supabase_migrations.schema_migrations"))
         require(versions <= registered, "migration registration missing")
-        require(len(versions) == 18, "unexpected chain length")
-        print("Local migration registrations: 18/18")
+        require(versions == {f"{n:04d}" for n in range(1, 20)}, "unexpected migration sequence")
+        print("Local migration registrations: 19/19")
         verify_required_columns(REVIEW_TARGETS)
         require(sql("select relrowsecurity from pg_class where oid = 'public.payment_conflict_reviews'::regclass") == ["t"], "payment review RLS missing")
         review_policies = set(sql("select policyname from pg_policies where schemaname='public' and tablename='payment_conflict_reviews'"))
