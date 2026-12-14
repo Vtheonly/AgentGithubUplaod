@@ -19,6 +19,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          sparse-checkout: |
+            elimtiyaz-desktop
+            scripts/ci
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
