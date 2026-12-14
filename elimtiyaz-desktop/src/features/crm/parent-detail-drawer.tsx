@@ -418,7 +418,7 @@ export function ParentDetailDrawer({
                 <Detail label="Zone de transport" value={zoneLabel(p)} />
                 <Detail
                   label="Langue préférée"
-                  value={p.preferredLanguage === "fr" ? "Français" : "العربية"}
+                  value={p.preferredLanguage === "fr" ? "Français" : p.preferredLanguage === "en" ? "English" : "العربية"}
                 />
                 <Detail
                   label="Adresse physique"

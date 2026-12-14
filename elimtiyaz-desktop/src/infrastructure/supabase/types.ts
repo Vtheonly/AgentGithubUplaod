@@ -215,6 +215,7 @@ export interface SubjectRow {
 // ============================================================================
 
 export interface ParentRow {
+  preferred_language?: "fr" | "ar" | "en";
   id: string;
   tenant_id: string;
   parent_code: string;

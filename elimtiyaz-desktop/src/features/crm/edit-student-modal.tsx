@@ -10,6 +10,7 @@
  * placement (niveau/année/classe), status, medical notes, transport tier,
  * and payment plan.
  */
+import { personNameEdit, personDisplayName } from "../../domain/model/person";
 import { useEffect, useState } from "react";
 import { Pencil } from "lucide-react";
 import { useRepositories } from "../../app/providers/repository-provider";
@@ -89,6 +90,7 @@ export function EditStudentModal({
   );
   const classes = useObservable(() => repos.classes.observe(), []);
 
+  const [middleName, setMiddleName] = useState("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [gender, setGender] = useState<Gender>("unspecified");
@@ -107,6 +109,7 @@ export function EditStudentModal({
   // Re-seed the form whenever the modal opens or the target student changes.
   useEffect(() => {
     if (!open || !student) return;
+    setMiddleName(student.middleName ?? "");
     setFirstName(student.firstName);
     setLastName(student.lastName);
     setGender(student.gender);
@@ -148,14 +151,12 @@ export function EditStudentModal({
   }
 
   async function submit() {
-    if (!studentId || !session) return;
+    if (!studentId || !session || !student) return;
     if (!validate()) return;
     setSaving(true);
     try {
       const result = await repos.students.updateStudent(studentId, {
-        firstName: firstName.trim(),
-        lastName: lastName.trim(),
-        displayName: `${firstName.trim()} ${lastName.trim()}`,
+        ...personNameEdit(student, { firstName, lastName, middleName }),
         gender,
         birthDate,
         level: academicLevelFromGradeLevel(gradeLevel),
@@ -172,7 +173,7 @@ export function EditStudentModal({
       if (result.ok) {
         toast.showSuccess(
           "Élève modifié",
-          `${firstName.trim()} ${lastName.trim()} a été mis à jour.`,
+          `${personDisplayName(result.value)} a été mis à jour.`,
         );
         onOpenChange(false);
       } else {
@@ -202,6 +203,9 @@ export function EditStudentModal({
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <FormField label="Prénom" required error={errors.firstName}>
           <Input value={firstName} onChange={(e) => setFirstName(e.target.value)} />
+        </FormField>
+        <FormField label="Deuxième prénom">
+          <Input aria-label="Deuxième prénom" value={middleName} onChange={(e) => setMiddleName(e.target.value)} />
         </FormField>
         <FormField label="Nom" required error={errors.lastName}>
           <Input value={lastName} onChange={(e) => setLastName(e.target.value)} />

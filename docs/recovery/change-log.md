@@ -1,3 +1,11 @@
+# Session 101 · T-662 TESTED · T-660/T-661 open
+
+PR #34 merged at 2c792b4 after run 49201388518 passed both jobs. Dated ETAT validation is mandatory. Historical posting remains blocked.
+
+The student editor omitted the second given name. Both editors rebuilt imported display names on unrelated changes. Parent language was discarded by the repository and absent from SQL. The editors now preserve untouched names. Migration 0016 stores French, Arabic or English on creation, keeps the saved preference on repeat imports and defaults existing rows to French. Earlier discarded choices cannot be recovered from this column.
+
+Desktop typecheck and Vite build passed, 80 focused tests passed, 634 origin comparisons and 25 cross-app SQL comparisons matched. See the session report for the test boundary. Next map year-specific receipt and ledger identities, then test divergent offline replay and authenticated packaged editing.
+
 # Session 97 — T-661 IN_PROGRESS — 2026-12-14
 
 Registered ee6bb52 and 73f445f; regression implementation ad14d0c pushed to main. Added a separate native authenticated recovery case using the original expanded workbook in a new disposable tenant: pass the first installment POST, abort later installment POSTs, require interrupted/partial UI and no success, close the workstation, require exactly 500 persisted installments and the other four normalized SQL signatures equal to the sequential control. Retry twice with the same account in independent browser storage; require all five signatures equal to the sequential control on both attempts. Existing two-writer first-import assertions are unchanged; both scenarios are attempted even when either fails, and either failure fails the job. This deliberately exercises the current durable-chunk contract, not global rollback.

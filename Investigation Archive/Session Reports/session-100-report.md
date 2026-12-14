@@ -13,3 +13,7 @@ Explicit workbook academic year separate from collection timestamp; persisted ye
 ## Verification boundary
 
 GitHub connector reads/writes are available, but this environment cannot resolve github.com for git clone and has no PostgreSQL/Docker executable. Work on a review branch; no full suite or database verification claim. Do not merge without offline CI and local Auth/REST verification.
+
+## Follow-up · TESTED for the dated ETAT guard only
+
+Run 49201388518 passed offline verification and local Supabase Auth/REST at 2c792b4. PR #34 fast-forwarded main from 76d7966 to this exact head. The 11 preview tests also passed locally in Session 101. T-660 remains open for migration and historical posting.

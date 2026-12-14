@@ -21,7 +21,7 @@ export interface Step1Parent {
   address: string;
   /** Canonical transport destination (preferred over legacy cityTier). */
   transportDestination: TransportDestination | "";
-  preferredLanguage: "fr" | "ar";
+  preferredLanguage: "fr" | "ar" | "en";
 }
 
 export interface Step2Student {

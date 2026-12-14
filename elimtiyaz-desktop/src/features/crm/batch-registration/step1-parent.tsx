@@ -141,7 +141,7 @@ export function Step1({
       <FormField label="Langue préférée">
         <Select
           value={parent.preferredLanguage}
-          onValueChange={(v) => setParent({ ...parent, preferredLanguage: v as "fr" | "ar" })}
+          onValueChange={(v) => setParent({ ...parent, preferredLanguage: v as "fr" | "ar" | "en" })}
         >
           <SelectTrigger>
             <SelectValue />
@@ -149,6 +149,7 @@ export function Step1({
           <SelectContent>
             <SelectItem value="fr">Français</SelectItem>
             <SelectItem value="ar">العربية</SelectItem>
+            <SelectItem value="en">English</SelectItem>
           </SelectContent>
         </Select>
       </FormField>

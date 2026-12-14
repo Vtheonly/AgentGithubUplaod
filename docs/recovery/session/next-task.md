@@ -1,3 +1,11 @@
+# Session 101 · T-662 TESTED · T-660/T-661 open
+
+PR #34 merged at 2c792b4 after run 49201388518 passed both jobs. Dated ETAT validation is mandatory. Historical posting remains blocked.
+
+The student editor omitted the second given name. Both editors rebuilt imported display names on unrelated changes. Parent language was discarded by the repository and absent from SQL. The editors now preserve untouched names. Migration 0016 stores French, Arabic or English on creation, keeps the saved preference on repeat imports and defaults existing rows to French. Earlier discarded choices cannot be recovered from this column.
+
+Desktop typecheck and Vite build passed, 80 focused tests passed, 634 origin comparisons and 25 cross-app SQL comparisons matched. See the session report for the test boundary. Next map year-specific receipt and ledger identities, then test divergent offline replay and authenticated packaged editing.
+
 # Session 99 · 2026-12-14 · T-661 TESTED · T-660 and T-659 IN_PROGRESS
 
 Final offline CI 151319023473 passed at 303e5ad. Desktop 6,471 passed and 9 skipped, Website 781 passed, both builds and financial equivalence passed.

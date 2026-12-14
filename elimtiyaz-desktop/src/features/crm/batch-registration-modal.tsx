@@ -136,7 +136,7 @@ export function BatchRegistrationModal({
         occupation: presetParent.occupation ?? "",
         address: presetParent.address ?? "",
         transportDestination: presetParent.transportDestination ?? "",
-        preferredLanguage: presetParent.preferredLanguage === "ar" ? "ar" : "fr",
+        preferredLanguage: presetParent.preferredLanguage,
       });
     }
   }, [open, presetParent]);
@@ -156,7 +156,7 @@ export function BatchRegistrationModal({
         occupation: selectedParent.occupation ?? "",
         address: selectedParent.address ?? "",
         transportDestination: selectedParent.transportDestination ?? "",
-        preferredLanguage: selectedParent.preferredLanguage === "ar" ? "ar" : "fr",
+        preferredLanguage: selectedParent.preferredLanguage,
       });
     }
   }, [mode, selectedParent]);
@@ -287,7 +287,7 @@ export function BatchRegistrationModal({
         occupation: existingParent.occupation ?? null,
         address: existingParent.address ?? null,
         transportDestination: existingParent.transportDestination ?? null,
-        preferredLanguage: existingParent.preferredLanguage === "ar" ? "ar" : "fr",
+        preferredLanguage: existingParent.preferredLanguage,
       };
       const result = await repos.students.batchRegister({
         parent: parentInput,

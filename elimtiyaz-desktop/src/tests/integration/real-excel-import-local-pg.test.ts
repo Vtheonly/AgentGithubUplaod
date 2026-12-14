@@ -301,6 +301,31 @@ describeOrSkip("Real Excel import + re-import against the LOCAL OFFLINE PostgreS
     expect(countsAfter1.installments).toBeGreaterThan(0);
   }, IMPORT_TIMEOUT);
 
+  it("T-662: retain a corrected language on repeat import and clear a middle name", async () => {
+    await client.query("begin");
+    try {
+      const register = (language: string) => client.query(
+        `select out_parent_id from public.upsert_parent_from_import(
+          $1, 'T662-EDIT', 'Test', 'T662', p_preferred_language => $2)`, [tenantId, language],
+      );
+      const id = (await register("en")).rows[0].out_parent_id;
+      const read = async () => (await client.query(
+        "select preferred_language from parents where id = $1", [id],
+      )).rows[0].preferred_language;
+      expect(await read()).toBe("en");
+      await client.query("update parents set preferred_language = 'ar' where id = $1", [id]);
+      expect((await register("fr")).rows[0].out_parent_id).toBe(id);
+      expect(await read()).toBe("ar");
+      const student = (await client.query("select id from students where tenant_id = $1 limit 1", [tenantId])).rows[0];
+      for (const name of ["Amine", null]) {
+        await client.query("update students set middle_name = $1 where id = $2", [name, student.id]);
+        expect((await client.query("select middle_name from students where id = $1", [student.id])).rows[0].middle_name).toBe(name);
+      }
+    } finally {
+      await client.query("rollback");
+    }
+  });
+
   it("RE-IMPORT #2: is a clean no-op — ZERO 23505/409-class duplicate crashes, ZERO 500-class RPC failures, stable counts", async () => {
     // The re-import either updates (the IMPORT-109 exact-match path) or
     // reports the rows as already-present — but it must NEVER fail.

@@ -50,3 +50,21 @@ export function personInitials(p: PersonNameParts): string {
 export function personSortName(p: PersonNameParts): string {
   return `${p.lastName ?? ""} ${p.firstName ?? ""}`.trim();
 }
+
+/** Keep imported display names intact when editing unrelated fields. */
+export function personNameEdit(
+  current: PersonNameParts & { middleName?: string | null },
+  input: { firstName: string; lastName: string; middleName?: string },
+) {
+  const firstName = input.firstName.trim();
+  const lastName = input.lastName.trim();
+  const middle = input.middleName?.trim() ?? "";
+  if (firstName === current.firstName?.trim() && lastName === current.lastName?.trim()
+    && (input.middleName === undefined || middle === (current.middleName ?? "").trim())) return {};
+  return {
+    firstName,
+    lastName,
+    ...(input.middleName === undefined ? {} : { middleName: middle || null }),
+    displayName: [firstName, middle, lastName].filter(Boolean).join(" "),
+  };
+}

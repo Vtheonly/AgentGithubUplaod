@@ -8,6 +8,7 @@
  * Editable fields: identity (prénom/nom), contact (téléphone/WhatsApp/e-mail),
  * profession, address, transport zone, and preferred language.
  */
+import { personNameEdit, personDisplayName } from "../../domain/model/person";
 import { useEffect, useState } from "react";
 import { Pencil } from "lucide-react";
 import { useRepositories } from "../../app/providers/repository-provider";
@@ -97,14 +98,12 @@ export function EditParentModal({
   }
 
   async function submit() {
-    if (!parentId || !session) return;
+    if (!parentId || !session || !parent) return;
     if (!validate()) return;
     setSaving(true);
     try {
       const result = await repos.parents.updateParent(parentId, {
-        firstName: firstName.trim(),
-        lastName: lastName.trim(),
-        displayName: `${firstName.trim()} ${lastName.trim()}`,
+        ...personNameEdit(parent, { firstName, lastName }),
         phone: phone.trim(),
         whatsapp: whatsapp.trim() || null,
         email: email.trim() || null,
@@ -112,12 +111,12 @@ export function EditParentModal({
         address: address.trim() || null,
         transportDestination:
           transportDestination === NO_TRANSPORT ? null : (transportDestination as TransportDestination),
-        preferredLanguage,
+        ...(preferredLanguage === parent.preferredLanguage ? {} : { preferredLanguage }),
       });
       if (result.ok) {
         toast.showSuccess(
           "Parent modifié",
-          `${firstName.trim()} ${lastName.trim()} a été mis à jour.`,
+          `${personDisplayName(result.value)} a été mis à jour.`,
         );
         onOpenChange(false);
       } else {

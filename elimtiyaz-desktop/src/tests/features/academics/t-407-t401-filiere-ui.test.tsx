@@ -33,7 +33,7 @@
  *   npx vitest run src/tests/features/academics/t-407-t401-filiere-ui.test.tsx
  */
 import { describe, it, expect, vi, beforeEach, afterEach, beforeAll } from "vitest";
-import { render, screen, cleanup, waitFor } from "@testing-library/react";
+import { render, screen, cleanup, waitFor, fireEvent } from "@testing-library/react";
 import * as React from "react";
 import { MemoryRouter } from "react-router-dom";
 
@@ -320,6 +320,17 @@ describe("T-407 A. EditStudentModal — the filière/spécialité mouse integrat
     expect(specTexts).toContain("Génie Électrique");
     expect(specTexts).toContain("Génie des Procédés");
     expect(specTexts).toContain("Aucune");
+  });
+
+  it("T-662: saves the second given name from the student editor", async () => {
+    const rec = renderEditModal(LYCEE_STUDENT.id);
+    await waitForSeededForm("Amine");
+    fireEvent.change(screen.getByLabelText("Deuxième prénom"), { target: { value: " Karim " } });
+    mouseClick(screen.getByRole("button", { name: /Enregistrer/i }));
+    await waitFor(() => {
+      expect(store.students.find((s) => s.id === LYCEE_STUDENT.id)?.middleName).toBe("Karim");
+    });
+    expect(rec.calls[0].updates.displayName).toContain("Amine Karim");
   });
 
   it("persists filière + spécialité through updateStudent on submit (the wire payload)", async () => {

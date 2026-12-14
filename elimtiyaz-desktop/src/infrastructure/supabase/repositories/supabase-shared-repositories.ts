@@ -875,7 +875,7 @@ function mapParentRow(r: ParentRow): Parent {
     address: r.address,
     cityTier,
     transportDestination,
-    preferredLanguage: "fr",
+    preferredLanguage: r.preferred_language ?? "fr",
     avatarUrl: null,
     // T-331: the bound web-account id — flags already-linked families in
     // the approvals picker (the 0047 rebind guard rejects them post-submit).
@@ -1432,7 +1432,7 @@ export class SupabaseParentRepository implements ParentRepository {
         patch.city_tier = updates.cityTier;
       }
       if (updates.preferredLanguage !== undefined) {
-        // stored as system_setting, not on parents row — skip.
+        patch.preferred_language = updates.preferredLanguage;
       }
       if (Object.keys(patch).length > 0) {
         const { error } = await this.client.from("parents").update(patch).eq("id", id);
