@@ -225,7 +225,7 @@ def report_race_signatures(expected, actual):
 def workbook_first_import_race(browser, account, tenant, origin, workbook, request, anon,
                                service_key, sql, expected):
     # Independent storage, separate authenticated staff and a previously empty
-    # tenant. Hold the first parent-write requests until BOTH previews have
+    # tenant. Hold both admission requests until BOTH previews have
     # passed confirmation and reached the actual mutation boundary.
     import time
     from collections import Counter
@@ -306,7 +306,7 @@ select p.id,p.tenant_id,r.id from activated p cross join public.roles r where r.
         if not req.url.startswith((origin + "/", "http://localhost:54321/")):
             return route.abort()
         if (not released and req.method == "POST"
-                and urllib.parse.urlsplit(req.url).path == "/rest/v1/rpc/upsert_parent_from_import"):
+                and urllib.parse.urlsplit(req.url).path == "/rest/v1/rpc/begin_workbook_import"):
             held.append(route)
             reached.add(index)
             if len(reached) == 2:
@@ -348,37 +348,40 @@ select p.id,p.tenant_id,r.id from activated p cross join public.roles r where r.
             commits.append(commit)
         phase = "empty tenant after previews"
         assert workbook_signature(sql) == "", "preview modified the business streams"
-        phase = "first parent write barrier"
+        phase = "workbook admission barrier"
         for commit in commits:
             commit.click()
         deadline = time.monotonic() + 90
         while not released and time.monotonic() < deadline:
             pages[0].wait_for_timeout(200)
-        assert released, "both first imports did not reach the parent mutation boundary"
+        assert released, "both first imports did not reach the admission boundary"
         print("Two independently authenticated first imports reached the write boundary", flush=True)
         phase = "both imports completing"
         deadline = time.monotonic() + 600
         while time.monotonic() < deadline:
-            if all(p.get_by_role("button", name="Terminé", exact=True).is_visible() for p in pages):
+            winners = [i for i, p in enumerate(pages)
+                       if p.get_by_text("Import réussi", exact=True).is_visible()]
+            rejected = [i for i, p in enumerate(pages)
+                        if p.get_by_text("Un import est déjà en cours", exact=True).is_visible()]
+            if len(winners) + len(rejected) == 2:
                 break
-            if any(p.get_by_text("Import interrompu", exact=False).is_visible() for p in pages):
+            if any(p.get_by_text(re.compile("Import interrompu|Import partiel|Vérification impossible")).first.is_visible()
+                   for p in pages):
                 raise AssertionError("first-import race interrupted")
             pages[0].wait_for_timeout(250)
-        phase = "both terminal UI outcomes"
+        phase = "one writer and one explicit refusal"
         report_pages()
-        for page in pages:
-            expect(page.get_by_role("button", name="Terminé", exact=True)).to_be_visible(timeout=1000)
-            expect(page.get_by_text("Import réussi", exact=True)).to_be_visible(timeout=1000)
+        assert len(winners) == len(rejected) == 1 and winners != rejected
+        assert not outcomes[rejected[0]], "refused workstation attempted business mutations"
+        expect(pages[winners[0]].get_by_role("button", name="Terminé", exact=True)).to_be_visible()
         phase = "first-import stream equality"
         actual = workbook_signature(sql)
         report_race_signatures(expected, actual)
         assert actual == expected, "first-import race differs from sequential control"
         print("First-import race matched all five business stream signatures", flush=True)
-        # Retry through the first actual renderer, not an owner SQL mutation.
+        # The rejected workstation must reload and safely retry after release.
         phase = "retry preview and execution"
-        page = pages[0]
-        page.get_by_role("button", name="Terminé", exact=True).click()
-        page.get_by_role("button", name="Import Excel", exact=True).first.click()
+        page = pages[rejected[0]]
         page.locator("input[type=file]").set_input_files(workbook)
         commit = page.get_by_role("button", name=re.compile(r"^Importer \("))
         commit.wait_for(timeout=90000)

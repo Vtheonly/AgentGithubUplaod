@@ -247,6 +247,46 @@ describeOrSkip("Real Excel import + re-import against the LOCAL OFFLINE PostgreS
     }
   }, 30_000);
 
+  it("T-661: five same-account connections admit one writer and fence a released attempt", async () => {
+    const AUTH_UID = (await client.query("select auth.uid() uid")).rows[0].uid;
+    const peers = Array.from({ length: 5 }, () => new Client(PG_URL));
+    const begin = "select public.begin_workbook_import() token";
+    const finish = "select public.end_workbook_import($1) released";
+    const edit = "update parents set email=email where id=(select id from parents limit 1) returning id";
+    const tag = (peer: Client, token: string) => peer.query(
+      "select set_config('request.headers',$1,false)", [JSON.stringify({ "x-workbook-attempt": token })]);
+    try {
+      await Promise.all(peers.map(async peer => {
+        await peer.connect();
+        await peer.query("set role authenticated");
+        await peer.query("select set_config('request.jwt.claims',$1,false)", [
+          JSON.stringify({ sub: AUTH_UID, role: "authenticated", app_metadata: { tenant_id: tenantId } }),
+        ]);
+      }));
+      const tokens = await Promise.all(peers.map(async peer => (await peer.query(begin)).rows[0].token));
+      expect(tokens.filter(Boolean)).toHaveLength(1);
+      const token = tokens.find(Boolean);
+      await expect(client.query(edit)).rejects.toMatchObject({ code: "55P03" });
+      await tag(peers[0], token);
+      await peers[0].query("begin");
+      expect((await peers[0].query(edit)).rowCount).toBe(1);
+      await peers[0].query("rollback");
+      expect((await client.query(finish, [token])).rows[0].released).toBe(true);
+      await expect(peers[0].query(edit)).rejects.toMatchObject({ code: "55000" });
+      const next = (await client.query(begin)).rows[0].token;
+      expect(next).toBeTruthy();
+      expect(next).not.toBe(token);
+      expect((await client.query(finish, [token])).rows[0].released).toBe(false);
+      await expect(peers[0].query(edit)).rejects.toMatchObject({ code: "55P03" });
+      expect((await client.query(finish, [next])).rows[0].released).toBe(true);
+      expect(await dbCounts()).toEqual(countsAfter1);
+    } finally {
+      await Promise.all(peers.map(peer => peer.end()));
+      // The local PGlite bridge multiplexes connections onto one backend.
+      await client.query("select set_config('request.headers', '{}', false)");
+    }
+  }, IMPORT_TIMEOUT);
+
   it("IMPORT #1: the real 2027-2026.xlsx lands through the canonical RPCs + wire forms", () => {
     // The real workbook carries ~1,139 named student rows (the established
     // census from the in-memory twin).

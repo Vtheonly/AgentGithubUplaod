@@ -32,7 +32,8 @@ import { useRepositories } from "../../app/providers/repository-provider";
 import { useToast } from "../../app/providers/toast-provider";
 import { useAuth } from "../../app/providers/auth-provider";
 import { useSyncActions } from "../../app/providers/sync-provider";
-import { isSupabaseConfigured } from "../../infrastructure/supabase/backend-access";
+import { reserveWorkbook, type WorkbookReservation } from "../../infrastructure/supabase/workbook-admission";
+import { isSupabaseConfigured, useSupabase } from "../../infrastructure/supabase/backend-access";
 import {
   pauseFinancialRealtime,
   resumeFinancialRealtime,
@@ -187,7 +188,7 @@ export function ExcelImportModal({
    * engine when a matcher is present keeps the memoized flag-OFF path
    * byte-identical to pre-T-438 (INV-40).
    */
-  function getEngine(entityMatcher?: ConstructorParameters<typeof RepositoryStorageAdapter>[0]["entityMatcher"]): ImportEngine {
+  function getEngine(entityMatcher?: ConstructorParameters<typeof RepositoryStorageAdapter>[0]["entityMatcher"], reservation?: WorkbookReservation): ImportEngine {
     // T-439 (IDENT-103): rebuild whenever the matcher INSTANCE changes —
     // ADD *or REMOVE*. The old additive-only condition
     // (entityMatcher && !engineHasMatcher) could never REMOVE a matcher:
@@ -195,7 +196,7 @@ export function ExcelImportModal({
     // routed the import through the stale ConfirmedEntityMatcher (INV-40
     // false within a modal's lifetime).
     const matcherChanged = engineMatcherRef.current !== entityMatcher;
-    if (!engineRef.current || matcherChanged) {
+    if (reservation || !engineRef.current || matcherChanged) {
       // The bridge adapter delegates ETAT upserts to ParentRepository +
       // StudentRepository — this is the fix that makes Excel imports
       // actually persist students into the CRM. Iteration 21 also wires
@@ -209,11 +210,11 @@ export function ExcelImportModal({
       // Without these, the tabs showed "no payment history" / "no tranches"
       // even though the ledger entries existed.
       const storage = new RepositoryStorageAdapter({
-        parents: repos.parents,
-        students: repos.students,
-        ledger: repos.ledger,
-        payments: repos.payments,
-        installments: repos.installments,
+        parents: reservation?.bind(repos.parents) ?? repos.parents,
+        students: reservation?.bind(repos.students) ?? repos.students,
+        ledger: reservation?.bind(repos.ledger) ?? repos.ledger,
+        payments: reservation?.bind(repos.payments) ?? repos.payments,
+        installments: reservation?.bind(repos.installments) ?? repos.installments,
         tenantId: session?.tenantId ?? "default",
         actorId: session?.userId ?? "system",
         actorName: session?.displayName ?? "System",
@@ -228,7 +229,7 @@ export function ExcelImportModal({
         conflictReviews: repos.paymentConflictReviews,
       });
       engineMatcherRef.current = entityMatcher;
-      engineRef.current = new ImportEngine({
+      const engine = new ImportEngine({
         storage,
         auditSink: {
           async logAction(action, entityType, entityId, diff, note) {
@@ -245,6 +246,8 @@ export function ExcelImportModal({
           },
         },
       });
+      if (reservation) return engine;
+      engineRef.current = engine;
     }
     return engineRef.current;
   }
@@ -392,8 +395,35 @@ export function ExcelImportModal({
       });
       return;
     }
+    if (stage === "committing") return;
     setStage("committing");
     setAlert(null);
+    if (!useSupabase) return executeImport(fileBytes, fileName);
+    let reservation;
+    try {
+      reservation = await reserveWorkbook();
+    } catch {
+      reset();
+      setAlert({ tone: "error", title: "Vérification impossible",
+        description: "Aucune ligne importée. Vérifiez vos droits et la connexion." });
+      return;
+    }
+    if (!reservation) {
+      reset();
+      setAlert({ tone: "warning", title: "Un import est déjà en cours",
+        description: "Aucune ligne importée. Rechargez le fichier après la fin de l’autre import." });
+      return;
+    }
+    try {
+      await executeImport(fileBytes, fileName, reservation);
+    } finally {
+      await reservation.release().catch(() => toast.showWarning("Fin d’import non confirmée",
+        "Vérifiez les données. Les modifications peuvent rester bloquées pendant 15 minutes."));
+    }
+  }
+
+  async function executeImport(fileBytes: Uint8Array, fileName: string, reservation?: WorkbookReservation) {
+    if (!session || !previewCtx) return;
     if (reviewedVersion.current) {
       setCommitProgress({ phase: "importing", current: 0, total: 0, label: "Vérification des modifications récentes…" });
       const latest = await snapshot().catch(() => null);
@@ -462,7 +492,7 @@ export function ExcelImportModal({
         );
         if (bindings.size > 0) erMatcher = new ConfirmedEntityMatcher(bindings);
       }
-      const engine = getEngine(erMatcher);
+      const engine = getEngine(erMatcher, reservation);
       const stop = engine.on("sheet:progress", ({ sheet, read, total, writing }) =>
         setCommitProgress({ phase: "importing", current: read, total,
           label: `${writing ? "Enregistrement" : "Lecture"} · ${sheet}` }));

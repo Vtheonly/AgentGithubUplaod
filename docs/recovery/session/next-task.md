@@ -1,3 +1,7 @@
+# Session 99 · T-661 IN_PROGRESS
+
+Tenant admission before preview recheck, financial write fences and authenticated rejection/retry.
+
 # Session 98 · 2026-12-14 · T-661 IN_PROGRESS
 
 47d0730 and 1a840e7 preserve identities once financial writes start. 94018a5 refines two Excel review tables. [Loopback job 151294923640](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/49181406349/job/151294923640) on 47d0730 confirmed recovery after 500 installments. All four other SQL signatures survived. A fresh same-account workstation and second retry both matched all five control signatures including 5,956 installments. The job FAILED the separate two-writer first import. Payment, ledger and installment POSTs hit 23505 with 2,000/5,956 installments. Other signatures matched. No proof of permanent loss or parent creation failure.
