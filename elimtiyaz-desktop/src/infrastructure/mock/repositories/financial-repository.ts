@@ -1,3 +1,4 @@
+import { etatKey } from "../../../domain/calc/payment/etat-key";
 import { deriveImportCoverage } from "../../excel/import-engine/reconciliation/refresh-import-coverage";
 /**
  * Mock financial repositories — Payment, Installment, Debt, Expense.
@@ -289,7 +290,7 @@ export class MockPaymentRepository implements PaymentRepository {
     const numbers = new Set<string>();
     for (const p of store.payments) {
       if (p.receiptNumber && p.receiptNumber.startsWith("IMP-")) {
-        numbers.add(p.receiptNumber);
+        numbers.add(etatKey(p.receiptNumber, p.importAcademicYearId));
       }
     }
     return numbers;
@@ -307,7 +308,7 @@ export class MockPaymentRepository implements PaymentRepository {
     const amounts = new Map<string, number>();
     for (const p of store.payments) {
       if (p.receiptNumber && p.receiptNumber.startsWith("IMP-")) {
-        amounts.set(p.receiptNumber, p.amount);
+        amounts.set(etatKey(p.receiptNumber, p.importAcademicYearId), p.amount);
       }
     }
     return amounts;

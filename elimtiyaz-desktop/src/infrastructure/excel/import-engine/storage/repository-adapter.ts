@@ -1,3 +1,4 @@
+import { etatSource, etatReceipt, etatKey, legacyEtatKey } from "../../../../domain/calc/payment/etat-key";
 /**
  * Repository-backed storage adapter.
  *
@@ -525,6 +526,21 @@ export class RepositoryStorageAdapter extends StorageAdapter {
       return installmentYearByDueDate.get(dueDate) ?? null;
     };
 
+    // Never create a parallel receipt when a legacy record lacks a verified period.
+    const scoped = new Set<string>();
+    for (const key of [...existingLedgerKeys, ...existingPaymentNumbers]) {
+      const base = legacyEtatKey(key);
+      if (base !== key) scoped.add(base);
+    }
+    const ambiguous = (key: string, existing: Set<string>) => {
+      const legacy = legacyEtatKey(key);
+      return legacy !== key ? existing.has(legacy) : scoped.has(key);
+    };
+    if (this.pendingLedgerEntries.some(e => ambiguous(`${e.sourceType}|${e.sourceId}`, existingLedgerKeys)) ||
+        this.pendingPayments.some(p => ambiguous(p.input.receiptNumber ?? "", existingPaymentNumbers))) {
+      throw new Error("Une écriture antérieure ne précise pas l’année scolaire. Vérifiez son année avant de reprendre.");
+    }
+
     // Flush ledger entries.
     if (this.pendingLedgerEntries.length > 0 && this.deps.ledger) {
       // IMPORT-107 (re-import idempotency): the canonical identity of an
@@ -680,7 +696,7 @@ export class RepositoryStorageAdapter extends StorageAdapter {
           // FIRST WINS — the DB's own chunk-by-chunk semantics.
           if (seenReceipts.has(receipt)) return false;
           seenReceipts.add(receipt);
-          const studentOfReceipt = /^IMP-(.+?)-([A-Z0-9_]+)$/.exec(receipt);
+          const studentOfReceipt = /^IMP-(.+?)-([A-Z0-9_]+)$/.exec(legacyEtatKey(receipt));
           if (studentOfReceipt && ETAT_SCHEDULE_PAYMENT_CELLS.some(([field]) => field === studentOfReceipt[2])) {
             newlyPaidStudentIds.add(studentOfReceipt[1]);
           }
@@ -777,9 +793,9 @@ export class RepositoryStorageAdapter extends StorageAdapter {
                 // changed fact; the tranche stream speaks only for facts
                 // the payment stream cannot see.
                 const studentIdOf = (f: ReconciliationFinding): string | null => {
-                  const imp = /^IMP-(.+?)-[A-Z0-9_]+$/.exec(f.identityKey);
+                  const imp = /^IMP-(.+?)-[A-Z0-9_]+$/.exec(legacyEtatKey(f.identityKey));
                   if (imp) return imp[1];
-                  const led = /^bulk_import\|(.+):/.exec(f.identityKey);
+                  const led = /^bulk_import\|(.+):/.exec(legacyEtatKey(f.identityKey));
                   if (led) return led[1];
                   const parts = f.identityKey.split("|");
                   return parts.length >= 2 ? parts[1] : null;
@@ -1724,7 +1740,7 @@ export class RepositoryStorageAdapter extends StorageAdapter {
       const all = typeof obs.get === "function" ? obs.get() : [];
       for (const e of all) {
         if (e.sourceType != null && e.sourceId != null) {
-          keys.add(`${e.sourceType}|${e.sourceId}`);
+          keys.add(etatKey(`${e.sourceType}|${e.sourceId}`, typeof e.metadata?.academicYearId === "string" ? e.metadata.academicYearId : null));
         }
       }
     } catch {
@@ -1820,7 +1836,7 @@ export class RepositoryStorageAdapter extends StorageAdapter {
     const mars = numOrZero(record.mars);
 
     // Stable sourceId per (student, field) — used for idempotent re-imports.
-    const sid = (field: string): string => `${studentId}:${field}`;
+    const sid = (field: string): string => etatSource(studentId, field, this.etatYearId);
 
     // DEVIS ANNUEL — the annual tuition quote (always a charge).
     if (devisAnnuel > 0) {
@@ -2556,7 +2572,7 @@ export class RepositoryStorageAdapter extends StorageAdapter {
     for (const spec of specs) {
       const { field, amount, category, description, expectedAmount } = spec;
       if (amount <= 0) continue;
-      const receiptNumber = `IMP-${studentId}-${field}`;
+      const receiptNumber = etatReceipt(studentId, field, this.etatYearId);
       // T-502 (DATA-062): the recorded-period anchor (or the run
       // timestamp for fields with no recorded period) — see the comment
       // at the top of this method.

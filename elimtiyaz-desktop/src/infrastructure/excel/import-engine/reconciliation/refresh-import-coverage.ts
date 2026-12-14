@@ -1,3 +1,4 @@
+import { legacyEtatKey } from "../../../../domain/calc/payment/etat-key";
 /** T-641 / IMPORT-122. Import-only repair; never uses incoming workbook amounts. */
 import type { Installment, Payment } from "../../../../domain/model/payment";
 import { ETAT_SCHEDULE_PAYMENT_CELLS } from "../etat-identity";
@@ -23,7 +24,7 @@ export async function deriveImportCoverage(
       payments.some((p) => p.parentId !== owner.parentId || p.studentId !== owner.studentId))) {
     throw new Error("Échéancier conservé : les paiements et les tranches doivent appartenir au même élève et à la même famille.");
   }
-  if (payments.some((p) => !p.receiptNumber?.startsWith(`IMP-${p.studentId}-`)) ||
+  if (payments.some((p) => !legacyEtatKey(p.receiptNumber ?? "").startsWith(`IMP-${p.studentId}-`)) ||
       installments.some((i) => i.amountPending > 0 || i.isCustomSchedule || i.trancheNumber == null)) {
     throw new Error("Échéancier conservé : des opérations manuelles ou en attente nécessitent un examen avant de répartir les paiements importés.");
   }
@@ -37,7 +38,7 @@ export async function deriveImportCoverage(
   const pools = new Map<string | null, number>();
   for (const payment of payments) {
     if (payment.status !== "paid") continue;
-    const field = payment.receiptNumber!.slice(`IMP-${payment.studentId}-`.length);
+    const field = legacyEtatKey(payment.receiptNumber!).slice(`IMP-${payment.studentId}-`.length);
     if (!ETAT_SCHEDULE_PAYMENT_CELLS.some(([name]) => name === field)) continue;
     const year = payment.importAcademicYearId ?? payment.academicYearId ?? await yearForDate(new Date(payment.collectedAt).toISOString().slice(0, 10));
     if (year == null) throw new Error("Échéancier conservé : l'année scolaire d'un paiement doit être précisée avant sa répartition.");

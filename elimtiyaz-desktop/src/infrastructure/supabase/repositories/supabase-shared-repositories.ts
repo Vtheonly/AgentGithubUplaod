@@ -1,3 +1,4 @@
+import { etatKey } from "../../../domain/calc/payment/etat-key";
 import { deriveImportCoverage } from "../../excel/import-engine/reconciliation/refresh-import-coverage";
 /**
  * Supabase-backed repositories for the shared entities (Parent, Student,
@@ -2925,24 +2926,24 @@ export class SupabasePaymentRepository implements PaymentRepository {
     // EVERY payment number (not just IMP-…): the pending batch's receipts
     // are all IMP-…, so non-import numbers can never match — and skipping
     // the LIKE keeps the page a pure index scan.
-    const rows = await paginateImportPreflight<{ id: string; payment_number: string }>(
+    const rows = await paginateImportPreflight<{ id: string; import_academic_year_id?: string | null; payment_number: string }>(
       (lastId) =>
         (lastId
           ? this.client
               .from("payments")
-              .select("id, payment_number")
+              .select("id, import_academic_year_id, payment_number")
               .eq("tenant_id", tenantId)
               .gt("id", lastId)
           : this.client
               .from("payments")
-              .select("id, payment_number")
+              .select("id, import_academic_year_id, payment_number")
               .eq("tenant_id", tenantId)
         )
           .order("id", { ascending: true })
-          .limit(1000) as unknown as Promise<{ data: { id: string; payment_number: string }[] | null; error: { message: string } | null }>,
+          .limit(1000) as unknown as Promise<{ data: { id: string; import_academic_year_id?: string | null; payment_number: string }[] | null; error: { message: string } | null }>,
       "listImportPaymentNumbers",
     );
-    return new Set(rows.map((r) => r.payment_number));
+    return new Set(rows.map((r) => etatKey(r.payment_number, r.import_academic_year_id)));
   }
 
   /**
@@ -2956,25 +2957,25 @@ export class SupabasePaymentRepository implements PaymentRepository {
    */
   async listImportPaymentAmounts(): Promise<Map<string, number>> {
     const tenantId = requireTenantId();
-    const rows = await paginateImportPreflight<{ id: string; payment_number: string; amount: number }>(
+    const rows = await paginateImportPreflight<{ id: string; import_academic_year_id?: string | null; payment_number: string; amount: number }>(
       (lastId) =>
         (lastId
           ? this.client
               .from("payments")
-              .select("id, payment_number, amount")
+              .select("id, import_academic_year_id, payment_number, amount")
               .eq("tenant_id", tenantId)
               .gt("id", lastId)
           : this.client
               .from("payments")
-              .select("id, payment_number, amount")
+              .select("id, import_academic_year_id, payment_number, amount")
               .eq("tenant_id", tenantId)
         )
           .order("id", { ascending: true })
-          .limit(1000) as unknown as Promise<{ data: { id: string; payment_number: string; amount: number }[] | null; error: { message: string } | null }>,
+          .limit(1000) as unknown as Promise<{ data: { id: string; import_academic_year_id?: string | null; payment_number: string; amount: number }[] | null; error: { message: string } | null }>,
       "listImportPaymentAmounts",
     );
     const amounts = new Map<string, number>();
-    for (const r of rows) amounts.set(r.payment_number, Number(r.amount));
+    for (const r of rows) amounts.set(etatKey(r.payment_number, r.import_academic_year_id), Number(r.amount));
     return amounts;
   }
 
@@ -3473,6 +3474,7 @@ export class SupabaseLedgerRepository implements LedgerRepository {
     // re-import failure fell through).
     const rows = await paginateImportPreflight<{
       id: string;
+      period?: string | null;
       source_type: string | null;
       source_id: string | null;
     }>(
@@ -3480,17 +3482,17 @@ export class SupabaseLedgerRepository implements LedgerRepository {
         (lastId
           ? this.client
               .from("ledger_entries")
-              .select("id, source_type, source_id")
+              .select("id, period:metadata->>academicYearId, source_type, source_id")
               .eq("tenant_id", tenantId)
               .gt("id", lastId)
           : this.client
               .from("ledger_entries")
-              .select("id, source_type, source_id")
+              .select("id, period:metadata->>academicYearId, source_type, source_id")
               .eq("tenant_id", tenantId)
         )
           .order("id", { ascending: true })
           .limit(1000) as unknown as Promise<{
-          data: { id: string; source_type: string | null; source_id: string | null }[] | null;
+          data: { id: string; period?: string | null; source_type: string | null; source_id: string | null }[] | null;
           error: { message: string } | null;
         }>,
       "listImportLedgerSourceKeys",
@@ -3498,7 +3500,7 @@ export class SupabaseLedgerRepository implements LedgerRepository {
     const keys = new Set<string>();
     for (const row of rows) {
       if (row.source_type != null && row.source_id != null) {
-        keys.add(`${row.source_type}|${row.source_id}`);
+        keys.add(etatKey(`${row.source_type}|${row.source_id}`, row.period));
       }
     }
     return keys;
@@ -3517,6 +3519,7 @@ export class SupabaseLedgerRepository implements LedgerRepository {
     const tenantId = requireTenantId();
     const rows = await paginateImportPreflight<{
       id: string;
+      period?: string | null;
       source_type: string | null;
       source_id: string | null;
       amount: number;
@@ -3525,17 +3528,17 @@ export class SupabaseLedgerRepository implements LedgerRepository {
         (lastId
           ? this.client
               .from("ledger_entries")
-              .select("id, source_type, source_id, amount")
+              .select("id, period:metadata->>academicYearId, source_type, source_id, amount")
               .eq("tenant_id", tenantId)
               .gt("id", lastId)
           : this.client
               .from("ledger_entries")
-              .select("id, source_type, source_id, amount")
+              .select("id, period:metadata->>academicYearId, source_type, source_id, amount")
               .eq("tenant_id", tenantId)
         )
           .order("id", { ascending: true })
           .limit(1000) as unknown as Promise<{
-          data: { id: string; source_type: string | null; source_id: string | null; amount: number }[] | null;
+          data: { id: string; period?: string | null; source_type: string | null; source_id: string | null; amount: number }[] | null;
           error: { message: string } | null;
         }>,
       "listImportLedgerSourceAmounts",
@@ -3543,7 +3546,7 @@ export class SupabaseLedgerRepository implements LedgerRepository {
     const amounts = new Map<string, number>();
     for (const row of rows) {
       if (row.source_type != null && row.source_id != null) {
-        amounts.set(`${row.source_type}|${row.source_id}`, Number(row.amount));
+        amounts.set(etatKey(`${row.source_type}|${row.source_id}`, row.period), Number(row.amount));
       }
     }
     return amounts;

@@ -270,7 +270,7 @@ export function ExcelImportModal({
     const version = await previewVersion([session?.tenantId ?? "", session?.userId ?? "", year],
       parents.value, students.value, payments, installments,
       Array.from(ledger ?? [], ([id, amount]) => ({ id, amount })));
-    return { parents: parents.value, students: students.value, payments, installments, version };
+    return { parents: parents.value, students: students.value, payments, installments, version, year };
   }
 
   async function handleFile(file: File) {
@@ -335,7 +335,7 @@ export function ExcelImportModal({
           const data = await snapshot();
           setConflictReport(analyzeImportPaymentConflicts({
             records: collectedRows, parents: data.parents, students: data.students,
-            existingPayments: data.payments, installments: data.installments, sourceFile: file.name,
+            importAcademicYearId: data.year, existingPayments: data.payments, installments: data.installments, sourceFile: file.name,
           }));
           reviewedVersion.current = data.version;
         } catch (error) {

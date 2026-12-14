@@ -1,3 +1,4 @@
+import { legacyEtatKey } from "./etat-key";
 // ============================================================================
 // FILE: src/domain/calc/payment/webhook-diagnostics.ts
 // ============================================================================
@@ -696,7 +697,7 @@ function importSubjectLabel(ctx: AuditContext, subject: string): string {
   if (s) return `${s.firstName} ${s.lastName} (${s.code})`;
   const idx = subject.lastIndexOf(":");
   if (idx > 0 && idx < subject.length - 1) {
-    const student = ctx.studentById.get(subject.slice(0, idx));
+    const student = ctx.studentById.get(legacyEtatKey(subject).split(":")[0]);
     const field = subject.slice(idx + 1);
     if (student) return `${student.firstName} ${student.lastName} (${student.code}) — champ d'import ${field}`;
   }
@@ -2183,8 +2184,8 @@ function auditPriceBasis(
       e.parentId === student.parentId && e.studentId === studentId &&
       e.category === "tuition" && !reversed.has(e.id) && !e.reversesId,
     );
-    const priorDebt = importCharges.filter((e) => e.sourceId === `${studentId}:DETTES` && e.metadata.field === "DETTES");
-    const originalQuote = importCharges.filter((e) => e.sourceId === `${studentId}:DEVIS_ANNUEL` && e.metadata.field === "DEVIS_ANNUEL");
+    const priorDebt = importCharges.filter((e) => legacyEtatKey(e.sourceId ?? "") === `${studentId}:DETTES` && e.metadata.field === "DETTES");
+    const originalQuote = importCharges.filter((e) => legacyEtatKey(e.sourceId ?? "") === `${studentId}:DEVIS_ANNUEL` && e.metadata.field === "DEVIS_ANNUEL");
     const transportDue = rows.filter((i) => i.category === "transport").reduce((s, i) => s + i.amountDue, 0);
     const totalFiDue = fiRows.reduce((s, i) => s + i.amountDue, 0);
     if (byYear.size === 1 && priorDebt.length === 1 && originalQuote.length === 1 &&

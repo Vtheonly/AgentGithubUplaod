@@ -1,3 +1,4 @@
+import { etatKey } from "../../../domain/calc/payment/etat-key";
 /**
  * Mock ledger repository — single source of truth for all financial transactions.
  *
@@ -108,7 +109,7 @@ export class MockLedgerRepository implements LedgerRepository {
     const keys = new Set<string>();
     for (const e of store.ledger) {
       if (e.sourceType != null && e.sourceId != null) {
-        keys.add(`${e.sourceType}|${e.sourceId}`);
+        keys.add(etatKey(`${e.sourceType}|${e.sourceId}`, typeof e.metadata?.academicYearId === "string" ? e.metadata.academicYearId : null));
       }
     }
     return keys;
@@ -126,7 +127,7 @@ export class MockLedgerRepository implements LedgerRepository {
     const amounts = new Map<string, number>();
     for (const e of store.ledger) {
       if (e.sourceType != null && e.sourceId != null) {
-        amounts.set(`${e.sourceType}|${e.sourceId}`, e.amount);
+        amounts.set(etatKey(`${e.sourceType}|${e.sourceId}`, typeof e.metadata?.academicYearId === "string" ? e.metadata.academicYearId : null), e.amount);
       }
     }
     return amounts;

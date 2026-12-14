@@ -1,3 +1,4 @@
+import { etatKey } from "../../domain/calc/payment/etat-key";
 import { deriveImportCoverage } from "../../infrastructure/excel/import-engine/reconciliation/refresh-import-coverage";
 /**
  * T-626 — the Postgres-backed repository set for the local offline
@@ -444,15 +445,15 @@ export class PgLedgerRepo implements LedgerRepository {
     const keys = new Set<string>();
     let lastId: string | null = null;
     for (;;) {
-      const { rows }: { rows: Array<{ id: string; source_type: string | null; source_id: string | null }> } = await this.ctx.client.query(
-        `select id, source_type, source_id from ledger_entries
+      const { rows }: { rows: Array<{ id: string; period?: string | null; source_type: string | null; source_id: string | null }> } = await this.ctx.client.query(
+        `select id, metadata->>'academicYearId' as period, source_type, source_id from ledger_entries
          where tenant_id = $1 and ($2::uuid is null or id > $2)
          order by id asc limit 1000`,
         [tenantId, lastId],
       );
       for (const r of rows) {
         if (r.source_type != null && r.source_id != null) {
-          keys.add(`${r.source_type}|${r.source_id}`);
+          keys.add(etatKey(`${r.source_type}|${r.source_id}`, r.period));
         }
       }
       if (rows.length < 1000) break;
@@ -467,15 +468,15 @@ export class PgLedgerRepo implements LedgerRepository {
     const amounts = new Map<string, number>();
     let lastId: string | null = null;
     for (;;) {
-      const { rows }: { rows: Array<{ id: string; source_type: string | null; source_id: string | null; amount: string | number }> } = await this.ctx.client.query(
-        `select id, source_type, source_id, amount from ledger_entries
+      const { rows }: { rows: Array<{ id: string; period?: string | null; source_type: string | null; source_id: string | null; amount: string | number }> } = await this.ctx.client.query(
+        `select id, metadata->>'academicYearId' as period, source_type, source_id, amount from ledger_entries
          where tenant_id = $1 and ($2::uuid is null or id > $2)
          order by id asc limit 1000`,
         [tenantId, lastId],
       );
       for (const r of rows) {
         if (r.source_type != null && r.source_id != null) {
-          amounts.set(`${r.source_type}|${r.source_id}`, Number(r.amount));
+          amounts.set(etatKey(`${r.source_type}|${r.source_id}`, r.period), Number(r.amount));
         }
       }
       if (rows.length < 1000) break;
@@ -588,13 +589,13 @@ export class PgPaymentRepo implements PaymentRepository {
     const numbers = new Set<string>();
     let lastId: string | null = null;
     for (;;) {
-      const { rows }: { rows: Array<{ id: string; payment_number: string }> } = await this.ctx.client.query(
-        `select id, payment_number from payments
+      const { rows }: { rows: Array<{ id: string; import_academic_year_id?: string | null; payment_number: string }> } = await this.ctx.client.query(
+        `select id, import_academic_year_id, payment_number from payments
          where tenant_id = $1 and ($2::uuid is null or id > $2)
          order by id asc limit 1000`,
         [tenantId, lastId],
       );
-      for (const r of rows) numbers.add(r.payment_number);
+      for (const r of rows) numbers.add(etatKey(r.payment_number, r.import_academic_year_id));
       if (rows.length < 1000) break;
       lastId = rows[rows.length - 1].id;
     }
@@ -607,13 +608,13 @@ export class PgPaymentRepo implements PaymentRepository {
     const amounts = new Map<string, number>();
     let lastId: string | null = null;
     for (;;) {
-      const { rows }: { rows: Array<{ id: string; payment_number: string; amount: string | number }> } = await this.ctx.client.query(
-        `select id, payment_number, amount from payments
+      const { rows }: { rows: Array<{ id: string; import_academic_year_id?: string | null; payment_number: string; amount: string | number }> } = await this.ctx.client.query(
+        `select id, import_academic_year_id, payment_number, amount from payments
          where tenant_id = $1 and ($2::uuid is null or id > $2)
          order by id asc limit 1000`,
         [tenantId, lastId],
       );
-      for (const r of rows) amounts.set(r.payment_number, Number(r.amount));
+      for (const r of rows) amounts.set(etatKey(r.payment_number, r.import_academic_year_id), Number(r.amount));
       if (rows.length < 1000) break;
       lastId = rows[rows.length - 1].id;
     }

@@ -1,3 +1,4 @@
+import { etatKey, etatReceipt } from "../../../domain/calc/payment/etat-key";
 /**
  * Import payment-conflict preview — T-638 / FIN-115 / ADR-038.
  *
@@ -133,6 +134,7 @@ export interface AnalyzeImportPaymentConflictsParams {
   readonly installments: readonly Installment[];
   /** The workbook's file name (provenance display). */
   readonly sourceFile: string;
+  readonly importAcademicYearId?: string;
   readonly thresholds?: PaymentConflictThresholds;
   /** Injected clock for the period anchors (default: the real clock). */
   readonly now?: Date;
@@ -213,7 +215,7 @@ export function analyzeImportPaymentConflicts(
       // an EXISTING student (the commit will reuse that student's id, so
       // the IMP- receipt is predictable). New students mint new ids — no
       // source identity to conflict with.
-      const sourceKey = student ? `IMP-${student.id}-${spec.field}` : null;
+      const sourceKey = student ? etatReceipt(student.id, spec.field, params.importAcademicYearId) : null;
       subjects.push({
         key: `imp-row${rowIndex}-${spec.field}`,
         origin: "import",
@@ -268,7 +270,7 @@ export function analyzeImportPaymentConflicts(
     method: p.method,
     status: p.status,
     receiptNumber: p.receiptNumber,
-    sourceKey: /^IMP-/.test(p.receiptNumber) ? p.receiptNumber : null,
+    sourceKey: /^IMP-/.test(p.receiptNumber) ? etatKey(p.receiptNumber, p.importAcademicYearId) : null,
     description: p.notes,
     expectedAmount: p.expectedAmount ?? null,
     label: p.receiptNumber,

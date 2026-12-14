@@ -21,7 +21,7 @@ import { agingBucketFromDays } from "../../domain/calc/payment/queries";
  * Environment-gated: runs only when the workbook + the harness script exist
  * (or LOCAL_PG_URL is set); otherwise the suite skips with an explicit reason.
  */
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { spawn, type ChildProcess } from "node:child_process";
@@ -322,18 +322,27 @@ describeOrSkip("Real Excel import + re-import against the LOCAL OFFLINE PostgreS
 
   it("T-660: legacy backfill requires an exact period-stamped payment twin and preserves receipts", async () => {
     const migration = fs.readFileSync(path.join(REPO_ROOT, "supabase/migrations/0018_import_period.sql"), "utf8");
-    const backfill = migration.slice(migration.indexOf("update public.payments p"));
+    const backfill = migration.slice(migration.indexOf("update public.payments p")).replaceAll("public.ledger_entries", "original_ledger");
     await client.query("begin");
     try {
       const signature = async () => (await client.query(
         `select count(*)::int n, sum(amount) total, md5(string_agg(receipt_number, ',' order by id)) receipts
          from payments where tenant_id=$1`, [tenantId],
       )).rows[0];
+      // Rebuild the legacy fixture without touching the immutable ledger.
+      await client.query(`create temp table original_ledger on commit drop as
+        select id,tenant_id,parent_id,student_id,entry_type,amount,category,method,payment_status,metadata,
+          source_type,student_id::text || ':' || (metadata->>'field') source_id,
+          student_id::text || ':' || (metadata->>'field') receipt_number
+        from ledger_entries where tenant_id=$1 and source_type='bulk_import'`, [tenantId]);
+      await client.query(`update payments set
+        payment_number=regexp_replace(payment_number, '@[^-]+-', '-'),
+        receipt_number=regexp_replace(receipt_number, '@[^-]+-', '-') where tenant_id=$1`, [tenantId]);
       const before = await signature();
       await client.query("update payments set import_academic_year_id=null where tenant_id=$1", [tenantId]);
       const linked = await client.query(backfill);
       console.info("Explicit payment twin links", linked.rowCount, "of", before.n);
-      expect(linked.rowCount).toBeGreaterThan(0);
+      expect(linked.rowCount).toBe(before.n);
       expect((await client.query(backfill)).rowCount).toBe(0);
       expect(await signature()).toEqual(before);
       const { rows: [payment] } = await client.query(
@@ -837,6 +846,37 @@ describeOrSkip("Real Excel import + re-import against the LOCAL OFFLINE PostgreS
   // The generator writes only to a private directory. These controls are opt-in
   // so that a normal test run does not require Python or leave copies of student data.
   const variants = process.env.ETAT_VARIANTS;
+  it.runIf(!!variants)("T-660: two operating periods retain distinct keys for identical student cells", async () => {
+    const original = await dbCounts();
+    const bytes = new Uint8Array(fs.readFileSync(path.join(variants!, "expanded", "older-year.xlsx")));
+    await client.query("begin");
+    try {
+      await client.query(`insert into academic_years(tenant_id,code,label,start_date,end_date,term_structure,is_current,is_archived)
+        values($1,'2025-2026','2025-2026','2025-09-01','2026-06-30','trimester',false,false)`, [tenantId]);
+      // Simulate the prior operating period. The real-time posting gate remains intact.
+      vi.useFakeTimers({toFake: ["Date"]});
+      vi.setSystemTime(new Date("2025-12-14T12:00:00Z"));
+      const second = new ImportEngine({
+        storage: new RepositoryStorageAdapter({
+          parents: new PgParentRepo(ctx), students: new PgStudentRepo(ctx),
+          ledger: new PgLedgerRepo(ctx), payments: new PgPaymentRepo(ctx),
+          installments: new PgInstallmentRepo(ctx), tenantId, actorId: ctx.profileId, actorName: "Period check",
+        }),
+        auditSink: { async logAction() {} },
+      });
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const result = await second.importFile(bytes, "older-year.xlsx", { dryRun: false, checkEtat: true });
+        expect(result.errors).toHaveLength(0);
+        expect(await dbCounts()).toEqual({ ...original, payments: original.payments * 2,
+          ledger: original.ledger * 2, installments: original.installments * 2 });
+      }
+    } finally {
+      vi.useRealTimers();
+      await client.query("rollback");
+    }
+    expect(await dbCounts()).toEqual(original);
+  }, IMPORT_TIMEOUT);
+
   it.runIf(!!variants)("T-660: inspect both historical formats without changing current books", async () => {
     const before = await dbCounts();
     const sums = async () => (await client.query(
