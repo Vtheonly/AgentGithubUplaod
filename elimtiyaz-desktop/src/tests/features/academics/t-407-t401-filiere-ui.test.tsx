@@ -322,6 +322,17 @@ describe("T-407 A. EditStudentModal — the filière/spécialité mouse integrat
     expect(specTexts).toContain("Aucune");
   });
 
+  it("T-662: allows an unrelated edit with a missing legacy birth date without writing one", async () => {
+    store.students = store.students.map(s => s.id === LYCEE_STUDENT.id ? { ...s, birthDate: "" } : s);
+    const rec = renderEditModal(LYCEE_STUDENT.id);
+    await waitForSeededForm("Amine");
+    fireEvent.change(screen.getByLabelText("Deuxième prénom"), { target: { value: "Rami" } });
+    mouseClick(screen.getByRole("button", { name: /Enregistrer/i }));
+    await waitFor(() => expect(rec.calls).toHaveLength(1));
+    expect(rec.calls[0].updates).not.toHaveProperty("birthDate");
+    expect(rec.calls[0].updates.middleName).toBe("Rami");
+  });
+
   it("T-662: saves the second given name from the student editor", async () => {
     const rec = renderEditModal(LYCEE_STUDENT.id);
     await waitForSeededForm("Amine");

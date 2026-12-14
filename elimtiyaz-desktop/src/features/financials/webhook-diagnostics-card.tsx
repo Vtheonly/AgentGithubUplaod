@@ -622,8 +622,8 @@ export function WebhookDiagnosticsCard({
               Aucun constat ne correspond aux filtres. Modifiez la recherche ou les catégories pour élargir la sélection.
             </div>
           ) : (
-            <div className="max-h-[560px] overflow-auto">
-              <table className="w-full text-xs [&_tbody+tbody>tr:first-child]:border-t [&_tbody+tbody>tr:first-child]:border-border/40">
+            <div role="region" aria-label="Résultats de la vérification" tabIndex={0} className="max-h-[560px] overflow-auto focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+              <table className="w-full min-w-[36rem] tabular-nums text-xs [&_tbody+tbody>tr:first-child]:border-t [&_tbody+tbody>tr:first-child]:border-border/40">
                 <thead className="bg-muted/30 text-muted-foreground sticky top-0 bg-surface-panel z-10">
                   <tr className="border-b border-border/60">
                     <th className="text-left font-medium py-2 px-3 w-24">

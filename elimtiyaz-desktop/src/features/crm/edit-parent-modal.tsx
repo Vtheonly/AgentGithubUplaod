@@ -85,14 +85,21 @@ export function EditParentModal({
     setErrors({});
   }, [open, parent]);
 
+  // Do not re-submit or revalidate legacy placeholders on unrelated edits.
+  const contacts = {
+    ...(phone.trim() === parent?.phone?.trim() ? {} : { phone: phone.trim() }),
+    ...(whatsapp.trim() === (parent?.whatsapp ?? "").trim() ? {} : { whatsapp: whatsapp.trim() || null }),
+    ...(email.trim() === (parent?.email ?? "").trim() ? {} : { email: email.trim() || null }),
+  };
+
   function validate(): boolean {
     const e: Record<string, string> = {};
     if (!firstName.trim()) e.firstName = "Prénom requis";
     if (!lastName.trim()) e.lastName = "Nom requis";
-    if (!phone.trim()) e.phone = "Téléphone requis";
-    else if (!PHONE_RE.test(phone.trim())) e.phone = "Format invalide (8-15 chiffres)";
-    if (whatsapp.trim() && !PHONE_RE.test(whatsapp.trim())) e.whatsapp = "Format invalide";
-    if (email.trim() && !EMAIL_RE.test(email.trim())) e.email = "E-mail invalide";
+    if (contacts.phone === "") e.phone = "Téléphone requis";
+    else if (contacts.phone && !PHONE_RE.test(contacts.phone)) e.phone = "Format invalide (8-15 chiffres)";
+    if (contacts.whatsapp && !PHONE_RE.test(contacts.whatsapp)) e.whatsapp = "Format invalide";
+    if (contacts.email && !EMAIL_RE.test(contacts.email)) e.email = "E-mail invalide";
     setErrors(e);
     return Object.keys(e).length === 0;
   }
@@ -104,13 +111,12 @@ export function EditParentModal({
     try {
       const result = await repos.parents.updateParent(parentId, {
         ...personNameEdit(parent, { firstName, lastName }),
-        phone: phone.trim(),
-        whatsapp: whatsapp.trim() || null,
-        email: email.trim() || null,
-        occupation: occupation.trim() || null,
-        address: address.trim() || null,
-        transportDestination:
-          transportDestination === NO_TRANSPORT ? null : (transportDestination as TransportDestination),
+        ...contacts,
+        ...(occupation.trim() === (parent.occupation ?? "").trim() ? {} : { occupation: occupation.trim() || null }),
+        ...(address.trim() === (parent.address ?? "").trim() ? {} : { address: address.trim() || null }),
+        ...(transportDestination === (parent.transportDestination ?? NO_TRANSPORT) ? {} : {
+          transportDestination: transportDestination === NO_TRANSPORT ? null : (transportDestination as TransportDestination),
+        }),
         ...(preferredLanguage === parent.preferredLanguage ? {} : { preferredLanguage }),
       });
       if (result.ok) {

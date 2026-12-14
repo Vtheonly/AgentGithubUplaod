@@ -10,3 +10,8 @@ Track T-660 year identity, migration and posting, T-661 divergent replay, T-662 
 The integration audit passed an empty debt summary list. Reproducing that input gave 741 unavailable balances and one absent price catalogue. Supplying all 741 independent compute_parent_summary balances on local PostgreSQL 19 yielded 2,995 reconciled, 137 future-dated payment conflicts, 1 unverified catalogue, 2 outliers and zero confirmed mismatches, duplicate events or unjustified amounts. This is an audit harness correction. Do not mark future payments as settled or invent a missing catalogue. Annual quotes of 630,000 vs 270,000 DZD and 2,620,000 vs 240,000 DZD require source confirmation before changing a family account.
 
 Original import census before year attribution work found 2,198/2,198 payments without academic_year_id, 5,956/5,956 installments with it and 3,342 bulk ledger entries. A due date or a collection date alone cannot authorize a backfill.
+
+## Checkpoint 3 · T-662 and portal
+Website f7a4cae separates query caches by user, family, tenant and sign-out. Obsolete profile responses are ignored. Provider tests reproduced a late reply and simulated account switches. Typecheck, lint, npm test (782 passed, 1 skipped) and local Next build passed. Authenticated tenant isolation still needs operational proof.
+
+Desktop respects unchanged legacy contact placeholders and missing dates on unrelated edits. Changing a phone or clearing an existing birth date still invokes validation. Two academic tables and the financial audit now have keyboard scroll regions and tabular figures. 49 focused tests passed including the rendered student form with no date, and npx tsc --noEmit passed. Check visual clipping and parent edits in the authenticated package.

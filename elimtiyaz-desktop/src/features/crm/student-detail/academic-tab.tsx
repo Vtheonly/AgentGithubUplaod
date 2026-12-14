@@ -361,16 +361,16 @@ export function AcademicTab({
             </p>
           ) : (
             <>
-              <div className="rounded-md border border-border overflow-hidden mb-3">
-                <table className="w-full text-sm">
+              <div role="region" aria-label="Notes du trimestre" tabIndex={0} className="rounded-md border border-border overflow-x-auto focus-visible:ring-2 focus-visible:ring-ring mb-3">
+                <table className="w-full min-w-[28rem] tabular-nums [&_th]:font-medium [&_tbody_tr:hover]:bg-muted/40 text-sm">
                   <thead className="bg-muted/30 text-xs uppercase text-muted-foreground">
                     <tr>
-                      <th className="text-left p-2">Matière</th>
-                      <th className="text-center p-2">D1</th>
-                      <th className="text-center p-2">D2</th>
-                      <th className="text-center p-2">Examen</th>
-                      <th className="text-center p-2">Coef.</th>
-                      <th className="text-center p-2">Moy.</th>
+                      <th scope="col" className="text-left p-2">Matière</th>
+                      <th scope="col" className="text-center p-2">D1</th>
+                      <th scope="col" className="text-center p-2">D2</th>
+                      <th scope="col" className="text-center p-2">Examen</th>
+                      <th scope="col" className="text-center p-2">Coef.</th>
+                      <th scope="col" className="text-center p-2">Moy.</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
@@ -548,16 +548,16 @@ function HistoryYearItem({
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mb-1.5">
                   {t} — Bulletin
                 </p>
-                <div className="rounded-md border border-border overflow-hidden">
-                  <table className="w-full text-xs">
+                <div role="region" aria-label="Historique des notes" tabIndex={0} className="rounded-md border border-border overflow-x-auto focus-visible:ring-2 focus-visible:ring-ring">
+                  <table className="w-full min-w-[28rem] tabular-nums [&_th]:font-medium [&_tbody_tr:hover]:bg-muted/40 text-xs">
                     <thead className="bg-muted/30 uppercase text-muted-foreground">
                       <tr>
-                        <th className="text-left p-1.5">Matière</th>
-                        <th className="text-center p-1.5">D1</th>
-                        <th className="text-center p-1.5">D2</th>
-                        <th className="text-center p-1.5">Examen</th>
-                        <th className="text-center p-1.5">Coef.</th>
-                        <th className="text-center p-1.5">Moy.</th>
+                        <th scope="col" className="text-left p-1.5">Matière</th>
+                        <th scope="col" className="text-center p-1.5">D1</th>
+                        <th scope="col" className="text-center p-1.5">D2</th>
+                        <th scope="col" className="text-center p-1.5">Examen</th>
+                        <th scope="col" className="text-center p-1.5">Coef.</th>
+                        <th scope="col" className="text-center p-1.5">Moy.</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border">

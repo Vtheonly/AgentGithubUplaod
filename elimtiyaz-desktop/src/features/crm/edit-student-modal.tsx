@@ -113,7 +113,7 @@ export function EditStudentModal({
     setFirstName(student.firstName);
     setLastName(student.lastName);
     setGender(student.gender);
-    setBirthDate(student.birthDate);
+    setBirthDate(student.birthDate ?? "");
     setGradeLevel(student.gradeLevel);
     setFiliereCode(student.filiereCode ?? NO_FILIERE);
     setSpecialiteCode(student.specialiteCode ?? NO_SPECIALITE);
@@ -145,7 +145,7 @@ export function EditStudentModal({
     const e: Record<string, string> = {};
     if (!firstName.trim()) e.firstName = "Prénom requis";
     if (!lastName.trim()) e.lastName = "Nom requis";
-    if (!birthDate) e.birthDate = "Date de naissance requise";
+    if (student?.birthDate && !birthDate) e.birthDate = "Date de naissance requise";
     setErrors(e);
     return Object.keys(e).length === 0;
   }
@@ -158,7 +158,7 @@ export function EditStudentModal({
       const result = await repos.students.updateStudent(studentId, {
         ...personNameEdit(student, { firstName, lastName, middleName }),
         gender,
-        birthDate,
+        ...(birthDate === (student.birthDate ?? "") ? {} : { birthDate }),
         level: academicLevelFromGradeLevel(gradeLevel),
         gradeYear: gradeYearFromGradeLevel(gradeLevel),
         gradeLevel,
@@ -220,7 +220,7 @@ export function EditStudentModal({
             </SelectContent>
           </Select>
         </FormField>
-        <FormField label="Date de naissance" required error={errors.birthDate}>
+        <FormField label="Date de naissance" required={!!student?.birthDate} error={errors.birthDate}>
           <Input type="date" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} />
         </FormField>
         <FormField
