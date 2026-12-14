@@ -1,3 +1,4 @@
+import { agingBucketFromDays } from "../../domain/calc/payment/queries";
 /**
  * T-626 — the REAL Excel import + RE-IMPORT end-to-end against the LOCAL
  * OFFLINE PostgreSQL (the T-625 `scripts/schema-test` harness running the
@@ -527,13 +528,38 @@ describeOrSkip("Real Excel import + re-import against the LOCAL OFFLINE PostgreS
     const paymentRows = (await client.query("select * from payments where tenant_id=$1", [tenantId])).rows;
     const installmentRows = (await client.query("select * from installments where tenant_id=$1", [tenantId])).rows;
     const ledgerRows = (await client.query("select * from ledger_entries where tenant_id=$1", [tenantId])).rows;
-    const report = runWebhookDiagnostics({ parents: parents.value, students: students.value,
+    const inputs = { parents: parents.value, students: students.value,
       // pg returns Date instances; PostgREST supplies ISO strings to the
       // production mappers. Preserve that actual wire contract here.
       payments: paymentRows.map((r) => mapPaymentRow(JSON.parse(JSON.stringify(r)))),
       installments: installmentRows.map((r) => mapInstallmentRow(JSON.parse(JSON.stringify(r)))),
-      ledgerEntries: ledgerRows.map(mapAuditLedgerRow), allocations: [], debtSummaries: [],
+      ledgerEntries: ledgerRows.map(mapAuditLedgerRow), allocations: [],
+    };
+    // Reproduce the previous missing-evidence run before providing independent SQL balances.
+    const incomplete = runWebhookDiagnostics({ ...inputs, debtSummaries: [] });
+    const missing = "Solde serveur non disponible pour ce compte";
+    const absent = incomplete.findings.filter(f => f.title === missing);
+    expect(absent).toHaveLength(parents.value.length);
+    const { rows: summaries } = await client.query(
+      `select p.id, s.total_outstanding from parents p
+       cross join lateral compute_parent_summary(p.id, now()) s
+       where p.tenant_id=$1 and p.deleted_at is null`, [tenantId],
+    );
+    const balances = new Map(summaries.map(row => [String(row.id), Number(row.total_outstanding)] as const));
+    expect(balances.size).toBe(parents.value.length);
+    const debtSummaries = parents.value.map(parent => {
+      const outstandingAmount = balances.get(parent.id);
+      if (outstandingAmount === undefined || !Number.isFinite(outstandingAmount)) throw new Error("Missing SQL balance");
+      return {
+        parentId: parent.id, parentName: parent.displayName ?? "", parentPhone: parent.phone,
+        studentCount: students.value.filter(s => s.parentId === parent.id).length,
+        outstandingAmount, daysOverdue: 0, bucket: agingBucketFromDays(0),
+      };
     });
+    const report = runWebhookDiagnostics({ ...inputs, debtSummaries });
+    expect(report.findings.some(f => f.title === missing)).toBe(false);
+    console.info("Independent SQL balance comparisons", balances.size);
+    console.info("Remaining evidence", report.findings.filter(f => f.category === "unverified").map(f => f.title).slice(0, 3));
     expect(report.counts.confirmed_mismatch).toBe(0);
     expect(report.counts.duplicate_event).toBe(0);
     expect(report.counts.unjustified_amount).toBe(0);

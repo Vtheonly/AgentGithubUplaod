@@ -4,3 +4,9 @@
 Desktop fcbb516 includes 8d86665 (admission), 015f18f (historical inspection), 48360f5 (expiry tests), 2c792b4 (PR 34) and the T-662 editor work. The Session 100 branch tip is an ancestor of main. CI run 49249579065 passed on fcbb516. Website 1894b16 retains the due-date fix. Both checkouts started clean. Repeated handoffs describe partial acceptance, not evidence of a reverted merge.
 
 Track T-660 year identity, migration and posting, T-661 divergent replay, T-662 editing, audit evidence, authenticated packaged imports, portal isolation and custom tables here. Keep historical posting blocked while ambiguous legacy matches remain.
+
+## Checkpoint 2 · SQL evidence for T-660 and audit
+
+The integration audit passed an empty debt summary list. Reproducing that input gave 741 unavailable balances and one absent price catalogue. Supplying all 741 independent compute_parent_summary balances on local PostgreSQL 19 yielded 2,995 reconciled, 137 future-dated payment conflicts, 1 unverified catalogue, 2 outliers and zero confirmed mismatches, duplicate events or unjustified amounts. This is an audit harness correction. Do not mark future payments as settled or invent a missing catalogue. Annual quotes of 630,000 vs 270,000 DZD and 2,620,000 vs 240,000 DZD require source confirmation before changing a family account.
+
+Original import census before year attribution work found 2,198/2,198 payments without academic_year_id, 5,956/5,956 installments with it and 3,342 bulk ledger entries. A due date or a collection date alone cannot authorize a backfill.
