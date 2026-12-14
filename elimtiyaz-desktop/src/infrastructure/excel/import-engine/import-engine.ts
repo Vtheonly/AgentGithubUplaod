@@ -1,4 +1,4 @@
-import { checkEtatLayout, checkCurrentPeriod } from "./etat-preflight";
+import { checkEtatLayout, checkCurrentPeriod, checkEtatPeriod } from "./etat-preflight";
 import type {
   ImportSchema,
   ImportRecord,
@@ -204,17 +204,21 @@ export class ImportEngine {
         });
       }
 
-      if (options.checkEtat) {
-        let period: string | undefined;
-        for (const sheet of targetSheets) {
-          const headers = this.parser.readSheetHeaderRow(sheet, 1);
-          if (this.detector.detect(sheet.name, headers)?.name === "etat" || /^\s*etat/i.test(sheet.name)) {
-            const selected = checkEtatLayout(sheet.name, headers, ctx.startedAt, options.dryRun === true);
-            if (period && selected !== period) throw new Error("L’année doit être identique sur toutes les feuilles ETAT.");
-            period = selected;
-            if (options.dryRun && selected !== checkCurrentPeriod(ctx.startedAt)) ctx.historicalPreview = selected;
-          }
-        }
+      // T-660: explicit ETAT periods must not bypass the historical-write
+      // gate when a non-modal caller omits the optional clerk layout check.
+      // Keep undated generic fixtures compatible; they need a separate policy.
+      let period: string | undefined;
+      for (const sheet of targetSheets) {
+        const explicitlyDated = (sheet.name.match(/(?:19|20)\d{2}/g) ?? []).length >= 2;
+        if (!options.checkEtat && !explicitlyDated) continue;
+        const headers = this.parser.readSheetHeaderRow(sheet, 1);
+        if (this.detector.detect(sheet.name, headers)?.name !== "etat" && !/^\s*etat/i.test(sheet.name)) continue;
+        const selected = options.checkEtat
+          ? checkEtatLayout(sheet.name, headers, ctx.startedAt, options.dryRun === true)
+          : checkEtatPeriod(sheet.name, ctx.startedAt, options.dryRun === true);
+        if (period && selected !== period) throw new Error("L’année doit être identique sur toutes les feuilles ETAT.");
+        period = selected;
+        if (options.dryRun && selected !== checkCurrentPeriod(ctx.startedAt)) ctx.historicalPreview = selected;
       }
       if (!options.dryRun) await this.storage.beginTransaction();
 
