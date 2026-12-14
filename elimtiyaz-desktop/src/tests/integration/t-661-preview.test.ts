@@ -65,7 +65,7 @@ it("blocks missing or split calendar coverage and invalidates a changed target y
   expect(await previewVersion(["school", "user", before])).not.toBe(await previewVersion(["school", "user", after]));
 });
 
-it("allows a past ETAT inspection only and rejects mixed years before any writes", async () => {
+it.each([undefined, false, true])("allows a past ETAT inspection only regardless of checkEtat=%s", async checkEtat => {
   const workbook = new ExcelJS.Workbook();
   const first = Number(etatAcademicPeriodAnchors()[0].slice(0, 4));
   function addSheet(year: number) {
@@ -80,12 +80,31 @@ it("allows a past ETAT inspection only and rejects mixed years before any writes
   const engine = new ImportEngine({ generateReports: false });
   const begin = vi.spyOn(engine.getStorage(), "beginTransaction");
   const run = async (dryRun: boolean) => engine.importFile(
-    new Uint8Array(await workbook.xlsx.writeBuffer()), "test.xlsx", { dryRun, checkEtat: true });
+    new Uint8Array(await workbook.xlsx.writeBuffer()), "test.xlsx", { dryRun, checkEtat });
   const preview = await run(true);
   expect(preview.historicalPreview).toBe(`${first - 1}–${first}`);
   expect(preview.stats.rowsRead).toBe(1);
   await expect(run(false)).rejects.toThrow(/période/);
   addSheet(first);
   await expect(run(true)).rejects.toThrow(/identique/);
+  expect(begin).not.toHaveBeenCalled();
+});
+
+
+it.each([undefined, false, true])("rejects a future ETAT period regardless of checkEtat=%s", async checkEtat => {
+  const workbook = new ExcelJS.Workbook();
+  const first = Number(etatAcademicPeriodAnchors()[0].slice(0, 4)) + 1;
+  const sheet = workbook.addWorksheet(`ETAT ${first}${first + 1}`);
+  for (const [key, value] of Object.entries({
+    D1: "NEM", E1: "TUTEUR", F1: "NOM", G1: "niveau", H1: "CLASSE",
+    L1: "DEVIS ANNUEL", R1: "FI", S1: "V2", T1: "2V", U1: "v3",
+    D2: "0555000001", F2: "Test Valide", S2: 100,
+  })) sheet.getCell(key).value = value;
+  const engine = new ImportEngine({ generateReports: false });
+  const begin = vi.spyOn(engine.getStorage(), "beginTransaction");
+  const bytes = new Uint8Array(await workbook.xlsx.writeBuffer());
+  for (const dryRun of [true, false]) {
+    await expect(engine.importFile(bytes, "future.xlsx", { dryRun, checkEtat })).rejects.toThrow(/période/);
+  }
   expect(begin).not.toHaveBeenCalled();
 });
