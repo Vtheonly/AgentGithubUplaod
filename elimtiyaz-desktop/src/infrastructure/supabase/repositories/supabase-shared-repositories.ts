@@ -1925,7 +1925,8 @@ export class SupabaseStudentRepository implements StudentRepository {
             await this.refresh();
             return Err(Errors.conflict("Stale student edit", "Cette fiche a changé. Copiez vos modifications puis rouvrez la fiche."));
           }
-          const saved = mapStudentRow(data as StudentRow);
+          // The student response excludes embedded documents and academic histories.
+          const saved = { ...this.cache.get().find(row => row.id === id), ...mapStudentRow(data as StudentRow) };
           this.cache.update(list => list.map(row => row.id === id ? saved : row));
           return Ok(saved);
         }
