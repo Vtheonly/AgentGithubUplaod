@@ -1,3 +1,4 @@
+import { receiptLabel } from "./receipt-label";
 // ============================================================================
 // FILE: elimtiyaz-desktop/src/features/financials/financials-page.tsx
 // ============================================================================
@@ -45,7 +46,7 @@ import {
 import { formatDzd } from "../../core/format/currency";
 import { formatRelative, formatDateTime } from "../../core/format/date";
 import { parentDisplayName } from "../../domain/model/parent";
-import { Avatar, AvatarFallback } from "../../shared/ui/avatar";
+
 import {
   PAYMENT_METHOD_LABELS_FR,
   PAYMENT_STATUS_LABELS_FR,
@@ -860,19 +861,9 @@ function PaymentsTab({
       header: "Émetteur (Payeur)",
       accessor: "parentName",
       cell: (p) => (
-        <div className="flex items-center gap-2.5 min-w-0">
-          <Avatar className="h-8 w-8 shrink-0">
-            <AvatarFallback className="text-xs font-semibold bg-primary/10 text-primary">
-              {p.parentName
-                .split(/\s+/)
-                .slice(0, 2)
-                .map((w) => w[0])
-                .join("")
-                .toUpperCase() || "PA"}
-            </AvatarFallback>
-          </Avatar>
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5">
+        <div className="min-w-[13rem] max-w-[20rem]">
+          <div className="grid grid-cols-1 gap-0.5">
+            <div className="flex items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={(e) => {
@@ -891,11 +882,11 @@ function PaymentsTab({
                 }}
               />
             </div>
-            <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground min-w-0">
-              {p.parentCode && <span className="font-mono shrink-0">{p.parentCode}</span>}
+            <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground min-w-0">
+
               {p.studentName && (
                 <>
-                  <span className="shrink-0">·</span>
+
                   <button
                     type="button"
                     onClick={(e) => {
@@ -904,7 +895,7 @@ function PaymentsTab({
                     }}
                     className="hover:text-primary hover:underline truncate"
                   >
-                    Élève : {p.studentName}
+                    {p.studentName}
                   </button>
                   {p.studentId && (
                     <StudentActionsMenu
@@ -933,9 +924,9 @@ function PaymentsTab({
       cell: (p) => (
         <div className="flex flex-col max-w-[170px]">
           <TooltipHint content={p.receiptNumber}><span
-            className="font-mono text-xs font-medium text-foreground truncate"
+            className="text-xs font-medium text-foreground truncate"
           >
-            {p.receiptNumber}
+            {receiptLabel(p.receiptNumber)}
           </span></TooltipHint>
           {p.collectedBy && (
             <TooltipHint content={`Référence de l’agent : ${p.collectedBy}`}><span tabIndex={0} className="text-[11px] text-muted-foreground truncate">
@@ -985,7 +976,7 @@ function PaymentsTab({
       header: "Montant",
       className: "text-right whitespace-nowrap",
       accessor: "amount",
-      cell: (p) => <span className="font-mono font-semibold">{formatDzd(p.amount)}</span>,
+      cell: (p) => <span className="tabular-nums font-semibold">{formatDzd(p.amount)}</span>,
     },
     {
       header: "Statut",

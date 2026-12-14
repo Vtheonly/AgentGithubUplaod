@@ -51,14 +51,15 @@ export function DataTable<T>(props: DataTableProps<T>): ReactNode {
     if (actions && actions.length > 0) {
       cols.push({
         id: "__actions",
-        header: () => <span className="sr-only">Actions</span>,
+        header: () => <span className="ml-auto">Actions</span>,
         cell: ({ row }) => (
-          <div className="flex justify-end gap-1">
+          <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
             {actions.map((a, i) => (
               <Button
                 key={i}
                 variant={a.variant ?? "ghost"}
                 size="sm"
+                className="h-8 gap-1.5 px-2.5 text-xs shadow-none"
                 disabled={a.disabled?.(row.original)}
                 onClick={(e) => { e.stopPropagation(); a.onClick(row.original); }}
                 title={a.title}
@@ -93,9 +94,8 @@ export function DataTable<T>(props: DataTableProps<T>): ReactNode {
     <div className="flex min-w-0 max-w-full flex-col gap-3">
       {(title || toolbar || (searchFields !== null && !hideSearch)) && (
         <div className="flex flex-wrap items-center justify-between gap-3">
-          {title ? <h3 className="text-base font-semibold">{title}</h3> : <span />}
-          <div className="flex flex-wrap items-center gap-2 min-w-0">
-            {toolbar}
+          {title ? <h3 className="text-base font-semibold">{title}</h3> : null}
+          <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
             {!hideSearch && (
               <div className="relative max-w-full">
                 <Search className="absolute left-2 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -108,13 +108,14 @@ export function DataTable<T>(props: DataTableProps<T>): ReactNode {
                 />
               </div>
             )}
+            {toolbar}
           </div>
         </div>
       )}
       <div tabIndex={0} role="region" aria-label={typeof title === "string" ? title : "Tableau de données"}
         className="max-w-full overflow-x-auto rounded-sm border border-border/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
-        <table className="w-full border-collapse text-sm leading-5 tabular-nums">
-          <thead className="bg-muted/50 text-muted-foreground">
+        <table className="w-full border-separate border-spacing-0 text-sm leading-5 tabular-nums">
+          <thead className="bg-muted/60 text-muted-foreground">
             {table.getHeaderGroups().map((hg) => (
               <tr key={hg.id}>
                 {hg.headers.map((h) => {
@@ -124,8 +125,9 @@ export function DataTable<T>(props: DataTableProps<T>): ReactNode {
                       key={h.id}
                       scope="col"
                       className={cn(
-                        "h-10 px-3 py-2 text-left text-xs font-semibold",
+                        "h-10 px-4 py-2 text-left text-xs font-semibold whitespace-nowrap border-b border-border",
                         columns[h.column.getIndex()]?.className,
+                        h.column.id === "__actions" && "w-px text-right",
                         h.column.getCanSort() && "cursor-pointer select-none hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                       )}
                       onClick={h.column.getToggleSortingHandler()}
@@ -160,7 +162,7 @@ export function DataTable<T>(props: DataTableProps<T>): ReactNode {
               table.getRowModel().rows.map((row) => (
                 <tr
                   key={row.id}
-                  className={cn("border-t border-border/60 hover:bg-muted/35 focus-within:bg-muted/40 aria-selected:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring", onRowClick && "cursor-pointer")}
+                  className={cn("group/row hover:bg-muted/40 focus-within:bg-muted/40 aria-selected:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring", onRowClick && "cursor-pointer")}
                   onClick={onRowClick ? () => onRowClick(row.original as T) : undefined}
                   tabIndex={onRowClick ? 0 : undefined}
                   onKeyDown={(event) => {
@@ -171,7 +173,7 @@ export function DataTable<T>(props: DataTableProps<T>): ReactNode {
                   }}
                 >
                   {row.getVisibleCells().map((cell) => (
-                    <td key={cell.id} className={cn("h-11 px-3 py-2 align-middle", columns[cell.column.getIndex()]?.className)}>
+                    <td key={cell.id} className={cn("h-12 px-4 py-2.5 align-middle border-b border-border/60 group-last/row:border-b-0", columns[cell.column.getIndex()]?.className)}>
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </td>
                   ))}

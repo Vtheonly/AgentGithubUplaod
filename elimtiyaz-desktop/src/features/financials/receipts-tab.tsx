@@ -1,3 +1,4 @@
+import { receiptLabel } from "./receipt-label";
 /**
  * ReceiptsTab — re-downloadable payment receipts + account statement generator.
  *
@@ -153,7 +154,7 @@ export function ReceiptsTab() {
     {
       header: "Reçu",
       accessor: "receiptNumber",
-      cell: (p) => <span className="font-mono font-medium">{p.receiptNumber}</span>,
+      cell: (p) => <span className="whitespace-nowrap text-xs font-medium">{receiptLabel(p.receiptNumber)}</span>,
     },
     {
       header: "Parent",
@@ -173,7 +174,8 @@ export function ReceiptsTab() {
     {
       header: "Montant",
       accessor: "amount",
-      cell: (p) => <span className="font-mono font-semibold">{formatDzdPlain(p.amount)}</span>,
+      className: "text-right whitespace-nowrap",
+      cell: (p) => <span className="tabular-nums font-semibold">{formatDzdPlain(p.amount)}</span>,
     },
     {
       header: "Date",
@@ -210,7 +212,7 @@ export function ReceiptsTab() {
             <FileBarChart className="h-4 w-4 text-primary" /> Relevé de compte complet
           </CardTitle>
           <CardDescription>
-            Plan §07.05 — génère un PDF avec toutes les transactions d'un parent.
+            Toutes les transactions de la famille au format PDF.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col sm:flex-row items-stretch sm:items-end gap-3">
@@ -263,10 +265,7 @@ export function ReceiptsTab() {
         </CardContent>
       </Card>
 
-      <p className="text-[11px] text-muted-foreground text-center">
-        Plan §07.05 — les reçus sont générés automatiquement à l'encaissement.
-        Ce tableau permet de re-télécharger un reçu à tout moment.
-      </p>
+
 
       {/* Loading indicator while a PDF is being generated (subtle visual hint) */}
       {downloadingId && (
