@@ -1,3 +1,9 @@
+## Owner clarification after Session 102 · OPEN · documentation only
+
+Read [the ZAI engineering brief](../../../Investigation%20Archive/Handoffs/ZAI-after-session-102.md) before continuing. It supersedes earlier references to a missing institutional catalogue. Settings already exposes a price matrix. The isolated audit omitted active and per-year pricing inputs. Availability and correctness for each relevant year must be tested separately. The previous one unverified finding remains open.
+
+Use the brief for execution order and evidence requirements. The owner requested investigation before changes to reductions. No new feature or production change was made in this handoff.
+
 ## Session 102 final checks · 2026-12-14
 
 Application revision 2431d4c, Website f7a4cae. Both jobs in [offline CI 49311222826](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/49311222826) passed. Desktop 6,493 passed and 10 skipped, Website 783 passed. Both builds, lint, typechecks and financial equivalence passed. Local Supabase registered 20/20 migrations with the documented PG15 compatibility projection. Authenticated browser and Linux ASAR repeat imports preserved all five business streams. Five retries across three accounts, competing first imports, stale confirmation and interrupted recovery passed. The separate native workbook run passed 19/19 through 0020. Screenshots are under docs/recovery/evidence/session-102.

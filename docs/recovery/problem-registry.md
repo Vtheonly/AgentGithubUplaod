@@ -1,3 +1,15 @@
+## Owner clarification after Session 102 · OPEN · documentation only
+
+Read [the ZAI engineering brief](../../Investigation%20Archive/Handoffs/ZAI-after-session-102.md) before continuing. It supersedes earlier references to a missing institutional catalogue. Settings already exposes a price matrix. The isolated audit omitted active and per-year pricing inputs. Availability and correctness for each relevant year must be tested separately. The previous one unverified finding remains open.
+
+### Pricing evidence and discount controls
+
+The owner requests inspection first. Trace which reductions can be increased, reduced, disabled or inspected before and after posting. Distinguish a catalogue entry from a negotiated student amount and a later tranche adjustment. The Settings card exposes add/remove. The repository deletes on removal. Do not treat this as a reversible off switch. Compare the V2 form hint with the first calculated tuition tranche, sticker-price behavior, family subtotal, sibling suggestions, early payment and already-net Excel quotes. Inspect actual generated and reprinted discounted receipts. A conditional payment-dialog breakdown is insufficient evidence of PDF visibility. Do not change discount policy on speculation.
+
+### Outstanding release evidence
+
+T-660 still needs safe historical posting and ambiguity review. T-661 still needs explicit queue reconciliation after restore and whole-workbook recovery across batches. T-662 still needs two authenticated packaged editors across restart. Extend portal and custom table checks. These are engineering and verification gaps. No production access is required for those tests. Only unresolved business intent, unavailable historical evidence and a separately approved live deployment need owner or operator involvement. See the brief for acceptance criteria.
+
 ## Session 102 final checks · 2026-12-14
 
 Application revision 2431d4c, Website f7a4cae. Both jobs in [offline CI 49311222826](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/49311222826) passed. Desktop 6,493 passed and 10 skipped, Website 783 passed. Both builds, lint, typechecks and financial equivalence passed. Local Supabase registered 20/20 migrations with the documented PG15 compatibility projection. Authenticated browser and Linux ASAR repeat imports preserved all five business streams. Five retries across three accounts, competing first imports, stale confirmation and interrupted recovery passed. The separate native workbook run passed 19/19 through 0020. Screenshots are under docs/recovery/evidence/session-102.
