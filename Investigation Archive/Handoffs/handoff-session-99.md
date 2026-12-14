@@ -1,0 +1,9 @@
+# Session 99 · Concurrent admission passed · historical posting gated
+
+Final offline CI 151319023473 passed at 303e5ad. Desktop 6,471 passed and 9 skipped, Website 781 passed, both builds and financial equivalence passed.
+
+Read session-99-report.md before changing import behavior. No production deployment. Coordinate migration 0015 before client rollout and reconcile any pre-existing partial imports. One clerk writes per school. A second clerk must reload the workbook. The authenticated local browser test at 8d86665 passed simultaneous admission, retry and interruption. Native SQL passed five independent connections and both real formats. Desktop d94bd92 also checks imported ledger amounts and drains sync after release. Windows packaged login smoke at d78680b passed.
+
+1. Browser job 151319023708 passed at 303e5ad including the final modal. The 48360f5 native expiry probe passed. Add a divergent workbook and an expired attempt during partial progress with a queued edit waiting. Ensure a new reservation never consumes stale writes and the clerk can recover after disconnect. Verify actual 55P03 retry behavior for queue clients. Keep first-booked amounts, all five SQL signatures and existing conflict review.
+2. T-660 historical workbooks are inspection only. Before enabling posting, test the same student, field and amount across two academic years, existing unqualified receipts and ledger source keys, archived schedules and year-specific offline restoration. Explicitly reconcile ambiguous original years. Never infer a past academic year solely from a collection date.
+3. Verify the Windows packaged import with disposable loopback authentication and review remaining custom tables. Keep TEST-511 portal isolation and existing release gates open. Investigate cross-midnight timestamp fallback and avoid masking date changes in the oracle.

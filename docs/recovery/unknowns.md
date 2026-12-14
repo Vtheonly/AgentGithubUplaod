@@ -263,3 +263,11 @@ The8GiB overlay with3.8GiB free cannot unpack the minimal Supabase CLI stack und
 Local SQL passed 12 workbook checks including 634/634 origins, 13 expanded variants and reschedule/settle/rollback. SQL/Desktop/Website matched 25 sampled families. Both builds passed. See session-98-report.md for exact commands, earlier failures and limits. No online testing.
 
 Next inspect [94018a5 CI](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/49181726787) including narrow preview and offline suite. Implement tenant-scoped database admission with a distinct attempt per workstation and stale-write fencing, revalidate after admission, test safe rejection and retry, concurrent ordinary edits and queued replay. Keep the strict race gate. T-659 wider visual and packaged checks, T-660 historical selection and TEST-511 remain open.
+
+# Session 99 · 2026-12-14 · T-661 TESTED · T-660 and T-659 IN_PROGRESS
+
+8d86665 adds migration 0015 tenant admission, scoped writer tokens and revalidation. Local Supabase job 151313967102 passed one winner, explicit refusal without business mutations, fresh retry and interrupted recovery with all five SQL signatures. Native PostgreSQL passed 5 competing same-account clients, 634 origins, 25 sampled Website/Desktop families and 13 expanded variants. d94bd92 adds ledger amount recheck and defers queue drain until release. 303e5ad stops dependent writes on errors. Browser job 151319023708 repeated the acceptance successfully on that revision. Native PostgreSQL passed all 14 controls and the 48360f5 expiry and cross-tenant probe.
+
+707d203 improves two custom finance tables. Windows ASAR login form passed job 151316608660 at d78680b. 015f18f enables historical inspection in both grids, with unchanged database totals. Posting stays blocked until year-specific ledger and payment identities can be migrated safely. No production deployment.
+
+Next test lease expiry with divergent imports and queued edits. See Investigation Archive/Handoffs/handoff-session-99.md and Session Reports/session-99-report.md.

@@ -1,3 +1,13 @@
+# Session 99 · 2026-12-14 · T-661 TESTED · T-660 and T-659 IN_PROGRESS
+
+Final offline CI 151319023473 passed at 303e5ad. Desktop 6,471 passed and 9 skipped, Website 781 passed, both builds and financial equivalence passed.
+
+8d86665 adds migration 0015 tenant admission, scoped writer tokens and revalidation. Local Supabase job 151313967102 passed one winner, explicit refusal without business mutations, fresh retry and interrupted recovery with all five SQL signatures. Native PostgreSQL passed 5 competing same-account clients, 634 origins, 25 sampled Website/Desktop families and 13 expanded variants. d94bd92 adds ledger amount recheck and defers queue drain until release. 303e5ad stops dependent writes on errors. Browser job 151319023708 repeated the acceptance successfully on that revision. Native PostgreSQL passed all 14 controls and the 48360f5 expiry and cross-tenant probe.
+
+707d203 improves two custom finance tables. Windows ASAR login form passed job 151316608660 at d78680b. 015f18f enables historical inspection in both grids, with unchanged database totals. Posting stays blocked until year-specific ledger and payment identities can be migrated safely. No production deployment.
+
+Next test lease expiry with divergent imports and queued edits. See Investigation Archive/Handoffs/handoff-session-99.md and Session Reports/session-99-report.md.
+
 # Session 98 · 2026-12-14 · T-661 IN_PROGRESS
 
 47d0730 and 1a840e7 preserve identities once financial writes start. 94018a5 refines two Excel review tables. [Loopback job 151294923640](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/49181406349/job/151294923640) on 47d0730 confirmed recovery after 500 installments. All four other SQL signatures survived. A fresh same-account workstation and second retry both matched all five control signatures including 5,956 installments. The job FAILED the separate two-writer first import. Payment, ledger and installment POSTs hit 23505 with 2,000/5,956 installments. Other signatures matched. No proof of permanent loss or parent creation failure.
