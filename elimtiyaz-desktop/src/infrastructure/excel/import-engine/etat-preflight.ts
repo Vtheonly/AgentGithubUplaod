@@ -12,6 +12,11 @@ export function checkEtatLayout(sheet: string, headers: readonly string[], now =
       || (at(5) && at(5) !== "NOM")) {
     throw new Error("Colonnes ETAT incompatibles. Vérifiez NEM (D), le nom (F), le devis annuel (L) et V1 ou V2 (S).");
   }
+  return checkEtatPeriod(sheet, now, inspectPast);
+}
+
+/** Period safety is independent of the optional clerk-specific layout check. */
+export function checkEtatPeriod(sheet: string, now: Date, inspectPast: boolean): string {
   const [start, end] = checkCurrentPeriod(now).split("–");
   const pair = sheet.match(/(?:^|\D)((?:19|20)\d{2})[\s/–_-]*((?:19|20)\d{2})(?!\d)/);
   const years = sheet.match(/(?:19|20)\d{2}/g) ?? [];
