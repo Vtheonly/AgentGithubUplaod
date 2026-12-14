@@ -1,5 +1,5 @@
 // Run only against a disposable local native PostgreSQL with the repository
-// compatibility prologue and migrations through 0017. All fixtures roll back.
+// compatibility prologue and migrations through 0019. All fixtures roll back.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
@@ -84,6 +84,9 @@ try {
   for (const mutation of [
     { ...item, payload: { ...item.payload, firstName: "Divergent" } },
     { ...item, id: randomUUID() },
+    // A fast workstation previously overwrote the correction after release.
+    { ...item, id: randomUUID(), queued_at: "2099-01-01T00:00:00Z",
+      payload: { ...item.payload, firstName: "Outdated" } },
   ]) {
     await query("savepoint stale");
     await assert.rejects(replay(mutation), err => err.code === "55000");

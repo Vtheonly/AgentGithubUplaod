@@ -39,3 +39,9 @@ Native 16/16 checks and focused backfill passed separately. 119 focused tests an
 ## Checkpoint 7 · 5849c1e
 
 Separate workbook-year keys passed the two-period rollback exercise and full PDF census. Historical posting stays disabled. Run 49260859469 passed authenticated packaged import, retry and stale confirmation, both builds, financial parity and 783 Website tests. One Desktop failure reproduced in t-420-honest-bulk-errors. The harness rejected the new ledger period selection before the intended write. Updated the exact select expectation. All five cases plus three key tests passed.
+
+## Checkpoint 8 · Payment grid and T-661 clock skew
+
+99336d4 aligns payment names and contextual menus, simplifies Excel receipts, and standardizes shared toolbar placement, cell spacing and action buttons. 196 focused tests passed. Chromium mounted the payment tab with sample records and inactive detail drawers. At widths 1440, 1024 and 740 the menu columns aligned across names, the document did not overflow and Enter invoked the payment handler. At 740 the table scrolled inside its own region. This is component evidence, not a full packaged visual review.
+
+A second authenticated replay probe on migrations 0001–0018 reproduced an overwrite of a later correction with a new queue ID and a device date in 2099. The current workbook queue is created only when Supabase is unconfigured and has no authoritative base revision. Migration 0019 rejects unseen offline workbook rows after any recorded admission even if the client clock is ahead. This deliberately includes legitimate later offline copies. Reopen the workbook for a connected preview and resolve the queued copy separately. Identical acknowledged retries remain no-ops. Ordinary sync keeps the previous dispatcher. The native expiry script passed through 0019, including changed payload, clock skew, cross-tenant independence and stale release. npm run check:migrations passed. No deployment.
