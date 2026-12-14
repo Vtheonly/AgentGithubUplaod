@@ -540,6 +540,7 @@ export class PgPaymentRepo implements PaymentRepository {
           values.push(
             tenantId,
             paymentNumber,
+            input.academicYearId ?? null,
             input.receiptNumber ?? null,
             input.parentId,
             input.studentId ?? null,
@@ -555,12 +556,12 @@ export class PgPaymentRepo implements PaymentRepository {
             (input as { excessAmount?: number }).excessAmount ?? 0,
             (input as { excessRemark?: string | null }).excessRemark ?? null,
           );
-          const base = values.length - 16;
-          return `(${Array.from({ length: 16 }, (_, k) => `$${base + k + 1}`).join(",")})`;
+          const base = values.length - 17;
+          return `(${Array.from({ length: 17 }, (_, k) => `$${base + k + 1}`).join(",")})`;
         });
         const { rows } = await this.ctx.client.query(
           `insert into payments (
-             tenant_id, payment_number, receipt_number, parent_id, student_id,
+             tenant_id, payment_number, academic_year_id, receipt_number, parent_id, student_id,
              amount, method, category, status, proof_path, collected_at, collected_by,
              notes, expected_amount, excess_amount, excess_remark
            ) values ${tuples.join(",")}

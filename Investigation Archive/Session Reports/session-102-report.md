@@ -15,3 +15,9 @@ Original import census before year attribution work found 2,198/2,198 payments w
 Website f7a4cae separates query caches by user, family, tenant and sign-out. Obsolete profile responses are ignored. Provider tests reproduced a late reply and simulated account switches. Typecheck, lint, npm test (782 passed, 1 skipped) and local Next build passed. Authenticated tenant isolation still needs operational proof.
 
 Desktop respects unchanged legacy contact placeholders and missing dates on unrelated edits. Changing a phone or clearing an existing birth date still invokes validation. Two academic tables and the financial audit now have keyboard scroll regions and tabular figures. 49 focused tests passed including the rendered student form with no date, and npx tsc --noEmit passed. Check visual clipping and parent edits in the authenticated package.
+
+## Checkpoint 4 · T-660 evidence on write and Electron acceptance
+
+The already validated dated ETAT import now resolves the three official anchors before business writes. It persists academic_year_id on new payments and academicYearId in ledger metadata. Existing receipt numbers and source keys remain unchanged. Native PostgreSQL 19 with the repository prologue and migrations except unavailable pgjwt passed all 16 real workbook tests including 2,198 payment, 3,342 ledger and 5,956 installment year checks. Both original Excel/CSV exports matched. 634 origin comparisons and 25 Website/Desktop/SQL comparisons passed. 51 focused checks, typecheck and build passed. This does not backfill mixed legacy data or authorize historical posting.
+
+The local Supabase CI now also exercises a Linux Electron ASAR on loopback using a disposable account. Python compilation, Electron compilation and ASAR inspection passed locally. Await runtime results separately. The login-only Windows smoke is distinct.

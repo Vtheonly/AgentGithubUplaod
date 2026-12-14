@@ -570,6 +570,8 @@ export function buildFamilyCollectContext(
 }
 
 export interface CollectPaymentInput {
+  /** Validated school period for imported payments. */
+  readonly academicYearId?: string | null;
   readonly parentId: string;
   readonly studentId: string | null;
   readonly amount: number;

@@ -58,6 +58,7 @@ import {
   findEtatStudentInFamily,
   numOrZero as sharedNumOrZero,
 } from "../etat-identity";
+import { checkedEtatYear } from "../etat-preflight";
 // T-640 (the T-625/T-626 follow-up): the commit-time reconciliation
 // verdicts — a pending financial row whose canonical identity already
 // exists in the books with a DIFFERENT amount (the workbook's corrected
@@ -297,7 +298,18 @@ export class RepositoryStorageAdapter extends StorageAdapter {
    * engine so a partial compensation is never silent. */
   private lastRollbackOutcome: RollbackOutcome | null = null;
 
-  async beginTransaction(): Promise<void> {
+  private etatYearId: string | null = null;
+
+  async beginTransaction(validatedEtatDate?: Date): Promise<void> {
+    // Only the explicit period validated by the engine may seed provenance.
+    // Never infer an academic year from a receipt or its collection date.
+    this.etatYearId = null;
+    const installments = this.deps.installments;
+    if (validatedEtatDate && installments?.resolveImportAcademicYearId) {
+      this.etatYearId = await checkedEtatYear(
+        date => installments.resolveImportAcademicYearId!(date), validatedEtatDate,
+      );
+    }
     // Clear the batch buffers + the compensation log at the start of a run.
     this.pendingLedgerEntries = [];
     this.pendingPayments = [];
@@ -1347,7 +1359,9 @@ export class RepositoryStorageAdapter extends StorageAdapter {
       let ledgerEntries: LedgerEntry[] = [];
       if (this.deps.ledger && studentId) {
         ledgerEntries = this.buildFinancialEntries(record, parent.id, studentId, runId);
-        this.pendingLedgerEntries.push(...ledgerEntries);
+        this.pendingLedgerEntries.push(...ledgerEntries.map(entry => this.etatYearId
+          ? { ...entry, metadata: { ...entry.metadata, academicYearId: this.etatYearId } }
+          : entry));
         for (const e of ledgerEntries) {
           if (e.sourceType != null && e.sourceId != null) {
             registerLabel(`${e.sourceType}|${e.sourceId}`);
@@ -1363,6 +1377,7 @@ export class RepositoryStorageAdapter extends StorageAdapter {
             input: {
               parentId: p.parentId,
               studentId: p.studentId,
+              ...(this.etatYearId ? { academicYearId: this.etatYearId } : {}),
               amount: p.amount,
               method: p.method,
               category: p.category,

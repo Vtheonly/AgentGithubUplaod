@@ -183,11 +183,22 @@ jobs:
           command -v google-chrome
           npm ci --ignore-scripts --no-audit --no-fund
           VITE_USE_SUPABASE=true VITE_SUPABASE_URL=http://localhost:54321 VITE_SUPABASE_ANON_KEY=local-only node_modules/.bin/vite build > /dev/null
+          # Disposable Linux package using the locked Electron distribution.
+          node node_modules/electron/install.js
+          npx --no-install tsc -p electron/tsconfig.json
+          stage=$(mktemp -d)
+          cp -r dist dist-electron package.json "$stage/"
+          resources=node_modules/electron/dist/resources
+          npx --no-install asar pack "$stage" "$resources/app.asar"
+          rm "$resources/default_app.asar"
+          sandbox=node_modules/electron/dist/chrome-sandbox
+          sudo chown root:root "$sandbox"
+          sudo chmod 4755 "$sandbox"
       - name: Verify real local Auth and authenticated REST
         shell: bash
         run: |
           set -euo pipefail
-          "$RUNNER_TEMP/ei-browser/bin/python" "$GITHUB_WORKSPACE/AgentGithubUplaod/scripts/ci/local-supabase-smoke.py" "$RUNNER_TEMP/elimtiyaz-local-status.env" --staff --renderer
+          xvfb-run -a "$RUNNER_TEMP/ei-browser/bin/python" "$GITHUB_WORKSPACE/AgentGithubUplaod/scripts/ci/local-supabase-smoke.py" "$RUNNER_TEMP/elimtiyaz-local-status.env" --staff --renderer --package
       - name: Stop disposable stack and remove private local logs
         if: always()
         shell: bash

@@ -302,6 +302,24 @@ describeOrSkip("Real Excel import + re-import against the LOCAL OFFLINE PostgreS
     expect(countsAfter1.installments).toBeGreaterThan(0);
   }, IMPORT_TIMEOUT);
 
+  it("T-660: dated imports persist the validated school year on every financial stream", async () => {
+    const { rows: years } = await client.query(
+      "select id from academic_years where tenant_id=$1 and is_current", [tenantId],
+    );
+    expect(years).toHaveLength(1);
+    for (const [table, field] of [
+      ["payments", "academic_year_id::text"],
+      ["ledger_entries", "metadata->>'academicYearId'"],
+      ["installments", "academic_year_id::text"],
+    ]) {
+      const { rows } = await client.query(
+        `select count(*)::int n from ${table} where tenant_id=$1 and ${field} is distinct from $2`,
+        [tenantId, years[0].id],
+      );
+      expect(rows[0].n, table).toBe(0);
+    }
+  });
+
   it("T-662: retain a corrected language on repeat import and clear a middle name", async () => {
     await client.query("begin");
     try {

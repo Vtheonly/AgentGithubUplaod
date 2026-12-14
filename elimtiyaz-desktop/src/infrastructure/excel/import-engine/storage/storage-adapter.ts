@@ -107,7 +107,7 @@ export interface RollbackOutcome {
 
 export abstract class StorageAdapter {
   abstract init(): Promise<void>;
-  abstract beginTransaction(): Promise<void>;
+  abstract beginTransaction(validatedEtatDate?: Date): Promise<void>;
   abstract commitTransaction(): Promise<void>;
   abstract rollbackTransaction(): Promise<void>;
 

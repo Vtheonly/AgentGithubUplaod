@@ -501,7 +501,7 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
 
 
 def workbook_acceptance(context, account, tenant, origin, workbook, request, anon, service_key,
-                        race_against=None, recovery_against=None):
+                        race_against=None, recovery_against=None, packaged_page=None):
     # Mirror T-626's isolated tenant and administrator. Neither the browser
     # nor the importer receives the database owner or service credential.
     from datetime import date
@@ -537,9 +537,10 @@ values (:'tenant','{start}-{start+1}','{start}-{start+1}','{start}-09-01','{star
         workbook_first_import_race(context.browser, account, tenant, origin, workbook, request,
                                    anon, service_key, sql, race_against)
         return
-    page = context.new_page()
+    page = packaged_page if packaged_page is not None else context.new_page()
     page.set_default_timeout(30000)
-    page.goto(origin)
+    if packaged_page is None:
+        page.goto(origin)
     page.locator("input[type=email]").fill(account[1])
     page.locator("input[type=password]").fill(account[2])
     page.get_by_text("Se connecter", exact=True).click()
@@ -614,6 +615,9 @@ select (select count(*) from public.parents where tenant_id=:'tenant' and delete
     assert signatures[0] == signatures[1], "workbook repeat changed business stream signatures"
     print("Authenticated workbook import and repeat stable across five SQL counts and four sums", flush=True)
 
+    if packaged_page is not None:
+        return signatures[0]
+
     # Five independent authenticated sessions, three users, one existing FI.
     # Use the owner connection only for fixtures and independent readback.
     from concurrent.futures import ThreadPoolExecutor
@@ -679,6 +683,54 @@ select json_object_agg(parent_id, json_build_array(balance,origin)) from (
     assert expected and all(v[1] for v in expected.values()) and actual == expected
     print("Origin and open amount matched for", len(actual), "families in", round(time.monotonic()-started, 2), "seconds", flush=True)
     return signatures[0]
+
+
+def verify_package(pw, dist, config, workbook, request, anon, service_key):
+    """Use the packaged main window, not a new browser tab. No profile is exported."""
+    import tempfile
+    import time
+    from pathlib import Path
+
+    assert config["supabase_url"] == "http://localhost:54321"
+    binary = dist.parent / "node_modules/electron/dist/electron"
+    with tempfile.TemporaryDirectory() as folder:
+        profile = Path(folder)
+        (profile / "config.json").write_text(json.dumps(config))
+        proc = subprocess.Popen([
+            str(binary), "--user-data-dir=" + folder, "--remote-debugging-port=0",
+            "--remote-debugging-address=127.0.0.1", "--disable-background-networking",
+            "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost",
+        ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            port_file = profile / "DevToolsActivePort"
+            for _ in range(300):
+                if port_file.exists() and port_file.stat().st_size:
+                    break
+                if proc.poll() is not None:
+                    raise RuntimeError("Packaged application exited before startup")
+                time.sleep(.1)
+            port = int(port_file.read_text().splitlines()[0])
+            browser = pw.chromium.connect_over_cdp(f"http://127.0.0.1:{port}")
+            ctx = browser.contexts[0]
+            page = ctx.pages[0] if ctx.pages else ctx.wait_for_event("page")
+            page.wait_for_url("**/app.asar/dist/index.html*")
+            assert page.url.startswith("file:")
+            ctx.route("**/*", lambda route: route.continue_() if route.request.url.startswith(
+                ("file://", "http://localhost:54321/")) else route.abort())
+            page.evaluate("config => localStorage.setItem('el-imtiyaz.local-config', JSON.stringify(config))", config)
+            page.reload()
+            page.set_viewport_size({"width": 1600, "height": 1000})
+            print("Packaged Electron signed-in import check starting", flush=True)
+            workbook_acceptance(ctx, create_account(request, service_key), str(uuid.uuid4()),
+                                None, workbook, request, anon, service_key, packaged_page=page)
+            print("Packaged Electron import, retry and stale confirmation passed", flush=True)
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
 
 
 def verify_renderer(request, anon, account, tenant, service_key):
@@ -818,6 +870,8 @@ values (:'first', :'tenant', :'parent', 'CI90-A', 'CI90', 53211, 'cash', 'paid',
             finally:
                 scenario_context.close()
         browser.close()
+        if "--package" in sys.argv:
+            verify_package(pw, dist, config, workbook, request, anon, service_key)
         server.shutdown()
         assert not failed_cases, "one or more mandatory workbook acceptance cases failed"
     token = sign_in(request, anon, account)

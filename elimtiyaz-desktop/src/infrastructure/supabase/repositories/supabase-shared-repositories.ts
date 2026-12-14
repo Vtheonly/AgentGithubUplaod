@@ -2842,6 +2842,7 @@ export class SupabasePaymentRepository implements PaymentRepository {
         return {
         tenant_id: tenantId,
         payment_number: paymentNumber,
+        academic_year_id: input.academicYearId ?? null,
         receipt_number: input.receiptNumber ?? null,
         parent_id: input.parentId,
         student_id: input.studentId ?? null,

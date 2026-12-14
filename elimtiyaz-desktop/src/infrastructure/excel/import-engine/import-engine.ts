@@ -220,7 +220,7 @@ export class ImportEngine {
         period = selected;
         if (options.dryRun && selected !== checkCurrentPeriod(ctx.startedAt)) ctx.historicalPreview = selected;
       }
-      if (!options.dryRun) await this.storage.beginTransaction();
+      if (!options.dryRun) await this.storage.beginTransaction(period ? ctx.startedAt : undefined);
 
       try {
         for (const ws of targetSheets) {
