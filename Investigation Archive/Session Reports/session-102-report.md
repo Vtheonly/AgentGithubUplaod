@@ -59,3 +59,7 @@ Live parent and student observables previously reseeded an open editor during re
 ## Checkpoint 11 · 20 migrations and CRM follow-up
 
 Combined native test run passed 19/19 in 229.51 seconds on 0020. Local stack CI 151712931558 registered 20/20 and passed browser and packaged authenticated import, repeat, stale confirmation, failure recovery and concurrent admission. The separate deployment preflight test pinned 18 migration filenames. Reproduced one failure with 51 passes and added both exact new names. 52/52 now pass. The edit response uses server fields without dropping separately embedded documents and academic histories. Two repository tests passed. Final Desktop typecheck and Vite production build passed with existing chunk warnings. No remote database operations.
+
+## Checkpoint 12 · portal isolation on local PostgreSQL
+
+The Website cache and late-response checks are complemented by node scripts/schema-test/t662-portal-isolation.mjs on the disposable native database through 0020. Two families shared one tenant and a third used a separate tenant. Six distinct authenticated parent and student identities were exercised in succession on the same connection, then the initial pair was revisited. Unfiltered ordinary reads returned exactly the linked family and student. Parents saw only their own receipt. Student identities saw no payment rows. Fixtures rolled back. No RLS changes. This scope excludes storage objects, realtime channels, chat and other portal endpoints.
