@@ -224,6 +224,7 @@ export class MockPaymentRepository implements PaymentRepository {
         id: `pay-${String(seq).padStart(3, "0")}-${Math.random().toString(36).slice(2, 8)}`,
         tenantId: TENANT_ID,
         receiptNumber,
+        importAcademicYearId: input.importAcademicYearId ?? null,
         parentId: input.parentId,
         studentId: input.studentId,
         amount: input.amount,

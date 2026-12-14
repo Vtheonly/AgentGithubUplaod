@@ -710,15 +710,31 @@ def verify_package(pw, dist, config, workbook, request, anon, service_key):
                     raise RuntimeError("Packaged application exited before startup")
                 time.sleep(.1)
             port = int(port_file.read_text().splitlines()[0])
-            browser = pw.chromium.connect_over_cdp(f"http://127.0.0.1:{port}")
-            ctx = browser.contexts[0]
-            page = ctx.pages[0] if ctx.pages else ctx.wait_for_event("page")
-            page.wait_for_url("**/app.asar/dist/index.html*")
-            assert page.url.startswith("file:")
+            endpoint = f"http://127.0.0.1:{port}"
+            print("Package debugging endpoint ready", flush=True)
+            # Electron exposes the debugging port before creating its main
+            # window. Wait for the ASAR target, never an initial blank tab.
+            for _ in range(300):
+                with urllib.request.urlopen(endpoint + "/json/list", timeout=3) as response:
+                    targets = json.load(response)
+                if any(t.get("type") == "page" and "/app.asar/dist/index.html" in t.get("url", "")
+                       for t in targets):
+                    break
+                time.sleep(.1)
+            else:
+                raise RuntimeError("Package window unavailable")
+            print("Package ASAR target ready", flush=True)
+            browser = pw.chromium.connect_over_cdp(endpoint)
+            print("Package browser attached", flush=True)
+            page = next(p for ctx in browser.contexts for p in ctx.pages
+                        if p.url.startswith("file:") and "/app.asar/dist/index.html" in p.url)
+            ctx = page.context
+            page.wait_for_load_state("domcontentloaded")
+            print("Package renderer loaded", flush=True)
             ctx.route("**/*", lambda route: route.continue_() if route.request.url.startswith(
                 ("file://", "http://localhost:54321/")) else route.abort())
             page.evaluate("config => localStorage.setItem('el-imtiyaz.local-config', JSON.stringify(config))", config)
-            page.reload()
+            page.reload(wait_until="domcontentloaded")
             page.set_viewport_size({"width": 1600, "height": 1000})
             print("Packaged Electron signed-in import check starting", flush=True)
             workbook_acceptance(ctx, create_account(request, service_key), str(uuid.uuid4()),
@@ -889,5 +905,7 @@ if __name__ == "__main__":
         if isinstance(exc, RuntimeError) and str(exc).startswith("Local endpoint "):
             print(str(exc), file=sys.stderr)
         else:
-            print("Local stack smoke failed: " + type(exc).__name__, file=sys.stderr)
+            import traceback
+            lines = [str(frame.lineno) for frame in traceback.extract_tb(exc.__traceback__) if frame.filename == __file__]
+            print("Local stack smoke failed: " + type(exc).__name__ + " lines " + ",".join(lines), file=sys.stderr)
         sys.exit(1)

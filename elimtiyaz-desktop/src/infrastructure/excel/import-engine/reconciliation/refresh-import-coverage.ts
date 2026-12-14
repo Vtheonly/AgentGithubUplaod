@@ -39,7 +39,7 @@ export async function deriveImportCoverage(
     if (payment.status !== "paid") continue;
     const field = payment.receiptNumber!.slice(`IMP-${payment.studentId}-`.length);
     if (!ETAT_SCHEDULE_PAYMENT_CELLS.some(([name]) => name === field)) continue;
-    const year = payment.academicYearId ?? await yearForDate(new Date(payment.collectedAt).toISOString().slice(0, 10));
+    const year = payment.importAcademicYearId ?? payment.academicYearId ?? await yearForDate(new Date(payment.collectedAt).toISOString().slice(0, 10));
     if (year == null) throw new Error("Échéancier conservé : l'année scolaire d'un paiement doit être précisée avant sa répartition.");
     pools.set(year, (pools.get(year) ?? 0) + payment.amount);
   }

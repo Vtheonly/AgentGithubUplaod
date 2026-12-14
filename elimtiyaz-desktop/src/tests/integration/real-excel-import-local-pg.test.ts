@@ -308,7 +308,7 @@ describeOrSkip("Real Excel import + re-import against the LOCAL OFFLINE PostgreS
     );
     expect(years).toHaveLength(1);
     for (const [table, field] of [
-      ["payments", "academic_year_id::text"],
+      ["payments", "import_academic_year_id::text"],
       ["ledger_entries", "metadata->>'academicYearId'"],
       ["installments", "academic_year_id::text"],
     ]) {
@@ -319,6 +319,32 @@ describeOrSkip("Real Excel import + re-import against the LOCAL OFFLINE PostgreS
       expect(rows[0].n, table).toBe(0);
     }
   });
+
+  it("T-660: legacy backfill requires an exact period-stamped payment twin and preserves receipts", async () => {
+    const migration = fs.readFileSync(path.join(REPO_ROOT, "supabase/migrations/0018_import_period.sql"), "utf8");
+    const backfill = migration.slice(migration.indexOf("update public.payments p"));
+    await client.query("begin");
+    try {
+      const signature = async () => (await client.query(
+        `select count(*)::int n, sum(amount) total, md5(string_agg(receipt_number, ',' order by id)) receipts
+         from payments where tenant_id=$1`, [tenantId],
+      )).rows[0];
+      const before = await signature();
+      await client.query("update payments set import_academic_year_id=null where tenant_id=$1", [tenantId]);
+      const linked = await client.query(backfill);
+      console.info("Explicit payment twin links", linked.rowCount, "of", before.n);
+      expect(linked.rowCount).toBeGreaterThan(0);
+      expect((await client.query(backfill)).rowCount).toBe(0);
+      expect(await signature()).toEqual(before);
+      const { rows: [payment] } = await client.query(
+        "select id from payments where tenant_id=$1 and import_academic_year_id is not null limit 1", [tenantId],
+      );
+      await client.query("update payments set import_academic_year_id=null, amount=amount+1 where id=$1", [payment.id]);
+      expect((await client.query(backfill)).rowCount).toBe(0);
+    } finally {
+      await client.query("rollback");
+    }
+  }, IMPORT_TIMEOUT);
 
   it("T-662: retain a corrected language on repeat import and clear a middle name", async () => {
     await client.query("begin");

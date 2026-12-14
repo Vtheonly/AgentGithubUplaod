@@ -1377,7 +1377,7 @@ export class RepositoryStorageAdapter extends StorageAdapter {
             input: {
               parentId: p.parentId,
               studentId: p.studentId,
-              ...(this.etatYearId ? { academicYearId: this.etatYearId } : {}),
+              ...(this.etatYearId ? { importAcademicYearId: this.etatYearId } : {}),
               amount: p.amount,
               method: p.method,
               category: p.category,

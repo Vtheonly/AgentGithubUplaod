@@ -364,6 +364,7 @@ export interface PaymentRow {
   excess_amount: number | null;
   /** Staff remark explaining an overpayment. */
   excess_remark: string | null;
+  import_academic_year_id?: string | null;
   /** T-436 / migration 0127: the PAYMENT-MADE academic year (ADR-030). */
   academic_year_id?: string | null;
   created_at: string;

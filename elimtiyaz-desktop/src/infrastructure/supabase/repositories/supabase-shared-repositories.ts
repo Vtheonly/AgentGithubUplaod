@@ -1139,6 +1139,7 @@ export function mapPaymentRow(r: PaymentRow): Payment {
     excessRemark: r.excess_remark ?? null,
     // T-436 / ADR-030 (migration 0127): the payment-made academic year.
     academicYearId: r.academic_year_id ?? null,
+    importAcademicYearId: r.import_academic_year_id ?? null,
     collectedBy: r.collected_by ?? "system",
     collectedAt: r.collected_at,
     createdAt: r.created_at,
@@ -2842,7 +2843,7 @@ export class SupabasePaymentRepository implements PaymentRepository {
         return {
         tenant_id: tenantId,
         payment_number: paymentNumber,
-        academic_year_id: input.academicYearId ?? null,
+        ...(input.importAcademicYearId ? { import_academic_year_id: input.importAcademicYearId } : {}),
         receipt_number: input.receiptNumber ?? null,
         parent_id: input.parentId,
         student_id: input.studentId ?? null,
@@ -2874,7 +2875,7 @@ export class SupabasePaymentRepository implements PaymentRepository {
         const { data, error } = await this.client
           .from("payments")
           .upsert(chunk as never, { ignoreDuplicates: true })
-          .select("id, tenant_id, payment_number, receipt_number, parent_id, student_id, amount, method, status, category, installment_id, proof_path, notes, collected_by, collected_at, created_at, updated_at");
+          .select("id, tenant_id, payment_number, receipt_number, academic_year_id, import_academic_year_id, parent_id, student_id, amount, method, status, category, installment_id, proof_path, notes, collected_by, collected_at, created_at, updated_at");
         if (error) {
           // T-012: abort the whole batch — report the failing row range so
           // the Excel importer can point at the offending rows and cancel

@@ -44,6 +44,12 @@ describe("T-641 persisted import coverage", () => {
         payment(20000, { receiptNumber: "IMP-child-COURS_SUP" })] }, yearForDate);
     expect(updates[0].amountPaid).toBe(10000);
   });
+  it("T-660: an explicit workbook period wins over the collection year for imported coverage", async () => {
+    const receipt = payment(70000, { academicYearId: "year-27", importAcademicYearId: "year-26" });
+    const updates = await deriveImportCoverage({ installments: [tranche(1, 80000, 0)], payments: [receipt] }, yearForDate);
+    expect(updates[0].amountPaid).toBe(70000);
+    expect(receipt.academicYearId).toBe("year-27");
+  });
   it("other-year receipts cannot pay this year's obligations", async () => {
     const updates = await deriveImportCoverage({ installments: [tranche(1, 80000, 0)], payments: [payment(70000, { collectedAt: "2027-09-15T00:00:00Z" })] }, yearForDate);
     expect(updates).toEqual([]);

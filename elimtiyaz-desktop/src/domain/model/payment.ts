@@ -154,6 +154,8 @@ export interface Payment {
    * year the payment's allocations carry (INV-18). Optional + additive.
    */
   readonly academicYearId?: string | null;
+  /** Validated ETAT period, independent of collection and allocation years. */
+  readonly importAcademicYearId?: string | null;
 }
 
 /**
@@ -571,7 +573,7 @@ export function buildFamilyCollectContext(
 
 export interface CollectPaymentInput {
   /** Validated school period for imported payments. */
-  readonly academicYearId?: string | null;
+  readonly importAcademicYearId?: string | null;
   readonly parentId: string;
   readonly studentId: string | null;
   readonly amount: number;

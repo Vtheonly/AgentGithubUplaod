@@ -29,3 +29,9 @@ Source inspection found that migration 0005 ignores the duplicate queue audit in
 ## Checkpoint 5 · T-661 TESTED
 
 0017 locks tenant admission for workbook batches, ignores identical already-synced mutations and rejects changed payloads or older queue timestamps after a new admission. Single-item workbook retries also use the guarded RPC. The original dispatcher remains internal. Native t661-workbook-expiry.mjs passed with authenticated staff, different tenants, a replacement writer, lost acknowledgement, changed replay, a stale queued mutation and denial of direct internal RPC access. 120 focused tests passed. This protects known receipts of sync operations, not all arbitrary edits. New unseen offline mutations still depend on workstation clock quality. A server revision is needed for clock skew and changes made after a workstation went offline. Earlier admissions before this migration have no timestamp.
+
+## Checkpoint 6 · ADR-030 correction and evidence-limited migration
+
+Correction to checkpoint 4. The payment-made year and workbook period are distinct. Do not deploy the intermediate 68c9cbf or 08c9030 clients. 0018 adds a tenant-constrained import_academic_year_id, leaves academic_year_id alone and uses the explicit import period for coverage. The backfill matched 2,198 of 2,198 local business rows with a period-bearing ledger twin (opposite signed amounts, exact owner, field, method, status and receipt). Second pass changed zero rows. An amount discrepancy blocked a link. Receipt signature and sum stayed identical. This test clears the period on a fresh workbook import. Older rows with no independent ledger period evidence remain null. No blanket historical migration.
+
+Native 16/16 checks and focused backfill passed separately. 119 focused tests and typecheck passed. The first authenticated package run timed out after the browser recovery checks passed. Detect the ASAR target before attaching and log only safe stage and line numbers.
