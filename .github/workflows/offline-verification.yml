@@ -191,6 +191,7 @@ jobs:
           resources=node_modules/electron/dist/resources
           npx --no-install asar pack "$stage" "$resources/app.asar"
           rm "$resources/default_app.asar"
+          mv node_modules/electron/dist/{electron,ElImtiyaz}
           sandbox=node_modules/electron/dist/chrome-sandbox
           sudo chown root:root "$sandbox"
           sudo chmod 4755 "$sandbox"

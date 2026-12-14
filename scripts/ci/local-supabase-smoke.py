@@ -692,7 +692,7 @@ def verify_package(pw, dist, config, workbook, request, anon, service_key):
     from pathlib import Path
 
     assert config["supabase_url"] == "http://localhost:54321"
-    binary = dist.parent / "node_modules/electron/dist/electron"
+    binary = dist.parent / "node_modules/electron/dist/ElImtiyaz"
     with tempfile.TemporaryDirectory() as folder:
         profile = Path(folder)
         (profile / "config.json").write_text(json.dumps(config))
@@ -722,6 +722,7 @@ def verify_package(pw, dist, config, workbook, request, anon, service_key):
                     break
                 time.sleep(.1)
             else:
+                print("Renderer targets", [(t.get("type"), urllib.parse.urlsplit(t.get("url", "")).scheme) for t in targets], flush=True)
                 raise RuntimeError("Package window unavailable")
             print("Package ASAR target ready", flush=True)
             browser = pw.chromium.connect_over_cdp(endpoint)
