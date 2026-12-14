@@ -1,3 +1,7 @@
+# Session 102 · T-660, T-661, T-662 IN_PROGRESS
+
+See Investigation Archive/Session Reports/session-102-report.md for continuous checkpoints. Start with year identity evidence.
+
 # Session 101 · T-662 TESTED · T-660/T-661 open
 
 PR #34 merged at 2c792b4 after run 49201388518 passed both jobs. Dated ETAT validation is mandatory. Historical posting remains blocked.
