@@ -289,6 +289,19 @@ async function waitForSeededForm(firstName: string): Promise<void> {
 /* ================================================================== */
 
 describe("T-407 A. EditStudentModal — the filière/spécialité mouse integration", () => {
+  it("keeps a draft visible and blocks stale submission after another workstation saves", async () => {
+    renderEditModal(LYCEE_STUDENT.id);
+    await waitForSeededForm("Amine");
+    const draft = screen.getByLabelText("Deuxième prénom") as HTMLInputElement;
+    fireEvent.change(draft, { target: { value: "Karim" } });
+    const index = store.students.findIndex(s => s.id === LYCEE_STUDENT.id);
+    store.students[index] = { ...store.students[index], middleName: "Ali", updatedAt: "2026-12-01T12:00:00Z" };
+    React.act(() => store.notifyStudents());
+    await screen.findByText(/Cette fiche a changé/);
+    expect(draft.value).toBe("Karim");
+    expect(screen.getByRole("button", { name: /Enregistrer/ })).toBeDisabled();
+  });
+
   it("renders the canonical lycée filière catalog for a 2ème année student", async () => {
     renderEditModal(LYCEE_STUDENT.id);
     await waitForSeededForm("Amine");

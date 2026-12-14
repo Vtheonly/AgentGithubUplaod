@@ -1414,7 +1414,7 @@ export class SupabaseParentRepository implements ParentRepository {
     }
   }
 
-  async updateParent(id: string, updates: UpdateParentInput): Promise<Result<Parent>> {
+  async updateParent(id: string, updates: UpdateParentInput, expectedUpdatedAt?: string): Promise<Result<Parent>> {
     try {
       const patch: Record<string, unknown> = {};
       if (updates.firstName !== undefined) patch.first_name = updates.firstName;
@@ -1437,6 +1437,20 @@ export class SupabaseParentRepository implements ParentRepository {
         patch.preferred_language = updates.preferredLanguage;
       }
       if (Object.keys(patch).length > 0) {
+        if (expectedUpdatedAt !== undefined) {
+          // Match the exact server timestamp, including sub-millisecond precision.
+          const { data, error } = await this.client.from("parents").update(patch)
+            .eq("id", id).eq("updated_at", expectedUpdatedAt).select("*").maybeSingle();
+          if (error) throw error;
+          if (!data) {
+            await this.refresh();
+            return Err(Errors.conflict("Stale parent edit", "Cette fiche a changé. Copiez vos modifications puis rouvrez la fiche."));
+          }
+          const saved = mapParentRow(data as ParentRow);
+          this.byIdCache.get(id)?.set(saved);
+          this.cache.update(list => list.map(row => row.id === id ? saved : row));
+          return Ok(saved);
+        }
         const { error } = await this.client.from("parents").update(patch).eq("id", id);
         if (error) throw error;
       }
@@ -1837,7 +1851,7 @@ export class SupabaseStudentRepository implements StudentRepository {
     }
   }
 
-  async updateStudent(id: string, updates: UpdateStudentInput): Promise<Result<Student>> {
+  async updateStudent(id: string, updates: UpdateStudentInput, expectedUpdatedAt?: string): Promise<Result<Student>> {
     try {
       const patch: Record<string, unknown> = {};
       if (updates.firstName !== undefined) patch.first_name = updates.firstName;
@@ -1902,6 +1916,19 @@ export class SupabaseStudentRepository implements StudentRepository {
       // Writing the JSON column here would re-create desktop-only invisible
       // documents — the exact split-brain this task fixes.
       if (Object.keys(patch).length > 0) {
+        if (expectedUpdatedAt !== undefined) {
+          // Match the exact server timestamp, including sub-millisecond precision.
+          const { data, error } = await this.client.from("students").update(patch)
+            .eq("id", id).eq("updated_at", expectedUpdatedAt).select("*").maybeSingle();
+          if (error) throw error;
+          if (!data) {
+            await this.refresh();
+            return Err(Errors.conflict("Stale student edit", "Cette fiche a changé. Copiez vos modifications puis rouvrez la fiche."));
+          }
+          const saved = mapStudentRow(data as StudentRow);
+          this.cache.update(list => list.map(row => row.id === id ? saved : row));
+          return Ok(saved);
+        }
         const { error } = await this.client.from("students").update(patch).eq("id", id);
         if (error) throw error;
       }

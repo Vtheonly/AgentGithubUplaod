@@ -146,11 +146,14 @@ export class MockStudentRepository implements StudentRepository {
     return result.ok ? Ok({ student: result.value, wasInserted: true }) : result;
   }
 
-  async updateStudent(id: string, updates: UpdateStudentInput): Promise<Result<Student>> {
+  async updateStudent(id: string, updates: UpdateStudentInput, expectedUpdatedAt?: string): Promise<Result<Student>> {
     await delay(180);
     const idx = store.students.findIndex((s) => s.id === id);
     if (idx < 0) return Err(Errors.notFound("Student", id));
     const before = store.students[idx];
+    if (expectedUpdatedAt !== undefined && before.updatedAt !== expectedUpdatedAt) {
+      return Err(Errors.conflict("Stale student edit", "Cette fiche a changé. Copiez vos modifications puis rouvrez la fiche."));
+    }
     // Iteration 6: re-derive gradeLevel if level/gradeYear were updated.
     const newLevel = updates.level ?? before.level;
     const newYear = updates.gradeYear ?? before.gradeYear;

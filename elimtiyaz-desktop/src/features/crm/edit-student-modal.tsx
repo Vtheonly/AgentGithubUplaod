@@ -1,3 +1,4 @@
+import { EDIT_CONFLICT, useEditBaseline } from "./use-edit-baseline";
 /**
  * EditStudentModal — edit form for an existing student.
  *
@@ -84,7 +85,7 @@ export function EditStudentModal({
   const repos = useRepositories();
   const toast = useToast();
   const { session } = useAuth();
-  const student = useObservable(
+  const liveRecord = useObservable(
     () => repos.students.observeById(studentId ?? ""),
     [studentId],
   );
@@ -105,6 +106,9 @@ export function EditStudentModal({
   const [paymentPlan, setPaymentPlan] = useState<PaymentPlan>("tranches");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+
+  const { record: student, stale } = useEditBaseline(open, studentId, liveRecord);
+  const blocked = saving || stale || !student;
 
   // Re-seed the form whenever the modal opens or the target student changes.
   useEffect(() => {
@@ -151,7 +155,7 @@ export function EditStudentModal({
   }
 
   async function submit() {
-    if (!studentId || !session || !student) return;
+    if (blocked || !studentId || !session || !student) return;
     if (!validate()) return;
     setSaving(true);
     try {
@@ -169,7 +173,7 @@ export function EditStudentModal({
         transportTier: transportDestination === NO_TRANSPORT ? null : transportDestination,
         status,
         paymentPlan,
-      });
+      }, student.updatedAt);
       if (result.ok) {
         toast.showSuccess(
           "Élève modifié",
@@ -198,8 +202,13 @@ export function EditStudentModal({
       submitIcon={Pencil}
       onSubmit={submit}
       submitLoading={saving}
-      submitDisabled={saving}
+      submitDisabled={blocked}
     >
+      {stale && !saving && (
+        <p role="alert" className="text-sm text-destructive">
+          {EDIT_CONFLICT}
+        </p>
+      )}
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <FormField label="Prénom" required error={errors.firstName}>
           <Input value={firstName} onChange={(e) => setFirstName(e.target.value)} />

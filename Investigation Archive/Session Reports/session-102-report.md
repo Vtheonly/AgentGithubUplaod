@@ -49,3 +49,9 @@ A second authenticated replay probe on migrations 0001–0018 reproduced an over
 ## Checkpoint 9 · T-661 payment dispatch
 
 The authenticated financial replay probe exposed SQLSTATE 42883 before its first payment. Migration 0005 called the import RPC positionally without the optional cheque and bank transfer arguments. Migration 0020 switches that single call to named parameters in the existing internal dispatcher, stops on unexpected definitions and leaves the public wrapper, grants and RLS intact. Fresh native PostgreSQL through 0020 passed the enhanced t661-workbook-expiry.mjs. A conflicting second mutation rolled back a tentative payment and queue acknowledgement. A later correction survived an exact retry, a changed amount and a new receipt with a fast client clock. All business operations used authenticated roles. This is per-batch atomicity. It does not establish full workbook atomicity across separate requests. The append-only migration guard passed for 20 files.
+
+## Checkpoint 10 · T-662 draft preservation
+
+Live parent and student observables previously reseeded an open editor during refresh. Both now keep the original record while the dialog stays open. A changed revision leaves the draft readable, warns the clerk, and blocks save. The repository compares the original server updated_at in the UPDATE itself and reads the returned record. The optional revision applies to these forms. Other callers are unchanged.
+
+67 focused tests passed, including a rendered student refresh that leaves the draft visible. Two T-662 real-workbook tests passed in a separate local PG run through 0020. For each of parents and students the first conditional update affected one row, the second with the old timestamp affected zero and SQL retained the first value. The complete 18-test workbook suite also passed on 0020 before adding this check. No claim of two packaged editor windows or every possible editable field.

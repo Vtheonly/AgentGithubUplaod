@@ -1,3 +1,4 @@
+import { EDIT_CONFLICT, useEditBaseline } from "./use-edit-baseline";
 /**
  * EditParentModal — edit form for an existing parent.
  *
@@ -53,7 +54,7 @@ export function EditParentModal({
   const repos = useRepositories();
   const toast = useToast();
   const { session } = useAuth();
-  const parent = useObservable(
+  const liveRecord = useObservable(
     () => repos.parents.observeById(parentId ?? ""),
     [parentId],
   );
@@ -69,6 +70,9 @@ export function EditParentModal({
   const [preferredLanguage, setPreferredLanguage] = useState<"fr" | "ar" | "en">("fr");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+
+  const { record: parent, stale } = useEditBaseline(open, parentId, liveRecord);
+  const blocked = saving || stale || !parent;
 
   // Re-seed the form whenever the modal opens or the target parent changes.
   useEffect(() => {
@@ -105,7 +109,7 @@ export function EditParentModal({
   }
 
   async function submit() {
-    if (!parentId || !session || !parent) return;
+    if (blocked || !parentId || !session || !parent) return;
     if (!validate()) return;
     setSaving(true);
     try {
@@ -118,7 +122,7 @@ export function EditParentModal({
           transportDestination: transportDestination === NO_TRANSPORT ? null : (transportDestination as TransportDestination),
         }),
         ...(preferredLanguage === parent.preferredLanguage ? {} : { preferredLanguage }),
-      });
+      }, parent.updatedAt);
       if (result.ok) {
         toast.showSuccess(
           "Parent modifié",
@@ -147,8 +151,13 @@ export function EditParentModal({
       submitIcon={Pencil}
       onSubmit={submit}
       submitLoading={saving}
-      submitDisabled={saving}
+      submitDisabled={blocked}
     >
+      {stale && !saving && (
+        <p role="alert" className="text-sm text-destructive">
+          {EDIT_CONFLICT}
+        </p>
+      )}
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <FormField label="Prénom" required error={errors.firstName}>
           <Input value={firstName} onChange={(e) => setFirstName(e.target.value)} />

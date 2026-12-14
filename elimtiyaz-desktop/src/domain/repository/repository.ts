@@ -204,7 +204,7 @@ export interface ParentRepository {
   observeById(id: string): Observable<Parent | null>;
   search(query: string): Promise<Result<Parent[]>>;
   createParent(input: CreateParentInput): Promise<Result<Parent>>;
-  updateParent(id: string, input: UpdateParentInput): Promise<Result<Parent>>;
+  updateParent(id: string, input: UpdateParentInput, expectedUpdatedAt?: string): Promise<Result<Parent>>;
   deleteParent(id: string): Promise<Result<void>>;
   /**
    * T-421 (IMPORT-119): createParent with the UPSERT OUTCOME surfaced.
@@ -241,7 +241,7 @@ export interface StudentRepository {
    * update). Optional — callers fall back to createStudent.
    */
   createStudentTracked?(parentId: string, input: CreateStudentInput): Promise<Result<{ student: Student; wasInserted: boolean }>>;
-  updateStudent(id: string, updates: UpdateStudentInput): Promise<Result<Student>>;
+  updateStudent(id: string, updates: UpdateStudentInput, expectedUpdatedAt?: string): Promise<Result<Student>>;
   deleteStudent(id: string): Promise<Result<void>>;
   batchRegister(input: BatchRegistrationInput): Promise<Result<BatchRegistrationResult>>;
   promote(studentIds: string[], academicYear: string): Promise<Result<Student[]>>;

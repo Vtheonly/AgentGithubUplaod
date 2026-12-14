@@ -127,11 +127,14 @@ export class MockParentRepository implements ParentRepository {
     return result.ok ? Ok({ parent: result.value, wasInserted: true }) : result;
   }
 
-  async updateParent(id: string, updates: UpdateParentInput): Promise<Result<Parent>> {
+  async updateParent(id: string, updates: UpdateParentInput, expectedUpdatedAt?: string): Promise<Result<Parent>> {
     await delay(180);
     const idx = store.parents.findIndex((p) => p.id === id);
     if (idx < 0) return Err(Errors.notFound("Parent", id));
     const before = store.parents[idx];
+    if (expectedUpdatedAt !== undefined && before.updatedAt !== expectedUpdatedAt) {
+      return Err(Errors.conflict("Stale parent edit", "Cette fiche a changé. Copiez vos modifications puis rouvrez la fiche."));
+    }
     const after: Parent = { ...before, ...updates, updatedAt: nowIso() };
     store.parents[idx] = after;
     store.notifyParents();

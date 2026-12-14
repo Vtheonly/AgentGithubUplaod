@@ -355,6 +355,28 @@ describeOrSkip("Real Excel import + re-import against the LOCAL OFFLINE PostgreS
     }
   }, IMPORT_TIMEOUT);
 
+  it("T-662: the same version cannot save two edits to either roster", async () => {
+    await client.query("begin");
+    try {
+      for (const [table, field] of [["parents", "occupation"], ["students", "middle_name"]] as const) {
+        const { rows: [original] } = await client.query(
+          `select id, updated_at::text as revision from ${table} where tenant_id=$1 and deleted_at is null limit 1`,
+          [tenantId],
+        );
+        const save = (value: string) => client.query(
+          `update ${table} set ${field}=$1 where id=$2 and updated_at=$3 returning updated_at::text as revision`,
+          [value, original.id, original.revision],
+        );
+        const first = await save("Karim");
+        expect(first.rowCount).toBe(1);
+        expect(first.rows[0].revision).not.toBe(original.revision);
+        expect((await save("Amine")).rowCount).toBe(0);
+        const saved = await client.query(`select ${field} from ${table} where id=$1`, [original.id]);
+        expect(saved.rows[0][field]).toBe("Karim");
+      }
+    } finally { await client.query("rollback"); }
+  });
+
   it("T-662: retain a corrected language on repeat import and clear a middle name", async () => {
     await client.query("begin");
     try {
