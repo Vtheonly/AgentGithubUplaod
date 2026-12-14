@@ -287,23 +287,23 @@ export function FinancialQueryConsole({
               Aucun dossier ne correspond à ce filtre.
             </div>
           ) : (
-            <div className="max-h-[380px] overflow-y-auto">
-              <table className="w-full text-xs">
-                <thead className="bg-muted/30 text-muted-foreground sticky top-0 bg-surface-panel z-10">
+            <div role="region" aria-label="Diagnostic des familles" tabIndex={0} className="max-h-[380px] overflow-auto focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+              <table className="w-full min-w-[42rem] border-collapse text-xs leading-5 tabular-nums [&_th]:whitespace-nowrap">
+                <thead className="text-muted-foreground sticky top-0 bg-surface-panel z-10">
                   <tr className="border-b border-border/60">
-                    <th className="text-left font-medium py-2 px-3">
+                    <th scope="col" className="text-left font-medium py-2 px-3">
                       Parent & Contact
                     </th>
-                    <th className="text-right font-medium py-2 px-3">
+                    <th scope="col" className="text-right font-medium py-2 px-3">
                       Reste à payer
                     </th>
-                    <th className="text-right font-medium py-2 px-3">
+                    <th scope="col" className="text-right font-medium py-2 px-3">
                       Crédit Dispo
                     </th>
-                    <th className="text-left font-medium py-2 px-3">
+                    <th scope="col" className="text-left font-medium py-2 px-3">
                       Diagnostic & Recommandation
                     </th>
-                    <th className="text-right font-medium py-2 px-3">
+                    <th scope="col" className="text-right font-medium py-2 px-3">
                       Actions Directes
                     </th>
                   </tr>
@@ -312,7 +312,7 @@ export function FinancialQueryConsole({
                   {filteredDiagnoses.map((f) => (
                     <tr
                       key={f.parentId}
-                      className="hover:bg-accent/5 transition-colors"
+                      className="hover:bg-muted/40 focus-within:bg-muted/50"
                     >
                       <td className="py-2.5 px-3">
                         <div className="font-semibold text-foreground">
@@ -323,7 +323,7 @@ export function FinancialQueryConsole({
                         </div>
                       </td>
 
-                      <td className="py-2.5 px-3 text-right font-mono">
+                      <td className="py-2.5 px-3 text-right whitespace-nowrap">
                         {f.outstandingAmount > 0 ? (
                           <div>
                             <span className="font-bold text-status-danger">
@@ -340,7 +340,7 @@ export function FinancialQueryConsole({
                         )}
                       </td>
 
-                      <td className="py-2.5 px-3 text-right font-mono">
+                      <td className="py-2.5 px-3 text-right whitespace-nowrap">
                         {f.unallocatedCredit > 0 ? (
                           <span className="font-semibold text-status-success bg-status-success/10 px-1.5 py-0.5 rounded">
                             {formatDzdPlain(f.unallocatedCredit)}
@@ -350,7 +350,7 @@ export function FinancialQueryConsole({
                         )}
                       </td>
 
-                      <td className="py-2.5 px-3 max-w-[260px]">
+                      <td className="py-2.5 px-3 min-w-44 max-w-[260px] [overflow-wrap:anywhere]">
                         <p className="text-foreground text-[11px] font-medium leading-tight">
                           {f.anomalySummary}
                         </p>

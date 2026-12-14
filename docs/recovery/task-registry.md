@@ -1,3 +1,5 @@
+T-659 and T-660 IN_PROGRESS · Session 99 · custom finance tables, packaged smoke and historical identity checks.
+
 # Session 99 · T-661 IN_PROGRESS
 
 Tenant admission before preview recheck, financial write fences and authenticated rejection/retry.

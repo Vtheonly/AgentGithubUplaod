@@ -8,7 +8,7 @@
  * Scolarité, Transport, Cantine, Uniformes, Thérapie, Clubs.
  */
 
-import { Layers, ArrowRight } from "lucide-react";
+import { Layers } from "lucide-react";
 import {
   Card,
   CardContent,
@@ -16,9 +16,8 @@ import {
   CardTitle,
   CardDescription,
 } from "../../shared/ui/card";
-import { formatDzd, formatDzdPlain } from "../../core/format/currency";
+import { formatDzdPlain } from "../../core/format/currency";
 import type { ServicePerformanceRow } from "../../domain/calc/payment/financial-query-engine";
-import { TooltipHint } from "../../shared/ui/tooltip";
 
 interface Props {
   services: ServicePerformanceRow[];
@@ -39,18 +38,19 @@ export function CrossServiceMatrix({ services, onFilterService }: Props) {
         </CardDescription>
       </CardHeader>
 
-      <CardContent className="p-3 overflow-x-auto">
-        <table className="w-full text-xs">
-          <thead>
+      <CardContent className="min-w-0 p-3">
+        <div role="region" aria-label="Recouvrement par prestation" tabIndex={0} className="overflow-x-auto focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+        <table className="w-full min-w-[42rem] border-collapse text-xs leading-5 tabular-nums [&_th]:whitespace-nowrap">
+          <thead className="bg-muted/50">
             <tr className="border-b border-border/60 text-muted-foreground text-left">
-              <th className="py-2 px-2 font-medium">Prestation</th>
-              <th className="py-2 px-2 text-right font-medium">Engagé (DA)</th>
-              <th className="py-2 px-2 text-right font-medium">Encaissé</th>
-              <th className="py-2 px-3 text-center font-medium w-36">
+              <th scope="col" className="py-2 px-2 font-medium">Prestation</th>
+              <th scope="col" className="py-2 px-2 text-right font-medium">Engagé (DA)</th>
+              <th scope="col" className="py-2 px-2 text-right font-medium">Encaissé</th>
+              <th scope="col" className="py-2 px-3 text-center font-medium w-36">
                 Taux de Rentrée
               </th>
-              <th className="py-2 px-2 text-right font-medium">Reste à payer</th>
-              <th className="py-2 px-2 text-right font-medium">Débiteurs</th>
+              <th scope="col" className="py-2 px-2 text-right font-medium">Reste à payer</th>
+              <th scope="col" className="py-2 px-2 text-right font-medium">Débiteurs</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border/40">
@@ -63,17 +63,22 @@ export function CrossServiceMatrix({ services, onFilterService }: Props) {
                     : "bg-status-danger";
 
               return (
-                <TooltipHint key={s.category} content={`Filtrer les dossiers pour ${s.label}`}><tr
-                  className="hover:bg-accent/5 transition-colors cursor-pointer"
+                <tr key={s.category}
+                  className={onFilterService ? "hover:bg-muted/40 focus-within:bg-muted/50 cursor-pointer" : undefined}
                   onClick={() => onFilterService?.(s.category)}
                 >
                   <td className="py-2.5 px-2 font-medium text-foreground">
-                    {s.label}
+                    {onFilterService ? (
+                      <button type="button" className="text-left focus-visible:ring-2 focus-visible:ring-ring"
+                        aria-label={`Filtrer les dossiers pour ${s.label}`}>
+                        {s.label}
+                      </button>
+                    ) : s.label}
                   </td>
-                  <td className="py-2.5 px-2 text-right font-mono text-muted-foreground">
+                  <td className="py-2.5 px-2 text-right whitespace-nowrap text-muted-foreground">
                     {formatDzdPlain(s.totalBilled)}
                   </td>
-                  <td className="py-2.5 px-2 text-right font-mono font-semibold text-status-success">
+                  <td className="py-2.5 px-2 text-right whitespace-nowrap font-semibold text-status-success">
                     {formatDzdPlain(s.totalCleared)}
                   </td>
                   <td className="py-2.5 px-3">
@@ -89,7 +94,7 @@ export function CrossServiceMatrix({ services, onFilterService }: Props) {
                       </span>
                     </div>
                   </td>
-                  <td className="py-2.5 px-2 text-right font-mono">
+                  <td className="py-2.5 px-2 text-right whitespace-nowrap">
                     {s.outstandingDebt > 0 ? (
                       <span className="text-status-danger font-bold">
                         {formatDzdPlain(s.outstandingDebt)}
@@ -98,7 +103,7 @@ export function CrossServiceMatrix({ services, onFilterService }: Props) {
                       <span className="text-status-success">0</span>
                     )}
                   </td>
-                  <td className="py-2.5 px-2 text-right font-mono">
+                  <td className="py-2.5 px-2 text-right whitespace-nowrap">
                     {s.debtorFamilyCount > 0 ? (
                       <span className="text-status-danger font-semibold">
                         {s.debtorFamilyCount} / {s.totalFamiliesCount}
@@ -107,11 +112,12 @@ export function CrossServiceMatrix({ services, onFilterService }: Props) {
                       <span className="text-muted-foreground">0</span>
                     )}
                   </td>
-                </tr></TooltipHint>
+                </tr>
               );
             })}
           </tbody>
         </table>
+        </div>
       </CardContent>
     </Card>
   );
