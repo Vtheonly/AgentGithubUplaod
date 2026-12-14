@@ -1,3 +1,9 @@
+## Session 102 final checks · 2026-12-14
+
+Application revision 2431d4c, Website f7a4cae. Both jobs in [offline CI 49311222826](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/49311222826) passed. Desktop 6,493 passed and 10 skipped, Website 783 passed. Both builds, lint, typechecks and financial equivalence passed. Local Supabase registered 20/20 migrations with the documented PG15 compatibility projection. Authenticated browser and Linux ASAR repeat imports preserved all five business streams. Five retries across three accounts, competing first imports, stale confirmation and interrupted recovery passed. The separate native workbook run passed 19/19 through 0020. Screenshots are under docs/recovery/evidence/session-102.
+
+T-660 remains IN_PROGRESS for posting historical years. Keep that path read-only. T-661 and T-662 changes are TESTED within the recorded scope. The portal read test passed for six identities and two tenants on local PostgreSQL. Remaining checks include mixed-version clients, reconciliation of unversioned queues after restore, two authenticated packaged editors after restart, and institutional review of the missing catalogue, date flags and source quotes. No production changes.
+
 # Session 102 · 2026-12-14 · Desktop b7e4707 · Website f7a4cae
 
 T-660 IN_PROGRESS. Year-specific keys and evidence-only migration TESTED. Previous years remain inspection-only. T-661 TESTED for admission, expired replay and payment dispatch. T-662 TESTED for parent/student drafts and conditional writes. No production deployment.

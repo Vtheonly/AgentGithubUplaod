@@ -1,3 +1,9 @@
+## Session 102 final checks · 2026-12-14
+
+Application revision 2431d4c, Website f7a4cae. Both jobs in [offline CI 49311222826](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/49311222826) passed. Desktop 6,493 passed and 10 skipped, Website 783 passed. Both builds, lint, typechecks and financial equivalence passed. Local Supabase registered 20/20 migrations with the documented PG15 compatibility projection. Authenticated browser and Linux ASAR repeat imports preserved all five business streams. Five retries across three accounts, competing first imports, stale confirmation and interrupted recovery passed. The separate native workbook run passed 19/19 through 0020. Screenshots are under docs/recovery/evidence/session-102.
+
+T-660 remains IN_PROGRESS for posting historical years. Keep that path read-only. T-661 and T-662 changes are TESTED within the recorded scope. The portal read test passed for six identities and two tenants on local PostgreSQL. Remaining checks include mixed-version clients, reconciliation of unversioned queues after restore, two authenticated packaged editors after restart, and institutional review of the missing catalogue, date flags and source quotes. No production changes.
+
 # Session 102 · 2026-12-14 · continuous verification
 
 ## Checkpoint 1 · history reconciliation
@@ -63,3 +69,7 @@ Combined native test run passed 19/19 in 229.51 seconds on 0020. Local stack CI 
 ## Checkpoint 12 · portal isolation on local PostgreSQL
 
 The Website cache and late-response checks are complemented by node scripts/schema-test/t662-portal-isolation.mjs on the disposable native database through 0020. Two families shared one tenant and a third used a separate tenant. Six distinct authenticated parent and student identities were exercised in succession on the same connection, then the initial pair was revisited. Unfiltered ordinary reads returned exactly the linked family and student. Parents saw only their own receipt. Student identities saw no payment rows. Fixtures rolled back. No RLS changes. This scope excludes storage objects, realtime channels, chat and other portal endpoints.
+
+## Checkpoint 13 · final regression
+
+One native title census failure in dfea020 was corrected by using the shared TooltipHint for both payment names. All 81 targeted tests passed and the component checks were repeated. The green combined run above supersedes earlier intermediate failures. The final documentation commit contains no runtime changes.
