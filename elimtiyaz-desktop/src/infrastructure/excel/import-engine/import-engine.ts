@@ -1,4 +1,10 @@
-import { checkEtatLayout, checkCurrentPeriod, checkEtatPeriod } from "./etat-preflight";
+import {
+  checkEtatLayout,
+  checkCurrentPeriod,
+  checkEtatPeriod,
+  checkHistoricalEtatPeriod,
+  etatPeriodAnchorDate,
+} from "./etat-preflight";
 import type {
   ImportSchema,
   ImportRecord,
@@ -207,20 +213,34 @@ export class ImportEngine {
       // T-660: explicit ETAT periods must not bypass the historical-write
       // gate when a non-modal caller omits the optional clerk layout check.
       // Keep undated generic fixtures compatible; they need a separate policy.
+      // An explicitly confirmed historical period enters a separate lane:
+      // the sheet must carry exactly that past period and the caller must
+      // have shown the read-only preview first.
       let period: string | undefined;
       for (const sheet of targetSheets) {
         const explicitlyDated = (sheet.name.match(/(?:19|20)\d{2}/g) ?? []).length >= 2;
         if (!options.checkEtat && !explicitlyDated) continue;
         const headers = this.parser.readSheetHeaderRow(sheet, 1);
         if (this.detector.detect(sheet.name, headers)?.name !== "etat" && !/^\s*etat/i.test(sheet.name)) continue;
-        const selected = options.checkEtat
-          ? checkEtatLayout(sheet.name, headers, ctx.startedAt, options.dryRun === true)
-          : checkEtatPeriod(sheet.name, ctx.startedAt, options.dryRun === true);
+        const selected = !options.dryRun && options.historicalPeriod
+          ? checkHistoricalEtatPeriod(sheet.name, headers, ctx.startedAt, options.historicalPeriod)
+          : options.checkEtat
+            ? checkEtatLayout(sheet.name, headers, ctx.startedAt, options.dryRun === true)
+            : checkEtatPeriod(sheet.name, ctx.startedAt, options.dryRun === true);
         if (period && selected !== period) throw new Error("L’année doit être identique sur toutes les feuilles ETAT.");
         period = selected;
         if (options.dryRun && selected !== checkCurrentPeriod(ctx.startedAt)) ctx.historicalPreview = selected;
       }
-      if (!options.dryRun) await this.storage.beginTransaction(period ? ctx.startedAt : undefined);
+      if (!options.dryRun) {
+        // The current period uses the run clock; a confirmed historical
+        // period uses its own September anchor so the canonical resolver
+        // stamps THAT year (never the current one) on every write.
+        const currentPeriod = checkCurrentPeriod(ctx.startedAt);
+        const txDate = period && period !== currentPeriod
+          ? etatPeriodAnchorDate(period)
+          : ctx.startedAt;
+        await this.storage.beginTransaction(period ? txDate : undefined);
+      }
 
       try {
         for (const ws of targetSheets) {

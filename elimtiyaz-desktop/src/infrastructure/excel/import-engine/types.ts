@@ -176,4 +176,13 @@ export interface ImportOptions {
   readonly reportDir?: string;
   /** Source metadata (user, origin, etc.). */
   readonly source?: ImportSource;
+  /**
+   * T-660: the EXPLICITLY confirmed historical period (e.g. "2025-2026").
+   * Honored only on a real (dryRun=false) import, only when every ETAT
+   * sheet's own period equals this value, and only when the period is
+   * strictly before the current import period. The caller must have shown
+   * the clerk the read-only preview and collected an explicit confirmation
+   * first. Never inferred from the workbook or the collection date.
+   */
+  readonly historicalPeriod?: string;
 }

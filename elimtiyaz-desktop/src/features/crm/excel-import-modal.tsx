@@ -38,7 +38,7 @@ import {
   pauseFinancialRealtime,
   resumeFinancialRealtime,
 } from "../../infrastructure/supabase/financial-realtime";
-import { UnifiedModal, type UnifiedModalProps } from "../../shared/ui/unified-modal";
+import { UnifiedModal, ConfirmModal, type UnifiedModalProps } from "../../shared/ui/unified-modal";
 import { Button } from "../../shared/ui/button";
 import { Badge } from "../../shared/ui/badge";
 import { checkedEtatYear } from "../../infrastructure/excel/import-engine/etat-preflight";
@@ -152,6 +152,9 @@ export function ExcelImportModal({
   /** T-638: the explicit review acknowledgment gating the commit when the
    * analysis found anything requiring a human decision. */
   const [conflictAcknowledged, setConflictAcknowledged] = useState(false);
+  /** T-660: the explicitly confirmed historical period awaiting the final
+   * confirmation dialog. Null = no historical posting in progress. */
+  const [historicalConfirm, setHistoricalConfirm] = useState<string | null>(null);
   /** Per-row errors collected during the commit (parent/student creation failures). */
   const [skipErrors, setSkipErrors] = useState<Array<{ rowIndex: number; identity: string; error: string }>>([]);
   /** Progress feedback during the commit step — shows phase + current/total. */
@@ -388,8 +391,11 @@ export function ExcelImportModal({
     }
   }
 
-  async function commit() {
-    if (!previewCtx || !session || !canCommit) return;
+  async function commit(historicalPeriod?: string) {
+    if (!previewCtx || !session) return;
+    // The normal commit keeps its review/conflict gate; a historical commit
+    // is separately gated by the explicit confirmation dialog (T-660).
+    if (!historicalPeriod && !canCommit) return;
     if (!fileBytes || !fileName) {
       // Should never happen — handleFile() populates both before enabling
       // commit — but guard anyway so the user sees a clear message instead
@@ -406,7 +412,7 @@ export function ExcelImportModal({
     if (stage === "committing") return;
     setStage("committing");
     setAlert(null);
-    if (!useSupabase) return executeImport(fileBytes, fileName);
+    if (!useSupabase) return executeImport(fileBytes, fileName, undefined, historicalPeriod);
     let reservation;
     try {
       reservation = await reserveWorkbook();
@@ -424,7 +430,7 @@ export function ExcelImportModal({
     }
     let committed = false;
     try {
-      committed = (await executeImport(fileBytes, fileName, reservation)) === true;
+      committed = (await executeImport(fileBytes, fileName, reservation, historicalPeriod)) === true;
     } finally {
       try {
         await reservation.release();
@@ -446,7 +452,12 @@ export function ExcelImportModal({
     }
   }
 
-  async function executeImport(fileBytes: Uint8Array, fileName: string, reservation?: WorkbookReservation) {
+  async function executeImport(
+    fileBytes: Uint8Array,
+    fileName: string,
+    reservation?: WorkbookReservation,
+    historicalPeriod?: string,
+  ) {
     if (!session || !previewCtx) return;
     if (reviewedVersion.current) {
       setCommitProgress({ phase: "importing", current: 0, total: 0, label: "Vérification des modifications récentes…" });
@@ -527,6 +538,9 @@ export function ExcelImportModal({
         checkEtat: true,
         dryRun: false,
         source: { user: session?.email ?? "unknown" },
+        // T-660: the historical lane is explicit; the engine refuses any
+        // sheet whose own period is not exactly this confirmed value.
+        ...(historicalPeriod ? { historicalPeriod } : {}),
       }).finally(() => { stop(); flushing(); });
       setCommitProgress({ phase: "reports", current: 0, total: 0, label: "Synchronisation…" });
 
@@ -689,6 +703,7 @@ export function ExcelImportModal({
   const canCommit = !previewCtx?.historicalPreview && !parsing && !erBusy && !totalErrors && !!previewCtx?.stats.rowsImported && importCommitGate(conflictReport, totalRows, conflictAcknowledged).canCommit;
 
   return (
+    <>
     <UnifiedModal
       open={open}
       onOpenChange={(o) => {
@@ -711,7 +726,7 @@ export function ExcelImportModal({
               {stage === "done" ? "Fermer" : "Annuler"}
             </Button>
             {stage === "preview" && !previewCtx?.historicalPreview && (
-              <Button onClick={commit} disabled={!canCommit}>
+              <Button onClick={() => void commit()} disabled={!canCommit}>
                 <FileUp className="h-4 w-4" /> Importer ({previewCtx?.stats.rowsImported})
               </Button>
             )}
@@ -797,6 +812,15 @@ export function ExcelImportModal({
               <Button size="sm" variant="ghost" onClick={() => fileInputRef.current?.click()}>
                 <X className="h-3 w-3" /> Changer
               </Button>
+              {previewCtx.historicalPreview && (
+                <Button
+                  size="sm"
+                  variant="default"
+                  onClick={() => setHistoricalConfirm(previewCtx.historicalPreview ?? null)}
+                >
+                  <FileUp className="h-3 w-3" /> Enregistrer pour {previewCtx.historicalPreview}
+                </Button>
+              )}
             </div>
           </div>
 
@@ -1247,5 +1271,31 @@ export function ExcelImportModal({
         </div>
       )}
     </UnifiedModal>
+
+      {/* T-660: the historical posting confirmation. The preview is
+          read-only until the clerk explicitly confirms the exact period;
+          the engine then refuses any sheet whose own period differs. */}
+      <ConfirmModal
+        open={historicalConfirm !== null}
+        onOpenChange={(open) => { if (!open) setHistoricalConfirm(null); }}
+        title={`Enregistrer l'année ${historicalConfirm ?? ""} ?`}
+        description={
+          <>
+            Ce classeur sera enregistré pour l'année scolaire{" "}
+            <strong>{historicalConfirm}</strong>. Les dossiers, inscriptions et
+            paiements de l'année en cours ne sont pas modifiés. Les reçus existants
+            sont conservés et chaque écriture reste rattachée à cette année
+            historique. Vérifiez l'aperçu avant de confirmer.
+          </>
+        }
+        confirmLabel={`Enregistrer pour ${historicalConfirm ?? ""}`}
+        cancelLabel="Annuler"
+        onConfirm={async () => {
+          const period = historicalConfirm;
+          setHistoricalConfirm(null);
+          if (period) await commit(period);
+        }}
+      />
+    </>
   );
 }

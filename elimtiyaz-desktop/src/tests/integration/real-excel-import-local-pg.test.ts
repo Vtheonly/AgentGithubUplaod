@@ -1112,6 +1112,89 @@ describeOrSkip("Real Excel import + re-import against the LOCAL OFFLINE PostgreS
     }
   }, IMPORT_TIMEOUT);
 
+  it.runIf(!!variants)("T-660: an explicitly confirmed historical period posts under today's clock without touching current books", async () => {
+    const before = await dbCounts();
+    const sums = async (yearCode: string | null) => (await client.query(
+      `select
+         (select count(*) from payments p join academic_years ay on ay.id=p.import_academic_year_id
+           where p.tenant_id=$1 and ($2::text is null or ay.code=$2))::int as payments,
+         (select count(*) from ledger_entries l
+           where l.tenant_id=$1 and ($2::text is null or l.metadata->>'academicYearId' = (
+             select id::text from academic_years where tenant_id=$1 and code=$2 limit 1)))::int as ledger,
+         (select coalesce(sum(amount),0) from payments p join academic_years ay on ay.id=p.import_academic_year_id
+           where p.tenant_id=$1 and ($2::text is null or ay.code=$2)) as paid,
+         (select count(*) from installments i join academic_years ay on ay.id=i.academic_year_id
+           where i.tenant_id=$1 and ($2::text is null or ay.code=$2))::int as installments`,
+      [tenantId, yearCode],
+    )).rows[0];
+    const currentBefore = await sums("2026-2027");
+    const allBefore = await sums(null);
+    const bytes = new Uint8Array(fs.readFileSync(path.join(variants!, "expanded", "older-year.xlsx")));
+    await client.query("begin");
+    try {
+      // 0. WITHOUT the historical year in settings, the confirmed posting
+      //    fails cleanly BEFORE any business write (checkedEtatYear).
+      const unconfigured = new ImportEngine({
+        storage: new RepositoryStorageAdapter({
+          parents: new PgParentRepo(ctx), students: new PgStudentRepo(ctx),
+          ledger: new PgLedgerRepo(ctx), payments: new PgPaymentRepo(ctx),
+          installments: new PgInstallmentRepo(ctx), tenantId, actorId: ctx.profileId, actorName: "History check",
+        }),
+        auditSink: { async logAction() {} },
+      });
+      await expect(unconfigured.importFile(bytes, "older-year.xlsx", { dryRun: false, checkEtat: true, historicalPeriod: "2025–2026" }))
+        .rejects.toThrow(/année scolaire doit couvrir/);
+      expect(await dbCounts()).toEqual(before);
+
+      await client.query(`insert into academic_years(tenant_id,code,label,start_date,end_date,term_structure,is_current,is_archived)
+        values($1,'2025-2026','2025-2026','2025-09-01','2026-06-30','trimester',false,false)
+        on conflict do nothing`, [tenantId]);
+      // A fresh adapter reads the year windows AFTER the historical year
+      // exists (the production import run resolves them at write time).
+      const historicalEngine = new ImportEngine({
+        storage: new RepositoryStorageAdapter({
+          parents: new PgParentRepo(ctx), students: new PgStudentRepo(ctx),
+          ledger: new PgLedgerRepo(ctx), payments: new PgPaymentRepo(ctx),
+          installments: new PgInstallmentRepo(ctx), tenantId, actorId: ctx.profileId, actorName: "History check",
+        }),
+        auditSink: { async logAction() {} },
+      });
+      // 1. The normal lane still refuses a historical sheet under today's clock.
+      await expect(historicalEngine.importFile(bytes, "older-year.xlsx", { dryRun: false, checkEtat: true }))
+        .rejects.toThrow(/période/);
+      // 2. A mismatched explicit period is refused.
+      await expect(historicalEngine.importFile(bytes, "older-year.xlsx", { dryRun: false, checkEtat: true, historicalPeriod: "2024–2025" }))
+        .rejects.toThrow(/ne correspond pas/);
+      expect(await dbCounts()).toEqual(before);
+      // 3. The exact confirmed period posts, twice, idempotently.
+      const posted = await historicalEngine.importFile(bytes, "older-year.xlsx", {
+        dryRun: false, checkEtat: true, historicalPeriod: "2025–2026",
+      });
+      expect(posted.errors).toHaveLength(0);
+      const afterFirst = await dbCounts();
+      const historical = await sums("2025-2026");
+      expect(Number(historical.payments)).toBeGreaterThan(0);
+      expect(Number(historical.paid)).toBeGreaterThan(0);
+      // The OBLIGATIONS land in the historical year — year-scoped keys, new
+      // rows, never deduped into the current-year grid.
+      expect(Number(historical.installments)).toBeGreaterThan(0);
+      // Current-year rows, sums and obligations are byte-identical.
+      expect(await sums("2026-2027")).toEqual(currentBefore);
+      expect(Number((await sums(null)).payments)).toBe(Number(allBefore.payments) + Number(historical.payments));
+      const again = await historicalEngine.importFile(bytes, "older-year.xlsx", {
+        dryRun: false, checkEtat: true, historicalPeriod: "2025–2026",
+      });
+      expect(again.errors).toHaveLength(0);
+      expect(await dbCounts()).toEqual(afterFirst);
+      expect(await sums("2026-2027")).toEqual(currentBefore);
+      console.info("Historical posting census", JSON.stringify({ before, afterFirst, historical }));
+    } finally {
+      await client.query("rollback");
+    }
+    expect(await dbCounts()).toEqual(before);
+    expect(await sums("2026-2027")).toEqual(currentBefore);
+  }, IMPORT_TIMEOUT);
+
   it.runIf(!!variants)("T-661: original ETAT edits against a populated database", async () => {
     const totals = async () => (await client.query(`select
       (select sum(amount) from payments where tenant_id=$1) paid,

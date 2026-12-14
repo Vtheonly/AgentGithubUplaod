@@ -301,10 +301,17 @@ export class RepositoryStorageAdapter extends StorageAdapter {
 
   private etatYearId: string | null = null;
 
+  /** T-660: the validated ETAT anchor the engine passed to
+   * `beginTransaction` — today's clock for the current period, the period's
+   * own 1 September for an explicitly confirmed historical posting. Null
+   * until the transaction begins (dry-run previews keep the wall clock). */
+  private etatAnchorDate: Date | null = null;
+
   async beginTransaction(validatedEtatDate?: Date): Promise<void> {
     // Only the explicit period validated by the engine may seed provenance.
     // Never infer an academic year from a receipt or its collection date.
     this.etatYearId = null;
+    this.etatAnchorDate = validatedEtatDate ?? null;
     const installments = this.deps.installments;
     if (validatedEtatDate && installments?.resolveImportAcademicYearId) {
       this.etatYearId = await checkedEtatYear(
@@ -2502,7 +2509,11 @@ export class RepositoryStorageAdapter extends StorageAdapter {
   private academicPeriodAnchors(): readonly [string, string, string] {
     // T-638: the shared derivation (etat-identity.ts) — one schedule for
     // the commit, the installments and the dry-run preview.
-    return etatAcademicPeriodAnchors();
+    // T-660: a CONFIRMED HISTORICAL posting anchors to the period's own
+    // clock (its 1 September), so the obligations, the dues and the
+    // collection attribution all land in THAT year — never in the
+    // current one under today's wall clock.
+    return etatAcademicPeriodAnchors(this.etatAnchorDate ?? new Date());
   }
 
   private buildPaymentRows(

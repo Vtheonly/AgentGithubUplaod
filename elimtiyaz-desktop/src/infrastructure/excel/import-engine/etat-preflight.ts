@@ -30,6 +30,38 @@ export function checkEtatPeriod(sheet: string, now: Date, inspectPast: boolean):
   return `${start}–${end}`;
 }
 
+/**
+ * T-660: validate an explicitly requested HISTORICAL period. The caller has
+ * already shown the clerk the read-only preview and collected a confirmation;
+ * this function refuses anything that is not exactly the requested past
+ * period. A current or future sheet never enters the historical lane.
+ */
+export function checkHistoricalEtatPeriod(
+  sheet: string,
+  headers: readonly string[],
+  now: Date,
+  requested: string,
+): string {
+  const current = checkCurrentPeriod(now);
+  const selected = checkEtatLayout(sheet, headers, now, true);
+  if (selected === current) {
+    throw new Error("La période demandée est la période courante. Utilisez l’import normal.");
+  }
+  if (selected !== requested) {
+    throw new Error(`La période du classeur (${selected}) ne correspond pas à la période historique confirmée (${requested}).`);
+  }
+  return selected;
+}
+
+/** The anchor date inside an ETAT period — its 1 September, UTC. */
+export function etatPeriodAnchorDate(period: string): Date {
+  const startYear = Number(period.slice(0, 4));
+  if (!Number.isInteger(startYear) || startYear < 1900 || startYear > 2200) {
+    throw new Error("Période historique invalide.");
+  }
+  return new Date(Date.UTC(startYear, 8, 1, 0, 0, 0));
+}
+
 /** Use the very same resolver as the installment writer. Read sequentially so
  * the first lookup populates the repository's window cache before the others. */
 export async function checkedEtatYear(
