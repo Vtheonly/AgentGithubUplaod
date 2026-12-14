@@ -16,12 +16,23 @@ jobs:
       run:
         working-directory: elimtiyaz-desktop
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          sparse-checkout: |
-            elimtiyaz-desktop
-            scripts/ci
+      # Windows Git validates even excluded index entries. Export the two
+      # trees from a bare fetch so archived Excel paths never enter the index.
+      - name: Export Desktop and CI from the exact commit
+        shell: bash
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          bare="$(mktemp -d)"
+          trap 'rm -rf "$bare"' EXIT
+          git init -q --bare "$bare"
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          git -C "$bare" -c http.extraheader="AUTHORIZATION: basic $auth" fetch -q --depth=1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git -C "$bare" archive "$GITHUB_SHA" elimtiyaz-desktop scripts/ci | tar -xf -
+          test -f elimtiyaz-desktop/package-lock.json
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
