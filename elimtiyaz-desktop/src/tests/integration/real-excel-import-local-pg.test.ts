@@ -742,6 +742,25 @@ describeOrSkip("Real Excel import + re-import against the LOCAL OFFLINE PostgreS
   // The generator writes only to a private directory. These controls are opt-in
   // so that a normal test run does not require Python or leave copies of student data.
   const variants = process.env.ETAT_VARIANTS;
+  it.runIf(!!variants)("T-660: inspect both historical formats without changing current books", async () => {
+    const before = await dbCounts();
+    const sums = async () => (await client.query(
+      `select (select sum(amount) from payments where tenant_id=$1) as receipts,
+              (select sum(amount_pending) from installments where tenant_id=$1) as outstanding,
+              (select sum(amount) from ledger_entries where tenant_id=$1) as ledger`, [tenantId])).rows[0];
+    const financial = await sums();
+    for (const format of ["legacy", "expanded"]) {
+      const bytes = new Uint8Array(fs.readFileSync(path.join(variants!, format, "older-year.xlsx")));
+      const preview = await engine.importFile(bytes, "history.xlsx", { dryRun: true, checkEtat: true });
+      expect(preview.historicalPreview).toBe("2025–2026");
+      expect(preview.stats.rowsRead).toBeGreaterThan(300);
+      await expect(engine.importFile(bytes, "history.xlsx", { dryRun: false, checkEtat: true }))
+        .rejects.toThrow(/période/);
+      expect(await dbCounts()).toEqual(before);
+      expect(await sums()).toEqual(financial);
+    }
+  }, IMPORT_TIMEOUT);
+
   it.runIf(!!variants)("T-661: original ETAT edits against a populated database", async () => {
     const totals = async () => (await client.query(`select
       (select sum(amount) from payments where tenant_id=$1) paid,

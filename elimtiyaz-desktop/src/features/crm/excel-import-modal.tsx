@@ -314,6 +314,12 @@ export function ExcelImportModal({
         source: { user: session?.email ?? "unknown" },
       }).finally(() => { stopCollecting(); stopProgress(); });
       setPreviewCtx(ctx);
+      if (ctx.historicalPreview) {
+        setStage("preview");
+        setAlert({ tone: "warning", title: `Année ${ctx.historicalPreview} · Lecture seule`,
+          description: "Vous pouvez vérifier les lignes. Aucun paiement ni dossier ne sera enregistré." });
+        return;
+      }
       setErRows(collectedRows);
       if (ctx.errors.length || !ctx.stats.rowsImported) {
         setStage("preview");
@@ -671,7 +677,7 @@ export function ExcelImportModal({
   const showFooter = stage === "preview" || stage === "done";
   const totalRows = previewCtx?.stats.rowsRead ?? 0;
   const totalErrors = previewCtx?.errors.length ?? 0;
-  const canCommit = !parsing && !erBusy && !totalErrors && !!previewCtx?.stats.rowsImported && importCommitGate(conflictReport, totalRows, conflictAcknowledged).canCommit;
+  const canCommit = !previewCtx?.historicalPreview && !parsing && !erBusy && !totalErrors && !!previewCtx?.stats.rowsImported && importCommitGate(conflictReport, totalRows, conflictAcknowledged).canCommit;
 
   return (
     <UnifiedModal
@@ -695,7 +701,7 @@ export function ExcelImportModal({
             <Button variant="outline" onClick={() => onOpenChange(false)}>
               {stage === "done" ? "Fermer" : "Annuler"}
             </Button>
-            {stage === "preview" && (
+            {stage === "preview" && !previewCtx?.historicalPreview && (
               <Button onClick={commit} disabled={!canCommit}>
                 <FileUp className="h-4 w-4" /> Importer ({previewCtx?.stats.rowsImported})
               </Button>
@@ -767,10 +773,10 @@ export function ExcelImportModal({
           <div className="flex items-center justify-between rounded-md border border-border p-3">
             <div className="flex items-center gap-2">
               <FileSpreadsheet className="h-4 w-4 text-primary" />
-              <span className="text-sm font-medium">{fileName}</span>
+              <span className="text-sm font-medium">{fileName}{previewCtx.historicalPreview ? " · Lecture seule" : ""}</span>
             </div>
             <div className="flex items-center gap-2">
-              <Badge variant={canCommit ? "default" : "destructive"}>
+              <Badge variant={previewCtx.historicalPreview ? "secondary" : canCommit ? "default" : "destructive"}>
                 {previewCtx.stats.rowsRead} ligne(s)
               </Badge>
               {totalErrors > 0 && (

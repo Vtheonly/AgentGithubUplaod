@@ -1,19 +1,28 @@
 import { etatAcademicPeriodAnchors } from "./etat-identity";
 
+export function checkCurrentPeriod(date: Date): string {
+  const [first, , last] = etatAcademicPeriodAnchors(date);
+  return `${first.slice(0, 4)}–${last.slice(0, 4)}`;
+}
+
 /** Clerk imports use positional ETAT columns, including a supported blank F header. */
-export function checkEtatLayout(sheet: string, headers: readonly string[], now = new Date()): void {
+export function checkEtatLayout(sheet: string, headers: readonly string[], now = new Date(), inspectPast = false): string {
   const at = (i: number) => String(headers[i] ?? "").trim().toUpperCase();
   if (at(3) !== "NEM" || at(11) !== "DEVIS ANNUEL" || !["V1", "V2"].includes(at(18))
       || (at(5) && at(5) !== "NOM")) {
     throw new Error("Colonnes ETAT incompatibles. Vérifiez NEM (D), le nom (F), le devis annuel (L) et V1 ou V2 (S).");
   }
-  const [first, , last] = etatAcademicPeriodAnchors(now);
-  const start = first.slice(0, 4);
-  const end = last.slice(0, 4);
+  const [start, end] = checkCurrentPeriod(now).split("–");
+  const pair = sheet.match(/(?:^|\D)((?:19|20)\d{2})[\s/–_-]*((?:19|20)\d{2})(?!\d)/);
   const years = sheet.match(/(?:19|20)\d{2}/g) ?? [];
-  if (years.length !== 2 || years[0] !== start || years[1] !== end) {
+  if (!pair || years.length !== 2 || Number(pair[2]) !== Number(pair[1]) + 1) {
+    throw new Error("L’année de la feuille ETAT doit indiquer deux années consécutives.");
+  }
+  if (inspectPast && Number(pair[1]) < Number(start)) return `${pair[1]}–${pair[2]}`;
+  if (years[0] !== start || years[1] !== end) {
     throw new Error(`L’année de la feuille ETAT doit correspondre à la période d’import ${start}–${end}. Vérifiez le classeur avant de continuer.`);
   }
+  return `${start}–${end}`;
 }
 
 /** Use the very same resolver as the installment writer. Read sequentially so

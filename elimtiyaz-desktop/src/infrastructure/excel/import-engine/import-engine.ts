@@ -1,4 +1,4 @@
-import { checkEtatLayout } from "./etat-preflight";
+import { checkEtatLayout, checkCurrentPeriod } from "./etat-preflight";
 import type {
   ImportSchema,
   ImportRecord,
@@ -205,10 +205,14 @@ export class ImportEngine {
       }
 
       if (options.checkEtat) {
+        let period: string | undefined;
         for (const sheet of targetSheets) {
           const headers = this.parser.readSheetHeaderRow(sheet, 1);
           if (this.detector.detect(sheet.name, headers)?.name === "etat" || /^\s*etat/i.test(sheet.name)) {
-            checkEtatLayout(sheet.name, headers);
+            const selected = checkEtatLayout(sheet.name, headers, ctx.startedAt, options.dryRun === true);
+            if (period && selected !== period) throw new Error("L’année doit être identique sur toutes les feuilles ETAT.");
+            period = selected;
+            if (options.dryRun && selected !== checkCurrentPeriod(ctx.startedAt)) ctx.historicalPreview = selected;
           }
         }
       }

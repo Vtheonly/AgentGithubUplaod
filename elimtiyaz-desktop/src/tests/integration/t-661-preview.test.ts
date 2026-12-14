@@ -64,3 +64,28 @@ it("blocks missing or split calendar coverage and invalidates a changed target y
   const after = await checkedEtatYear(async () => "b");
   expect(await previewVersion(["school", "user", before])).not.toBe(await previewVersion(["school", "user", after]));
 });
+
+it("allows a past ETAT inspection only and rejects mixed years before any writes", async () => {
+  const workbook = new ExcelJS.Workbook();
+  const first = Number(etatAcademicPeriodAnchors()[0].slice(0, 4));
+  function addSheet(year: number) {
+    const sheet = workbook.addWorksheet(`ETAT ${year}${year + 1}`);
+    for (const [key, value] of Object.entries({
+      D1: "NEM", E1: "TUTEUR", F1: "NOM", G1: "niveau", H1: "CLASSE",
+      L1: "DEVIS ANNUEL", R1: "FI", S1: "V2", T1: "2V", U1: "v3",
+      D2: "0555000001", F2: "Test Valide", S2: 100,
+    })) sheet.getCell(key).value = value;
+  }
+  addSheet(first - 1);
+  const engine = new ImportEngine({ generateReports: false });
+  const begin = vi.spyOn(engine.getStorage(), "beginTransaction");
+  const run = async (dryRun: boolean) => engine.importFile(
+    new Uint8Array(await workbook.xlsx.writeBuffer()), "test.xlsx", { dryRun, checkEtat: true });
+  const preview = await run(true);
+  expect(preview.historicalPreview).toBe(`${first - 1}–${first}`);
+  expect(preview.stats.rowsRead).toBe(1);
+  await expect(run(false)).rejects.toThrow(/période/);
+  addSheet(first);
+  await expect(run(true)).rejects.toThrow(/identique/);
+  expect(begin).not.toHaveBeenCalled();
+});

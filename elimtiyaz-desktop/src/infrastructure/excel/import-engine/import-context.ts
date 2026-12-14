@@ -39,6 +39,7 @@ export class ImportContext {
   readonly options: ImportOptions;
   readonly source: ImportSource;
 
+  historicalPreview: string | null = null;
   fileChecksum: string | null = null;
   fileSize = 0;
 
