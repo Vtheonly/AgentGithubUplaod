@@ -271,3 +271,10 @@ Next inspect [94018a5 CI](https://github.com/Vtheonly/AgentGithubUplaod/actions/
 707d203 improves two custom finance tables. Windows ASAR login form passed job 151316608660 at d78680b. 015f18f enables historical inspection in both grids, with unchanged database totals. Posting stays blocked until year-specific ledger and payment identities can be migrated safely. No production deployment.
 
 Next test lease expiry with divergent imports and queued edits. See Investigation Archive/Handoffs/handoff-session-99.md and Session Reports/session-99-report.md.
+
+## Session 102 · unresolved evidence
+
+1. Keep historical posting closed until unassigned receipts can be resolved with independent evidence. Prove there are no changes to current enrollments, contact data, installments or assignments when posting an older file. Verify mixed-version clients before rollout.
+2. An offline workbook without a server revision requires a fresh preview after admission. Test explicit reconciliation of the old queue after restore. Do not silently drain or delete the rejected entries. Verify recovery across multiple committed batches.
+3. Check parent language and student edits in two authenticated packaged windows including restart. Verify portal authorization with independent tenants. The cache isolation tests do not establish database isolation.
+4. Obtain the institution-approved year-specific pricing catalogue and review both unusual source quotes and the 137 date warnings. Do not amend balances from a price comparison alone.

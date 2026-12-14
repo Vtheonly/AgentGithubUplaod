@@ -1,6 +1,13 @@
-# Session 102 · T-660, T-661, T-662 IN_PROGRESS
+# Session 102 · 2026-12-14 · Desktop b7e4707 · Website f7a4cae
 
-See Investigation Archive/Session Reports/session-102-report.md for continuous checkpoints. Start with year identity evidence.
+T-660 IN_PROGRESS. Year-specific keys and evidence-only migration TESTED. Previous years remain inspection-only. T-661 TESTED for admission, expired replay and payment dispatch. T-662 TESTED for parent/student drafts and conditional writes. No production deployment.
+
+The earlier PR 34 and admission work are ancestors of this line. Keep migrations 0015–0020 together. Do not deploy an intermediate client. Read Investigation Archive/Session Reports/session-102-report.md and Investigation Archive/Handoffs/handoff-session-102.md before changing import behavior.
+
+1. Keep historical posting closed until unassigned receipts can be resolved with independent evidence. Prove there are no changes to current enrollments, contact data, installments or assignments when posting an older file. Verify mixed-version clients before rollout.
+2. An offline workbook without a server revision requires a fresh preview after admission. Test explicit reconciliation of the old queue after restore. Do not silently drain or delete the rejected entries. Verify recovery across multiple committed batches.
+3. Check parent language and student edits in two authenticated packaged windows including restart. Verify portal authorization with independent tenants. The cache isolation tests do not establish database isolation.
+4. Obtain the institution-approved year-specific pricing catalogue and review both unusual source quotes and the 137 date warnings. Do not amend balances from a price comparison alone.
 
 # Session 101 · T-662 TESTED · T-660/T-661 open
 

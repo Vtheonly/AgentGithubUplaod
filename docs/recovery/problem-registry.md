@@ -1,3 +1,13 @@
+# Session 102 · 2026-12-14 · Desktop b7e4707 · Website f7a4cae
+
+
+The 742 unverified audit items came from 741 absent SQL balance inputs and one unavailable catalogue. The integrated audit now supplies the SQL summaries. Census on the isolated import yielded 2,995 reconciled, one unverified, two outlier reviews and 137 date warnings. No confirmed amount mismatch, duplicate event or unjustified amount was reported. The two outliers matched their workbook and CSV sources. Business approval remains pending.
+
+The 0017 clock comparison accepted a fast device after a competing reservation. Migration 0019 rejects unversioned, unseen workbook mutations after an admission, even legitimate later offline copies. Acknowledged exact retries are harmless. A connected preview is required. Migration 0020 corrects payment dispatch. The editor now retains drafts and rejects stale saves instead of replacing text on refresh.
+T-660 IN_PROGRESS. Year-specific keys and evidence-only migration TESTED. Previous years remain inspection-only. T-661 TESTED for admission, expired replay and payment dispatch. T-662 TESTED for parent/student drafts and conditional writes. No production deployment.
+
+The earlier PR 34 and admission work are ancestors of this line. Keep migrations 0015–0020 together. Do not deploy an intermediate client. Read Investigation Archive/Session Reports/session-102-report.md and Investigation Archive/Handoffs/handoff-session-102.md before changing import behavior.
+
 # Session 101 · T-662 TESTED · T-660/T-661 open
 
 PR #34 merged at 2c792b4 after run 49201388518 passed both jobs. Dated ETAT validation is mandatory. Historical posting remains blocked.
