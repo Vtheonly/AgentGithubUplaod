@@ -1,5 +1,5 @@
 // Run only against a disposable local native PostgreSQL with the repository
-// compatibility prologue and migrations through 0019. All fixtures roll back.
+// compatibility prologue and migrations through 0020. All fixtures roll back.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
@@ -47,6 +47,22 @@ try {
   const name = async () => (await first("select first_name from parents where tenant_id=current_tenant_id() and parent_code='T661'")).first_name;
   assert.equal(await name(), "Original");
   assert.equal((await first("select has_function_privilege(current_user,'public.sync_apply_batch_v5_internal(jsonb)','execute') allowed")).allowed, false);
+  const amount = async () => first("select count(*)::int n, sum(amount)::int total from payments where tenant_id=current_tenant_id()");
+  const payment = { ...item, id: randomUUID(), entity: "payment",
+    payload: { parentId: "T661", receiptNumber: "IMP-admission-T1", amount: 100, method: "cash",
+      category: "tuition", status: "paid", collectedAt: "2026-10-01T09:00:00Z" } };
+  await replay(payment);
+  assert.deepEqual(await amount(), { n: 1, total: 100 });
+  // A failing second mutation must undo the successful first payment and
+  // its queue acknowledgement in the same database statement.
+  const tentative = { ...payment, id: randomUUID(),
+    payload: { ...payment.payload, receiptNumber: "IMP-admission-T2" } };
+  await query("savepoint failed_batch");
+  await assert.rejects(replay(tentative, { ...item, payload: { ...item.payload, firstName: "Conflict" } }),
+    err => err.code === "55000");
+  await query("rollback to failed_batch");
+  assert.deepEqual(await amount(), { n: 1, total: 100 });
+  assert.equal((await first("select count(*)::int n from sync_queue where id=$1", [tentative.id])).n, 0);
   const old = await begin();
   assert.ok(old);
   await asStaff(1, old);
@@ -75,9 +91,22 @@ try {
   assert.equal((await first("select label from academic_years where tenant_id=current_tenant_id() and code='2026-2027'")).label, "Original");
   await query("update parents set first_name='Correction' where tenant_id=current_tenant_id() and parent_code='T661'");
   assert.equal(await name(), "Correction");
+  assert.equal((await query("update payments set amount=120 where tenant_id=current_tenant_id() and payment_number='IMP-admission-T1'")).rowCount, 1);
+  assert.deepEqual(await amount(), { n: 1, total: 120 });
   assert.equal(await end(next), true);
   await asStaff(0);
   assert.equal((await edit()).rowCount, 1);
+  await replay(payment);
+  assert.deepEqual(await amount(), { n: 1, total: 120 });
+  for (const receiptNumber of [payment.payload.receiptNumber, "IMP-admission-T2"]) {
+    const stale = { ...payment, id: randomUUID(), queued_at: "2099-01-01T00:00:00Z",
+      payload: { ...payment.payload, receiptNumber, amount: 80 } };
+    await query("savepoint financial_replay");
+    await assert.rejects(replay(stale), err => err.code === "55000");
+    await query("rollback to financial_replay");
+    assert.deepEqual(await amount(), { n: 1, total: 120 });
+  }
+  console.log("Correction survived a lost acknowledgement, changed receipt and duplicate offline payment.");
   // Lost acknowledgement: exact replay must not undo a newer change.
   await replay(item);
   assert.equal(await name(), "Correction");
