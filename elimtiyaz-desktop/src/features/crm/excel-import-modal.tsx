@@ -266,8 +266,10 @@ export function ExcelImportModal({
     const payments = repos.payments.observe().get();
     const installments = repos.installments.observe().get();
     const year = await checkedEtatYear(date => repos.installments.resolveImportAcademicYearId?.(date) ?? Promise.resolve(null));
+    const ledger = await repos.ledger.listImportLedgerSourceAmounts?.();
     const version = await previewVersion([session?.tenantId ?? "", session?.userId ?? "", year],
-      parents.value, students.value, payments, installments);
+      parents.value, students.value, payments, installments,
+      Array.from(ledger ?? [], ([id, amount]) => ({ id, amount })));
     return { parents: parents.value, students: students.value, payments, installments, version };
   }
 
@@ -420,11 +422,27 @@ export function ExcelImportModal({
         description: "Aucune ligne importée. Rechargez le fichier après la fin de l’autre import." });
       return;
     }
+    let committed = false;
     try {
-      await executeImport(fileBytes, fileName, reservation);
+      committed = (await executeImport(fileBytes, fileName, reservation)) === true;
     } finally {
-      await reservation.release().catch(() => toast.showWarning("Fin d’import non confirmée",
-        "Vérifiez les données. Les modifications peuvent rester bloquées pendant 15 minutes."));
+      try {
+        await reservation.release();
+      } catch {
+        committed = false;
+        toast.showWarning("Fin d’import non confirmée",
+          "Vérifiez les données. Les modifications peuvent rester bloquées pendant 15 minutes.");
+      }
+    }
+    // Ordinary queue entries must never inherit or contend with our reservation.
+    if (committed) await drainSyncQueue();
+  }
+
+  async function drainSyncQueue() {
+    try {
+      await sync.syncNow();
+    } catch (syncErr) {
+      console.warn("[ExcelImportModal] Éléments en attente de synchronisation.", syncErr);
     }
   }
 
@@ -540,10 +558,6 @@ export function ExcelImportModal({
           await sync.enqueueBatch(batchInputs);
           enqueuedForSync = batchInputs.length;
         }
-      } else {
-        // Supabase mode — data is already in Supabase. Trigger an immediate
-        // sync drain to process any pre-existing queue entries (cleanup).
-        await sync.syncNow().catch(() => { /* ignore — best-effort */ });
       }
 
       setCommitProgress({ phase: "reports", current: ctx.stats.rowsRead, total: ctx.stats.rowsRead, label: "Génération des rapports..." });
@@ -591,13 +605,8 @@ export function ExcelImportModal({
       }
       onImported?.(inserted);
 
-      // Trigger immediate sync push so Supabase gets the data now rather
-      // than waiting for the next periodic sync cycle.
-      try {
-        await sync.syncNow();
-      } catch (syncErr) {
-        console.warn("[ExcelImportModal] sync.syncNow() failed — data is queued and will sync later:", syncErr);
-      }
+      if (!reservation) await drainSyncQueue();
+      return true;
     } catch (e) {
       reset();
       setAlert({
