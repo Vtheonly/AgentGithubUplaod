@@ -1,5 +1,5 @@
 // Run only against a disposable local native PostgreSQL with the repository
-// compatibility prologue and migrations through 0015. All fixtures roll back.
+// compatibility prologue and migrations through 0017. All fixtures roll back.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
@@ -39,6 +39,14 @@ try {
     await query("insert into role_assignments(tenant_id,user_profile_id,role_id) select $1,$2,id from roles where code='super_admin'", [tenant, profile.id]);
   }
   await asStaff(0);
+  const replay = (...items) => query("select sync_apply_batch($1::jsonb)", [JSON.stringify(items)]);
+  const item = { id: randomUUID(), import_run_id: "old-import", tenant_id: schools[0],
+    queued_at: new Date(0).toISOString(), entity: "parent", operation: "insert",
+    payload: { code: "T661", firstName: "Original", lastName: "Replay" } };
+  await replay(item);
+  const name = async () => (await first("select first_name from parents where tenant_id=current_tenant_id() and parent_code='T661'")).first_name;
+  assert.equal(await name(), "Original");
+  assert.equal((await first("select has_function_privilege(current_user,'public.sync_apply_batch_v5_internal(jsonb)','execute') allowed")).allowed, false);
   const old = await begin();
   assert.ok(old);
   await asStaff(1, old);
@@ -65,9 +73,24 @@ try {
   await blocked("55P03");
   await asStaff(1, next);
   assert.equal((await first("select label from academic_years where tenant_id=current_tenant_id() and code='2026-2027'")).label, "Original");
+  await query("update parents set first_name='Correction' where tenant_id=current_tenant_id() and parent_code='T661'");
+  assert.equal(await name(), "Correction");
   assert.equal(await end(next), true);
   await asStaff(0);
   assert.equal((await edit()).rowCount, 1);
+  // Lost acknowledgement: exact replay must not undo a newer change.
+  await replay(item);
+  assert.equal(await name(), "Correction");
+  for (const mutation of [
+    { ...item, payload: { ...item.payload, firstName: "Divergent" } },
+    { ...item, id: randomUUID() },
+  ]) {
+    await query("savepoint stale");
+    await assert.rejects(replay(mutation), err => err.code === "55000");
+    await query("rollback to stale");
+    assert.equal(await name(), "Correction");
+  }
+  console.log("Lost acknowledgement, changed payload, stale queued workbook and internal RPC isolation passed.");
   console.log("Workbook expiry, wrong actor, tenant independence, stale release and ordinary edit after release passed.");
 } finally {
   await query("rollback");

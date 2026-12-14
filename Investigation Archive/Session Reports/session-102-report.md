@@ -21,3 +21,11 @@ Desktop respects unchanged legacy contact placeholders and missing dates on unre
 The already validated dated ETAT import now resolves the three official anchors before business writes. It persists academic_year_id on new payments and academicYearId in ledger metadata. Existing receipt numbers and source keys remain unchanged. Native PostgreSQL 19 with the repository prologue and migrations except unavailable pgjwt passed all 16 real workbook tests including 2,198 payment, 3,342 ledger and 5,956 installment year checks. Both original Excel/CSV exports matched. 634 origin comparisons and 25 Website/Desktop/SQL comparisons passed. 51 focused checks, typecheck and build passed. This does not backfill mixed legacy data or authorize historical posting.
 
 The local Supabase CI now also exercises a Linux Electron ASAR on loopback using a disposable account. Python compilation, Electron compilation and ASAR inspection passed locally. Await runtime results separately. The login-only Windows smoke is distinct.
+
+## T-661 IN_PROGRESS · offline replay
+
+Source inspection found that migration 0005 ignores the duplicate queue audit insert but then applies the business operation again. The fallback also switches to separate RPCs after a batch error. Test a lost acknowledgement, a later correction, divergent duplicate payloads and a newer import reservation. Keep ordinary non-workbook dispatch intact.
+
+## Checkpoint 5 · T-661 TESTED
+
+0017 locks tenant admission for workbook batches, ignores identical already-synced mutations and rejects changed payloads or older queue timestamps after a new admission. Single-item workbook retries also use the guarded RPC. The original dispatcher remains internal. Native t661-workbook-expiry.mjs passed with authenticated staff, different tenants, a replacement writer, lost acknowledgement, changed replay, a stale queued mutation and denial of direct internal RPC access. 120 focused tests passed. This protects known receipts of sync operations, not all arbitrary edits. New unseen offline mutations still depend on workstation clock quality. A server revision is needed for clock skew and changes made after a workstation went offline. Earlier admissions before this migration have no timestamp.

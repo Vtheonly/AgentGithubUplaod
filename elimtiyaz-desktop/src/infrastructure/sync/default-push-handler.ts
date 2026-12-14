@@ -71,6 +71,8 @@ function uuidOrNull(value: string | null | undefined): string | null {
  *      so the next drain attempt respects backoff.
  */
 export async function defaultPushHandler(entry: SyncQueueEntry): Promise<void> {
+  // A rejected workbook must never fall back to unfenced per-table RPCs.
+  if (entry.importRunId) return defaultBatchPushHandler([entry]);
   // We use the dynamic import so the renderer doesn't crash when
   // Supabase isn't configured (the import would throw).
   const { getSupabaseClient } = await import("../supabase/backend-access");
