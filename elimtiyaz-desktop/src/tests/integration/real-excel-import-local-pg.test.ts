@@ -40,6 +40,7 @@ import { buildResolution } from "../../features/dashboard/components/analytics/d
 import { inspectorPdf, inspectorExportSheets } from "../../features/dashboard/components/analytics/inspector-export";
 import { extractText } from "../_helpers/pdf-text";
 import { selectRevenuePayments } from "../../domain/calc/payment/revenue-report";
+import { GRADE_LEVELS, GRADE_LEVEL_LABELS_FR } from "../../domain/model/student";
 import { mapPaymentRow, mapInstallmentRow } from "../../infrastructure/supabase/repositories/supabase-shared-repositories";
 
 import {
@@ -644,6 +645,199 @@ describeOrSkip("Real Excel import + re-import against the LOCAL OFFLINE PostgreS
     expect(report.findings.find((f) => f.parentName?.includes("TASLGHOUA") && f.id.includes("price-carried-debt")))
       .toMatchObject({ category: "reconciled", amount: 394_000 });
     console.info("Persisted local SQL Auditor census", JSON.stringify(report.counts));
+  }, IMPORT_TIMEOUT);
+
+  // T-660 / handoff §1.2: the positive price-catalogue control. The
+  // isolated AUDITOR run above deliberately supplies NO pricing inputs, so
+  // its one catalogue finding proves missing test input — not a missing
+  // institutional matrix. This control seeds a REAL per-year configuration
+  // through the canonical tables, loads it through the same
+  // pricing_configs/grade_level_tuition read the repository performs, and
+  // proves the diagnostics consult the year's own grid (basis "config"),
+  // fall back honestly for a year with no configuration (basis "matrice"),
+  // and report the missing catalogue when the read fails.
+  async function seedYearPricing(
+    yearCode: string,
+    configId: string,
+    annualByGrade: Readonly<Record<string, number>>,
+    active: boolean,
+  ): Promise<void> {
+    const year = await client.query(
+      `select id from academic_years where tenant_id=$1 and code=$2`, [tenantId, yearCode],
+    );
+    expect(year.rows).toHaveLength(1);
+    const levels = await client.query(
+      `select id, grade_code from academic_levels where tenant_id=$1`, [tenantId],
+    );
+    if (levels.rows.length === 0) {
+      for (const [index, grade] of GRADE_LEVELS.entries()) {
+        const cycle = grade.startsWith("prescolaire") ? "prescolaire"
+          : grade.endsWith("ap") ? "primaire"
+          : grade.endsWith("am") ? "cem" : "lycee";
+        await client.query(
+          `insert into academic_levels (tenant_id, cycle, year_label, year_number, grade_code, sort_order, is_active, label_fr)
+           values ($1,$2,$3,$4,$5,$6,true,$7)`,
+          [tenantId, cycle, GRADE_LEVEL_LABELS_FR[grade], index + 1, grade, index + 1, GRADE_LEVEL_LABELS_FR[grade]],
+        );
+      }
+    }
+    await client.query(
+      `insert into pricing_configs (id, tenant_id, academic_year_id, label, registration_fee, second_apron_fee, is_active)
+       values ($1,$2,$3,$4,5000,2000,$5)
+       on conflict (tenant_id, academic_year_id) do update set is_active = excluded.is_active`,
+      [configId, tenantId, year.rows[0].id, `Tarification ${yearCode}`, active],
+    );
+    for (const [grade, annual] of Object.entries(annualByGrade)) {
+      const level = await client.query(
+        `select id from academic_levels where tenant_id=$1 and grade_code=$2`, [tenantId, grade],
+      );
+      expect(level.rows).toHaveLength(1);
+      // A documented 40/30/30 split; the diagnostics only consumes the
+      // annual sticker and the three-tranche presence.
+      const t1 = Math.round(annual * 0.4);
+      const t2 = Math.round(annual * 0.3);
+      const t3 = annual - t1 - t2;
+      await client.query(
+        `insert into grade_level_tuition
+           (pricing_config_id, academic_level_id, annual_amount, tranche_1_amount, tranche_2_amount, tranche_3_amount,
+            tranche_1_month, tranche_2_month, tranche_3_month, registration_fee)
+         values ($1,$2,$3,$4,$5,$6,9,12,3,$7)
+         on conflict (pricing_config_id, academic_level_id) do update
+           set annual_amount = excluded.annual_amount,
+               tranche_1_amount = excluded.tranche_1_amount,
+               tranche_2_amount = excluded.tranche_2_amount,
+               tranche_3_amount = excluded.tranche_3_amount,
+               registration_fee = excluded.registration_fee`,
+        [configId, level.rows[0].id, annual, t1, t2, t3, 25000],
+      );
+    }
+  }
+
+  async function readYearPricing(yearCode: string): Promise<{
+    registrationFee: number;
+    registrationFeeByGrade: Record<string, number>;
+    tuitionByGradeLevel: Record<string, { annualAmount: number; installments: [number, number, number] }>;
+  } | null> {
+    const { rows } = await client.query(
+      `select pc.registration_fee, al.grade_code,
+              glt.annual_amount, glt.tranche_1_amount, glt.tranche_2_amount, glt.tranche_3_amount,
+              glt.registration_fee as grade_fi
+       from pricing_configs pc
+       join academic_years ay on ay.id = pc.academic_year_id
+       join grade_level_tuition glt on glt.pricing_config_id = pc.id
+       join academic_levels al on al.id = glt.academic_level_id
+       where pc.tenant_id = $1 and ay.code = $2`,
+      [tenantId, yearCode],
+    );
+    if (rows.length === 0) return null;
+    const config = {
+      registrationFee: Number(rows[0].registration_fee),
+      registrationFeeByGrade: {} as Record<string, number>,
+      tuitionByGradeLevel: {} as Record<string, { annualAmount: number; installments: [number, number, number] }>,
+    };
+    for (const row of rows) {
+      config.registrationFeeByGrade[String(row.grade_code)] = Number(row.grade_fi);
+      config.tuitionByGradeLevel[String(row.grade_code)] = {
+        annualAmount: Number(row.annual_amount),
+        installments: [Number(row.tranche_1_amount), Number(row.tranche_2_amount), Number(row.tranche_3_amount)],
+      };
+    }
+    return config;
+  }
+
+  it("T-660: a real per-year price catalogue is consulted; a missing year falls back honestly", async () => {
+    const parents = await new PgParentRepo(ctx).search("");
+    const students = await new PgStudentRepo(ctx).search("");
+    if (!parents.ok || !students.ok) throw new Error("Audit identity reads failed");
+    const paymentRows = (await client.query("select * from payments where tenant_id=$1", [tenantId])).rows;
+    const installmentRows = (await client.query("select * from installments where tenant_id=$1", [tenantId])).rows;
+    const ledgerRows = (await client.query("select * from ledger_entries where tenant_id=$1", [tenantId])).rows;
+    const inputs = {
+      parents: parents.value, students: students.value,
+      payments: paymentRows.map((r) => mapPaymentRow(JSON.parse(JSON.stringify(r)))),
+      installments: installmentRows.map((r) => mapInstallmentRow(JSON.parse(JSON.stringify(r)))),
+      ledgerEntries: ledgerRows.map(mapAuditLedgerRow), allocations: [],
+      debtSummaries: [],
+    };
+    const windows = [
+      { code: "2026-2027", startDate: "2026-09-01", endDate: "2027-06-30" },
+      { code: "2027-2028", startDate: "2027-09-01", endDate: "2028-06-30" },
+    ];
+
+    // 1. The positive control: two REAL configurations with distinct prices.
+    await client.query(
+      `insert into academic_years (tenant_id, code, label, start_date, end_date, term_structure, is_current, is_archived)
+       values ($1,'2027-2028','2027-2028','2027-09-01','2028-06-30','trimester',false,false)
+       on conflict do nothing`, [tenantId],
+    );
+    await seedYearPricing("2026-2027", "11111111-1111-4111-8111-111111111111", { "1ap": 220_000, "2ap": 240_000 }, true);
+    await seedYearPricing("2027-2028", "22222222-2222-4222-8222-222222222222", { "1ap": 230_000, "2ap": 250_000 }, false);
+    const cfg2026 = await readYearPricing("2026-2027");
+    const cfg2027 = await readYearPricing("2027-2028");
+    expect(cfg2026).not.toBeNull();
+    expect(cfg2027).not.toBeNull();
+    expect(cfg2026!.tuitionByGradeLevel["1ap"].annualAmount).toBe(220_000);
+    expect(cfg2027!.tuitionByGradeLevel["1ap"].annualAmount).toBe(230_000);
+    expect(cfg2027!.tuitionByGradeLevel["2ap"].annualAmount).toBe(250_000);
+
+    // A synthetic 2027-2028 tuition row: the real workbook only carries the
+    // 2026-2027 period, so the per-year basis needs one row attributed to
+    // the second year (the canonical INV-14 due-date attribution).
+    const firstTuition = inputs.installments.find((i) => i.trancheNumber === 1);
+    expect(firstTuition).toBeDefined();
+    const synthetic2027 = {
+      ...firstTuition!,
+      id: "inst-2027-synthetic",
+      dueDate: "2027-11-15",
+      academicYearId: null,
+      amountDue: 100_000,
+      amountPaid: 0,
+      amountPending: 0,
+      status: "unpaid" as const,
+    };
+
+    const withCatalogue = runWebhookDiagnostics({
+      ...inputs,
+      installments: [...inputs.installments, synthetic2027],
+      debtSummaries: [],
+      academicYears: windows,
+      pricingConfig: cfg2026,
+      yearPricingConfigs: { "2026-2027": cfg2026!, "2027-2028": cfg2027! },
+    });
+    expect(withCatalogue.coverage.pricingConfig).toBe(true);
+    const basis2026 = withCatalogue.coverage.priceBasis.find((b) => b.year === "2026-2027");
+    expect(basis2026?.basis).toBe("config");
+    const basis2027Config = withCatalogue.coverage.priceBasis.find((b) => b.year === "2027-2028");
+    expect(basis2027Config?.basis).toBe("config");
+    expect(withCatalogue.findings.some((f) => f.title === "Catalogue de prix non chargé — conformité des montants non vérifiable")).toBe(false);
+    console.info("Positive price catalogue census", JSON.stringify(withCatalogue.coverage.priceBasis));
+
+    // 2. A year with NO own configuration falls back to the documented
+    //    matrix and says so (never a silent pass).
+    const missingYear = runWebhookDiagnostics({
+      ...inputs,
+      installments: [...inputs.installments, synthetic2027],
+      debtSummaries: [],
+      academicYears: windows,
+      pricingConfig: null,
+      yearPricingConfigs: { "2026-2027": cfg2026! },
+    });
+    expect(missingYear.coverage.pricingConfig).toBe(false);
+    const basis2027 = missingYear.coverage.priceBasis.find((b) => b.year === "2027-2028");
+    expect(basis2027?.basis).toBe("matrice");
+
+    // 3. A failed read (no catalogue at all) keeps the honest unverified
+    //    finding — the control is preserved, not suppressed.
+    const failedRead = runWebhookDiagnostics({
+      ...inputs,
+      debtSummaries: [],
+      academicYears: windows,
+      pricingConfig: null,
+      yearPricingConfigs: {},
+    });
+    expect(failedRead.coverage.pricingConfig).toBe(false);
+    expect(failedRead.findings.some((f) => f.title === "Catalogue de prix non chargé — conformité des montants non vérifiable")).toBe(true);
+    console.info("Missing/failed catalogue findings", failedRead.counts.unverified);
   }, IMPORT_TIMEOUT);
 
   // T-642: use actual persisted workbook rows; roll back every control so
