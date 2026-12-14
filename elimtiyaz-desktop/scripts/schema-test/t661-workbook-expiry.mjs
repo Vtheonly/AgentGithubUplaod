@@ -1,0 +1,75 @@
+// Run only against a disposable local native PostgreSQL with the repository
+// compatibility prologue and migrations through 0015. All fixtures roll back.
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { Client } from "pg";
+
+const db = new Client({ host: "127.0.0.1", port: 55499, user: "postgres", database: "postgres" });
+const query = (sql, args) => db.query(sql, args);
+const first = async (sql, args) => (await query(sql, args)).rows[0];
+const schools = [randomUUID(), randomUUID()];
+const actors = [randomUUID(), randomUUID(), randomUUID()];
+const begin = async () => (await first("select begin_workbook_import() token")).token;
+const end = async token => (await first("select end_workbook_import($1) released", [token])).released;
+async function asStaff(index, token) {
+  await query("set local role authenticated");
+  await query("select set_config('request.jwt.claims',$1,true),set_config('request.headers',$2,true)", [
+    JSON.stringify({ role: "authenticated", sub: actors[index] }),
+    JSON.stringify(token ? { "x-workbook-attempt": token } : {}),
+  ]);
+}
+const edit = () => query("update academic_years set label='Revised' where code='2026-2027' and tenant_id=current_tenant_id()");
+async function blocked(code) {
+  await query("savepoint rejected");
+  await assert.rejects(edit(), err => err.code === code);
+  await query("rollback to rejected");
+}
+await db.connect();
+try {
+  await query("begin");
+  for (const school of schools) {
+    await query("insert into tenants(id,name,slug) values($1,'Admission test',$2)", [school, "test-" + school]);
+    await query(`insert into academic_years(tenant_id,code,label,start_date,end_date,term_structure,is_current,is_archived)
+      values($1,'2026-2027','Original','2026-09-01','2027-06-30','trimester',true,false)`, [school]);
+  }
+  for (const [index, actor] of actors.entries()) {
+    await query("insert into auth.users(id,email,email_confirmed_at) values($1,$2,now())", [actor, actor + "@example.invalid"]);
+    const tenant = schools[index === 2 ? 1 : 0];
+    const profile = await first("update user_profiles set tenant_id=$1, status='active' where auth_user_id=$2 returning id", [tenant, actor]);
+    await query("insert into role_assignments(tenant_id,user_profile_id,role_id) select $1,$2,id from roles where code='super_admin'", [tenant, profile.id]);
+  }
+  await asStaff(0);
+  const old = await begin();
+  assert.ok(old);
+  await asStaff(1, old);
+  await blocked("55P03");
+  assert.equal(await end(old), false);
+  await asStaff(2);
+  const other = await begin();
+  assert.ok(other);
+  await asStaff(2, other);
+  assert.equal((await edit()).rowCount, 1);
+  assert.equal(await end(other), true);
+
+  // Owner fixture simulates elapsed time only. All business writes and
+  // reservation RPCs under test use the authenticated role.
+  await query("reset role");
+  await query("update workbook_admission set expires_at=clock_timestamp()-interval '1 second' where tenant_id=$1", [schools[0]]);
+  await asStaff(0, old);
+  await blocked("55000");
+  await asStaff(1);
+  const next = await begin();
+  assert.ok(next && next !== old);
+  await asStaff(0, old);
+  assert.equal(await end(old), false);
+  await blocked("55P03");
+  await asStaff(1, next);
+  assert.equal((await first("select label from academic_years where tenant_id=current_tenant_id() and code='2026-2027'")).label, "Original");
+  assert.equal(await end(next), true);
+  await asStaff(0);
+  assert.equal((await edit()).rowCount, 1);
+  console.log("Workbook expiry, wrong actor, tenant independence, stale release and ordinary edit after release passed.");
+} finally {
+  await query("rollback");
+  await db.end();
+}
