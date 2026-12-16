@@ -1,3 +1,17 @@
+## Session 107 · the 137 date warnings are period anchors, not collection timestamps · 2026-12-16
+
+Code evidence (repository-adapter.ts buildPaymentRows, the T-502/DATA-062 comment): the ETAT workbook records payments as tranche buckets with NO per-payment dates (the deep-inspection census: 0 date cells on the ETAT sheet — re-confirmed this session: no datetime-typed cells at all). The import anchors each payment's collectedAt to the CANONICAL period of its bucket (Sept 15 / Dec 15 / Mar 15 of the academic year) — the same anchors the installment due dates use. A diagnostic census taken "now" (2026-12-16) therefore flags every March-anchored payment as future-dated (date_semantic_conflict) — the recorded 137 warnings are dominated by this artifact, not by real future collections. The honest reassessment is the ZAI-102 recommendation: re-run the census at a FIXED as-of date covering the school year (e.g., 2027-06-30), which requires the local-stack diagnostic harness (CI). Do not rewrite collectedAt values.
+
+## Session 107 · REMISE cross-row consumption map · 2026-12-16 · precise decision for the owner
+
+Consumer mapping (docs/recovery/evidence/session-107/check-reduction-consumers.py, run against the original Excel/2027-2026.xlsx): 1,100 L formulas subtract their own row's J; exactly two formulas carry cross-row references.
+
+Family rows 708/709 (two pupils, quotes 330,000 and 265,000): J708 is EMPTY and J709 = 5,000. L708 = 330000-J709 and L709 = 265000-J709, so the single 5,000 entry reduces BOTH children's annual quotes (family total reduction 10,000 DA). September-claim formulas add each row's own J, so row 708's September claim adds nothing (its J is empty) while row 709's adds 5,000.
+
+Family rows 973/974 (two pupils, base 285,000+52,000 each): J973 = 5,000 and J974 = 5,000. Both L973 and L974 subtract only J974 — J973 is consumed by NO L formula; it only feeds row 973's CREANCE SEPT formula. Net: 5,000 comes off each child's quote (10,000 total) and the recorded J total also sums to 10,000, but through asymmetric wiring: L973 references J974 instead of J973.
+
+Neither family records a JUSTIFICATION (K) on any of the four rows, and the dominant own-row convention cannot disambiguate intent. THE PRECISE DECISION REQUIRED, per family: was the negotiated reduction 5,000 DA PER PUPIL (each child's quote reduced by 5,000 — then family 708/709 needs J708 recorded as 5,000 for the audit trail and family 973/974 needs L973 rewired to J973, with amounts unchanged), or 5,000 DA ONCE PER FAMILY (then each family's quotes are currently 5,000 lower than intended and September-claim arithmetic is also affected)? No amount will be recalculated and no sheet edited until the owner answers; see REMAINING-TASKS.md D-2.
+
 ## Session 105 · ETAT formula review · 2026-12-16
 
 Expanded workbook L708 = 330000-J709 (325,000 DA). J708 is empty and J709 is 5,000 DA. L709 also subtracts J709. Confirm whether both quotes should receive this reduction. L973 = 285000+52000-J974 (332,000 DA). Both J973 and J974 are 5,000 DA today. Confirm whether changes to J974 should affect both rows. Neither reference alone proves an error. Do not recalculate posted amounts. Run docs/recovery/evidence/session-105/check-reductions.py against the originals.

@@ -1,3 +1,11 @@
+## Session 107 · offline-verification GREEN on b0cf8ae · 2026-12-16
+
+Run 49868764591 (b0cf8ae): offline-verification SUCCESS — the full desktop suite passes with migration 0021 and every test re-pin. Its local-supabase failure is the known student-selection premise (DATA-018 placeholder, never NULL) fixed by 5fad65e; run 49869176689 is the definitive both-jobs verification. t-392 session eviction flaked once locally and passed 14/14 on rerun.
+
+## Session 107 · T-337 TESTED at the migration level · 2026-12-16
+
+Run 49864375448 (dfb6495) local stack: migration chain 21/21 registered, publication membership assertion verified 5/5 (notifications, installments, payments, ledger_entries, homework). Parent-modal occupation save on an imported family-name-only parent was the remaining smoke failure there; 8cc00fc fixes it with the unchanged-empty-prenom exemption and a RED/GREEN suite. Definitive rerun 49865305132. Remaining for T-337: a parent-identity realtime event delivery probe (belongs with TEST-511's boundaries).
+
 ## Session 107 · T-662/T-659 verification repaired · T-337 IN_PROGRESS · 2026-12-16
 
 df5dfcd repairs the two Session 106 CI failures: the smoke parent-selection query demanded an imported first_name that canonical TUTEUR rules never produce, and two t-407 wire assertions were stale against the 67a199a changed-fields contract (re-pinned and strengthened, plus a new stored-specialite reset case). Rerun 49862428701. d67f6e2 creates docs/recovery/REMAINING-TASKS.md: 12 evidenced engineering tasks, about 20 owner decisions, 4 flagged-uncertain registrations. T-337 (REALTIME-105) migration 0021 adds the five portal read-model tables to supabase_realtime; publication membership verified against 0001 lines 16780-16798.

@@ -1,3 +1,7 @@
+## Session 107 · COMPLETE · 2026-12-16 · 5fad65e verified
+
+Run 49869176689 both jobs SUCCESS. Next: T-662 portal boundaries (documents, chat, storage, realtime + parent language/phone packaged edits), then T-661 durable incomplete state and whole-workbook atomicity, then T-660 fixed-as-of-date census and historical evidence. See docs/recovery/REMAINING-TASKS.md.
+
 ## Session 107 · T-662/T-659 verification repaired · T-337 IN_PROGRESS · 2026-12-16
 
 df5dfcd repairs the two Session 106 CI failures: the smoke parent-selection query demanded an imported first_name that canonical TUTEUR rules never produce, and two t-407 wire assertions were stale against the 67a199a changed-fields contract (re-pinned and strengthened, plus a new stored-specialite reset case). Rerun 49862428701. d67f6e2 creates docs/recovery/REMAINING-TASKS.md: 12 evidenced engineering tasks, about 20 owner decisions, 4 flagged-uncertain registrations. T-337 (REALTIME-105) migration 0021 adds the five portal read-model tables to supabase_realtime; publication membership verified against 0001 lines 16780-16798.

@@ -25,7 +25,7 @@
 
 | Field | Value |
 |---|---|
-| Current state | 0ac9c52 wrapped receipt controls and pagination, labelled PDF and parent selector, constrained long names, and CI now exercises populated receipts at 1024 and 800 in browser and packaged ASAR (runs 49850728940 → 49862428701). |
+| Current state | 0ac9c52 wrapped receipt controls and pagination, labelled PDF and parent selector, constrained long names, and CI now exercises populated receipts at 1024 and 800 in browser and packaged ASAR (runs 49850728940 → 49862428701 — the offline-verification leg GREEN at df5dfcd). Session 107 spot-audit of the clerk-facing custom tables (excel-import-modal preview, students-directory) found them already conforming (scrollable regions, focus rings, responsive column hiding, clean French). |
 | Remaining defect | (1) Custom tables **outside** the shared `shared/ui/data-table` component were never audited on narrow screens (Session 94 residual: "review narrow shell overflow and custom tables"). (2) Actual packaged screens were not reviewed as screens — keyboard focus order, action hit targets, amount visibility, horizontal scrolling on real payment/receipt tables with long family names and large amounts. (3) Actual PDF output content (not just control reachability) was never extracted and inspected for the minimalist, concise-French presentation standard; technical identifiers must stay out of clerk-facing views. |
 | Required implementation | Inspect `financials-page`, `receipts-tab` and every custom grid outside the shared DataTable on a packaged ASAR at 1024/800; verify keyboard navigation (tab/arrow focus), action visibility, amount/name truncation; extract and inspect actual receipt PDF text (browser + reprint). Fix only real findings. |
 | Dependencies | CI packaged-Electron harness (already in `local-supabase-smoke.py`). |
@@ -33,11 +33,11 @@
 | Verification | GitHub Actions packaged run with explicit per-table checks; evidence in the session report. |
 | Evidence | Session 99 note (707d203 two custom finance tables improved), Session 104/106 notes, run 49850728940 log "Receipt table, amounts and keyboard PDF access passed at 1024 and 800". |
 
-### R-2 · T-662 — Multiple workstations and simultaneous editing — IN_PROGRESS (CI verification completing)
+### R-2 · T-662 — Multiple workstations and simultaneous editing — TESTED (core CI-verified; portal boundaries remain)
 
 | Field | Value |
 |---|---|
-| Current state | 243a095 + 67a199a added independent packaged Electron profiles, same-account and distinct-account concurrent parent edits with stale-write refusal, draft preservation, restart and fresh-save, student middle-name add/clear with missing birth date and SQL field-level comparisons. df5dfcd repaired the harness query so these actually execute; run 49862428701 verifies them. |
+| Current state | 243a095 + 67a199a added independent packaged Electron profiles, same-account and distinct-account concurrent parent edits with stale-write refusal, draft preservation, restart and fresh-save, student middle-name add/clear with missing birth date and SQL field-level comparisons. Session 107 closed every verification blocker: df5dfcd (harness parent-selection query), 8cc00fc (parent-modal unchanged-empty-prénom exemption, RED/GREEN suite), b0cf8ae (t-575 pin) — offline-verification GREEN at b0cf8ae — and 5fad65e (student selection on the DATA-018 placeholder date). Run 49864375448 proved the paired-editor race/restart markers GREEN for same AND distinct accounts ("Concurrent draft retained and stale edit refused", "Both restarted editors agree and fresh save persisted"). |
 | Remaining defect | (1) Parent **preferred language** edit after restart. (2) **Legacy phone placeholder** editing. (3) Portal **document authorization** boundaries (storage object access for parent identities). (4) **Private chat isolation** on the portal. (5) **Realtime subscription isolation** (six identities × two tenants covered reads for parent/student/payment only — documents, chat and subscriptions unproven). (6) Re-import after restart with both accounts (covered for import, not for language/phone fields). |
 | Required implementation | Extend `verify_package` and `t662-portal-isolation.mjs` with the six missing checks above, reusing the existing local-stack harness; no new business rules. |
 | Dependencies | Green 49862428701 first (the paired-editor section is new and unproven before this rerun). |
@@ -89,7 +89,7 @@
 
 ## C. Ready, bounded engineering items found during reconciliation
 
-### R-6 · T-337 / REALTIME-105 — Portal read-model tables missing from `supabase_realtime` — READY (verified still open)
+### R-6 · T-337 / REALTIME-105 — Portal read-model tables missing from `supabase_realtime` — TESTED (migration + membership CI-verified; event-delivery probe remains)
 
 | Field | Value |
 |---|---|
@@ -127,7 +127,7 @@
 ## D. Owner-decision items (NOT counted as engineering tasks; each needs the owner's word before implementation)
 
 - **D-1 · Discount policy discrepancies** (unknowns Session 104): the 245,000 sticker / 89,000 FI / 100,000 reduction case producing a 145,000 annual quote vs a 156,000 remaining schedule (reject vs redistribute 11,000 to later tranches; quotes can go negative); sticker-price family vs individual totals; receipt/statement gross-reduction-net itemisation; whether Settings custom discounts govern registration; early-payment cutoff; sibling reductions; transport pricing; Excel J vs already-net L double-deduction guard; negative charges/excessive reductions. **No tariff changes authorized.**
-- **D-2 · L708/L973 cross-row Excel references** (Session 105): L708 = 330000−J709 (J708 blank, J709 5,000); L973 = 285000+52000−J974 (J973 and J974 both 5,000). Evidence neither proves an error alone; owner must confirm intent. Run `docs/recovery/evidence/session-105/check-reductions.py` against originals before asking.
+- **D-2 · L708/L973 cross-row Excel references** (Session 105): **investigation completed in Session 107** — consumer mapping shows 1,100 own-row L subtractions with exactly two cross-row formulas; J709 is subtracted from both children's quotes while J973 is consumed by no L formula at all; no JUSTIFICATION recorded on any of the four rows. The precise per-family decision (5,000 DA per pupil vs once per family) is documented in `unknowns.md` Session 107 and reproduced by `docs/recovery/evidence/session-107/check-reduction-consumers.py`. No amount recalculated; awaiting the owner's word only.
 - **D-3 · Multi-tenancy** (UNKNOWN-006), **payment EF role** (UNKNOWN-003 → T-067), **Android write architecture** (UNKNOWN-002 → T-045/T-059), **notification read-state** (UNKNOWN-007 → T-038), **activation hardening** (UNKNOWN-008 → T-072), **multi-guardian** (UNKNOWN-010 → T-070), **demo accounts** (UNKNOWN-009 → T-001 final policy), **overdue digest** (UNKNOWN-020), **parent calendar visibility** (UNKNOWN-021), **orphaned binaries** (UNKNOWN-022), **student portal financials** (UNKNOWN-024), **payroll calendar** (UNKNOWN-025), **backup cold-cache boundary** (UNKNOWN-026), **restore semantics** (UNKNOWN-027), **live migration 0118 divergence** (UNKNOWN-028), **FI per-student vs per-family at re-enrollment** (UNKNOWN-029), **DATA-006 onboarding campaign** (T-086, operational).
 - **D-4 · T-465 residual vocabulary**: PARITY-010 (`'unpaid'` SQL vs `'pending'` TS after future-due zero-paid revert) needs an owner/ADR vocabulary choice; the Android amount-band surface (T-469 follow-up) is Android-repo work.
 
@@ -161,3 +161,7 @@
 ## Maintenance rule
 
 Complete a task → strike it here (move to one line of history at the bottom), update `task-registry.md`/`problem-registry.md`/`change-log.md`, and restate the count. Never leave this file stale.
+
+## History
+
+- Session 107 · 2026-12-16: T-662 paired-editor core verified (run 49869176689 both jobs — four paired-editor markers, packaged middle-name preservation); T-337 migration 0021 + CI membership assertion verified 5/5 (event-delivery probe folded into R-5 TEST-511).

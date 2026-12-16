@@ -1,3 +1,7 @@
+# Session 107 · 2026-12-16 · Session 106 CI verified GREEN · reconciliation · T-337 · 5fad65e
+
+Runs 49851091711/49851737365 diagnosed (impossible parent first_name filter; stale t-407 wire pins; parent-modal prénom requirement; DATA-018 premise) and fixed through df5dfcd, 8cc00fc, b0cf8ae, 5fad65e. Definitive run 49869176689 both jobs SUCCESS: Desktop 6,514/11 skipped, Website 784, chain 21/21, publication 5/5, census 741/1,137/3,342/2,198/5,956, paired editors same+distinct, packaged middle-name preservation, staff retry readback. docs/recovery/REMAINING-TASKS.md created: 12 engineering tasks, ~20 owner decisions, 4 flagged-uncertain. T-337 migration 0021 CI-verified. L708/L973 consumer map + precise owner decision; 137 date warnings root-caused to period anchors. See session-107-report.md and handoff-session-107.md.
+
 ## Session 106 · 2026-12-16 · T-659/T-662 IN_PROGRESS
 
 Owner stop at 67a199a. Receipt and paired editor probes pending CI. See [handoff](Handoffs/handoff-session-106.md).
