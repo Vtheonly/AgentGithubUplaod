@@ -334,7 +334,7 @@ export function ReEnrollModal({
                 </SelectContent>
               </Select>
             </FormField>
-            <FormField label="Remise négociée (DZD)" hint="Déduite de la tranche V2">
+            <FormField label="Remise négociée (DZD)" hint="Déduite de la première tranche">
               <Input
                 value={remise}
                 onChange={(e) => setRemise(e.target.value.replace(/[^0-9]/g, ""))}

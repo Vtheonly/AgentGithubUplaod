@@ -1,3 +1,7 @@
+# Session 104 · T-660 / T-661 / T-662 IN_PROGRESS
+
+Check historical admission, recovery, portal subscription isolation and registration wording. Preserve pricing policy.
+
 # Session 103 · 2026-12-14 · pricing inspection + T-660 historical posting TESTED
 
 S103 investigation (655fcb50): Settings price matrix exists; the discounts catalogue is inert for charges (the devis engine consumes constant rules); the negotiated remise is per-student, subtracted once, clamped; after posting only the reason-gated tranche editor exists; the actual receipt and reprint show net only — no reduction breakdown anywhere. Owner decision items: sticker-mode family subtotal, Settings transport wiring, receipt breakdown. No discount policy changed.

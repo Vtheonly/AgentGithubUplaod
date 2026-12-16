@@ -1,3 +1,7 @@
+## Session 104 · 2026-12-16 · T-662 TESTED
+
+Registration, review and re-enrollment incorrectly pointed to V2. The plan and registration wires use the first tuition installment. Corrected the French hints and removed a family name. Discount calculations unchanged. Website 76a3f11 isolates concurrent topics and ignores callbacks after cleanup. Frozen-clock regression reproduced before fix. Website 784 tests, build, tsc and changed-file lint passed. Desktop targeted tests 104 passed. Local portal reads passed for six identities across two schools. Actual subscription delivery and packaged screens still require verification.
+
 ## Session 103 · 2026-12-14 · pricing inspection, positive catalogue tests, T-660 historical lane, T-661 restore reconciliation
 
 - **S103 investigation** (`655fcb50`): read-only evidence in `Investigation Archive/Findings and Hypotheses/S103-PRICING-DISCOUNT-RECEIPT-INVESTIGATION.md`. Baseline reproduced first: real-Excel local-PG 19/19, workbook totals 1,139/5,620 and 390/2,063. Findings: Settings discounts catalogue inert for charges; negotiated remise per-student subtracted once (V1, clamped); receipt + reprint net-only; sticker-mode family subtotal discrepancy and Settings-transport wiring gap recorded as owner decision items.

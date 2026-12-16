@@ -240,7 +240,7 @@ export function Step2({
             {/* CALC-001 — negotiated remise (the school's real discount input). */}
             <FormField
               label="Remise négociée (DZD)"
-              hint="Remise manuelle négociée — déduite de la tranche V2. La fratrie (−5 000 DA/enfant supp.) est suggérée par défaut."
+              hint="Déduite de la première tranche. Fratrie suggérée : 5 000 DA par enfant supplémentaire."
             >
               <Input
                 value={s.remise}
@@ -252,7 +252,7 @@ export function Step2({
             {/* CALC-001 — the sticker-price case (SEDIKI rows in the workbook). */}
             <FormField
               label="Devis au prix affiché"
-              hint="Exception SEDIKI : la remise est enregistrée mais NON déduite du devis annuel (elle réduit uniquement la tranche V2)."
+              hint="Le devis annuel reste au plein tarif. La remise réduit la première tranche."
             >
               <Select
                 value={s.chargeStickerPrice ? "sticker" : "apply"}
