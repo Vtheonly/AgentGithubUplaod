@@ -1,3 +1,7 @@
+## Session 105 · 2026-12-16 · T-314 fixed · T-660/T-661 TESTED · T-662 open
+
+[CI 2430b62](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/49837364062) passed both jobs with Website 76a3f11. c5aeb29 fixes the Dec 16 fixture. 6,511 Desktop passed, 11 skipped, 784 Website passed. Browser and ASAR rejected stale historical confirmation after an authenticated edit. Origin and open amount matched 634 families. Recovery from 500 visible installments passed. c862537 documents two cross-row discount references. See Investigation Archive/Handoffs/handoff-session-105.md for paired packaged editors, partial visibility, real historical restore and tariff decisions.
+
 ## Session 104 · 2026-12-16 · T-660 pricing and T-661 recovery
 
 The family quote passed the global pricing object to computeFamilyDevis, which dropped it before building each student plan. For a synthetic 100,000 DA schedule and 5,000 DA reduction, the 2026 1AP fallback quoted 215,000 DA. c8af140 forwards the same classic-year configuration used by registration billing. Explicit student settings still take priority. The isolated arithmetic check produced 95,000 DA and preserved the next-year basis. New cutoff cases cover 29 June, 30 June and 1 July. a4b485a labels the 5% suggestion as indicative. No stacking rule or receipt itemisation changed.
