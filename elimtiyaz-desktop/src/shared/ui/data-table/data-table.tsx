@@ -196,7 +196,7 @@ function DataTablePagination<T>({ table }: { table: ReturnType<typeof useReactTa
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
       <span>{total > 0 ? `${from}–${to} sur ${total}` : "—"}</span>
-      <div className="flex items-center gap-1">
+      <div className="flex min-w-0 flex-wrap items-center gap-1">
         <Button variant="outline" size="icon" disabled={!table.getCanPreviousPage()} aria-label="Première page" onClick={() => table.setPageIndex(0)}>
           <ChevronsLeft className="size-3" />
         </Button>

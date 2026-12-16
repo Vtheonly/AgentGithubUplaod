@@ -157,7 +157,7 @@ export function ReceiptsTab() {
   type ReceiptRow = (typeof rows)[number];
 
   const columns: readonly DataTableColumn<ReceiptRow>[] = [
-    { header: "Parent", accessor: "parentName" },
+    { header: "Parent", accessor: "parentName", className: "min-w-40 [overflow-wrap:anywhere]" },
     {
       header: "Reçu",
       accessor: "reference",
@@ -200,6 +200,7 @@ export function ReceiptsTab() {
   const actions: readonly DataTableAction<ReceiptRow>[] = [
     {
       label: "PDF",
+      title: "Télécharger le reçu PDF",
       variant: "outline",
       disabled: () => downloadingId !== null,
       icon: <Download className="size-3.5" />,
@@ -208,7 +209,7 @@ export function ReceiptsTab() {
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 max-w-full space-y-4">
       {/* Account statement generator */}
       <Card>
         <CardHeader>
@@ -219,11 +220,11 @@ export function ReceiptsTab() {
             Toutes les transactions de la famille au format PDF.
           </CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-col sm:flex-row items-stretch sm:items-end gap-3">
-          <div className="flex-1 space-y-1.5">
-            <label className="text-xs text-muted-foreground">Parent</label>
+        <CardContent className="flex flex-wrap items-end gap-3">
+          <div className="min-w-0 flex-[1_1_16rem] space-y-1.5">
+            <label htmlFor="statement-parent" className="text-xs text-muted-foreground">Parent</label>
             <Select value={statementParentId} onValueChange={setStatementParentId}>
-              <SelectTrigger>
+              <SelectTrigger id="statement-parent" className="min-w-0 [&>span]:truncate">
                 <SelectValue placeholder="Sélectionner un parent…" />
               </SelectTrigger>
               <SelectContent>
@@ -262,7 +263,7 @@ export function ReceiptsTab() {
             columns={columns}
             actions={actions}
             searchFields={["parentName", "reference", "receiptNumber"]}
-            searchPlaceholder="Famille, reçu ou tranche…"
+            searchPlaceholder="Famille ou numéro de reçu…"
             pageSize={15}
             onRowClick={(p) => downloadReceipt(p)}
           />

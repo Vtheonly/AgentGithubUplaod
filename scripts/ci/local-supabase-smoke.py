@@ -548,6 +548,47 @@ and email='historical-edit@example.invalid';
     print("Historical confirmation rejected after authenticated family edit", flush=True)
 
 
+def check_receipt_table(page):
+    """Exercise the actual imported rows without printing any customer data."""
+    from playwright.sync_api import expect
+
+    page.keyboard.press("Escape")
+    page.get_by_text("Finances", exact=True).first.click()
+    page.get_by_role("tab", name=re.compile("^Reçus")).click()
+    panel = page.get_by_role("tabpanel", name=re.compile("^Reçus"))
+    region = panel.get_by_role("region", name="Tableau de données")
+    row = region.locator("tbody tr").first
+    pdf = row.get_by_role("button", name="Télécharger le reçu PDF")
+    expect(pdf).to_be_visible(timeout=30000)
+    original = page.viewport_size
+    try:
+        for width in (1024, 800):
+            page.set_viewport_size({"width": width, "height": 720})
+            region.focus()
+            expect(region).to_be_focused()
+            assert region.evaluate("""el => {
+                const r = el.getBoundingClientRect();
+                return r.width > 0 && r.left >= -1 && r.right <= innerWidth + 1;
+            }"""), "receipt scroll area outside viewport"
+            assert row.evaluate("""el => {
+                const cell = el.cells[2];
+                return cell.textContent.trim().length > 0 && cell.scrollWidth <= cell.clientWidth + 1;
+            }"""), "receipt amount clipped"
+            row.focus()
+            page.keyboard.press("Tab")
+            expect(pdf).to_be_focused()
+            pdf.scroll_into_view_if_needed()
+            assert pdf.evaluate("""el => {
+                const b = el.getBoundingClientRect();
+                const r = el.closest('[role=region]').getBoundingClientRect();
+                return b.height >= 30 && b.left >= r.left && b.right <= r.right + 1;
+            }"""), "receipt PDF unreachable"
+        print("Receipt table, amounts and keyboard PDF access passed at 1024 and 800", flush=True)
+    finally:
+        if original:
+            page.set_viewport_size(original)
+
+
 def workbook_acceptance(context, account, tenant, origin, workbook, request, anon, service_key,
                         race_against=None, recovery_against=None, packaged_page=None):
     # Mirror T-626's isolated tenant and administrator. Neither the browser
@@ -638,6 +679,7 @@ select count(*) from public.parents where tenant_id=:'tenant' and email='concurr
 """) == "1"
             print("Concurrent parent edit invalidated reviewed preview", flush=True)
             historical_preview_race(page, workbook, start, sql, request, anon, account)
+            check_receipt_table(page)
             break
         commit.click()
         print(f"Workbook commit {turn}", flush=True)
