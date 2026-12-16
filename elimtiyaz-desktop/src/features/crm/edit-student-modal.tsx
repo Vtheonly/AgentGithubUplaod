@@ -161,18 +161,28 @@ export function EditStudentModal({
     try {
       const result = await repos.students.updateStudent(studentId, {
         ...personNameEdit(student, { firstName, lastName, middleName }),
-        gender,
+        // A name correction must not re-post inferred defaults from an imported
+        // profile. Sending status, for example, also rewrites is_active in SQL.
+        ...(gender === student.gender ? {} : { gender }),
         ...(birthDate === (student.birthDate ?? "") ? {} : { birthDate }),
-        level: academicLevelFromGradeLevel(gradeLevel),
-        gradeYear: gradeYearFromGradeLevel(gradeLevel),
-        gradeLevel,
-        filiereCode: filiereCode === NO_FILIERE ? null : filiereCode,
-        specialiteCode: specialiteCode === NO_SPECIALITE ? null : specialiteCode,
-        classId: classId === NO_CLASS ? null : classId,
-        medicalNotes: medicalNotes.trim() || null,
-        transportTier: transportDestination === NO_TRANSPORT ? null : transportDestination,
-        status,
-        paymentPlan,
+        ...(gradeLevel === student.gradeLevel ? {} : {
+          level: academicLevelFromGradeLevel(gradeLevel),
+          gradeYear: gradeYearFromGradeLevel(gradeLevel),
+          gradeLevel,
+        }),
+        ...(filiereCode === (student.filiereCode ?? NO_FILIERE) ? {} : {
+          filiereCode: filiereCode === NO_FILIERE ? null : filiereCode,
+        }),
+        ...(specialiteCode === (student.specialiteCode ?? NO_SPECIALITE) ? {} : {
+          specialiteCode: specialiteCode === NO_SPECIALITE ? null : specialiteCode,
+        }),
+        ...(classId === (student.classId ?? NO_CLASS) ? {} : { classId: classId === NO_CLASS ? null : classId }),
+        ...(medicalNotes.trim() === (student.medicalNotes ?? "").trim() ? {} : { medicalNotes: medicalNotes.trim() || null }),
+        ...(transportDestination === (student.transportTier ?? NO_TRANSPORT) ? {} : {
+          transportTier: transportDestination === NO_TRANSPORT ? null : transportDestination,
+        }),
+        ...(status === student.status ? {} : { status }),
+        ...(paymentPlan === student.paymentPlan ? {} : { paymentPlan }),
       }, student.updatedAt);
       if (result.ok) {
         toast.showSuccess(

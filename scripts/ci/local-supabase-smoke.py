@@ -844,7 +844,7 @@ def package_window(pw, dist, config, profile):
             proc.wait()
 
 
-def open_parent_editor(page, account, code):
+def open_crm_editor(page, account, code, *, student=False):
     from playwright.sync_api import expect
 
     email = page.locator("input[type=email]").first
@@ -855,14 +855,15 @@ def open_parent_editor(page, account, code):
         page.locator("input[type=password]").fill(account[2])
         page.get_by_text("Se connecter", exact=True).click()
     crm.click()
-    page.get_by_role("tab", name=re.compile("^Parents")).click()
-    search = page.get_by_placeholder("Rechercher par nom, téléphone, code…")
+    tab = re.compile("^Élèves" if student else "^Parents")
+    page.get_by_role("tab", name=tab).click()
+    search = page.get_by_placeholder("Rechercher un élève…" if student else "Rechercher par nom, téléphone, code…")
     search.fill(code)
-    rows = page.get_by_role("tabpanel", name=re.compile("^Parents")).locator("tbody tr[tabindex]")
+    rows = page.get_by_role("tabpanel", name=tab).locator("tbody tr[tabindex]")
     expect(rows).to_have_count(1, timeout=30000)
     rows.first.press("Enter")
     page.get_by_role("button", name="Modifier", exact=True).first.click()
-    editor = page.get_by_role("dialog", name="Modifier le parent", exact=True)
+    editor = page.get_by_role("dialog", name="Modifier l'élève" if student else "Modifier le parent", exact=True)
     expect(editor).to_be_visible()
     return editor
 
@@ -908,8 +909,8 @@ select p.id,p.tenant_id,r.id from activated p cross join public.roles r where r.
             left, right = root / (mode + "-a"), root / (mode + "-b")
             winner, draft = "Bureau A " + mode, "Bureau B " + mode
             with package_window(pw, dist, config, left) as a, package_window(pw, dist, config, right) as b:
-                first = open_parent_editor(a, account, code)
-                stale = open_parent_editor(b, second, code)
+                first = open_crm_editor(a, account, code)
+                stale = open_crm_editor(b, second, code)
                 field = stale.get_by_placeholder("Ingénieur")
                 field.fill(draft)
                 first.get_by_placeholder("Ingénieur").fill(winner)
@@ -927,13 +928,47 @@ select p.id,p.tenant_id,r.id from activated p cross join public.roles r where r.
 
             with package_window(pw, dist, config, left) as a, package_window(pw, dist, config, right) as b:
                 for page, user in ((a, account), (b, second)):
-                    fresh = open_parent_editor(page, user, code)
+                    fresh = open_crm_editor(page, user, code)
                     expect(fresh.get_by_placeholder("Ingénieur")).to_have_value(winner)
                 fresh.get_by_placeholder("Ingénieur").fill(draft)
                 fresh.get_by_role("button", name="Enregistrer", exact=True).click()
                 expect(fresh).not_to_be_visible(timeout=15000)
                 assert stored() == draft
                 print("Both restarted editors agree and fresh save persisted", mode, flush=True)
+
+
+        # Imported pupils can lack a birth date. Exercise a name-only edit
+        # and clearing it again in a separate process. Compare real columns
+        # rather than renderer defaults, including nullable enrollment fields.
+        identity = sql("""
+select id::text || '|' || student_code from students where tenant_id=:'tenant'
+and deleted_at is null and length(trim(first_name))>0 and length(trim(last_name))>0
+and date_of_birth is null and middle_name is null order by id limit 1;
+""")
+        sid, student_code = identity.split("|", 1)
+        student_id = uuid.UUID(sid)
+        def student_state():
+            return sql(f"""
+select md5(jsonb_build_array(date_of_birth,gender,class_id,grade_level_code,medical_notes,
+ transport_tier,enrollment_status,is_active,payment_plan,first_name,last_name,parent_id)::text)
+from students where id='{student_id}' and tenant_id=:'tenant';
+""")
+        baseline = student_state()
+        assert baseline
+        for current, replacement in (("", "Exemple"), ("Exemple", "")):
+            with package_window(pw, dist, config, root / "pupil") as page:
+                editor = open_crm_editor(page, account, student_code, student=True)
+                field = editor.get_by_label("Deuxième prénom", exact=True)
+                expect(field).to_have_value(current)
+                expect(editor.locator("input[type=date]")).to_have_value("")
+                field.fill(replacement)
+                editor.get_by_role("button", name="Enregistrer", exact=True).click()
+                expect(editor).not_to_be_visible(timeout=15000)
+                assert student_state() == baseline, "unrelated student fields changed"
+                assert sql(f"""
+select coalesce(middle_name,'') from students where id='{student_id}' and tenant_id=:'tenant';
+""") == replacement
+        print("Packaged middle-name edit and clearing preserved other pupil fields", flush=True)
 
 
 def verify_renderer(request, anon, account, tenant, service_key):
