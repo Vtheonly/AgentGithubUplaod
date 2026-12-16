@@ -514,9 +514,13 @@ export function importCommitGate(
   report: ImportPaymentConflictReport | null,
   rowsRead: number,
   acknowledged: boolean,
+  historicalPeriod?: string | null,
 ): { readonly canCommit: boolean; readonly reason: string | null } {
   if (rowsRead <= 0) {
     return { canCommit: false, reason: "Aucune ligne à importer." };
+  }
+  if (historicalPeriod && !report) {
+    return { canCommit: false, reason: "Vérifiez les paiements de cette année avant de confirmer." };
   }
   if (report !== null && report.summary.requiresReview > 0 && !acknowledged) {
     return {

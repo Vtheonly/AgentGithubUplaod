@@ -430,6 +430,7 @@ describe("T-638 import preview — the commit gate", () => {
 
   it("no analysis (the honest-degradation path) → the gate is OPEN", () => {
     expect(importCommitGate(null, 5, false).canCommit).toBe(true);
+    expect(importCommitGate(null, 5, true, "2025–2026").canCommit).toBe(false);
   });
 
   it("findings requiring review + no acknowledgment → the gate is CLOSED with the FR reason", () => {
@@ -451,6 +452,8 @@ describe("T-638 import preview — the commit gate", () => {
     expect(closed.reason).toContain("avertissement(s) financier(s)");
     // Acknowledged → open:
     expect(importCommitGate(report, 5, true).canCommit).toBe(true);
+    expect(importCommitGate(report, 5, false, "2025–2026").canCommit).toBe(false);
+    expect(importCommitGate(report, 5, true, "2025–2026").canCommit).toBe(true);
   });
 
   it("zero rows always closes the gate regardless of the acknowledgment", () => {

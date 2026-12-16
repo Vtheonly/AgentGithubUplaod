@@ -158,6 +158,11 @@ export class ImportEngine {
     filePath: string,
     options: ImportOptions = {},
   ): Promise<ImportContext> {
+    // A historical request must never fall back to unchecked generic writes.
+    if (options.historicalPeriod !== undefined) {
+      if (!options.historicalPeriod.trim()) throw new Error("Période historique invalide.");
+      options = { ...options, checkEtat: true };
+    }
     if (!this.initialized) await this.init();
 
     const ctx = new ImportContext({
@@ -221,7 +226,10 @@ export class ImportEngine {
         const explicitlyDated = (sheet.name.match(/(?:19|20)\d{2}/g) ?? []).length >= 2;
         if (!options.checkEtat && !explicitlyDated) continue;
         const headers = this.parser.readSheetHeaderRow(sheet, 1);
-        if (this.detector.detect(sheet.name, headers)?.name !== "etat" && !/^\s*etat/i.test(sheet.name)) continue;
+        if (this.detector.detect(sheet.name, headers)?.name !== "etat" && !/^\s*etat/i.test(sheet.name)) {
+          if (options.historicalPeriod) throw new Error("Sélectionnez uniquement les feuilles ETAT de la période confirmée.");
+          continue;
+        }
         const selected = !options.dryRun && options.historicalPeriod
           ? checkHistoricalEtatPeriod(sheet.name, headers, ctx.startedAt, options.historicalPeriod)
           : options.checkEtat

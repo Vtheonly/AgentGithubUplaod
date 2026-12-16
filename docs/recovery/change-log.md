@@ -1,3 +1,9 @@
+## Session 104 · T-660 TESTED · 2026-12-16
+
+Historical preview returned before comparing conflicts or setting reviewedVersion. Confirmation bypassed the ordinary acknowledgement gate and a missing version skipped freshness validation. The modal now compares against the selected year, retains inspection when unavailable, requires the report and any acknowledgement, checks the confirmed period and re-reads after admission. Historical requests enforce layout even when checkEtat was omitted. No policy or schema change.
+
+34 focused tests passed (historical preflight, preview, conflict gate), tsc --noEmit and vite build passed. Local PGlite real expanded workbook plus shifted copy produced 11,912 installments / 4,396 payments / 6,684 ledger rows, stable repeat and rollback. This proves engine behavior on a derived copy. Exercise the actual modal with a competing edit and a genuine earlier workbook before rollout.
+
 ## Session 104 · 2026-12-16 · T-662 TESTED
 
 Registration, review and re-enrollment incorrectly pointed to V2. The plan and registration wires use the first tuition installment. Corrected the French hints and removed a family name. Discount calculations unchanged. Website 76a3f11 isolates concurrent topics and ignores callbacks after cleanup. Frozen-clock regression reproduced before fix. Website 784 tests, build, tsc and changed-file lint passed. Desktop targeted tests 104 passed. Local portal reads passed for six identities across two schools. Actual subscription delivery and packaged screens still require verification.

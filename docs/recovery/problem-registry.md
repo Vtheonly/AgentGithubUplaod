@@ -1,3 +1,9 @@
+## Session 104 · T-660 TESTED · 2026-12-16
+
+Historical preview returned before comparing conflicts or setting reviewedVersion. Confirmation bypassed the ordinary acknowledgement gate and a missing version skipped freshness validation. The modal now compares against the selected year, retains inspection when unavailable, requires the report and any acknowledgement, checks the confirmed period and re-reads after admission. Historical requests enforce layout even when checkEtat was omitted. No policy or schema change.
+
+34 focused tests passed (historical preflight, preview, conflict gate), tsc --noEmit and vite build passed. Local PGlite real expanded workbook plus shifted copy produced 11,912 installments / 4,396 payments / 6,684 ledger rows, stable repeat and rollback. This proves engine behavior on a derived copy. Exercise the actual modal with a competing edit and a genuine earlier workbook before rollout.
+
 # Session 103 · 2026-12-14 · pricing inspection + T-660 historical posting TESTED
 
 S103 investigation (655fcb50): Settings price matrix exists; the discounts catalogue is inert for charges (the devis engine consumes constant rules); the negotiated remise is per-student, subtracted once, clamped; after posting only the reason-gated tranche editor exists; the actual receipt and reprint show net only — no reduction breakdown anywhere. Owner decision items: sticker-mode family subtotal, Settings transport wiring, receipt breakdown. No discount policy changed.

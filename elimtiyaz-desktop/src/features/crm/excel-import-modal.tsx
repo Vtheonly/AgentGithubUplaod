@@ -41,7 +41,7 @@ import {
 import { UnifiedModal, ConfirmModal, type UnifiedModalProps } from "../../shared/ui/unified-modal";
 import { Button } from "../../shared/ui/button";
 import { Badge } from "../../shared/ui/badge";
-import { checkedEtatYear } from "../../infrastructure/excel/import-engine/etat-preflight";
+import { checkedEtatYear, etatPeriodAnchorDate } from "../../infrastructure/excel/import-engine/etat-preflight";
 import { previewVersion } from "../../infrastructure/excel/import-engine/preview-version";
 import { getSeedDiagnostics, getSeedHealth } from "../../infrastructure/supabase/repositories/supabase-shared-repositories";
 import { ImportEngine } from "../../infrastructure/excel/import-engine";
@@ -166,6 +166,8 @@ export function ExcelImportModal({
   } | null>(null);
 
   function reset() {
+    setHistoricalConfirm(null);
+    reviewedVersion.current = null;
     setStage("select");
     setFileName(null);
     setFileBytes(null);
@@ -255,7 +257,7 @@ export function ExcelImportModal({
     return engineRef.current;
   }
 
-  async function snapshot() {
+  async function snapshot(period?: string | null) {
     const started = Date.now();
     const sources = ["parents", "students", "payments", "installments"];
     await Promise.all([repos.parents.refresh?.(), repos.students.refresh?.(),
@@ -268,18 +270,21 @@ export function ExcelImportModal({
     if (!parents.ok || !students.ok || failed) throw new Error("Données indisponibles");
     const payments = repos.payments.observe().get();
     const installments = repos.installments.observe().get();
-    const year = await checkedEtatYear(date => repos.installments.resolveImportAcademicYearId?.(date) ?? Promise.resolve(null));
+    const anchor = period ? etatPeriodAnchorDate(period) : new Date();
+    const year = await checkedEtatYear(
+      date => repos.installments.resolveImportAcademicYearId?.(date) ?? Promise.resolve(null),
+      anchor,
+    );
     const ledger = await repos.ledger.listImportLedgerSourceAmounts?.();
     const version = await previewVersion([session?.tenantId ?? "", session?.userId ?? "", year],
       parents.value, students.value, payments, installments,
       Array.from(ledger ?? [], ([id, amount]) => ({ id, amount })));
-    return { parents: parents.value, students: students.value, payments, installments, version, year };
+    return { parents: parents.value, students: students.value, payments, installments, version, year, anchor };
   }
 
   async function handleFile(file: File) {
     if (parsing || stage === "committing") return;
     reset();
-    reviewedVersion.current = null;
     engineRef.current = null;
     setInspection("Lecture du fichier…");
     setParsing(true);
@@ -319,12 +324,6 @@ export function ExcelImportModal({
         source: { user: session?.email ?? "unknown" },
       }).finally(() => { stopCollecting(); stopProgress(); });
       setPreviewCtx(ctx);
-      if (ctx.historicalPreview) {
-        setStage("preview");
-        setAlert({ tone: "warning", title: `Année ${ctx.historicalPreview} · Lecture seule`,
-          description: "Vous pouvez vérifier les lignes. Aucun paiement ni dossier ne sera enregistré." });
-        return;
-      }
       setErRows(collectedRows);
       if (ctx.errors.length || !ctx.stats.rowsImported) {
         setStage("preview");
@@ -335,13 +334,20 @@ export function ExcelImportModal({
       if (collectedRows.length) {
         setInspection("Comparaison des familles et des paiements…");
         try {
-          const data = await snapshot();
+          const data = await snapshot(ctx.historicalPreview);
           setConflictReport(analyzeImportPaymentConflicts({
             records: collectedRows, parents: data.parents, students: data.students,
-            importAcademicYearId: data.year, existingPayments: data.payments, installments: data.installments, sourceFile: file.name,
+            now: data.anchor, importAcademicYearId: data.year, existingPayments: data.payments, installments: data.installments, sourceFile: file.name,
           }));
           reviewedVersion.current = data.version;
         } catch (error) {
+          if (ctx.historicalPreview) {
+            setStage("preview");
+            setAlert({ tone: "warning", title: "Lecture seule",
+              description: error instanceof Error && error.message.startsWith("L’année scolaire")
+                ? error.message : "Comparaison impossible. Vérifiez la connexion et rechargez le fichier." });
+            return;
+          }
           if (error instanceof Error && error.message.startsWith("L’année scolaire")) throw error;
           throw new Error("Comparaison impossible. Vérifiez la connexion et rechargez le fichier.");
         }
@@ -350,7 +356,7 @@ export function ExcelImportModal({
       // T-438: the ER-PMAE analysis — the dedicated review/confirmation flow
       // (identity-rules §7.2). Proposals are PERSISTED for review; NOTHING is
       // bound yet (INV-50).
-      if (erEnabled) {
+      if (erEnabled && !ctx.historicalPreview) {
         setErAnalysis(null);
         try {
           const parents = repos.parents.observe().get();
@@ -393,9 +399,8 @@ export function ExcelImportModal({
 
   async function commit(historicalPeriod?: string) {
     if (!previewCtx || !session) return;
-    // The normal commit keeps its review/conflict gate; a historical commit
-    // is separately gated by the explicit confirmation dialog (T-660).
-    if (!historicalPeriod && !canCommit) return;
+    if (!canCommit || (historicalPeriod ?? null) !== previewCtx.historicalPreview) return;
+    if (historicalPeriod && !reviewedVersion.current) return;
     if (!fileBytes || !fileName) {
       // Should never happen — handleFile() populates both before enabling
       // commit — but guard anyway so the user sees a clear message instead
@@ -461,7 +466,7 @@ export function ExcelImportModal({
     if (!session || !previewCtx) return;
     if (reviewedVersion.current) {
       setCommitProgress({ phase: "importing", current: 0, total: 0, label: "Vérification des modifications récentes…" });
-      const latest = await snapshot().catch(() => null);
+      const latest = await snapshot(historicalPeriod).catch(() => null);
       if (!latest || latest.version !== reviewedVersion.current) {
         reset();
         setAlert({ tone: "warning", title: latest ? "Les données ont changé" : "Vérification impossible",
@@ -700,7 +705,8 @@ export function ExcelImportModal({
   const showFooter = stage === "preview" || stage === "done";
   const totalRows = previewCtx?.stats.rowsRead ?? 0;
   const totalErrors = previewCtx?.errors.length ?? 0;
-  const canCommit = !previewCtx?.historicalPreview && !parsing && !erBusy && !totalErrors && !!previewCtx?.stats.rowsImported && importCommitGate(conflictReport, totalRows, conflictAcknowledged).canCommit;
+  const canCommit = !parsing && !erBusy && !totalErrors && !!previewCtx?.stats.rowsImported &&
+    importCommitGate(conflictReport, totalRows, conflictAcknowledged, previewCtx.historicalPreview).canCommit;
 
   return (
     <>
@@ -797,7 +803,7 @@ export function ExcelImportModal({
           <div className="flex items-center justify-between rounded-md border border-border p-3">
             <div className="flex items-center gap-2">
               <FileSpreadsheet className="h-4 w-4 text-primary" />
-              <span className="text-sm font-medium">{fileName}{previewCtx.historicalPreview ? " · Lecture seule" : ""}</span>
+              <span className="text-sm font-medium">{fileName}{previewCtx.historicalPreview ? ` · ${previewCtx.historicalPreview}` : ""}</span>
             </div>
             <div className="flex items-center gap-2">
               <Badge variant={previewCtx.historicalPreview ? "secondary" : canCommit ? "default" : "destructive"}>
@@ -816,6 +822,7 @@ export function ExcelImportModal({
                 <Button
                   size="sm"
                   variant="default"
+                  disabled={!canCommit}
                   onClick={() => setHistoricalConfirm(previewCtx.historicalPreview ?? null)}
                 >
                   <FileUp className="h-3 w-3" /> Enregistrer pour {previewCtx.historicalPreview}

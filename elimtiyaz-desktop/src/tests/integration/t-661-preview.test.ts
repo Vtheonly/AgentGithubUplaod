@@ -85,6 +85,16 @@ it.each([undefined, false, true])("allows a past ETAT inspection only regardless
   expect(preview.historicalPreview).toBe(`${first - 1}–${first}`);
   expect(preview.stats.rowsRead).toBe(1);
   await expect(run(false)).rejects.toThrow(/période/);
+  const past = workbook.worksheets[0];
+  const datedName = past.name;
+  past.name = "ETAT";
+  await expect(engine.importFile(new Uint8Array(await workbook.xlsx.writeBuffer()), "undated.xlsx", {
+    checkEtat, historicalPeriod: preview.historicalPreview!,
+  })).rejects.toThrow(/années consécutives/i);
+  past.name = datedName;
+  await expect(engine.importFile(new Uint8Array(await workbook.xlsx.writeBuffer()), "empty.xlsx", {
+    checkEtat, historicalPeriod: "",
+  })).rejects.toThrow(/période/i);
   addSheet(first);
   await expect(run(true)).rejects.toThrow(/identique/);
   expect(begin).not.toHaveBeenCalled();
