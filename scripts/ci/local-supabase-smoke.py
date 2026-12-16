@@ -943,13 +943,15 @@ select p.id,p.tenant_id,r.id from activated p cross join public.roles r where r.
                 print("Both restarted editors agree and fresh save persisted", mode, flush=True)
 
 
-        # Imported pupils can lack a birth date. Exercise a name-only edit
-        # and clearing it again in a separate process. Compare real columns
-        # rather than renderer defaults, including nullable enrollment fields.
+        # Imported pupils can lack a birth date: the ETAT workbook carries
+        # no birth dates at all, so the import writes the DATA-018 pinned
+        # placeholder (2000-01-01, "Non renseigné"), never NULL. Exercise a
+        # middle-name edit and clearing it again in a separate process.
+        # Compare real columns rather than renderer defaults.
         identity = sql("""
 select id::text || '|' || student_code from students where tenant_id=:'tenant'
 and deleted_at is null and length(trim(first_name))>0 and length(trim(last_name))>0
-and date_of_birth is null and middle_name is null order by id limit 1;
+and date_of_birth = '2000-01-01' and middle_name is null order by id limit 1;
 """)
         if "|" not in identity:
             raise RuntimeError("Local endpoint student selection: no eligible imported student row")
@@ -968,7 +970,10 @@ from students where id='{student_id}' and tenant_id=:'tenant';
                 editor = open_crm_editor(page, account, student_code, student=True)
                 field = editor.get_by_label("Deuxième prénom", exact=True)
                 expect(field).to_have_value(current)
-                expect(editor.locator("input[type=date]")).to_have_value("")
+                # The DATA-018 placeholder is the honest value for imported
+                # pupils without a birth date; the isolation check below
+                # proves the middle-name edit leaves it byte-identical.
+                expect(editor.locator("input[type=date]")).to_have_value("2000-01-01")
                 field.fill(replacement)
                 editor.get_by_role("button", name="Enregistrer", exact=True).click()
                 expect(editor).not_to_be_visible(timeout=15000)
