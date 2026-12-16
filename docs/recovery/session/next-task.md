@@ -1,6 +1,6 @@
-## Session 105 · T-314 IN_PROGRESS · 2026-12-16
+## Session 105 · T-660 IN_PROGRESS · T-314 fixture tested · 2026-12-16
 
-Reproduce the term rollover in workflow-event-bridge.test.ts blocking T-660/T-661/T-662 offline verification on 77b4991 and c8af140. Keep production term rules intact.
+c5aeb29 pins the third absence inside T2. Check run 49836951523. Exercise historical review in browser and Electron with a second authenticated session editing the same family during final confirmation. Simulated workbook only.
 
 ## Session 104 · 2026-12-16 · T-660, T-661, T-662
 

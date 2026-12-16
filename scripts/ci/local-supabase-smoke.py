@@ -33,9 +33,9 @@ def main():
         def redirect_request(self, *args, **kwargs):
             return None
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
-    def request(path, key, bearer=None, data=None, *, upsert=False):
+    def request(path, key, bearer=None, data=None, *, upsert=False, method=None):
         req = urllib.request.Request(
-            url + path,
+            url + path, method=method,
             data=json.dumps(data).encode() if data is not None else None,
             headers={"apikey": key, "Authorization": "Bearer " + (bearer or key),
                      "Content-Type": "application/json",
@@ -500,6 +500,54 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
     print("Interrupted workbook recovered and identical retry preserved all five streams", flush=True)
 
 
+def historical_preview_race(page, workbook, start, sql, request, anon, account):
+    """T-660: change a family after review, while the final dialog is open."""
+    import io
+    import zipfile
+    from playwright.sync_api import expect
+
+    # Same simulated prior period as the Session 93 variant. Keep the
+    # original workbook and all cached sheet values untouched.
+    payload = io.BytesIO()
+    with zipfile.ZipFile(workbook) as source, zipfile.ZipFile(payload, "w") as target:
+        for part in source.infolist():
+            data = source.read(part)
+            if part.filename == "xl/workbook.xml":
+                assert b"ETAT 20262027" in data
+                data = data.replace(b"ETAT 20262027", f"ETAT {start-1}{start}".encode())
+            target.writestr(part, data)
+    period = f"{start-1}–{start}"
+    page.locator("input[type=file]").set_input_files({
+        "name": "historique.xlsx",
+        "mimeType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "buffer": payload.getvalue(),
+    })
+    label = "Enregistrer pour " + period
+    review = page.get_by_role("button", name=label, exact=True)
+    review.wait_for(timeout=90000)
+    ack = page.get_by_role("checkbox", name=re.compile("J'ai examiné"))
+    if ack.is_visible():
+        ack.check()
+    review.click()
+    dialog = page.get_by_role("dialog").filter(has_text="Enregistrer l'année " + period + " ?").last
+    expect(dialog).to_be_visible()
+    parent = uuid.UUID(sql("""
+select id from public.parents where tenant_id=:'tenant' and email='concurrent-edit@example.invalid';
+"""))
+    request(f"/rest/v1/parents?id=eq.{parent}", anon, bearer=sign_in(request, anon, account),
+            data={"email": "historical-edit@example.invalid"}, method="PATCH")
+    changed = f"""
+select count(*) from public.parents where tenant_id=:'tenant' and id='{parent}'
+and email='historical-edit@example.invalid';
+"""
+    assert sql(changed) == "1", "second authenticated session did not save"
+    before = workbook_signature(sql)
+    dialog.get_by_role("button", name=label, exact=True).click()
+    expect(page.get_by_text("Les données ont changé", exact=True)).to_be_visible(timeout=90000)
+    assert sql(changed) == "1" and workbook_signature(sql) == before
+    print("Historical confirmation rejected after authenticated family edit", flush=True)
+
+
 def workbook_acceptance(context, account, tenant, origin, workbook, request, anon, service_key,
                         race_against=None, recovery_against=None, packaged_page=None):
     # Mirror T-626's isolated tenant and administrator. Neither the browser
@@ -528,6 +576,8 @@ insert into public.role_assignments(user_profile_id,tenant_id,role_id)
 select p.id,p.tenant_id,r.id from profile p cross join public.roles r where r.code='super_admin';
 insert into public.academic_years(tenant_id,code,label,start_date,end_date,term_structure,is_current,is_archived)
 values (:'tenant','{start}-{start+1}','{start}-{start+1}','{start}-09-01','{start+1}-06-30','trimester',true,false);
+insert into public.academic_years(tenant_id,code,label,start_date,end_date,term_structure,is_current,is_archived)
+values (:'tenant','{start-1}-{start}','{start-1}-{start}','{start-1}-09-01','{start}-06-30','trimester',false,false);
 """)
     if recovery_against is not None:
         workbook_interrupted_import(context.browser, account, origin, workbook, anon, sql,
@@ -587,6 +637,7 @@ where id=(select id from public.parents where tenant_id=:'tenant' order by id li
 select count(*) from public.parents where tenant_id=:'tenant' and email='concurrent-edit@example.invalid';
 """) == "1"
             print("Concurrent parent edit invalidated reviewed preview", flush=True)
+            historical_preview_race(page, workbook, start, sql, request, anon, account)
             break
         commit.click()
         print(f"Workbook commit {turn}", flush=True)
