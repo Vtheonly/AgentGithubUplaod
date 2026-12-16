@@ -98,7 +98,12 @@ export function EditParentModal({
 
   function validate(): boolean {
     const e: Record<string, string> = {};
-    if (!firstName.trim()) e.firstName = "Prénom requis";
+    // T-662: legacy imports legitimately carry an empty first_name (the
+    // TUTEUR rules store the family name only). An UNCHANGED empty prénom
+    // must not block an unrelated edit — the same "do not revalidate legacy
+    // placeholders" rule as the contacts above. Only CLEARING a prénom that
+    // actually had one is an error.
+    if (!firstName.trim() && (parent?.firstName ?? "").trim() !== "") e.firstName = "Prénom requis";
     if (!lastName.trim()) e.lastName = "Nom requis";
     if (contacts.phone === "") e.phone = "Téléphone requis";
     else if (contacts.phone && !PHONE_RE.test(contacts.phone)) e.phone = "Format invalide (8-15 chiffres)";
