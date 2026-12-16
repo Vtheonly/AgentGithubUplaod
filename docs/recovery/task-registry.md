@@ -1,3 +1,7 @@
+## Session 105 · T-314 IN_PROGRESS · 2026-12-16
+
+Reproduce the term rollover in workflow-event-bridge.test.ts blocking T-660/T-661/T-662 offline verification on 77b4991 and c8af140. Keep production term rules intact.
+
 ## Session 104 · 2026-12-16 · T-660, T-661, T-662
 
 Desktop through a4b485a, Website 76a3f11. T-660 historical review and T-661 recovery probes TESTED. T-662 portal lifecycle and printed tables TESTED. Pricing and final wording checks are tracked in the session report. Operational acceptance remains open.
