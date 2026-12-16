@@ -1,3 +1,7 @@
+## Session 104 · T-662 TESTED · 2026-12-16
+
+The prior portal probe stopped at rosters and payments. Extended t662-portal-isolation.mjs to create a report card and private portal conversation for each fixture family. With authenticated RLS on local PGlite, all three parents saw only their own document metadata, channel and message. All three nonmember pupils saw none. Repeating the initial family after changing schools passed. Object downloads and actual WebSocket delivery remain separate checks.
+
 ## Session 104 · T-660 TESTED · 2026-12-16
 
 Historical preview returned before comparing conflicts or setting reviewedVersion. Confirmation bypassed the ordinary acknowledgement gate and a missing version skipped freshness validation. The modal now compares against the selected year, retains inspection when unavailable, requires the report and any acknowledgement, checks the confirmed period and re-reads after admission. Historical requests enforce layout even when checkEtat was omitted. No policy or schema change.

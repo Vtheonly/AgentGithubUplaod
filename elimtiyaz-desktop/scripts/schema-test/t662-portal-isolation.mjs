@@ -34,7 +34,15 @@ try {
       values($1,$2,$3,$4,'Test','Élève','2014-01-01',$5)`, [child,tenant,parent,"S"+families.length,pupil]);
     await query(`insert into payments(id,tenant_id,parent_id,student_id,payment_number,amount,method,status)
       values($1,$2,$3,$4,$5,100,'cash','paid')`, [receipt,tenant,parent,child,"R"+families.length]);
-    families.push({ tenant, parent, child, receipt, adult, pupil });
+    const document = randomUUID(), channel = randomUUID(), message = randomUUID();
+    const { rows: [profile] } = await query("select id from user_profiles where auth_user_id=$1", [adult]);
+    await query(`insert into student_documents(id,tenant_id,student_id,kind,file_name,storage_path)
+      values($1,$2,$3,'report_card','test.pdf',$4)`, [document, tenant, child, child + "/test.pdf"]);
+    await query(`insert into chat_channels(id,tenant_id,code,name,channel_type,scope,member_ids)
+      values($1,$2,$3,'Test','direct','portal',array[$4::uuid])`, [channel, tenant, "C"+families.length, profile.id]);
+    await query(`insert into chat_messages(id,tenant_id,channel_id,author_id,body)
+      values($1,$2,$3,$4,'Test')`, [message, tenant, channel, profile.id]);
+    families.push({ tenant, parent, child, receipt, adult, pupil, document, channel, message });
   }
   await query("set local role authenticated");
   for (const f of [...families, families[0]]) {
@@ -44,10 +52,13 @@ try {
       const ids = async table => (await query("select id from " + table)).rows.map(r => r.id);
       assert.deepEqual(await ids("parents"), [f.parent]);
       assert.deepEqual(await ids("students"), [f.child]);
+      assert.deepEqual(await ids("student_documents"), actor === f.adult ? [f.document] : []);
+      assert.deepEqual(await ids("chat_channels"), actor === f.adult ? [f.channel] : []);
+      assert.deepEqual(await ids("chat_messages"), actor === f.adult ? [f.message] : []);
       assert.deepEqual(await ids("payments"), actor === f.adult ? [f.receipt] : []);
     }
   }
-  console.log("Portal reads passed for six accounts, two schools and a return to the initial family.");
+  console.log("Portal roster, payment, document metadata and chat reads passed for six accounts, two schools and a return to the initial family.");
 } finally {
   await query("rollback");
   await db.end();
