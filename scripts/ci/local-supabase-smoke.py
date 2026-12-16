@@ -884,11 +884,17 @@ def verify_package(pw, dist, config, workbook, request, anon, service_key):
                                 service_key, packaged_page=page)
             print("Packaged Electron import, retry and stale confirmation passed", flush=True)
 
+        # Imported parents legitimately carry an empty first_name (the
+        # canonical TUTEUR rules store the family name only), so select any
+        # non-deleted parent with a family name; a missing row must fail with
+        # a controlled message instead of an opaque unpack error.
         code = sql("""
 select id::text || '|' || parent_code from public.parents where tenant_id=:'tenant'
-and deleted_at is null and length(trim(first_name))>0 and length(trim(last_name))>0
+and deleted_at is null and length(trim(last_name))>0
 order by id limit 1;
 """)
+        if "|" not in code:
+            raise RuntimeError("Local endpoint parent selection: no named imported parent row")
         identifier, code = code.split("|", 1)
         parent = uuid.UUID(identifier)
         assert code
@@ -945,6 +951,8 @@ select id::text || '|' || student_code from students where tenant_id=:'tenant'
 and deleted_at is null and length(trim(first_name))>0 and length(trim(last_name))>0
 and date_of_birth is null and middle_name is null order by id limit 1;
 """)
+        if "|" not in identity:
+            raise RuntimeError("Local endpoint student selection: no eligible imported student row")
         sid, student_code = identity.split("|", 1)
         student_id = uuid.UUID(sid)
         def student_state():

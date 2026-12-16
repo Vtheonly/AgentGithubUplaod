@@ -148,6 +148,12 @@ const PRIMARY_STUDENT = makeStudent({
   gradeYear: 3,
   level: "primaire",
 });
+/** A 2ème année student with a STORED filière + spécialité (the reset case). */
+const TAGGED_STUDENT = makeStudent({
+  id: "3f1d0000-0000-4000-8000-00000000a404",
+  filiereCode: "technique_mathematique",
+  specialiteCode: "genie_mecanique",
+});
 
 /** Records updateStudent calls while delegating to the real mock store.
  * NOTE: the bindings are assigned in the CONSTRUCTOR BODY, not as class
@@ -198,7 +204,7 @@ class RecordingStudentRepository {
   }
 }
 
-const ALL_T406_STUDENTS = [LYCEE_STUDENT, LEGACY_STUDENT, PRIMARY_STUDENT];
+const ALL_T406_STUDENTS = [LYCEE_STUDENT, LEGACY_STUDENT, PRIMARY_STUDENT, TAGGED_STUDENT];
 
 /* ------------------------------------------------------------------ */
 /* jsdom shims + lifecycle.                                             */
@@ -377,7 +383,12 @@ describe("T-407 A. EditStudentModal — the filière/spécialité mouse integrat
     const updates = rec.calls[0].updates as Record<string, unknown>;
     expect(updates.filiereCode).toBe("technique_mathematique");
     expect(updates.specialiteCode).toBe("genie_mecanique");
-    expect(updates.gradeLevel).toBe("2eme_annee");
+    // T-662 wire contract (67a199a: only CHANGED fields travel). The
+    // unchanged grade placement must stay OFF the wire — re-posting it is
+    // exactly the unrelated-write hazard the isolation was added to stop.
+    expect(updates).not.toHaveProperty("gradeLevel");
+    expect(updates).not.toHaveProperty("level");
+    expect(updates).not.toHaveProperty("gradeYear");
     // The STORE also reflects the persisted classification (the honest
     // end-state — and the drain that prevents the same-id race).
     await waitFor(() => {
@@ -411,11 +422,39 @@ describe("T-407 A. EditStudentModal — the filière/spécialité mouse integrat
     const updates = rec.calls[0].updates as Record<string, unknown>;
     expect(updates.filiereCode).toBe("mathematiques");
     // The previously picked spécialité was reset — never a stale child code
-    // under a foreign parent.
-    expect(updates.specialiteCode).toBeNull();
+    // under a foreign parent. Nothing was STORED for this student, so the
+    // reset is a no-op on the wire (T-662: only changed fields travel).
+    expect(updates).not.toHaveProperty("specialiteCode");
     await waitFor(() => {
       const row = store.students.find((s) => s.id === LYCEE_STUDENT.id);
       expect(row?.filiereCode).toBe("mathematiques");
+    });
+  });
+
+  it("changing the filière of a STORED spécialité sends the explicit null reset", async () => {
+    const rec = renderEditModal(TAGGED_STUDENT.id);
+    await waitForSeededForm("Amine");
+
+    // Switch to a filière with NO spécialités — the STORED child code resets.
+    await outsideAct(async () => {
+      await pickRadixOption(selectTriggerByLabel("Filière"), "Mathématiques");
+    });
+
+    const submit = screen.getByRole("button", { name: /Enregistrer/i });
+    mouseClick(submit);
+
+    await waitFor(() => {
+      expect(rec.calls.length).toBe(1);
+    });
+    const updates = rec.calls[0].updates as Record<string, unknown>;
+    expect(updates.filiereCode).toBe("mathematiques");
+    // A STORED spécialité must be explicitly nulled on the wire — never
+    // left pointing at a child of a foreign parent.
+    expect(updates.specialiteCode).toBeNull();
+    await waitFor(() => {
+      const row = store.students.find((s) => s.id === TAGGED_STUDENT.id);
+      expect(row?.filiereCode).toBe("mathematiques");
+      expect(row?.specialiteCode).toBeNull();
     });
   });
 
