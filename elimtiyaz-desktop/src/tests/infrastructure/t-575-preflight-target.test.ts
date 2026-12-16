@@ -825,6 +825,9 @@ describe("T-575 M — the migrations layout lane + deriveTargetRef", () => {
       "0018_import_period.sql",
       "0019_unversioned_workbook_replay.sql",
       "0020_sync_payment_arguments.sql",
+      // T-337 / Session 107 (REALTIME-105): the portal read-model tables
+      // join the supabase_realtime publication.
+      "0021_portal_realtime_publication.sql",
     ]);
 
     expect(evaluateMigrationsLayout(["0002_next.sql"]).ok).toBe(false); // the baseline is missing
