@@ -1,3 +1,7 @@
+## Session 105 · ETAT formula review · 2026-12-16
+
+Expanded workbook L708 = 330000-J709 (325,000 DA). J708 is empty and J709 is 5,000 DA. L709 also subtracts J709. Confirm whether both quotes should receive this reduction. L973 = 285000+52000-J974 (332,000 DA). Both J973 and J974 are 5,000 DA today. Confirm whether changes to J974 should affect both rows. Neither reference alone proves an error. Do not recalculate posted amounts. Run docs/recovery/evidence/session-105/check-reductions.py against the originals.
+
 ## Session 104 · unresolved pricing choices
 
 - A 100,000 DA reduction on the 89,000 DA first tranche gives a 145,000 DA quote on a 245,000 DA 1AP sticker, but the remaining schedule plus FI is 156,000 DA. Reject excessive input or distribute 11,000 DA to later tuition tranches? A quote can even go negative. Do not assume either policy.
