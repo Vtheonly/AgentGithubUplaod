@@ -22,6 +22,7 @@ import {
   resolveDevisPricingBasis,
 } from "../../../domain/calc/pricing/devis";
 import { evaluateAllSystemDiscounts } from "../../../domain/calc/pricing/discount-engine";
+import { generateAccountStatementPdf } from "../../../infrastructure/receipt-pdf/account-statement";
 import { generatePaymentReceiptPdf } from "../../../infrastructure/receipt-pdf/payment-receipt";
 import { extractText } from "../../_helpers/pdf-text";
 import type { Payment } from "../../../domain/model/payment";
@@ -202,6 +203,20 @@ describe("T-660 payment receipt — the reduction is not itemised on the receipt
     expect(text.toLowerCase()).not.toContain("remise");
     expect(text).not.toContain("avant remise");
     expect(text).not.toContain("Remises appliquées");
+  });
+
+  it("shows the net balance without itemising the negotiated reduction on the family statement", async () => {
+    const parent = { firstName: "Camille", lastName: "Exemple", displayName: "Camille Exemple",
+      code: "DEMO", phone: "0000000000", email: "demo@example.invalid" };
+    const bytes = await generateAccountStatementPdf([payment], parent, {
+      allocationsByPayment: new Map([[payment.id, coverage.allocations]]),
+      installments: coverage.installments,
+    });
+    const statement = await extractText(bytes);
+    expect(statement).toContain("95 000");
+    expect(statement).toContain("Prix justifié (net)");
+    expect(statement).toContain("Reste à payer");
+    expect(statement).not.toMatch(/remise/i);
   });
 
   it("reprints the same document (the reprint path calls the same generator)", async () => {

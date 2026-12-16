@@ -170,15 +170,16 @@ export async function generatePaymentReceiptPdf(
   page.drawText("Désignation", { x: MARGIN + 15, y: y - 14, size: 9, font: fontBold, color: rgb(1, 1, 1) });
   page.drawText("Méthode", { x: MARGIN + 240, y: y - 14, size: 9, font: fontBold, color: rgb(1, 1, 1) });
   page.drawText("Catégorie", { x: MARGIN + 340, y: y - 14, size: 9, font: fontBold, color: rgb(1, 1, 1) });
-  page.drawText("Montant", { x: MARGIN + 440, y: y - 14, size: 9, font: fontBold, color: rgb(1, 1, 1) });
-  y -= 22;
+  const amountRight = MARGIN + CONTENT_W - 15;
+  page.drawText("Montant", { x: amountRight - fontBold.widthOfTextAtSize("Montant", 9), y: y - 14, size: 9, font: fontBold, color: rgb(1, 1, 1) });
+  y -= 30;
 
   // Table row
   page.drawText("Paiement comptoir", { x: MARGIN + 15, y: y - 4, size: 10, font, color: TEXT_PRIMARY });
   page.drawText(label(PAYMENT_METHOD_LABELS_FR, payment.method), { x: MARGIN + 240, y: y - 4, size: 10, font, color: TEXT_PRIMARY });
   drawCellClipped(page, font, paymentCategoryLabelFr(payment.category), MARGIN + 340, y - 4, 10, 92, TEXT_PRIMARY);
   const amountStr = dzdPdf(payment.amount);
-  page.drawText(amountStr, { x: MARGIN + 440, y: y - 4, size: 10, font: fontBold, color: TEXT_PRIMARY });
+  page.drawText(amountStr, { x: amountRight - fontBold.widthOfTextAtSize(amountStr, 10), y: y - 4, size: 10, font: fontBold, color: TEXT_PRIMARY });
   page.drawLine({
     start: { x: MARGIN, y: y - 14 },
     end: { x: MARGIN + CONTENT_W, y: y - 14 },
@@ -279,10 +280,10 @@ export async function generatePaymentReceiptPdf(
     // The totals block — the v2.3 contract's four headline figures + the
     // card's expected/excess pair + the academic year.
     ensureSpace(30);
-    y -= 4;
+    y -= 9;
     page.drawLine({
-      start: { x: MARGIN, y: y + 6 },
-      end: { x: MARGIN + CONTENT_W, y: y + 6 },
+      start: { x: MARGIN, y: y + 11 },
+      end: { x: MARGIN + CONTENT_W, y: y + 11 },
       thickness: 0.5,
       color: BORDER,
     });

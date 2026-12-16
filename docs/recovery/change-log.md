@@ -1,3 +1,7 @@
+## Session 104 · T-662 · printed tables TESTED
+
+A synthetic 95,000 DA receipt, reprint and family statement exposed text touching header fills, summary borders and rules. Increased baseline offsets, moved separators, aligned receipt amounts and kept the same header spacing on continuation pages. Added a statement extraction test. The two PDF suites passed 29/29. Initial and reprinted pages rendered identically with pdftoppm at 730 pixels. Both documents show the net and remaining balance without a separate reduction. See docs/recovery/evidence/session-104 for synthetic renders. This checks the generators, not packaged print actions.
+
 ## Session 104 · T-661 TESTED · 2026-12-16
 
 Fresh disposable local database per stream. The interrupted ledger/payments/installments counts were 500/0/0, 3342/500/0 and 3342/2198/500. Each retained 741 families and 1137 students. Each retry reached 3342/2198/5956 with repeat, workbook totals and 25-family parity gates passing (4 tests per fault). Recovery is possible. Committed partial records are still visible between requests.

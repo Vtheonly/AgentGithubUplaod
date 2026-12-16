@@ -67,7 +67,9 @@ function label(map: Record<string, string>, key: string): string {
 const TITLE = "RELEVÉ DE COMPTE";
 
 /** Row height + rule for the transaction table. */
-const ROW_H = 16;
+const ROW_H = 20;
+// 18 pt header plus space for the first line's ascenders and padding.
+const FIRST_ROW_OFFSET = 32;
 
 /**
  * S46 (the statement-alignment fix) — the column geometry, ONE source of
@@ -157,18 +159,18 @@ export async function generateAccountStatementPdf(
   const BOX_W = (CONTENT_W - 2 * BOX_GAP) / 3;
 
   drawBox(page, MARGIN, y - 60, BOX_W, 50, rgb(0xeb / 255, 0xf6 / 255, 0xf0 / 255), SUCCESS);
-  page.drawText("Payé", { x: MARGIN + 15, y: y - 16, size: 9, font, color: TEXT_MUTED });
-  page.drawText(dzdPdf(totalPaid), { x: MARGIN + 15, y: y - 34, size: 12, font: fontBold, color: SUCCESS });
+  page.drawText("Payé", { x: MARGIN + 15, y: y - 25, size: 9, font, color: TEXT_MUTED });
+  page.drawText(dzdPdf(totalPaid), { x: MARGIN + 15, y: y - 44, size: 12, font: fontBold, color: SUCCESS });
 
   const box2X = MARGIN + BOX_W + BOX_GAP;
   drawBox(page, box2X, y - 60, BOX_W, 50, rgb(0xfb / 255, 0xf3 / 255, 0xeb / 255), WARNING);
-  page.drawText("En attente", { x: box2X + 15, y: y - 16, size: 9, font, color: TEXT_MUTED });
-  page.drawText(dzdPdf(totalPending), { x: box2X + 15, y: y - 34, size: 12, font: fontBold, color: WARNING });
+  page.drawText("En attente", { x: box2X + 15, y: y - 25, size: 9, font, color: TEXT_MUTED });
+  page.drawText(dzdPdf(totalPending), { x: box2X + 15, y: y - 44, size: 12, font: fontBold, color: WARNING });
 
   const box3X = MARGIN + 2 * (BOX_W + BOX_GAP);
   drawBox(page, box3X, y - 60, BOX_W, 50, rgb(0xfa / 255, 0xfa / 255, 0xfa / 255), BORDER);
-  page.drawText("Remboursé", { x: box3X + 15, y: y - 16, size: 9, font, color: TEXT_MUTED });
-  page.drawText(dzdPdf(totalRefunded), { x: box3X + 15, y: y - 34, size: 12, font: fontBold, color: TEXT_PRIMARY });
+  page.drawText("Remboursé", { x: box3X + 15, y: y - 25, size: 9, font, color: TEXT_MUTED });
+  page.drawText(dzdPdf(totalRefunded), { x: box3X + 15, y: y - 44, size: 12, font: fontBold, color: TEXT_PRIMARY });
 
   // T-579: the every-detail synthèse row — Prix justifié (net) + Reste à payer,
   // plus the academic-year subtitle when one year covers the statement.
@@ -191,22 +193,22 @@ export async function generateAccountStatementPdf(
 
     const JBOX_W = (CONTENT_W - BOX_GAP) / 2;
     drawBox(page, MARGIN, y - 118, JBOX_W, 50, rgb(0xf5 / 255, 0xf7 / 255, 0xfa / 255), BORDER);
-    page.drawText("Prix justifié (net)", { x: MARGIN + 15, y: y - 74, size: 9, font, color: TEXT_MUTED });
-    page.drawText(dzdPdf(totalJustified), { x: MARGIN + 15, y: y - 92, size: 12, font: fontBold, color: TEXT_PRIMARY });
+    page.drawText("Prix justifié (net)", { x: MARGIN + 15, y: y - 81, size: 9, font, color: TEXT_MUTED });
+    page.drawText(dzdPdf(totalJustified), { x: MARGIN + 15, y: y - 96, size: 12, font: fontBold, color: TEXT_PRIMARY });
     if (yearLabel) {
       // Raw label (WinAnsi-safe literal), sanitized dynamic value.
       page.drawText(`Année scolaire : ${sanitizePdfText(yearLabel)}`, {
-        x: MARGIN + 15, y: y - 107, size: 7.5, font, color: TEXT_MUTED,
+        x: MARGIN + 15, y: y - 110, size: 7.5, font, color: TEXT_MUTED,
       });
     }
 
     const rboxX = MARGIN + JBOX_W + BOX_GAP;
     const resteColor = resteDu > 0 ? DANGER : SUCCESS;
     drawBox(page, rboxX, y - 118, JBOX_W, 50, undefined, resteColor);
-    page.drawText("Reste à payer", { x: rboxX + 15, y: y - 74, size: 9, font, color: TEXT_MUTED });
-    page.drawText(dzdPdf(resteDu), { x: rboxX + 15, y: y - 92, size: 12, font: fontBold, color: resteColor });
+    page.drawText("Reste à payer", { x: rboxX + 15, y: y - 81, size: 9, font, color: TEXT_MUTED });
+    page.drawText(dzdPdf(resteDu), { x: rboxX + 15, y: y - 96, size: 12, font: fontBold, color: resteColor });
     if (resteDu === 0) {
-      page.drawText("Famille à jour", { x: rboxX + 15, y: y - 107, size: 7.5, font, color: SUCCESS });
+      page.drawText("Famille à jour", { x: rboxX + 15, y: y - 110, size: 7.5, font, color: SUCCESS });
     }
 
     y -= 138;
@@ -219,7 +221,7 @@ export async function generateAccountStatementPdf(
   y -= 18;
 
   drawTableHeader(page, font, y);
-  y -= 22;
+  y -= FIRST_ROW_OFFSET;
 
   // T-368 (REPT-501): render EVERY payment — rows flow onto continuation
   // pages instead of the old `slice(0, 25)` + `break` truncation.
@@ -230,10 +232,7 @@ export async function generateAccountStatementPdf(
     if (y < PAGE_BOTTOM_LIMIT) {
       page = continuationHeader(doc, font, TITLE);
       drawTableHeader(page, font, PAGE_H - 110);
-      // S46: the first-page rhythm (box top at Y → first row baseline at
-      // Y-22). The old PAGE_H-130 sat 2pt higher — the first row of every
-      // continuation page overlapped the header box's bottom edge.
-      y = PAGE_H - 110 - 22;
+      y = PAGE_H - 110 - FIRST_ROW_OFFSET;
     }
     // S46: every cell is clipped to its column width — long labels can
     // never bleed into the neighbouring column.
@@ -267,7 +266,7 @@ export async function generateAccountStatementPdf(
         if (y < PAGE_BOTTOM_LIMIT) {
           page = continuationHeader(doc, font, TITLE);
           drawTableHeader(page, font, PAGE_H - 110);
-          y = PAGE_H - 110 - 22;
+          y = PAGE_H - 110 - FIRST_ROW_OFFSET;
         }
         const sub = sanitizePdfText(`- ${l.label} (${l.trancheKey})`);
         drawCellClipped(page, font, sub, COL_RECEIPT, y, 7.5, 240, TEXT_MUTED);
@@ -279,13 +278,13 @@ export async function generateAccountStatementPdf(
           font,
           color: TEXT_MUTED,
         });
-        y -= 11;
+        y -= ROW_H;
       }
     }
 
     page.drawLine({
-      start: { x: MARGIN, y: y + 4 },
-      end: { x: MARGIN + CONTENT_W, y: y + 4 },
+      start: { x: MARGIN, y: y + 13 },
+      end: { x: MARGIN + CONTENT_W, y: y + 13 },
       thickness: 0.25,
       color: BORDER,
     });
