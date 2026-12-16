@@ -426,7 +426,14 @@ export function computeFamilyDevis(input: {
 
   const perStudent: FamilyDevisStudentLine[] = input.students.map((s, i) => {
     const plan = computeStudentDevisPlan(
-      { ...s, includeTransport: input.includeTransport },
+      {
+        ...s,
+        includeTransport: input.includeTransport,
+        // Match registration-billing-wires. Only the classic year uses
+        // the global catalogue. Preserve explicit per-student overrides.
+        pricingConfig: s.pricingConfig === undefined && basis.academicYearStartYear === 2026
+          ? input.pricingConfig : s.pricingConfig,
+      },
       basis,
       { includeRegistration: input.includeRegistration },
     );

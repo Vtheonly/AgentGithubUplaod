@@ -59,10 +59,27 @@ function pricingConfig(siblingAmount: number): PricingConfig {
 }
 
 describe("T-660 negotiated reduction — the 100 000 + 5 000 controlled example", () => {
+  it.each([
+    ["2026-06-29T12:00:00Z", 5_000],
+    ["2026-06-30T12:00:00Z", 5_000],
+    ["2026-07-01T12:00:00Z", 0],
+  ] as const)("keeps the annual suggestion separate from the negotiated reduction on %s", (paymentDate, suggestion) => {
+    const config = pricingConfig(99_999);
+    config.tuitionByGradeLevel["1ap"] = { annualAmount: 100_000, installments: [40_000, 30_000, 30_000] };
+    const quote = computeFamilyDevis({
+      students: [{ gradeLevel: "1ap", remise: 5_000, paymentPlan: "full_annual" }],
+      pricingConfig: config, includeRegistration: false, includeTransport: false,
+      academicYearStartYear: 2026, paymentDate,
+    });
+    expect(quote.totalEarlyPaymentDiscount).toBe(suggestion);
+    expect(quote.perStudent[0].plan.tuitionTranches).toEqual([35_000, 30_000, 30_000]);
+    expect(quote.perStudent[0].plan.devis).toBe(95_000);
+    expect(quote.grandTotal).toBe(95_000);
+  });
+
   it("subtracts the manual reduction exactly once from the quote and the first tranche", () => {
     const plan = computeStudentDevisPlan({ gradeLevel: "1ap", remise: 5_000 }, BASIS);
-    // 1AP: FI 25 000 + scolarité 220 000 = 245 000 sticker; the brief's
-    // 100 000 example is reproduced on the scolarité component alone.
+    // Actual 1AP basis, separate from the disposable configuration above.
     expect(plan.scolarite).toBe(220_000);
     expect(plan.remise).toBe(5_000);
     expect(plan.remiseAppliedToDevis).toBe(5_000);
