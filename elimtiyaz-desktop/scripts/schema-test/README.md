@@ -104,3 +104,15 @@ statement (pgjwt).
 ## Exact workbook probe (Session 61)
 
 `PROBE_TWICE=1 node --import tsx scripts/schema-test/probe-import-parity.mjs 5437 [workbook-path]` verifies each workbook independently. Name comparison keys reuse the canonical `splitFullName` whitespace handling and sum all alias groups; a double space must not fabricate a missing/extra student. Amounts remain the independent raw-workbook identity projection versus SQL, with ZERO tolerance. Any missing/extra name, per-name amount difference or total difference now returns nonzero. Re-import must keep business counts stable and reject no rows. Financial storage, source workbooks and canonical identity rules are unchanged.
+
+### T-661 · committed chunk recovery
+
+Run from elimtiyaz-desktop with the original expanded workbook, a sibling Website checkout and LOCAL_PG_REUSE unset. Each process boots its own disposable PGlite instance. Keep raw logs private.
+
+```bash
+for stream in ledger payments installments; do
+  ETAT_STOP_AFTER_CHUNK="$stream" npx vitest run real-excel-import-local-pg -t 'IMPORT #1|RE-IMPORT #2|TOTALS PARITY' || exit 1
+done
+```
+
+The progress callback throws after 500 committed rows in the selected stream. A separate importer recovers and repeats. This exercises durable SQL writes and fresh repository instances, without simulating process termination or a backup restore.

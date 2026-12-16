@@ -1,3 +1,7 @@
+## Session 104 · T-661 TESTED · 2026-12-16
+
+Fresh disposable local database per stream. The interrupted ledger/payments/installments counts were 500/0/0, 3342/500/0 and 3342/2198/500. Each retained 741 families and 1137 students. Each retry reached 3342/2198/5956 with repeat, workbook totals and 25-family parity gates passing (4 tests per fault). Recovery is possible. Committed partial records are still visible between requests.
+
 ## Session 104 · T-662 TESTED · 2026-12-16
 
 The prior portal probe stopped at rosters and payments. Extended t662-portal-isolation.mjs to create a report card and private portal conversation for each fixture family. With authenticated RLS on local PGlite, all three parents saw only their own document metadata, channel and message. All three nonmember pupils saw none. Repeating the initial family after changing schools passed. Object downloads and actual WebSocket delivery remain separate checks.

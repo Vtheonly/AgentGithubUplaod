@@ -225,6 +225,44 @@ describeOrSkip("Real Excel import + re-import against the LOCAL OFFLINE PostgreS
 
     // 3. IMPORT #1 — the real workbook, through the real engine + real SQL.
     const bytes = new Uint8Array(fs.readFileSync(XLSX_PATH!));
+    // T-661: on a fresh disposable DB, interrupt one real stream immediately
+    // after its first committed chunk. Recovery below uses untouched repos,
+    // so no in-memory indexes from the interrupted attempt can assist it.
+    const fault = process.env.ETAT_STOP_AFTER_CHUNK;
+    if (fault) {
+      if (process.env.LOCAL_PG_REUSE === "1") throw new Error("Fault injection requires a fresh database");
+      const ledger = new PgLedgerRepo(ctx);
+      const payments = new PgPaymentRepo(ctx);
+      const installments = new PgInstallmentRepo(ctx);
+      const interrupt = (progress?: (n: number) => void) => (n: number) => {
+        progress?.(n);
+        throw new Error("T-661 controlled interruption");
+      };
+      if (fault === "ledger") {
+        const write = ledger.bulkAppendWithProgress.bind(ledger);
+        ledger.bulkAppendWithProgress = (rows, progress) => write(rows, interrupt(progress));
+      } else if (fault === "payments") {
+        const write = payments.bulkCollectWithProgress.bind(payments);
+        payments.bulkCollectWithProgress = (rows, progress) => write(rows, interrupt(progress));
+      } else if (fault === "installments") {
+        const write = installments.bulkImportInstallmentsWithProgress.bind(installments);
+        installments.bulkImportInstallmentsWithProgress = (rows, progress) => write(rows, interrupt(progress));
+      } else throw new Error("Unknown ETAT_STOP_AFTER_CHUNK stream");
+      const interrupted = new ImportEngine({
+        storage: new RepositoryStorageAdapter({
+          parents: new PgParentRepo(ctx), students: new PgStudentRepo(ctx),
+          ledger, payments, installments, tenantId, actorId: profileId, actorName: "T-661",
+        }),
+        auditSink: { async logAction() { /* disposable fixture */ } },
+      });
+      await expect(interrupted.importFile(bytes, XLSX_PATH!, { dryRun: false, checkEtat: true }))
+        .rejects.toThrow(/T-661 controlled interruption/);
+      const partial = await dbCounts();
+      console.info("T-661 durable checkpoint", fault, partial);
+      expect(partial[fault]).toBe(500);
+      expect(partial.parents).toBe(741);
+      expect(partial.students).toBe(1137);
+    }
     const ctx1 = await engine.importFile(bytes, XLSX_PATH!, { dryRun: false });
     import1Stats = {
       rowsImported: ctx1.stats.rowsImported,
@@ -232,6 +270,9 @@ describeOrSkip("Real Excel import + re-import against the LOCAL OFFLINE PostgreS
       rowsRejected: ctx1.stats.rowsRejected,
     };
     countsAfter1 = await dbCounts();
+    if (fault) expect(countsAfter1).toEqual({
+      parents: 741, students: 1137, ledger: 3342, payments: 2198, installments: 5956,
+    });
 
     // 4. IMPORT #2 — the SAME workbook again (the re-import).
     const ctx2 = await engine.importFile(bytes, XLSX_PATH!, { dryRun: false });
