@@ -1,5 +1,6 @@
 """Disposable real Auth/REST smoke; never print credentials, response bodies or row data."""
 import json
+from contextlib import contextmanager
 import os
 import re
 import secrets
@@ -589,13 +590,7 @@ def check_receipt_table(page):
             page.set_viewport_size(original)
 
 
-def workbook_acceptance(context, account, tenant, origin, workbook, request, anon, service_key,
-                        race_against=None, recovery_against=None, packaged_page=None):
-    # Mirror T-626's isolated tenant and administrator. Neither the browser
-    # nor the importer receives the database owner or service credential.
-    from datetime import date
-    from playwright.sync_api import expect
-
+def workbook_reader(tenant, account):
     def sql(statement):
         return subprocess.run([
             "docker", "exec", "-i", "supabase_db_elimtiyaz-ci", "psql", "-X",
@@ -604,6 +599,17 @@ def workbook_acceptance(context, account, tenant, origin, workbook, request, ano
             "--set=uid=" + account[0],
         ], input=statement, text=True, capture_output=True, check=True, timeout=60).stdout.strip()
 
+    return sql
+
+
+def workbook_acceptance(context, account, tenant, origin, workbook, request, anon, service_key,
+                        race_against=None, recovery_against=None, packaged_page=None):
+    # Mirror T-626's isolated tenant and administrator. Neither the browser
+    # nor the importer receives the database owner or service credential.
+    from datetime import date
+    from playwright.sync_api import expect
+
+    sql = workbook_reader(tenant, account)
     now = date.today()
     start = now.year if now.month >= 9 else now.year - 1
     print("Preparing disposable workbook tenant", flush=True)
@@ -778,69 +784,156 @@ select json_object_agg(parent_id, json_build_array(balance,origin)) from (
     return signatures[0]
 
 
-def verify_package(pw, dist, config, workbook, request, anon, service_key):
-    """Use the packaged main window, not a new browser tab. No profile is exported."""
-    import tempfile
+@contextmanager
+def package_window(pw, dist, config, profile):
     import time
-    from pathlib import Path
-
     assert config["supabase_url"] == "http://localhost:54321"
     binary = dist.parent / "node_modules/electron/dist/ElImtiyaz"
-    with tempfile.TemporaryDirectory() as folder:
-        profile = Path(folder)
-        (profile / "config.json").write_text(json.dumps(config))
-        proc = subprocess.Popen([
-            str(binary), "--user-data-dir=" + folder, "--remote-debugging-port=0",
-            "--remote-debugging-address=127.0.0.1", "--disable-background-networking",
-            "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost",
-        ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    profile.mkdir(exist_ok=True)
+    (profile / "DevToolsActivePort").unlink(missing_ok=True)
+    folder = str(profile)
+    (profile / "config.json").write_text(json.dumps(config))
+    proc = subprocess.Popen([
+        str(binary), "--user-data-dir=" + folder, "--remote-debugging-port=0",
+        "--remote-debugging-address=127.0.0.1", "--disable-background-networking",
+        "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost",
+    ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        port_file = profile / "DevToolsActivePort"
+        for _ in range(300):
+            if port_file.exists() and port_file.stat().st_size:
+                break
+            if proc.poll() is not None:
+                raise RuntimeError("Packaged application exited before startup")
+            time.sleep(.1)
+        port = int(port_file.read_text().splitlines()[0])
+        endpoint = f"http://127.0.0.1:{port}"
+        print("Package debugging endpoint ready", flush=True)
+        # Electron exposes the debugging port before creating its main
+        # window. Wait for the ASAR target, never an initial blank tab.
+        for _ in range(300):
+            with urllib.request.urlopen(endpoint + "/json/list", timeout=3) as response:
+                targets = json.load(response)
+            if any(t.get("type") == "page" and "/app.asar/dist/index.html" in t.get("url", "")
+                   for t in targets):
+                break
+            time.sleep(.1)
+        else:
+            print("Renderer targets", [(t.get("type"), urllib.parse.urlsplit(t.get("url", "")).scheme) for t in targets], flush=True)
+            raise RuntimeError("Package window unavailable")
+        print("Package ASAR target ready", flush=True)
+        browser = pw.chromium.connect_over_cdp(endpoint)
+        print("Package browser attached", flush=True)
+        page = next(p for ctx in browser.contexts for p in ctx.pages
+                    if p.url.startswith("file:") and "/app.asar/dist/index.html" in p.url)
+        ctx = page.context
+        page.wait_for_load_state("domcontentloaded")
+        print("Package renderer loaded", flush=True)
+        ctx.route("**/*", lambda route: route.continue_() if route.request.url.startswith(
+            ("file://", "http://localhost:54321/")) else route.abort())
+        page.evaluate("config => localStorage.setItem('el-imtiyaz.local-config', JSON.stringify(config))", config)
+        page.reload(wait_until="domcontentloaded")
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        yield page
+    finally:
+        proc.terminate()
         try:
-            port_file = profile / "DevToolsActivePort"
-            for _ in range(300):
-                if port_file.exists() and port_file.stat().st_size:
-                    break
-                if proc.poll() is not None:
-                    raise RuntimeError("Packaged application exited before startup")
-                time.sleep(.1)
-            port = int(port_file.read_text().splitlines()[0])
-            endpoint = f"http://127.0.0.1:{port}"
-            print("Package debugging endpoint ready", flush=True)
-            # Electron exposes the debugging port before creating its main
-            # window. Wait for the ASAR target, never an initial blank tab.
-            for _ in range(300):
-                with urllib.request.urlopen(endpoint + "/json/list", timeout=3) as response:
-                    targets = json.load(response)
-                if any(t.get("type") == "page" and "/app.asar/dist/index.html" in t.get("url", "")
-                       for t in targets):
-                    break
-                time.sleep(.1)
-            else:
-                print("Renderer targets", [(t.get("type"), urllib.parse.urlsplit(t.get("url", "")).scheme) for t in targets], flush=True)
-                raise RuntimeError("Package window unavailable")
-            print("Package ASAR target ready", flush=True)
-            browser = pw.chromium.connect_over_cdp(endpoint)
-            print("Package browser attached", flush=True)
-            page = next(p for ctx in browser.contexts for p in ctx.pages
-                        if p.url.startswith("file:") and "/app.asar/dist/index.html" in p.url)
-            ctx = page.context
-            page.wait_for_load_state("domcontentloaded")
-            print("Package renderer loaded", flush=True)
-            ctx.route("**/*", lambda route: route.continue_() if route.request.url.startswith(
-                ("file://", "http://localhost:54321/")) else route.abort())
-            page.evaluate("config => localStorage.setItem('el-imtiyaz.local-config', JSON.stringify(config))", config)
-            page.reload(wait_until="domcontentloaded")
-            page.set_viewport_size({"width": 1600, "height": 1000})
-            print("Packaged Electron signed-in import check starting", flush=True)
-            workbook_acceptance(ctx, create_account(request, service_key), str(uuid.uuid4()),
-                                None, workbook, request, anon, service_key, packaged_page=page)
+            proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+
+
+def open_parent_editor(page, account, code):
+    from playwright.sync_api import expect
+
+    email = page.locator("input[type=email]").first
+    crm = page.get_by_text("Élèves & Parents", exact=True).first
+    email.or_(crm).first.wait_for(timeout=45000)
+    if email.is_visible():
+        email.fill(account[1])
+        page.locator("input[type=password]").fill(account[2])
+        page.get_by_text("Se connecter", exact=True).click()
+    crm.click()
+    page.get_by_role("tab", name=re.compile("^Parents")).click()
+    search = page.get_by_placeholder("Rechercher par nom, téléphone, code…")
+    search.fill(code)
+    rows = page.get_by_role("tabpanel", name=re.compile("^Parents")).locator("tbody tr[tabindex]")
+    expect(rows).to_have_count(1, timeout=30000)
+    rows.first.press("Enter")
+    page.get_by_role("button", name="Modifier", exact=True).first.click()
+    editor = page.get_by_role("dialog", name="Modifier le parent", exact=True)
+    expect(editor).to_be_visible()
+    return editor
+
+
+def verify_package(pw, dist, config, workbook, request, anon, service_key):
+    """Two independent ASAR profiles, including a cold process restart."""
+    import tempfile
+    from pathlib import Path
+    from playwright.sync_api import expect
+
+    tenant = str(uuid.uuid4())
+    account = create_account(request, service_key)
+    sql = workbook_reader(tenant, account)
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        with package_window(pw, dist, config, root / "import") as page:
+            workbook_acceptance(page.context, account, tenant, None, workbook, request, anon,
+                                service_key, packaged_page=page)
             print("Packaged Electron import, retry and stale confirmation passed", flush=True)
-        finally:
-            proc.terminate()
-            try:
-                proc.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                proc.kill()
-                proc.wait()
+
+        code = sql("""
+select id::text || '|' || parent_code from public.parents where tenant_id=:'tenant'
+and deleted_at is null and length(trim(first_name))>0 and length(trim(last_name))>0
+order by id limit 1;
+""")
+        identifier, code = code.split("|", 1)
+        parent = uuid.UUID(identifier)
+        assert code
+        other = create_account(request, service_key)
+        uid = uuid.UUID(other[0])
+        sql(f"""
+with activated as (
+  update public.user_profiles set tenant_id=:'tenant'::uuid, status='active'
+  where auth_user_id='{uid}' returning id, tenant_id
+)
+insert into public.role_assignments(user_profile_id,tenant_id,role_id)
+select p.id,p.tenant_id,r.id from activated p cross join public.roles r where r.code='super_admin';
+""")
+        def stored():
+            return sql(f"select occupation from parents where tenant_id=:'tenant' and id='{parent}';")
+
+        for mode, second in (("same", account), ("distinct", other)):
+            left, right = root / (mode + "-a"), root / (mode + "-b")
+            winner, draft = "Bureau A " + mode, "Bureau B " + mode
+            with package_window(pw, dist, config, left) as a, package_window(pw, dist, config, right) as b:
+                first = open_parent_editor(a, account, code)
+                stale = open_parent_editor(b, second, code)
+                field = stale.get_by_placeholder("Ingénieur")
+                field.fill(draft)
+                first.get_by_placeholder("Ingénieur").fill(winner)
+                first.get_by_role("button", name="Enregistrer", exact=True).click()
+                expect(first).not_to_be_visible(timeout=15000)
+                assert stored() == winner
+                save = stale.get_by_role("button", name="Enregistrer", exact=True)
+                if save.is_enabled():
+                    save.focus()
+                    b.keyboard.press("Enter")
+                expect(b.get_by_text(re.compile("Cette fiche a changé")).first).to_be_visible(timeout=15000)
+                expect(field).to_have_value(draft)
+                assert stored() == winner
+                print("Concurrent draft retained and stale edit refused", mode, flush=True)
+
+            with package_window(pw, dist, config, left) as a, package_window(pw, dist, config, right) as b:
+                for page, user in ((a, account), (b, second)):
+                    fresh = open_parent_editor(page, user, code)
+                    expect(fresh.get_by_placeholder("Ingénieur")).to_have_value(winner)
+                fresh.get_by_placeholder("Ingénieur").fill(draft)
+                fresh.get_by_role("button", name="Enregistrer", exact=True).click()
+                expect(fresh).not_to_be_visible(timeout=15000)
+                assert stored() == draft
+                print("Both restarted editors agree and fresh save persisted", mode, flush=True)
 
 
 def verify_renderer(request, anon, account, tenant, service_key):

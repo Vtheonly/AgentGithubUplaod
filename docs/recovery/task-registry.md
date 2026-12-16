@@ -1,3 +1,7 @@
+## Session 106 · T-662 IN_PROGRESS
+
+Test paired ASAR editors on an imported parent. Separate profile directories, same then distinct accounts, concurrent occupation changes, SQL readback and cold restart. T-659 checks run first.
+
 ## Session 106 · T-659 IN_PROGRESS · 2026-12-16
 
 Check the populated receipt table in a narrow authenticated browser and ASAR. Keep long names, full amounts and keyboard PDF actions usable. Next T-662 paired editors. The historical backlog estimate is provisional.
