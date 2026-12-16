@@ -283,7 +283,7 @@ export function ReEnrollModal({
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="tranches">3 tranches (15 sept. / 15 déc. / 15 mars)</SelectItem>
-                  <SelectItem value="full_annual">Année complète (−5% avant le 30 juin)</SelectItem>
+                  <SelectItem value="full_annual">Année complète</SelectItem>
                 </SelectContent>
               </Select>
             </FormField>

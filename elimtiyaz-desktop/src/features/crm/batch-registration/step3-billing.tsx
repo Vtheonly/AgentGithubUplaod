@@ -183,9 +183,9 @@ export function Step3({
             </div>
           )}
           {billing.totalEarlyPaymentDiscount > 0 && (
-            <div className="flex justify-between text-sm text-status-success">
-              <span>Remise 5% paiement anticipé (avant le 30 juin, scolarité)</span>
-              <span className="font-mono">−{formatDzd(billing.totalEarlyPaymentDiscount)}</span>
+            <div className="flex justify-between text-sm text-muted-foreground">
+              <span>Paiement anticipé · 5 % indicatifs, non déduits</span>
+              <span className="font-mono">{formatDzd(billing.totalEarlyPaymentDiscount)}</span>
             </div>
           )}
           <div className="flex justify-between pt-1 border-t border-border">

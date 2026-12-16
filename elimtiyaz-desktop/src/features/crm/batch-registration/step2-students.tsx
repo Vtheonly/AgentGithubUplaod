@@ -233,7 +233,7 @@ export function Step2({
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="tranches">4 versements (FI + 3 tranches)</SelectItem>
-                  <SelectItem value="full_annual">Année complète (−5% scolarité avant le 30 juin)</SelectItem>
+                  <SelectItem value="full_annual">Année complète</SelectItem>
                 </SelectContent>
               </Select>
             </FormField>
