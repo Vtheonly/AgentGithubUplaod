@@ -1,3 +1,9 @@
+## Session 104 · 2026-12-16 · T-660 pricing and T-661 recovery
+
+The family quote passed the global pricing object to computeFamilyDevis, which dropped it before building each student plan. For a synthetic 100,000 DA schedule and 5,000 DA reduction, the 2026 1AP fallback quoted 215,000 DA. c8af140 forwards the same classic-year configuration used by registration billing. Explicit student settings still take priority. The isolated arithmetic check produced 95,000 DA and preserved the next-year basis. New cutoff cases cover 29 June, 30 June and 1 July. a4b485a labels the 5% suggestion as indicative. No stacking rule or receipt itemisation changed.
+
+T-661 partial writes survive interruption. Each of three independent 500-row stop points recovered in a fresh importer and survived repeat. No proof of whole-workbook atomicity. T-662 metadata and private-chat RLS passed across two schools. Object storage downloads and socket events need their own checks.
+
 ## Session 104 · T-662 · printed tables TESTED
 
 A synthetic 95,000 DA receipt, reprint and family statement exposed text touching header fills, summary borders and rules. Increased baseline offsets, moved separators, aligned receipt amounts and kept the same header spacing on continuation pages. Added a statement extraction test. The two PDF suites passed 29/29. Initial and reprinted pages rendered identically with pdftoppm at 730 pixels. Both documents show the net and remaining balance without a separate reduction. See docs/recovery/evidence/session-104 for synthetic renders. This checks the generators, not packaged print actions.

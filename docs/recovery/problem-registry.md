@@ -1,3 +1,9 @@
+## Session 104 · 2026-12-16 · T-660 pricing and T-661 recovery
+
+The family quote passed the global pricing object to computeFamilyDevis, which dropped it before building each student plan. For a synthetic 100,000 DA schedule and 5,000 DA reduction, the 2026 1AP fallback quoted 215,000 DA. c8af140 forwards the same classic-year configuration used by registration billing. Explicit student settings still take priority. The isolated arithmetic check produced 95,000 DA and preserved the next-year basis. New cutoff cases cover 29 June, 30 June and 1 July. a4b485a labels the 5% suggestion as indicative. No stacking rule or receipt itemisation changed.
+
+T-661 partial writes survive interruption. Each of three independent 500-row stop points recovered in a fresh importer and survived repeat. No proof of whole-workbook atomicity. T-662 metadata and private-chat RLS passed across two schools. Object storage downloads and socket events need their own checks.
+
 ## Session 104 · T-660 TESTED · 2026-12-16
 
 Historical preview returned before comparing conflicts or setting reviewedVersion. Confirmation bypassed the ordinary acknowledgement gate and a missing version skipped freshness validation. The modal now compares against the selected year, retains inspection when unavailable, requires the report and any acknowledgement, checks the confirmed period and re-reads after admission. Historical requests enforce layout even when checkEtat was omitted. No policy or schema change.

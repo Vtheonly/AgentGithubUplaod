@@ -1,3 +1,9 @@
+## Session 104 · 2026-12-16 · T-660, T-661, T-662
+
+Desktop through a4b485a, Website 76a3f11. T-660 historical review and T-661 recovery probes TESTED. T-662 portal lifecycle and printed tables TESTED. Pricing and final wording checks are tracked in the session report. Operational acceptance remains open.
+
+Next, verify historical confirmation after another workstation edits a family, and run two packaged editors through restart. Preserve the same-account and distinct-account cases. Track partial imports across process death and require a fresh preview before reconciliation. Do not infer a discount overflow rule. See Investigation Archive/Handoffs/handoff-session-104.md.
+
 # Session 103 · 2026-12-14 · Desktop 8163d9f3 · Website f7a4cae (unchanged)
 
 The pricing/discount/receipt investigation (S103) established the current behavior before any change: the Settings discounts catalogue is inert for charges, the negotiated remise is per-student and subtracted once, the actual receipt shows net only. The 100k+5k contract and the sticker-mode family-subtotal discrepancy are pinned as tests. T-660 gained the explicitly confirmed historical posting lane (21/21 local offline suite: installments 5,956->11,912 with historical-year rows, current books byte-identical, idempotent). T-661 gained the queue-reconciliation-after-restore SQL proof. Cross-app parity ran with the sibling Website checkout: SQL/Desktop/Website 25 families exact. Discount policy unchanged pending owner decisions. No production access.

@@ -1,6 +1,8 @@
-# Session 104 · T-660 / T-661 / T-662 IN_PROGRESS
+## Session 104 · 2026-12-16 · T-660, T-661, T-662
 
-Check historical admission, recovery, portal subscription isolation and registration wording. Preserve pricing policy.
+Desktop through a4b485a, Website 76a3f11. T-660 historical review and T-661 recovery probes TESTED. T-662 portal lifecycle and printed tables TESTED. Pricing and final wording checks are tracked in the session report. Operational acceptance remains open.
+
+Next, verify historical confirmation after another workstation edits a family, and run two packaged editors through restart. Preserve the same-account and distinct-account cases. Track partial imports across process death and require a fresh preview before reconciliation. Do not infer a discount overflow rule. See Investigation Archive/Handoffs/handoff-session-104.md.
 
 # Session 103 · 2026-12-14 · pricing inspection + T-660 historical posting TESTED
 

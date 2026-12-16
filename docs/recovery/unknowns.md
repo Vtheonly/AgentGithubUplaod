@@ -1,3 +1,10 @@
+## Session 104 · unresolved pricing choices
+
+- A 100,000 DA reduction on the 89,000 DA first tranche gives a 145,000 DA quote on a 245,000 DA 1AP sticker, but the remaining schedule plus FI is 156,000 DA. Reject excessive input or distribute 11,000 DA to later tuition tranches? A quote can even go negative. Do not assume either policy.
+- In sticker mode the 245,000 DA student quote and 240,000 DA family total differ for a 5,000 DA negotiated reduction. Decide which amount should be presented as the family quote.
+- Should the receipt and statement itemise gross, reduction and net? Should Settings transport and custom discount entries govern registration? Existing amounts and historical receipts must remain intact.
+- Verify institutional per-year tariffs using an authorised offline snapshot. Missing isolated test inputs do not prove missing Settings data.
+
 # Unknowns — Open Questions Registry
 
 > Questions that cannot currently be answered with sufficient evidence. **No agent may silently turn an unknown into an assumption** — that is how this codebase accumulated much of its drift. Each unknown lists what is needed to resolve it and what it blocks. When an unknown is resolved, record the decision (as an ADR if architectural) and update the blocked problems/tasks.
