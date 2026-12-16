@@ -13,7 +13,7 @@
  *   3. payment_recorded / student_enrolled dispatchers fire on collect /
  *      batchRegister.
  */
-import { describe, expect, it, beforeEach } from "vitest";
+import { describe, expect, it, beforeEach, vi } from "vitest";
 import { store } from "../../infrastructure/mock/repositories/mock-store";
 import {
   mockWorkflowRepository,
@@ -56,7 +56,12 @@ beforeEach(() => {
 /* ------------------- demo flow 1 — attendance escalation ------------------ */
 
 describe("event bridge — RollCallScreen → absence_limit_exceeded (demo 1)", () => {
-  it("marking the 3rd unexcused absence fires the workflow: bell +1, task created, run recorded", async () => {
+  it("marking the 3rd unexcused absence fires the workflow: bell +1, task created, run recorded", async ({ onTestFinished }) => {
+    // The first five days of a term cannot fit this fixture's two prior dates.
+    // Keep dispatch timers real and restore the clock even on assertion failure.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    onTestFinished(() => { vi.useRealTimers(); });
+    vi.setSystemTime(new Date("2026-12-23T12:00:00Z"));
     const student = store.students[0];
     expect(student).toBeTruthy();
     const parentBefore = store.parents.find((p) => p.id === student.parentId);
