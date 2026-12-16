@@ -1,3 +1,7 @@
+## Session 106 · T-659 IN_PROGRESS · 2026-12-16
+
+Check the populated receipt table in a narrow authenticated browser and ASAR. Keep long names, full amounts and keyboard PDF actions usable. Next T-662 paired editors. The historical backlog estimate is provisional.
+
 ## Session 105 · 2026-12-16 · T-314 fixed · T-660/T-661 TESTED · T-662 open
 
 [CI 2430b62](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/49837364062) passed both jobs with Website 76a3f11. c5aeb29 fixes the Dec 16 fixture. 6,511 Desktop passed, 11 skipped, 784 Website passed. Browser and ASAR rejected stale historical confirmation after an authenticated edit. Origin and open amount matched 634 families. Recovery from 500 visible installments passed. c862537 documents two cross-row discount references. See Investigation Archive/Handoffs/handoff-session-105.md for paired packaged editors, partial visibility, real historical restore and tariff decisions.
