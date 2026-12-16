@@ -180,6 +180,11 @@ jobs:
             exit 1
           fi
           python "$ci/pg15-local-baseline.py" verify-chain
+          # T-337 / REALTIME-105: the portal's five realtime read-model
+          # tables must be in the publication after the chain applies.
+          pub_count="$(docker exec supabase_db_elimtiyaz-ci psql -X -U postgres -d postgres -Atc "select count(*) from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename in ('notifications','installments','payments','ledger_entries','homework')")"
+          test "$pub_count" = "5" || { echo "Portal realtime publication membership incomplete: $pub_count/5"; exit 1; }
+          echo "Portal realtime publication membership verified (5/5)"
           docker exec supabase_db_elimtiyaz-ci psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -c "notify pgrst, 'reload schema';"
           echo "Local PG15 local migration chain applied (CI-only projections of 0001 and 0009); NOT a byte-identical canonical fresh deployment"
       - uses: actions/setup-node@v4

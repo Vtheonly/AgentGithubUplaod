@@ -1,3 +1,7 @@
+## Session 107 · T-662/T-659 verification repaired · T-337 IN_PROGRESS · 2026-12-16
+
+df5dfcd repairs the two Session 106 CI failures: the smoke parent-selection query demanded an imported first_name that canonical TUTEUR rules never produce, and two t-407 wire assertions were stale against the 67a199a changed-fields contract (re-pinned and strengthened, plus a new stored-specialite reset case). Rerun 49862428701. d67f6e2 creates docs/recovery/REMAINING-TASKS.md: 12 evidenced engineering tasks, about 20 owner decisions, 4 flagged-uncertain registrations. T-337 (REALTIME-105) migration 0021 adds the five portal read-model tables to supabase_realtime; publication membership verified against 0001 lines 16780-16798.
+
 ## Session 106 · T-662 IN_PROGRESS
 
 Test paired ASAR editors on an imported parent. Separate profile directories, same then distinct accounts, concurrent occupation changes, SQL readback and cold restart. T-659 checks run first.
