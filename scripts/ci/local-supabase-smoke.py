@@ -891,6 +891,7 @@ def verify_package(pw, dist, config, workbook, request, anon, service_key):
         code = sql("""
 select id::text || '|' || parent_code from public.parents where tenant_id=:'tenant'
 and deleted_at is null and length(trim(last_name))>0
+and primary_phone='(inconnu)' and preferred_language='fr'
 order by id limit 1;
 """)
         if "|" not in code:
@@ -942,6 +943,59 @@ select p.id,p.tenant_id,r.id from activated p cross join public.roles r where r.
                 assert stored() == draft
                 print("Both restarted editors agree and fresh save persisted", mode, flush=True)
 
+
+        # Separate saves expose accidental replacement of a legacy phone
+        # during language-only edits. Compare independent DB fields each time.
+        def contact_state():
+            return sql(f"""
+select primary_phone || '|' || preferred_language || '|' ||
+ md5(jsonb_build_array(first_name,last_name,email,occupation,secondary_phone,address)::text)
+from parents where id='{parent}' and tenant_id=:'tenant' and deleted_at is null;
+""")
+
+        phone, language, unchanged = contact_state().split("|")
+        assert phone == "(inconnu)" and language == "fr"
+        replacement_phone = "0551000001"
+        for step in ("language", "phone", "restart"):
+            with package_window(pw, dist, config, root / "contact") as page:
+                editor = open_crm_editor(page, account, code)
+                number = editor.get_by_placeholder("0550 12 34 56").first
+                selector = editor.get_by_role("combobox").filter(has_text=re.compile("Français|English"))
+                expect(number).to_have_value(phone)
+                expect(selector).to_have_text("Français" if language == "fr" else "English")
+                if step == "restart":
+                    break
+                if step == "language":
+                    selector.click()
+                    page.get_by_role("option", name="English", exact=True).click()
+                    language = "en"
+                else:
+                    number.fill(replacement_phone)
+                    phone = replacement_phone
+                editor.get_by_role("button", name="Enregistrer", exact=True).click()
+                expect(editor).not_to_be_visible(timeout=15000)
+                assert contact_state() == f"{phone}|{language}|{unchanged}"
+
+        before = workbook_signature(sql)
+        with package_window(pw, dist, config, root / "replay") as page:
+            page.locator("input[type=email]").fill(account[1])
+            page.locator("input[type=password]").fill(account[2])
+            page.get_by_text("Se connecter", exact=True).click()
+            page.get_by_text("Élèves & Parents", exact=True).first.click()
+            page.get_by_text("Inscription groupée", exact=True).first.click()
+            page.get_by_role("button", name="Import Excel", exact=True).first.click()
+            page.locator("input[type=file]").set_input_files(workbook)
+            commit = page.get_by_role("button", name=re.compile(r"^Importer \("))
+            commit.wait_for(timeout=90000)
+            ack = page.get_by_role("checkbox", name=re.compile("J'ai examiné"))
+            if ack.is_visible():
+                ack.check()
+            commit.click()
+            page.get_by_role("button", name="Terminé", exact=True).wait_for(timeout=600000)
+            expect(page.get_by_text("Import réussi", exact=True)).to_be_visible()
+        assert contact_state() == f"{replacement_phone}|en|{unchanged}"
+        assert before and workbook_signature(sql) == before
+        print("Packaged parent language, legacy phone, restart and replay passed", flush=True)
 
         # Imported pupils can lack a birth date: the ETAT workbook carries
         # no birth dates at all, so the import writes the DATA-018 pinned
