@@ -10,7 +10,7 @@ const url = "http://127.0.0.1:54321";
 const { anon, service, families } = JSON.parse(readFileSync(0, "utf8"));
 const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
 const readers = families.map(({ token }) => createClient(url, anon, { accessToken: async () => token }));
-const topics = ["payments", "installments", "ledger_entries", "notifications", "chat_messages"];
+const topics = ["payments", "installments", "ledger_entries", "notifications", "chat_messages", "homework"];
 const seen = readers.map(() => Object.fromEntries(topics.map(topic => [topic, []])));
 let stage = "storage";
 let disconnected = false;
@@ -56,7 +56,8 @@ try {
   stage = "subscription";
   await Promise.all(readers.map(async (reader, i) => {
     await reader.realtime.setAuth(families[i].token);
-    // Deliberately omit client filters so RLS alone must isolate events.
+    // Five private topics must be isolated by RLS alone. T-615 gives
+    // homework tenant-wide reads, so mirror useHomeworkRealtime there.
     await new Promise((resolve, reject) => {
       // A channel join can precede the postgres_changes registration.
       // Wait for both acknowledgements before creating any payment.
@@ -81,7 +82,9 @@ try {
           }
         });
       for (const table of topics) {
-        channel.on("postgres_changes", { event: "INSERT", schema: "public", table },
+        const options = { event: "INSERT", schema: "public", table };
+        if (table === "homework") options.filter = "class_id=eq." + families[i].section;
+        channel.on("postgres_changes", options,
           row => seen[i][table].push(row.new.id));
       }
       channel.subscribe(status => {
@@ -105,6 +108,11 @@ try {
       ledger_entries: { ...student(), entry_number: randomUUID(), account_id: "tuition", entry_type: "charge", amount: 100 },
       notifications: { ...base(), kind: "info", title: "Test", target_user_id: profile },
       chat_messages: { ...base(), ...contacts[i], body: "Test" },
+      homework: {
+        ...base(), class_id: families[i].section, subject_id: families[i].subject,
+        teacher_id: randomUUID(), teacher_name: "Test", subject_name: "Test",
+        title: "Test", description: "Test", due_date: "2027-01-02", academic_year: "2026-2027",
+      },
     };
   });
   const label = table => table.replaceAll("_", " ");
@@ -112,6 +120,13 @@ try {
     stage = label(table) + " insert";
     assert.ifError((await admin.from(table).insert(rows.map(row => row[table]))).error);
   }
+  stage = "homework school boundary";
+  await Promise.all(readers.map(async (reader, i) => {
+    const { data, error } = await reader.from("homework").select("id");
+    assert.ifError(error);
+    const schoolRows = rows.filter(row => row.homework.tenant_id === families[i].tenant);
+    assert.deepEqual(data.map(row => row.id).sort(), schoolRows.map(row => row.homework.id).sort());
+  }));
   // MSG-200 produces exactly one additional notification per private
   // recipient. Resolve its generated ID independently of the event stream.
   stage = "chat notification readback";
