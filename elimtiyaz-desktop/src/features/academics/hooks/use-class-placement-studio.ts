@@ -1,6 +1,7 @@
 // ============================================================================
 // FILE: src/features/academics/hooks/use-class-placement-studio.ts
 // ============================================================================
+import { nextSchoolYearCode } from "../../../domain/calc/academics/school-year";
 import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import { useRepositories } from "../../../app/providers/repository-provider";
 import { useObservable } from "../../../shared/hooks/use-observable";
@@ -79,20 +80,9 @@ export function useClassPlacementStudio(initialGradeLevel: GradeLevel = "1ap") {
   const allPersonnel = useObservable(() => repos.personnel.observe(), []);
 
   // Determine current & default target academic year
-  const currentYear = useMemo(
-    () => allAcademicYears.find((y) => y.isCurrent) ?? allAcademicYears[0],
-    [allAcademicYears],
-  );
-
-  const defaultTargetYearCode = useMemo(() => {
-    if (!currentYear) return "2026-2027";
-    const m = /^(\d{4})-(\d{4})$/.exec(currentYear.code);
-    return m ? `${Number(m[2])}-${Number(m[2]) + 1}` : "2026-2027";
-  }, [currentYear]);
-
-  const [targetYearCode, setTargetYearCode] = useState<string>(
-    defaultTargetYearCode,
-  );
+  const currentYear = allAcademicYears.find(y => y.isCurrent && !y.isArchived);
+  const [selectedYear, setTargetYearCode] = useState<string>("");
+  const targetYearCode = selectedYear || nextSchoolYearCode(currentYear?.code) || "";
   const [targetGradeLevel, setTargetGradeLevel] =
     useState<GradeLevel>(initialGradeLevel);
 
@@ -269,6 +259,7 @@ export function useClassPlacementStudio(initialGradeLevel: GradeLevel = "1ap") {
     const epoch = ++restoreEpochRef.current;
     draftReadyRef.current = false;
     setDraftConflict(null);
+    if (!targetYearCode) return;
     const key = draftKey;
     const year = targetYearCode;
     const grade = targetGradeLevel;
@@ -938,6 +929,10 @@ export function useClassPlacementStudio(initialGradeLevel: GradeLevel = "1ap") {
       return;
     }
 
+    if (!targetYearCode) {
+      toast.showError("Année manquante", "Choisissez une année scolaire.");
+      return;
+    }
     const validation = validatePlacementFinalization({
       classes: classDrafts,
       candidates: candidatePool,

@@ -138,6 +138,14 @@ export function ClassPlacementStudioModal({
     setSectionDialogOpen(true);
   };
 
+  if (!studio.targetYearCode) {
+    return (
+      <UnifiedModal open={open} onOpenChange={onOpenChange} title="Année scolaire manquante" hideSubmit cancelLabel="Fermer">
+        Définissez l’année en cours dans Années scolaires.
+      </UnifiedModal>
+    );
+  }
+
   return (
     <UnifiedModal
       open={open}

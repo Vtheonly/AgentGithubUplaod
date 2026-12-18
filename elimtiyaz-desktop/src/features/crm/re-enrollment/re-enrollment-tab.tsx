@@ -17,6 +17,7 @@
  *    (reported to the page tab through `onWaitingCountChange`);
  *  - the freeze: refuses while waiting candidates remain (INV-23b).
  */
+import { nextSchoolYearCode } from "../../../domain/calc/academics/school-year";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { RefreshCw, Snowflake, UserCheck, UserX, Undo2, CalendarPlus } from "lucide-react";
 import { useRepositories } from "../../../app/providers/repository-provider";
@@ -100,12 +101,7 @@ export function ReEnrollmentTab({
 
   // The expected NEXT year code ("2026-2027" → "2027-2028") for the
   // create-target-year action.
-  const nextYearCode = useMemo(() => {
-    if (!sourceYear) return null;
-    const m = /^(\d{4})-(\d{4})$/.exec(sourceYear.code ?? sourceYear.label ?? "");
-    if (!m) return null;
-    return `${Number(m[1]) + 1}-${Number(m[2]) + 1}`;
-  }, [sourceYear]);
+  const nextYearCode = nextSchoolYearCode(sourceYear?.code ?? sourceYear?.label);
   const nextYearExists =
     !!nextYearCode &&
     sortedYears.some((y) => (y.code ?? y.label) === nextYearCode);

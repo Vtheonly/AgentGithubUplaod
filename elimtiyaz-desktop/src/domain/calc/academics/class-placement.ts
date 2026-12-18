@@ -810,3 +810,12 @@ export function validatePlacementFinalization(params: {
     warnings,
   };
 }
+
+/** Class selection and the mock write share the same eligibility check. */
+export function isReEnrollmentClass(
+  section: Pick<AcademicClass, "isActive" | "academicYear" | "gradeCode">,
+  year: string,
+  grade: string,
+): boolean {
+  return !!year && section.isActive && section.academicYear === year && section.gradeCode === grade;
+}

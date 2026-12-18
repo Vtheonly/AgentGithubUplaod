@@ -8,8 +8,10 @@
  *   - Lifecycle preconditions (archive / restore / delete / set-current)
  *   - Duplicate code detection
  */
+import { isReEnrollmentClass } from "../../../domain/calc/academics/class-placement";
 import { describe, it, expect } from "vitest";
 import {
+  nextSchoolYearCode,
   validateSchoolYearCode,
   validateSchoolYearLabel,
   validateSchoolYearDates,
@@ -221,4 +223,18 @@ describe("School Year Validation", () => {
       ).toBe(true);
     });
   });
+});
+
+it("derives the successor only from a valid current academic year", () => {
+  expect(nextSchoolYearCode("2096/2097")).toBe("2097-2098");
+  expect(nextSchoolYearCode("2096-2099")).toBeNull();
+  expect(nextSchoolYearCode(null)).toBeNull();
+});
+
+it("limits re-enrollment to active sections of the confirmed grade and target year", () => {
+  const section = { gradeCode: "2ap" as const, academicYear: "2097-2098", isActive: true };
+  expect(isReEnrollmentClass(section, "2097-2098", "2ap")).toBe(true);
+  expect(isReEnrollmentClass(section, "2096-2097", "2ap")).toBe(false);
+  expect(isReEnrollmentClass(section, "2097-2098", "1ap")).toBe(false);
+  expect(isReEnrollmentClass({ ...section, isActive: false }, "2097-2098", "2ap")).toBe(false);
 });

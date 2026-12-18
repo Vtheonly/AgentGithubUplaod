@@ -21,6 +21,13 @@ import { ok, fail } from "../clubs/validation";
 export { ok, fail };
 export type { ValidationResult };
 
+/** No synthetic successor when the source year is missing or malformed. */
+export function nextSchoolYearCode(code?: string | null): string | null {
+  if (!code || !validateSchoolYearCode(code).isValid) return null;
+  const start = Number(code.slice(-4));
+  return `${start}-${start + 1}`;
+}
+
 /** Validate the school year code format, e.g. "2026-2027". */
 export function validateSchoolYearCode(code: string): ValidationResult {
   if (!code || code.trim().length === 0) {

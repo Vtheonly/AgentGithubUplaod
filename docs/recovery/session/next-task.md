@@ -1,3 +1,7 @@
+## T-532 / ACAD-515 · IN_PROGRESS · Session 108
+
+Reproduce cross-year selection and missing source names after promotion. Guard placement before financial writes, retain optional unassigned enrollment and verify mock and SQL behavior.
+
 ## T-544 / UPLOAD-105 · IN_PROGRESS · Session 108
 
 Desktop contract confirmed at T-544. Verify submitter and responsible staff attachment read and add. Retain privileged removal and deny unrelated staff. T-545 clarification affects Android.

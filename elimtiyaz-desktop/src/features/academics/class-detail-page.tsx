@@ -149,10 +149,14 @@ export function ClassDetailPage() {
   // promotion engine, no one-shot out-of-cycle execution.
   async function openPromotionCycle() {
     if (!classId || !session) return;
+    if (!cls?.academicYear) {
+      toast.showError("Année manquante", "Vérifiez l’année scolaire de cette classe.");
+      return;
+    }
     setOpeningCycle(true);
     try {
       const cycleResult = await repos.promotionCycles.openOrCreateCycle({
-        sourceAcademicYear: cls?.academicYear ?? "2026-2027",
+        sourceAcademicYear: cls.academicYear,
         performedBy: session.userId,
         performedByName: session.displayName,
       });

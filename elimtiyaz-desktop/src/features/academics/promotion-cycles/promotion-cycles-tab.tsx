@@ -7,6 +7,7 @@
  * actions (open / continue / inspect). Creating a cycle surfaces the NEXT
  * academic year as the primary source (the year being completed).
  */
+import { nextSchoolYearCode } from "../../../domain/calc/academics/school-year";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { GraduationCap, Plus, RefreshCcw, RotateCcw, CheckCircle2, XCircle, Eye, Users } from "lucide-react";
 import { Card, CardContent } from "../../../shared/ui/card";
@@ -86,12 +87,9 @@ export function PromotionCyclesTab() {
 
   // The next academic year = the CURRENT year being completed (the primary
   // source for a fresh cycle); the target is derived (+1).
-  const currentYear = academicYears.find((y) => y.isCurrent);
-  const defaultSourceYear = currentYear?.code ?? currentYear?.label ?? "2026-2027";
-  const nextTargetYear = (() => {
-    const m = /^(\d{4})-(\d{4})$/.exec(defaultSourceYear);
-    return m ? `${m[2]}-${Number(m[2]) + 1}` : "2027-2028";
-  })();
+  const currentYear = academicYears.find(y => y.isCurrent && !y.isArchived);
+  const defaultSourceYear = currentYear?.code ?? "";
+  const nextTargetYear = nextSchoolYearCode(defaultSourceYear);
 
   const existingSources = useMemo(
     () => new Set(cycles.filter((c) => c.status !== "cancelled").map((c) => c.sourceAcademicYear)),
@@ -99,7 +97,7 @@ export function PromotionCyclesTab() {
   );
 
   async function createCycle() {
-    if (!session) return;
+    if (!session || !nextTargetYear) return;
     setCreating(true);
     try {
       const result = await repos.promotionCycles.openOrCreateCycle({
@@ -152,9 +150,9 @@ export function PromotionCyclesTab() {
               <RefreshCcw className="h-3.5 w-3.5 mr-1" />
               Actualiser
             </Button>
-            <Button size="sm" onClick={() => void createCycle()} disabled={creating || existingSources.has(defaultSourceYear)}>
+            <Button size="sm" onClick={() => void createCycle()} disabled={!nextTargetYear || creating || existingSources.has(defaultSourceYear)}>
               <Plus className="h-3.5 w-3.5 mr-1" />
-              {existingSources.has(defaultSourceYear)
+              {!nextTargetYear ? "Année active requise" : existingSources.has(defaultSourceYear)
                 ? `Cycle ${defaultSourceYear} déjà ouvert`
                 : `Nouveau cycle — ${defaultSourceYear} → ${nextTargetYear}`}
             </Button>
@@ -171,8 +169,8 @@ export function PromotionCyclesTab() {
               <GraduationCap className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
               <p className="text-sm font-medium">Aucun cycle de promotion</p>
               <p className="text-xs text-muted-foreground mt-1">
-                Créez le cycle de l'année courante (« {defaultSourceYear} → {nextTargetYear} »)
-                pour commencer la revue classe par classe.
+                {nextTargetYear ? `Créez le cycle ${defaultSourceYear} → ${nextTargetYear} pour commencer la revue.`
+                  : "Définissez l’année en cours dans Années scolaires."}
               </p>
             </div>
           ) : (

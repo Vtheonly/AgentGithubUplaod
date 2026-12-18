@@ -31,7 +31,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../../../shared/ui/select";
-import { GRADE_LEVELS, GRADE_LEVEL_LABELS_FR, gradeLevelFromLevelYear } from "../../../domain/model/student";
+import { isReEnrollmentClass } from "../../../domain/calc/academics/class-placement";
+import { GRADE_LEVELS, GRADE_LEVEL_LABELS_FR } from "../../../domain/model/student";
 import {
   TRANSPORT_DESTINATIONS,
   TRANSPORT_DESTINATION_LABELS_FR,
@@ -135,12 +136,16 @@ export function ReEnrollModal({
   }, [candidate, pricing, paymentPlan, transportDestination, remise, includeRegistration, includeTransport, gradeLevelCode]);
 
   const levelClasses = useMemo(
-    () => classes.filter((c) => c.gradeYear != null && matchesGradeLevel(c.level, c.gradeYear, gradeLevelCode)),
-    [classes, gradeLevelCode],
+    () => classes.filter(c => isReEnrollmentClass(c, candidate?.targetAcademicYear ?? "", gradeLevelCode)),
+    [classes, gradeLevelCode, candidate?.targetAcademicYear],
   );
 
   async function submit(): Promise<void> {
     if (!candidate) return;
+    if (classId && !levelClasses.some(c => c.id === classId)) {
+      toast.showError("Classe indisponible", "Choisissez une classe de l’année cible.");
+      return;
+    }
     setSubmitting(true);
     try {
       const year = targetStartYear(candidate.targetAcademicYear);
@@ -267,7 +272,8 @@ export function ReEnrollModal({
                 </SelectContent>
               </Select>
             </FormField>
-            <FormField label="Classe (optionnel)" hint="Filtrée par niveau">
+            <FormField label="Classe (optionnel)" hint={levelClasses.length ? undefined :
+              `Aucune classe pour ce niveau en ${candidate.targetAcademicYear}. Créez une section dans Constitution des classes.`}>
               <Select value={classId || NO_CLASS} onValueChange={(v) => setClassId(v === NO_CLASS ? "" : v)}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -405,13 +411,4 @@ export function ReEnrollModal({
 function targetStartYear(code: string): number {
   const m = /^(\d{4})/.exec(code.trim());
   return m ? Number(m[1]) : new Date().getFullYear();
-}
-
-/** Whether an AcademicClass matches the confirmed grade level. */
-function matchesGradeLevel(level: string, gradeYear: number, gradeCode: string): boolean {
-  try {
-    return gradeLevelFromLevelYear(level as "primaire" | "cem" | "lycee", gradeYear) === gradeCode;
-  } catch {
-    return false;
-  }
 }

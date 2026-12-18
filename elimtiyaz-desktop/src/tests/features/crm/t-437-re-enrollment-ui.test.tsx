@@ -190,6 +190,7 @@ describe("T-437 UI — the pre-filled ReEnrollModal (issue #18 §5)", () => {
     expect(screen.getByText(/Promu/i)).toBeInTheDocument();
     expect(screen.getByText(/14\.50\/20/)).toBeInTheDocument();
     expect(screen.getByText("2097-2098")).toBeInTheDocument();
+    expect(screen.getByText(/Aucune classe pour ce niveau en 2097-2098/)).toBeInTheDocument();
     // The editable new-year fields.
     expect(screen.getByText(/Niveau confirmé pour l'année cible/i)).toBeInTheDocument();
     expect(screen.getByText(/Plan de paiement/i)).toBeInTheDocument();

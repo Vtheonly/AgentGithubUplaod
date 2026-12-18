@@ -1,5 +1,5 @@
 // Run only against a disposable local native PostgreSQL with the repository
-// compatibility prologue and migrations through 0023. All fixtures roll back.
+// compatibility prologue and the full migration chain. All fixtures roll back.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
@@ -90,6 +90,48 @@ try {
   assert.equal((await query("select id from audit_logs where entity_id=$1", [child])).rowCount, 0);
   await asStaff(0);
   console.log("One authenticated class transfer recorded, no duplicate on retry or cross-school visibility.");
+  // ACAD-515. A promotion clears the current class. The source must
+  // still come from history, and no old-year class may be billed into.
+  await query("savepoint enrollment");
+  await query("reset role");
+  const nextYear = randomUUID(), nextClass = randomUUID();
+  await query(`insert into academic_years(id,tenant_id,code,label,start_date,end_date,term_structure,is_current,is_archived)
+    values($1,$2,'2027-2028','Next','2027-09-01','2028-06-30','trimester',false,false)`,[nextYear,schools[0]]);
+  await query(`insert into classes(id,tenant_id,academic_year_id,academic_level_id,section,code)
+    values($1,$2,$3,$4,'A','Next')`,[nextClass,schools[0],nextYear,level]);
+  await query(`insert into student_academic_histories(tenant_id,student_id,academic_year,cycle,grade_code,
+    grade_year,class_id,gpa,decision) values($1,$2,'2026-2027','primaire','1ap',1,$3,12,'promoted')`,
+    [schools[0],child,sectionB]);
+  assert.equal((await first("select class_name from student_academic_histories where student_id=$1",[child])).class_name,"B");
+  // Exercise an older history snapshot that predates the name stamp too.
+  await query("update student_academic_histories set class_name=null where student_id=$1",[child]);
+  await query("update students set class_id=null, grade_level_code='2ap' where id=$1",[child]);
+  await asStaff(0);
+  await query(`select fn_generate_re_enrollment_candidates(id,$1) from academic_years
+    where tenant_id=current_tenant_id() and code='2026-2027'`, [nextYear]);
+  const candidate = await first("select id,source_class_name from re_enrollments where student_id=$1",[child]);
+  const enroll = (id, grade) => query("select fn_re_enroll_student($1,$2,$3)", [candidate.id,grade,id]);
+  const totals = () => first(`select
+    (select count(*) from ledger_entries where student_id=$1) as charges,
+    (select count(*) from installments where student_id=$1) as schedule`, [child]);
+  const beforePlacement = await totals();
+  for (const [id,grade] of [[sectionB,"1ap"],[nextClass,"2ap"]]) {
+    await query("savepoint invalid_assignment");
+    await assert.rejects(enroll(id,grade), err => err.code === "22023");
+    await query("rollback to invalid_assignment");
+    assert.deepEqual(await totals(),beforePlacement);
+    assert.equal((await first("select class_id from students where id=$1",[child])).class_id,null);
+    assert.equal((await first("select status from re_enrollments where id=$1",[candidate.id])).status,"waiting");
+  }
+  assert.equal(candidate.source_class_name,"B");
+  await query("savepoint no_class");
+  await enroll(null,"1ap");
+  assert.equal((await first("select class_id from students where id=$1",[child])).class_id,null);
+  await query("rollback to no_class");
+  await enroll(nextClass,"1ap");
+  assert.equal((await first("select class_id from students where id=$1",[child])).class_id,nextClass);
+  await query("rollback to enrollment");
+  console.log("Re-enrollment retained the source class, rejected old year and wrong grade, accepted target class.");
 
   const old = await begin();
   assert.ok(old);

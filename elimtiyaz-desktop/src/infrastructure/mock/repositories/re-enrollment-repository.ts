@@ -32,6 +32,7 @@ import {
 import type { ReEnrollmentRepository } from "../../../domain/repository/academic-repository";
 import type { AcademicLevel, GradeLevel } from "../../../domain/model/student";
 import { GRADE_LEVELS } from "../../../domain/model/student";
+import { isReEnrollmentClass } from "../../../domain/calc/academics/class-placement";
 import { getNextGradeProgression } from "../../../domain/calc/academics/promotion";
 import { deriveAccountId } from "../../../domain/calc/ledger/account-id";
 // T-440 (DATA-005): the parent display name goes through the CANONICAL helper —
@@ -118,9 +119,10 @@ export class MockReEnrollmentRepository implements ReEnrollmentRepository {
             : getNextGradeProgression(student.gradeLevel).nextGradeCode;
       const snapshot = {
         sourceGradeLevelCode: hist?.gradeCode ?? student.gradeLevel,
-        sourceClassId: student.classId,
+        sourceClassId: hist?.classId ?? student.classId,
         sourceClassName:
-          store.classes.find((c) => c.id === student.classId)?.name ?? null,
+          hist?.className ?? store.classes.find((c) =>
+            c.id === (hist?.classId ?? student.classId) && c.academicYearId === source.id)?.name ?? null,
         finalDecision: hist?.decision ?? null,
         finalAverage: hist?.gpa ?? null,
         expectedGradeLevelCode: expected,
@@ -277,6 +279,12 @@ export class MockReEnrollmentRepository implements ReEnrollmentRepository {
     const student = store.students[idx];
     const target = store.academicYears.find((y) => y.id === row.targetAcademicYearId);
     if (!target) return Err(Errors.notFound("AcademicYear", row.targetAcademicYearId));
+
+    if (input.classId && !store.classes.some(c =>
+      c.id === input.classId && c.academicYearId === target.id && c.tenantId === student.tenantId &&
+      isReEnrollmentClass(c, target.code, input.gradeLevelCode))) {
+      return Err(Errors.validation("Choisissez une classe du niveau et de l’année de réinscription."));
+    }
 
     // Snapshot for rollback (the mock's atomicity convention).
     const studentsSnapshot = [...store.students];
