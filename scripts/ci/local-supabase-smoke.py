@@ -470,7 +470,7 @@ select p.id,p.tenant_id,r.id from activated p cross join public.roles r where r.
             ctx.close()
 
 
-def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, expected, crash_table=None):
+def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, expected, crash_table=None, cancel=False):
     # A separate fresh tenant from the two-writer race. Fail at an actual
     # durable installment boundary, not during preview or before any writes.
     # The same account on new browser storage must recover without SQL repairs.
@@ -478,6 +478,8 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
 
     config = dict(supabase_url="http://localhost:54321", supabase_anon_key=anon,
                   supabase_use_supabase=True)
+    import time
+    held = []
     table = crash_table or "installments"
     assert table in ("ledger_entries", "payments", "installments")
     attempted = 0
@@ -491,6 +493,11 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
         if (interrupt and req.method == "POST"
                 and urllib.parse.urlsplit(req.url).path == "/rest/v1/" + table):
             attempted += 1
+            if cancel and attempted == 1:
+                # Let PostgreSQL commit, but withhold the acknowledgement so
+                # the clerk can stop while a real request remains in flight.
+                held.append((route, route.fetch(max_redirects=0)))
+                return
             if attempted > 1:
                 blocked += 1
                 if crash_table:
@@ -530,9 +537,27 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
             if interrupt:
                 assert workbook_signature(sql) == "", "interruption preview mutated business streams"
             commit.click()
+            if interrupt and cancel:
+                deadline = time.monotonic() + 600
+                while not held and time.monotonic() < deadline:
+                    page.wait_for_timeout(100)
+                (route, response), = held
+                assert response.ok
+                page.get_by_role("button", name="Arrêter l’import", exact=True).click()
+                route.fulfill(response=response)
+                expect(page.get_by_text("Import arrêté.", exact=False).first).to_be_visible(timeout=90000)
+                expect(page.get_by_text("Import réussi", exact=True)).not_to_be_visible()
+                assert attempted == 1 and blocked == 0
+                for _ in range(60):
+                    if sql("select count(*) from workbook_admission where tenant_id=:'tenant' and attempt is null;") == "1":
+                        break
+                    page.wait_for_timeout(250)
+                else:
+                    raise AssertionError("Cancelled writer did not release admission")
+                print("Clerk cancellation preserved the batch and released admission", flush=True)
+                return
             if writer:
                 import signal
-                import time
                 deadline = time.monotonic() + 600
                 while not blocked and time.monotonic() < deadline:
                     page.wait_for_timeout(100)
@@ -777,7 +802,7 @@ def workbook_reader(tenant, account):
 
 
 def workbook_acceptance(context, account, tenant, origin, workbook, request, anon, service_key,
-                        race_against=None, recovery_against=None, packaged_page=None, crash_table=None):
+                        race_against=None, recovery_against=None, packaged_page=None, crash_table=None, cancel=False):
     # Mirror T-626's isolated tenant and administrator. Neither the browser
     # nor the importer receives the database owner or service credential.
     from datetime import date
@@ -802,7 +827,7 @@ values (:'tenant','{start-1}-{start}','{start-1}-{start}','{start-1}-09-01','{st
 """)
     if recovery_against is not None:
         workbook_interrupted_import(context.browser, account, origin, workbook, anon, sql,
-                                    recovery_against, crash_table)
+                                    recovery_against, crash_table, cancel)
         return
     if race_against is not None:
         workbook_first_import_race(context.browser, account, tenant, origin, workbook, request,
@@ -1339,6 +1364,7 @@ values (:'first', :'tenant', :'parent', 'CI90-A', 'CI90', 53211, 'cash', 'paid',
         failed_cases = []
         for case, options in (("first-import race", {"race_against": expected}),
                               ("durable batch recovery", {"recovery_against": expected}),
+                              ("clerk cancellation", {"recovery_against": expected, "cancel": True}),
                               *((f"process termination {table}", {"recovery_against": expected, "crash_table": table})
                                 for table in ("ledger_entries", "payments", "installments"))):
             scenario_context = browser.new_context(service_workers="block")

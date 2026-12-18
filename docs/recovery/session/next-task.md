@@ -1,3 +1,7 @@
+## T-661 · IN_PROGRESS · Session 108
+
+Add cooperative cancellation during a tracked import. Preserve committed rows, block later writes, keep the incomplete checkpoint and verify reviewed recovery.
+
 ## T-659 / UI-364 · IN_PROGRESS · Session 108
 
 Verify keyboard focus on custom analytics, recovery and tuition tables. Preserve the single scroll surface of the details modal.

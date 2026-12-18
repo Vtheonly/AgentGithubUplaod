@@ -148,6 +148,8 @@ export function ExcelImportModal({
   const [erBusy, setErBusy] = useState(false);
   const [checkpoint, setCheckpoint] = useState<WorkbookCheckpoint | null>(null);
   const [recoveryReviewed, setRecoveryReviewed] = useState(false);
+  const activeWriter = useRef<WorkbookReservation | null>(null);
+  const [canStop, setCanStop] = useState(false);
   const reviewedVersion = useRef<string | null>(null);
   const [inspection, setInspection] = useState("");
   const [conflictReport, setConflictReport] = useState<ImportPaymentConflictReport | null>(null);
@@ -548,6 +550,10 @@ export function ExcelImportModal({
       const flushing = engine.on("import:flush", () => setCommitProgress({
         phase: "flushing", current: 0, total: 0, label: "Enregistrement des opérations financières…",
       }));
+      if (reservation) {
+        activeWriter.current = reservation;
+        setCanStop(true);
+      }
       const ctx = await engine.importFile(fileBytes, fileName, {
         checkEtat: true,
         dryRun: false,
@@ -555,7 +561,13 @@ export function ExcelImportModal({
         // T-660: the historical lane is explicit; the engine refuses any
         // sheet whose own period is not exactly this confirmed value.
         ...(historicalPeriod ? { historicalPeriod } : {}),
-      }).finally(() => { stop(); flushing(); });
+      }).finally(() => {
+        activeWriter.current = null;
+        setCanStop(false);
+        stop();
+        flushing();
+      });
+      if (reservation?.cancelled) throw new Error("Import arrêté");
       setCommitProgress({ phase: "reports", current: 0, total: 0, label: "Synchronisation…" });
 
       // SYNC QUEUE FIX: When Supabase IS configured, the importer's
@@ -644,7 +656,9 @@ export function ExcelImportModal({
       setAlert({
         tone: "error",
         title: "Import interrompu · Vérifiez les opérations déjà enregistrées",
-        description: e instanceof Error ? e.message : String(e),
+        description: reservation?.cancelled
+          ? "Import arrêté. Rechargez le fichier pour vérifier l’aperçu avant de reprendre."
+          : e instanceof Error ? e.message : String(e),
       });
     } finally {
       // PERF-504 (T-420): always resume the bridge — ONE refreshAll from a
@@ -1193,6 +1207,14 @@ export function ExcelImportModal({
         <div className="flex flex-col items-center justify-center gap-4 py-8">
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
           <p role="status" className="text-sm font-medium">{commitProgress?.label ?? "Préparation…"}</p>
+          {canStop && (
+            <Button variant="outline" onClick={() => {
+              activeWriter.current?.cancel();
+              setCanStop(false);
+            }}>
+              Arrêter l’import
+            </Button>
+          )}
           {commitProgress && commitProgress.total > 0 && (
             <span className="text-xs tabular-nums">{commitProgress.current} / {commitProgress.total} lignes</span>
           )}

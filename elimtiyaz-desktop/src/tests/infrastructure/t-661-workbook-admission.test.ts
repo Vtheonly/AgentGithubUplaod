@@ -62,3 +62,38 @@ it("fails closed for missing file identity, invalid status and denied completion
   if (!reservation) throw new Error("expected admission");
   await expect(reservation.complete()).rejects.toThrow(/non confirmé/);
 });
+
+it("lets the current batch settle but refuses later workbook calls and completion after a stop", async () => {
+  const paths: string[] = [];
+  let finish!: () => void;
+  let started!: () => void;
+  const first = new Promise<void>(resolve => { started = resolve; });
+  const hold = new Promise<void>(resolve => { finish = resolve; });
+  const client = createClient("http://127.0.0.1:54321", "local", {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { fetch: async (url, init) => {
+      const path = String(url).split("/").pop()!;
+      paths.push(path);
+      if (new Headers(init?.headers).has("x-workbook-attempt")) {
+        started();
+        await hold;
+      }
+      return Response.json(path === "begin_workbook_import" ? "attempt" : true);
+    } },
+  });
+  getClient.mockReturnValue(client);
+  const lease = await reserveWorkbook();
+  if (!lease) throw new Error("expected admission");
+  const bound = lease.bind({ client });
+  const batch = Promise.resolve(bound.client.from("payments").insert({ amount: 1 }));
+  await first;
+  lease.cancel();
+  finish();
+  expect((await batch).error).toBeNull();
+  expect((await bound.client.from("payments").insert({ amount: 2 })).error).toBeTruthy();
+  expect((await bound.client.rpc("upsert_parent_from_import")).error).toBeTruthy();
+  await expect(lease.complete()).rejects.toThrow(/arrêté/);
+  await lease.release();
+  expect((await client.from("payments").insert({ amount: 3 })).error).toBeNull();
+  expect(paths).toEqual(["begin_workbook_import", "payments", "end_workbook_import", "payments"]);
+});
