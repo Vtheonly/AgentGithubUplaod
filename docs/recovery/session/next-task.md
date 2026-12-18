@@ -1,3 +1,7 @@
+## Session 108 · 2026-12-18 · dfa31f0
+
+T-406 CHAT-100 IN_PROGRESS. Next exercise automatic contact activation through ADR-012 and authenticated replies. T-661 incomplete-state protection and T-662 live delivery remain open. See REMAINING-TASKS.md for six reviewed streams and uncertainties. Run 50284598845 passed both jobs including T-659, T-663 and the 25-migration chain. T-660 fixed-date census reproduced 137 warnings. No discount policy or production change.
+
 ## Session 108 · T-663 / IMPORT-123 / TEST-511 · 2026-12-18
 
 IN_PROGRESS. Registration below supersedes the sidecar's assumptions about the push. 0022 was already present but the T-575 layout pin was absent. a32650e restores 52/52 after a reproduced 51/52. a2f0524 enforces six-identity RLS and placeholder preservation on disposable PGlite (both passed locally). cf6a0a8 adds packaged contact edits and replay. 331b0b7 adds authenticated attendance downloads and payment delivery. Inspect [CI](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/50280454918) before closure. Check student-document policy intent separately. No storage grants changed on the platform.
