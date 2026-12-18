@@ -1,5 +1,5 @@
 // Run only against a disposable local native PostgreSQL with the repository
-// compatibility prologue and migrations through 0020. All fixtures roll back.
+// compatibility prologue and migrations through 0023. All fixtures roll back.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
@@ -65,10 +65,29 @@ try {
   assert.equal((await first("select count(*)::int n from sync_queue where id=$1", [tentative.id])).n, 0);
   const old = await begin();
   assert.ok(old);
+  const digest = "a".repeat(64);
+  const checkpoint = async (key = digest) =>
+    (await first("select workbook_checkpoint($1) state", [key])).state;
+  const track = async (token, generation = null) =>
+    (await first("select track_workbook($1,$2,$3) ok", [token, digest, generation])).ok;
+  const complete = async token => (await first("select complete_workbook($1) ok", [token])).ok;
+  assert.equal(await track(old), true);
+  const pending = await checkpoint();
+  assert.equal(pending.incomplete, true);
+  assert.equal((await checkpoint("b".repeat(64))).other_pending, true);
+  await asStaff(0, old);
+  await query("update parents set first_name=first_name where parent_code='T661' and tenant_id=current_tenant_id()");
+  await query("savepoint cancelled_chunk");
+  await query("update payments set amount=amount where tenant_id=current_tenant_id()");
+  await query("rollback to cancelled_chunk");
+  await query("reset role");
+  assert.deepEqual((await first("select writes from workbook_progress where attempt=$1", [old])).writes, { parents: 1 });
   await asStaff(1, old);
+  assert.equal(await complete(old), false);
   await blocked("55P03");
   assert.equal(await end(old), false);
   await asStaff(2);
+  assert.deepEqual(await checkpoint(), { generation: null, incomplete: false, other_pending: false });
   const other = await begin();
   assert.ok(other);
   await asStaff(2, other);
@@ -81,6 +100,8 @@ try {
   await query("update workbook_admission set expires_at=clock_timestamp()-interval '1 second' where tenant_id=$1", [schools[0]]);
   await asStaff(0, old);
   await blocked("55000");
+  assert.equal(await complete(old), false);
+  assert.deepEqual(await checkpoint(), pending);
   await asStaff(1);
   const next = await begin();
   assert.ok(next && next !== old);
@@ -88,12 +109,21 @@ try {
   assert.equal(await end(old), false);
   await blocked("55P03");
   await asStaff(1, next);
+  assert.equal(await track(next), false);
+  assert.equal(await track(next, pending.generation), true);
+  assert.equal(await complete(old), false);
+  assert.equal((await checkpoint()).incomplete, true);
   assert.equal((await first("select label from academic_years where tenant_id=current_tenant_id() and code='2026-2027'")).label, "Original");
   await query("update parents set first_name='Correction' where tenant_id=current_tenant_id() and parent_code='T661'");
   assert.equal(await name(), "Correction");
   assert.equal((await query("update payments set amount=120 where tenant_id=current_tenant_id() and payment_number='IMP-admission-T1'")).rowCount, 1);
   assert.deepEqual(await amount(), { n: 1, total: 120 });
+  assert.equal(await complete(next), true);
+  assert.equal((await checkpoint()).incomplete, false);
+  assert.notEqual((await checkpoint()).generation, pending.generation);
   assert.equal(await end(next), true);
+  assert.equal(await complete(next), false);
+  console.log("Workbook progress, transaction rollback, expired writer and fresh generation checks passed.");
   await asStaff(0);
   assert.equal((await edit()).rowCount, 1);
   await replay(payment);

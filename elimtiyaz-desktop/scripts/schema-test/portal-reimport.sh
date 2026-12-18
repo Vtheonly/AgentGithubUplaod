@@ -17,6 +17,8 @@ for ((i=0; i<900; i++)); do
   if grep -Fq "local-pg: READY" "$log"; then
     timeout 120 node t662-portal-isolation.mjs
     timeout 120 node t663-reimport-placeholder-preservation.mjs
+    timeout 120 node t661-workbook-expiry.mjs
+    timeout 120 node t661-queue-reconciliation.mjs
     exit 0
   fi
   sleep 0.2
