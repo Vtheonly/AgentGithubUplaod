@@ -32,7 +32,7 @@ import { useRepositories } from "../../app/providers/repository-provider";
 import { useToast } from "../../app/providers/toast-provider";
 import { useAuth } from "../../app/providers/auth-provider";
 import { useSyncActions } from "../../app/providers/sync-provider";
-import { reserveWorkbook, type WorkbookReservation } from "../../infrastructure/supabase/workbook-admission";
+import { readWorkbookCheckpoint, reserveWorkbook, type WorkbookCheckpoint, type WorkbookReservation } from "../../infrastructure/supabase/workbook-admission";
 import { isSupabaseConfigured, useSupabase } from "../../infrastructure/supabase/backend-access";
 import {
   pauseFinancialRealtime,
@@ -146,6 +146,8 @@ export function ExcelImportModal({
   /** The collected ETAT rows from the dry-run (the review surface's join data). */
   const [erRows, setErRows] = useState<ReadonlyArray<{ record: ImportRecord; rowIndex: number }>>([]);
   const [erBusy, setErBusy] = useState(false);
+  const [checkpoint, setCheckpoint] = useState<WorkbookCheckpoint | null>(null);
+  const [recoveryReviewed, setRecoveryReviewed] = useState(false);
   const reviewedVersion = useRef<string | null>(null);
   const [inspection, setInspection] = useState("");
   const [conflictReport, setConflictReport] = useState<ImportPaymentConflictReport | null>(null);
@@ -167,6 +169,8 @@ export function ExcelImportModal({
 
   function reset() {
     setHistoricalConfirm(null);
+    setCheckpoint(null);
+    setRecoveryReviewed(false);
     reviewedVersion.current = null;
     setStage("select");
     setFileName(null);
@@ -331,6 +335,7 @@ export function ExcelImportModal({
           description: "Vérifiez les feuilles, les colonnes et les lignes signalées avant de réessayer." });
         return;
       }
+      if (useSupabase) setCheckpoint(await readWorkbookCheckpoint(ctx.fileChecksum));
       if (collectedRows.length) {
         setInspection("Comparaison des familles et des paiements…");
         try {
@@ -532,6 +537,10 @@ export function ExcelImportModal({
         );
         if (bindings.size > 0) erMatcher = new ConfirmedEntityMatcher(bindings);
       }
+      if (reservation) {
+        if (!checkpoint || checkpoint.digest !== previewCtx.fileChecksum) throw new Error("Rechargez le fichier.");
+        await reservation.track(checkpoint);
+      }
       const engine = getEngine(erMatcher, reservation);
       const stop = engine.on("sheet:progress", ({ sheet, read, total, writing }) =>
         setCommitProgress({ phase: "importing", current: read, total,
@@ -588,9 +597,6 @@ export function ExcelImportModal({
       // at the end" bug where files were auto-downloaded on every commit.
       setReports(ctx.reports ?? null);
       setCommitCtx(ctx);
-      setCommitProgress({ phase: "done", current: ctx.stats.rowsRead, total: ctx.stats.rowsRead, label: "Import terminé" });
-      setStage("done");
-
       const inserted = ctx.stats.rowsImported;
       const updated = ctx.stats.rowsUpdated;
       const skipped = ctx.stats.rowsSkipped;
@@ -607,7 +613,14 @@ export function ExcelImportModal({
         setSkipErrors(skipErrors);
       }
 
-      if (skipped > 0 && skipErrors.length > 0) {
+      if (reservation && (ctx.errors.length || ctx.stats.rowsRejected)) {
+        throw new Error("Des lignes n’ont pas été enregistrées. Rechargez le fichier et vérifiez l’aperçu.");
+      }
+      if (reservation && !skipErrors.length) await reservation.complete();
+      setCommitProgress({ phase: "done", current: ctx.stats.rowsRead, total: ctx.stats.rowsRead, label: "Import terminé" });
+      setStage("done");
+
+      if (skipErrors.length > 0) {
         // Show a WARNING (not success) because rows were silently dropped.
         const firstErr = skipErrors[0];
         toast.showWarning(
@@ -625,7 +638,7 @@ export function ExcelImportModal({
       onImported?.(inserted);
 
       if (!reservation) await drainSyncQueue();
-      return true;
+      return skipErrors.length === 0;
     } catch (e) {
       reset();
       setAlert({
@@ -705,7 +718,8 @@ export function ExcelImportModal({
   const showFooter = stage === "preview" || stage === "done";
   const totalRows = previewCtx?.stats.rowsRead ?? 0;
   const totalErrors = previewCtx?.errors.length ?? 0;
-  const canCommit = !parsing && !erBusy && !totalErrors && !!previewCtx?.stats.rowsImported &&
+  const canCommit = (!useSupabase || (!!checkpoint && (!checkpoint.incomplete || recoveryReviewed))) &&
+    !parsing && !erBusy && !totalErrors && !!previewCtx?.stats.rowsImported &&
     importCommitGate(conflictReport, totalRows, conflictAcknowledged, previewCtx.historicalPreview).canCommit;
 
   return (
@@ -800,6 +814,16 @@ export function ExcelImportModal({
       {/* Stage: preview */}
       {stage === "preview" && previewCtx && (
         <div className="space-y-4">
+          {checkpoint?.otherPending && (
+            <p className="text-sm text-status-warning">Un autre fichier reste à vérifier après un import interrompu.</p>
+          )}
+          {checkpoint?.incomplete && (
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={recoveryReviewed}
+                onChange={event => setRecoveryReviewed(event.target.checked)} />
+              Import interrompu. J’ai vérifié les opérations déjà enregistrées avant de reprendre.
+            </label>
+          )}
           <div className="flex items-center justify-between rounded-md border border-border p-3">
             <div className="flex items-center gap-2">
               <FileSpreadsheet className="h-4 w-4 text-primary" />

@@ -15,6 +15,16 @@ export async function reserveWorkbook() {
     bind<T extends object>(repo: T): T {
       return Object.create(repo, { client: { value: scoped } });
     },
+    async track(review: WorkbookCheckpoint) {
+      const result = await client.rpc("track_workbook", {
+        p_attempt: data, p_digest: review.digest, p_generation: review.generation,
+      });
+      if (result.error || result.data !== true) throw new Error("Rechargez le fichier et vérifiez le nouvel aperçu.");
+    },
+    async complete() {
+      const result = await client.rpc("complete_workbook", { p_attempt: data });
+      if (result.error || result.data !== true) throw new Error("Import non confirmé. Vérifiez les opérations enregistrées.");
+    },
     async release() {
       const result = await client.rpc("end_workbook_import", { p_attempt: data });
       if (result.error || result.data !== true) throw new Error("Fermeture de l’import non confirmée");
@@ -22,3 +32,20 @@ export async function reserveWorkbook() {
   };
 }
 export type WorkbookReservation = NonNullable<Awaited<ReturnType<typeof reserveWorkbook>>>;
+
+export interface WorkbookCheckpoint {
+  digest: string;
+  generation: string | null;
+  incomplete: boolean;
+  otherPending: boolean;
+}
+
+export async function readWorkbookCheckpoint(digest: string | null): Promise<WorkbookCheckpoint> {
+  const message = "Comparaison impossible. Rechargez le fichier après vérification de la connexion.";
+  if (!digest || !/^[a-f0-9]{64}$/.test(digest)) throw new Error(message);
+  const { data, error } = await getSupabaseClient().rpc("workbook_checkpoint", { p_digest: digest });
+  if (error || !data || typeof data.incomplete !== "boolean" || typeof data.other_pending !== "boolean" ||
+      !(data.generation === null || typeof data.generation === "string") ||
+      (data.incomplete && !data.generation)) throw new Error(message);
+  return { digest, generation: data.generation, incomplete: data.incomplete, otherPending: data.other_pending };
+}

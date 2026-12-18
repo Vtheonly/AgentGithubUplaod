@@ -474,7 +474,7 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
                 return route.abort("failed")
         route.continue_()
 
-    def run_import(interrupt=False):
+    def run_import(interrupt=False, recovery=False):
         ctx = browser.new_context(service_workers="block", viewport={"width": 1600, "height": 1000})
         try:
             ctx.add_init_script("localStorage.setItem('el-imtiyaz.local-config', JSON.stringify("
@@ -495,6 +495,12 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
             ack = page.get_by_role("checkbox", name=re.compile("J'ai examiné"))
             if ack.is_visible():
                 ack.check()
+            review = page.get_by_role("checkbox", name=re.compile("Import interrompu"))
+            if recovery:
+                expect(commit).to_be_disabled()
+                review.check()
+            else:
+                expect(review).to_have_count(0)
             expect(commit).to_be_enabled()
             if interrupt:
                 assert workbook_signature(sql) == "", "interruption preview mutated business streams"
@@ -513,6 +519,8 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
     assert workbook_signature(sql) == "", "interruption tenant was not empty"
     print("Starting controlled durable installment interruption", flush=True)
     run_import(interrupt=True)
+    assert sql("""select count(*) from workbook_progress where tenant_id=:'tenant'
+        and completed_at is null and (writes->>'installments')::int=500;""") == "1"
     partial = workbook_signature(sql)
     report_race_signatures(expected, partial)
     def parse(value):
@@ -529,7 +537,8 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
 
     for turn in (1, 2):
         print("Fresh workstation recovery attempt", turn, flush=True)
-        run_import()
+        run_import(recovery=turn == 1)
+        assert sql("select count(*) from workbook_progress where tenant_id=:'tenant' and completed_at is not null;") == "1"
         actual = workbook_signature(sql)
         report_race_signatures(expected, actual)
         assert actual == expected, "fresh workstation recovery differs from sequential control"

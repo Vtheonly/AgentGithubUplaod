@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { createClient } from "@supabase/supabase-js";
-import { reserveWorkbook } from "../../infrastructure/supabase/workbook-admission";
+import { readWorkbookCheckpoint, reserveWorkbook } from "../../infrastructure/supabase/workbook-admission";
 
 const { getClient } = vi.hoisted(() => ({ getClient: vi.fn() }));
 vi.mock("../../infrastructure/supabase/supabase-client", () => ({ getSupabaseClient: getClient }));
@@ -25,4 +25,40 @@ it("isolates workbook RPC and direct writes from ordinary same-session writes", 
   await repo.client.from("payments").insert({ amount: 10 });
   await reservation.release();
   expect(requests).toEqual([null, "attempt", "attempt", null, null]);
+});
+
+it("binds the reviewed generation to the lease and never equates release with completion", async () => {
+  const digest = "a".repeat(64);
+  const rpc = vi.fn()
+    .mockResolvedValueOnce({ data: { generation: "reviewed", incomplete: true, other_pending: false } })
+    .mockResolvedValueOnce({ data: "lease" })
+    .mockResolvedValueOnce({ data: false })
+    .mockResolvedValueOnce({ data: true });
+  getClient.mockReturnValue({ rpc, schema: () => ({ headers: new Headers() }) });
+  const review = await readWorkbookCheckpoint(digest);
+  expect(review.incomplete).toBe(true);
+  const reservation = await reserveWorkbook();
+  if (!reservation) throw new Error("expected admission");
+  await expect(reservation.track(review)).rejects.toThrow(/Rechargez/);
+  await reservation.release();
+  expect(rpc.mock.calls).toEqual([
+    ["workbook_checkpoint", { p_digest: digest }],
+    ["begin_workbook_import"],
+    ["track_workbook", { p_attempt: "lease", p_digest: digest, p_generation: "reviewed" }],
+    ["end_workbook_import", { p_attempt: "lease" }],
+  ]);
+});
+
+it("fails closed for missing file identity, invalid status and denied completion", async () => {
+  const rpc = vi.fn()
+    .mockResolvedValueOnce({ data: { incomplete: true, generation: null, other_pending: false } })
+    .mockResolvedValueOnce({ data: "lease" })
+    .mockResolvedValueOnce({ data: false });
+  getClient.mockReturnValue({ rpc, schema: () => ({ headers: new Headers() }) });
+  await expect(readWorkbookCheckpoint(null)).rejects.toThrow(/Comparaison/);
+  expect(rpc).not.toHaveBeenCalled();
+  await expect(readWorkbookCheckpoint("0".repeat(64))).rejects.toThrow(/Comparaison/);
+  const reservation = await reserveWorkbook();
+  if (!reservation) throw new Error("expected admission");
+  await expect(reservation.complete()).rejects.toThrow(/non confirmé/);
 });
