@@ -112,7 +112,25 @@ try {
     stage = label(table) + " insert";
     assert.ifError((await admin.from(table).insert(rows.map(row => row[table]))).error);
   }
-  const missing = () => seen.some(events => topics.some(table => !events[table].length));
+  // MSG-200 produces exactly one additional notification per private
+  // recipient. Resolve its generated ID independently of the event stream.
+  stage = "chat notification readback";
+  const expected = await Promise.all(rows.map(async (row, i) => {
+    const message = row.chat_messages;
+    const { data, error } = await admin.from("notifications")
+      .select("id,target_user_id,tenant_id,created_by")
+      .eq("link_entity_type", "chat_channel").eq("link_entity_id", message.channel_id).single();
+    assert.ifError(error);
+    assert.equal(data.tenant_id, families[i].tenant);
+    assert.equal(data.target_user_id, families[i].profile);
+    assert.equal(data.created_by, message.author_id);
+    assert.notEqual(data.id, row.notifications.id);
+    const ids = Object.fromEntries(topics.map(table => [table, [row[table].id]]));
+    ids.notifications.push(data.id);
+    return ids;
+  }));
+  const missing = () => seen.some((events, i) =>
+    topics.some(table => events[table].length < expected[i][table].length));
   for (let n = 0; n < 150 && missing(); n++) await sleep(200);
   await sleep(2000);
   stage = "disconnected";
@@ -120,7 +138,7 @@ try {
   seen.forEach((events, i) => {
     for (const table of topics) {
       stage = (events[table].length ? "unexpected " : "missing ") + label(table) + " event";
-      assert.deepEqual(events[table], [rows[i][table].id]);
+      assert.deepEqual(events[table].slice().sort(), expected[i][table].slice().sort());
     }
   });
   console.log("PASS");

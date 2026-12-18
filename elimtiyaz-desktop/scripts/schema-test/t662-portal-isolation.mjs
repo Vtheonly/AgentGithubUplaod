@@ -217,8 +217,12 @@ try {
   await sendContact(hello, null);
   await become(admin, schools[0]);
   await sendContact(randomUUID(), hello);
+  const notice = "select target_user_id,created_by from notifications where link_entity_type='chat_channel' and link_entity_id=$1";
+  assert.deepEqual((await query(notice, [contact])).rows, [{ target_user_id: pair[1], created_by: pair[0] }]);
   for (const [who, expected] of [[account,2], [families[0].adult,0]]) {
     await become(who, schools[0]);
+    assert.deepEqual((await query(notice, [contact])).rows,
+      who === account ? [{ target_user_id: pair[0], created_by: pair[1] }] : []);
     assert.equal((await query("select id from chat_messages where channel_id=$1", [contact])).rowCount, expected);
   }
   await query("reset role");
