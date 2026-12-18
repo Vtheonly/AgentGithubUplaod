@@ -995,7 +995,8 @@ from parents where id='{parent}' and tenant_id=:'tenant' and deleted_at is null;
             with package_window(pw, dist, config, root / "contact") as page:
                 editor = open_crm_editor(page, account, code)
                 number = editor.get_by_placeholder("0550 12 34 56").first
-                selector = editor.get_by_role("combobox").filter(has_text=re.compile("Français|English"))
+                selector = editor.get_by_role("combobox", name="Langue préférée", exact=True)
+                print("Checking packaged contact", step, flush=True)
                 expect(number).to_have_value(phone)
                 expect(selector).to_have_text("Français" if language == "fr" else "English")
                 if step == "restart":

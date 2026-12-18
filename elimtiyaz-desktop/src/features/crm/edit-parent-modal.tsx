@@ -42,6 +42,8 @@ const NO_TRANSPORT = "__none__";
 export const PHONE_RE = /^[+]?[0-9\s]{8,15}$/;
 export const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
+const LANGUAGE_LABELS = { fr: "Français", ar: "العربية", en: "English" } as const;
+
 export function EditParentModal({
   parentId,
   open,
@@ -219,16 +221,18 @@ export function EditParentModal({
             </SelectContent>
           </Select>
         </FormField>
-        <FormField label="Langue préférée">
+        <FormField label="Langue préférée" htmlFor="edit-parent-language">
           <Select
             value={preferredLanguage}
             onValueChange={(v) => setPreferredLanguage(v as "fr" | "ar" | "en")}
           >
-            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectTrigger id="edit-parent-language">
+              <SelectValue>{LANGUAGE_LABELS[preferredLanguage]}</SelectValue>
+            </SelectTrigger>
             <SelectContent>
-              <SelectItem value="fr">Français</SelectItem>
-              <SelectItem value="ar">العربية</SelectItem>
-              <SelectItem value="en">English</SelectItem>
+              {Object.entries(LANGUAGE_LABELS).map(([code, label]) => (
+                <SelectItem key={code} value={code}>{label}</SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </FormField>

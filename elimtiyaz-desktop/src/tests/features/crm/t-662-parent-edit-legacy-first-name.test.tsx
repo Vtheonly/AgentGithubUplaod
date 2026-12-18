@@ -89,6 +89,7 @@ function makeImportedParent(over: Partial<Parent>): Parent {
 
 const IMPORTED_PARENT = makeImportedParent({});
 const NAMED_PARENT = makeImportedParent({
+  preferredLanguage: "en",
   id: "5f1d0000-0000-4000-8000-00000000b602",
   code: "PAR-2027-B602",
   firstName: "Lea",
@@ -178,6 +179,15 @@ function renderEditParentModal(parentId: string): RecordingParentRepository {
 }
 
 describe("T-662 parent edit — legacy empty prénom must not block unrelated edits", () => {
+  it.each([[IMPORTED_PARENT, "Français"], [NAMED_PARENT, "English"]] as const)(
+    "shows the stored language on opening the editor (%s)",
+    async (parent, language) => {
+      renderEditParentModal(parent.id);
+      const trigger = await screen.findByRole("combobox", { name: "Langue préférée" });
+      await waitFor(() => expect(trigger.textContent).toBe(language));
+    },
+  );
+
   it("saves an occupation-only edit on an imported parent without inventing a prénom", async () => {
     const rec = renderEditParentModal(IMPORTED_PARENT.id);
     await waitFor(() => expect(inputByLabel("Prénom").value).toBe(""));
