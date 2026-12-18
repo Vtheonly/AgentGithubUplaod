@@ -1,10 +1,15 @@
 // Disposable loopback PostgreSQL only. Exercise the portal's ordinary reads
 // with RLS enabled, including identity switches over the same connection.
+// T-663 (Session 108) adds the storage-object authorization matrix:
+// per-family parent reads on attendance-justifications, the closed
+// student-documents boundary for portal identities, tenant-scoped staff
+// reads, and the cross-tenant staff refusal.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 
-const db = new Client({ host: "127.0.0.1", port: 55499, user: "postgres", database: "postgres" });
+const port = Number(process.env.LOCAL_PG_PORT ?? 55499);
+const db = new Client({ host: "127.0.0.1", port, user: "postgres", database: "postgres" });
 const query = (sql, args) => db.query(sql, args);
 async function user(tenant, role) {
   const id = randomUUID();
@@ -42,8 +47,14 @@ try {
       values($1,$2,$3,'Test','direct','portal',array[$4::uuid])`, [channel, tenant, "C"+families.length, profile.id]);
     await query(`insert into chat_messages(id,tenant_id,channel_id,author_id,body)
       values($1,$2,$3,$4,'Test')`, [message, tenant, channel, profile.id]);
-    families.push({ tenant, parent, child, receipt, adult, pupil, document, channel, message });
+    const note = randomUUID(), dossier = randomUUID();
+    await query(`insert into storage.objects(id,bucket_id,name)
+      values($1,'attendance-justifications',$2),($3,'student-documents',$4)`,
+      [note, `${tenant}/${child}/absence-note.jpg`, dossier, `${tenant}/${child}/bulletin.pdf`]);
+    families.push({ tenant, parent, child, receipt, adult, pupil, document, channel, message, note, dossier });
   }
+  const staffA = await user(schools[0], "financial_officer");
+  const staffB = await user(schools[1], "financial_officer");
   await query("set local role authenticated");
   for (const f of [...families, families[0]]) {
     for (const actor of [f.adult, f.pupil]) {
@@ -59,6 +70,38 @@ try {
     }
   }
   console.log("Portal roster, payment, document metadata and chat reads passed for six accounts, two schools and a return to the initial family.");
+
+  // ── T-663: storage-object authorization ──────────────────────
+  const become = (actor, tenant) =>
+    query("select set_config('request.jwt.claims',$1,true)",
+      [JSON.stringify({ sub: actor, role: "authenticated", app_metadata: { tenant_id: tenant } })]);
+  const objects = async bucket =>
+    (await query("select id from storage.objects where bucket_id=$1", [bucket])).rows.map(r => r.id).sort();
+  for (const f of families) {
+    await become(f.adult, f.tenant);
+    assert.deepEqual(await objects("attendance-justifications"), [f.note],
+      "a parent read a foreign family's attendance-justification object");
+    assert.deepEqual(await objects("student-documents"), [],
+      "a parent read a student-documents object (staff-only bucket)");
+    await become(f.pupil, f.tenant);
+    assert.deepEqual(await objects("attendance-justifications"), [],
+      "a student read an attendance-justification object");
+    assert.deepEqual(await objects("student-documents"), [],
+      "a student read a student-documents object");
+  }
+  const firstSchool = families.filter(f => f.tenant === schools[0]);
+  await become(staffA, schools[0]);
+  assert.deepEqual(await objects("student-documents"), firstSchool.map(f => f.dossier).sort(),
+    "same-tenant staff student-documents visibility differs from the tenant roster");
+  assert.deepEqual(await objects("attendance-justifications"), firstSchool.map(f => f.note).sort(),
+    "same-tenant staff attendance-justifications visibility differs from the tenant roster");
+  const otherSchool = families.filter(f => f.tenant === schools[1]);
+  await become(staffB, schools[1]);
+  assert.deepEqual(await objects("student-documents"), otherSchool.map(f => f.dossier).sort(),
+    "the cross-tenant staff refusal failed on student-documents");
+  assert.deepEqual(await objects("attendance-justifications"), otherSchool.map(f => f.note).sort(),
+    "the cross-tenant staff refusal failed on attendance-justifications");
+  console.log("Storage object authorization passed: per-family parent reads, the closed student-documents boundary for portal identities, tenant-scoped staff reads and the cross-tenant refusal.");
 } finally {
   await query("rollback");
   await db.end();

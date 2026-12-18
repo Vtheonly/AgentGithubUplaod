@@ -120,7 +120,7 @@ as $$
   select auth.jwt() ->> 'email'
 $$;
 
--- ── §3 The storage schema (Storage API preconditions) ────────────────────
+-- ── §3 The storage schema (Storage API preconditions) ──────────────────
 create schema if not exists storage;
 grant usage on schema storage to anon, authenticated, service_role;
 
@@ -179,7 +179,14 @@ as $$
     end
 $$;
 
--- ── §4 The realtime publication ───────────────────────────────────────────
+-- The real platform also enables RLS on storage.objects and grants SELECT
+-- to authenticated (the per-bucket policies the chain creates in §13 are
+-- the actual gate). Without these two preconditions the policies sit inert
+-- in this harness and any storage-authorization probe would test nothing.
+alter table storage.objects enable row level security;
+grant select on storage.objects to authenticated;
+
+-- ── §4 The realtime publication ───────────────────────────────────
 do $$
 begin
   if not exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
@@ -192,7 +199,7 @@ exception when others then
   raise notice 'supabase_realtime publication unavailable on this runtime; skipping.';
 end $$;
 
--- ── §5 The migrations bookkeeping table ───────────────────────────────────
+-- ── §5 The migrations bookkeeping table ─────────────────────
 -- NOT created here: the chain itself creates `supabase_migrations` and the
 -- 0001 self-registration (version text primary key, statements text[],
 -- name text — the recorded local shape). The prologue creates nothing the
