@@ -832,6 +832,7 @@ describe("T-575 M — the migrations layout lane + deriveTargetRef", () => {
       "0023_workbook_progress.sql",
       "0024_roster_sync_language.sql",
       "0025_parent_document_return.sql",
+      "0026_parent_contact_activation.sql",
     ]);
 
     expect(evaluateMigrationsLayout(["0002_next.sql"]).ok).toBe(false); // the baseline is missing

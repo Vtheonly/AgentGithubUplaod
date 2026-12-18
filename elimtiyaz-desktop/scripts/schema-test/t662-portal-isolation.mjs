@@ -184,6 +184,60 @@ try {
     await query("rollback to outsider");
   }
   console.log("Manager and worker group post/reply passed. Non-members denied.");
+
+  await query("reset role");
+  const admin = await user(schools[0], "super_admin");
+  const account = await user(schools[0], "parent");
+  const pair = [await profileFor(account), await profileFor(admin)];
+  await query("update user_profiles set status='pending' where id=$1", [pair[0]]);
+  await query(`insert into parents(tenant_id,parent_code,first_name,last_name,primary_phone,auth_user_id)
+    values($1,'P-contact','Test','Contact','0550000099',$2)`, [schools[0], account]);
+  const contacts = async () => (await query(`select id from chat_channels where tenant_id=$1
+    and scope='portal' and channel_type='direct' and member_ids @> $2::uuid[] and cardinality(member_ids)=2`,
+    [schools[0], pair])).rows;
+  assert.deepEqual(await contacts(), []);
+  await query("update user_profiles set status='active' where id=$1", [pair[0]]);
+  const opened = await contacts();
+  assert.equal(opened.length, 1, "Activation must create one contact");
+  const contact = opened[0].id;
+  for (const active of [false, true]) {
+    await query("update parents set is_active=$1 where auth_user_id=$2", [active, account]);
+  }
+  assert.deepEqual(await contacts(), opened);
+  await query("set local role authenticated");
+  await become(account, schools[0]);
+  await query("savepoint private_helper");
+  await assert.rejects(query("select public.ensure_portal_contact($1,$2,null,true)", [pair[0],schools[0]]),
+    err => err.code === "42501");
+  await query("rollback to private_helper");
+  assert.equal((await query("select id from open_parent_admin_channel()")).rows[0].id, contact);
+  const sendContact = (id, reply) => query(`insert into chat_messages(id,tenant_id,channel_id,author_id,body,parent_message_id)
+    values($1,$2,$3,current_user_profile_id(),'Contact',$4)`, [id,schools[0],contact,reply]);
+  const hello = randomUUID();
+  await sendContact(hello, null);
+  await become(admin, schools[0]);
+  await sendContact(randomUUID(), hello);
+  for (const [who, expected] of [[account,2], [families[0].adult,0]]) {
+    await become(who, schools[0]);
+    assert.equal((await query("select id from chat_messages where channel_id=$1", [contact])).rowCount, expected);
+  }
+  await query("reset role");
+  assert.equal((await query("select id from audit_logs where entity_id=$1 and action='chat.parent_admin_channel_open'",
+    [contact])).rowCount, 1);
+  // A school without an administrator still accepts the binding. A late
+  // parent grant resolves the local support fallback, never another school.
+  const late = await user(schools[1], "student");
+  const lateProfile = await profileFor(late);
+  await query(`insert into parents(tenant_id,parent_code,first_name,last_name,primary_phone,auth_user_id)
+    values($1,'P-late','Test','Contact','0550000098',$2)`, [schools[1], late]);
+  const fallback = await profileFor(await user(schools[1], "support_staff"));
+  const lateMembers = async () => (await query("select member_ids from chat_channels where $1=any(member_ids)",
+    [lateProfile])).rows.map(row => row.member_ids.sort());
+  assert.deepEqual(await lateMembers(), []);
+  await query(`insert into role_assignments(tenant_id,user_profile_id,role_id)
+    select $1,$2,id from roles where code='parent'`, [schools[1],lateProfile]);
+  assert.deepEqual(await lateMembers(), [[lateProfile,fallback].sort()]);
+  console.log("Parent activation, reactivation, manual reopen and private replies passed.");
 } finally {
   await query("rollback");
   await db.end();
