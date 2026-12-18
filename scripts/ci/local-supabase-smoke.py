@@ -59,8 +59,43 @@ def main():
     assert isinstance(rows, list)
     print("Local required containers running; disposable actual Auth sign-in and authenticated REST request passed.")
     if staff_mode:
+        verify_portal_delivery(request, anon, service)
         verify_staff_reviews(request, anon, service, first)
     print("Scope excludes parent portal and packaged Windows acceptance.")
+
+def verify_portal_delivery(request, anon, service):
+    from pathlib import Path
+    tenants = [str(uuid.uuid4()), str(uuid.uuid4())]
+    families = []
+    for i, tenant in enumerate([tenants[0], tenants[0], tenants[1]]):
+        account = create_account(request, service)
+        parent, child = uuid.uuid4(), uuid.uuid4()
+        sql = workbook_reader(tenant, account)
+        sql(f"""
+insert into tenants(id,name,slug) values(:'tenant','Test','school-' || :'tenant')
+on conflict (id) do nothing;
+with activated as (
+ update user_profiles set tenant_id=:'tenant', status='active'
+ where auth_user_id=:'uid' returning id,tenant_id
+)
+insert into role_assignments(tenant_id,user_profile_id,role_id)
+select p.tenant_id,p.id,r.id from activated p cross join roles r where r.code='parent';
+insert into parents(id,tenant_id,parent_code,first_name,last_name,primary_phone,auth_user_id)
+values('{parent}',:'tenant','P{i}','Test','Famille','055000000{i}',:'uid');
+insert into students(id,tenant_id,parent_id,student_code,first_name,last_name,date_of_birth)
+values('{child}',:'tenant','{parent}','S{i}','Test','Élève','2014-01-01');
+""")
+        families.append(dict(tenant=tenant, parent=str(parent), child=str(child),
+                             token=sign_in(request, anon, account)))
+    probe = Path(__file__).resolve().parents[2] / "elimtiyaz-desktop/scripts/ci/portal-delivery.mjs"
+    result = subprocess.run(["node", str(probe)], text=True, capture_output=True, timeout=110,
+                            input=json.dumps(dict(anon=anon, service=service, families=families)))
+    if result.returncode or result.stdout.strip() != "PASS":
+        if re.fullmatch(r"Failed local [a-z ]+", result.stdout.strip()):
+            print(result.stdout.strip(), flush=True)
+        raise RuntimeError("Local endpoint portal boundary probe failed")
+    print("Authenticated storage and payment event isolation passed for three families across two schools.", flush=True)
+
 
 def create_account(request, service):
     email = "ci-smoke-" + secrets.token_hex(8) + "@example.invalid"
