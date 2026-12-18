@@ -540,6 +540,11 @@ describe("UI-307 — AnalyticsTab render (the report page)", () => {
 
   it("aging composition renders the normalized shares + total row", () => {
     renderChartsView();
+    const region = screen.getByRole("region", { name: "Ancienneté des impayés" });
+    expect(region).toHaveAttribute("tabindex", "0");
+    expect(within(region).getByRole("table")).toBe(screen.getByTestId("aging-table"));
+    region.focus();
+    expect(region).toHaveFocus();
     const bar = screen.getByTestId("aging-stacked-bar");
     const segments = bar.querySelectorAll("[role='progressbar']");
     expect(segments.length).toBe(3);

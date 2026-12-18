@@ -662,7 +662,12 @@ export function RecoveryFunnelCard({
                 </p>
               </div>
             ) : (
-              <div className="overflow-x-auto rounded-lg border border-border/70">
+              <div
+                role="region"
+                aria-label="Suivi du recouvrement"
+                tabIndex={0}
+                className="overflow-x-auto rounded-lg border border-border/70 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              >
                 <table className="w-full min-w-[760px] border-collapse text-sm">
                   <thead className="bg-muted/45 text-left text-[10px] uppercase tracking-wide text-muted-foreground">
                     <tr>

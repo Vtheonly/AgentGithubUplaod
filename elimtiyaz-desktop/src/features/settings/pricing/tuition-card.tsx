@@ -114,7 +114,12 @@ export function TuitionCard() {
       </CardHeader>
 
       <CardContent className="p-0">
-        <div className="overflow-x-auto">
+        <div
+          role="region"
+          aria-label="Tarifs de scolarité"
+          tabIndex={0}
+          className="overflow-x-auto focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        >
           <table className="w-full text-xs">
             <thead className="bg-muted/30 text-muted-foreground text-left uppercase">
               <tr>

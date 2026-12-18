@@ -116,7 +116,12 @@ export function PivotMatrixCard({
         <CardHeaderActions>{headerActions}</CardHeaderActions>
       </CardHeader>
 
-      <CardContent className="p-0 flex-1 overflow-x-auto">
+      <CardContent
+        role="region"
+        aria-label="Effectifs et reste à payer"
+        tabIndex={0}
+        className="p-0 flex-1 overflow-x-auto focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      >
         <table className="w-full text-xs">
           <thead className="bg-muted/30 text-muted-foreground text-left">
             <tr className="border-b border-border/60">

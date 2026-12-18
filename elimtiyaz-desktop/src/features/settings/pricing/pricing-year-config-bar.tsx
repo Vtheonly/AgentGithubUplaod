@@ -252,7 +252,12 @@ export function PricingYearConfigBar() {
                 <summary className="text-xs cursor-pointer text-muted-foreground select-none">
                   Aperçu de la grille scolarité ({preview.rows.length} niveaux)
                 </summary>
-                <div className="mt-2 max-h-56 overflow-auto rounded border bg-background">
+                <div
+                  role="region"
+                  aria-label="Aperçu des tarifs de scolarité"
+                  tabIndex={0}
+                  className="mt-2 max-h-56 overflow-auto rounded border bg-background focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                >
                   <table className="w-full text-xs">
                     <thead className="sticky top-0 bg-muted/80">
                       <tr>

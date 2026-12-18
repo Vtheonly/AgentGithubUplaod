@@ -102,7 +102,12 @@ export function AgingCompositionCard({
               ))}
             </div>
 
-            <div className="overflow-x-auto">
+            <div
+              role="region"
+              aria-label="Ancienneté des impayés"
+              tabIndex={0}
+              className="overflow-x-auto focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            >
               <table className="w-full text-xs" data-testid="aging-table">
                 <thead>
                   <tr className="text-muted-foreground border-b border-border/60 text-left">

@@ -853,7 +853,12 @@ function Student360Modal({
             title="Notes et évaluations"
             description={`${studentAssessments.length} évaluation(s) réelle(s), avec les snapshots de coefficients`}
           >
-            <div className="max-h-52 overflow-auto">
+            <div
+              role="region"
+              aria-label="Notes et évaluations"
+              tabIndex={studentAssessments.length > 0 ? 0 : undefined}
+              className="max-h-52 overflow-auto focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            >
               {studentAssessments.length > 0 ? (
                 <table className="w-full text-xs">
                   <thead className="sticky top-0 bg-surface-panel text-muted-foreground">
@@ -1282,7 +1287,12 @@ export function OperationalQueryConsole({
                 <p>Tous les profils vérifiés sont réguliers.</p>
               </div>
             ) : (
-              <div className="max-h-[380px] overflow-y-auto">
+              <div
+                role="region"
+                aria-label="Dossiers des élèves"
+                tabIndex={0}
+                className="max-h-[380px] overflow-auto focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              >
                 <table className="w-full text-xs">
                   <thead className="text-muted-foreground sticky top-0 bg-surface-panel z-10 text-left">
                     <tr className="border-b border-border/60">

@@ -106,7 +106,12 @@ export function FamilyConcentrationCard({
           Aucune famille avec un reste à payer.
         </p>
       ) : (
-        <div className="overflow-x-auto">
+        <div
+          role="region"
+          aria-label="Reste à payer par famille"
+          tabIndex={0}
+          className="overflow-x-auto focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        >
           <table className="w-full text-xs">
             <thead>
               <tr className="border-b border-border/60 text-muted-foreground text-left">
