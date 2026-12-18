@@ -459,7 +459,7 @@ select p.id,p.tenant_id,r.id from activated p cross join public.roles r where r.
             ctx.close()
 
 
-def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, expected):
+def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, expected, crash_table=None):
     # A separate fresh tenant from the two-writer race. Fail at an actual
     # durable installment boundary, not during preview or before any writes.
     # The same account on new browser storage must recover without SQL repairs.
@@ -467,6 +467,8 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
 
     config = dict(supabase_url="http://localhost:54321", supabase_anon_key=anon,
                   supabase_use_supabase=True)
+    table = crash_table or "installments"
+    assert table in ("ledger_entries", "payments", "installments")
     attempted = 0
     blocked = 0
 
@@ -476,15 +478,18 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
         if not req.url.startswith((origin + "/", "http://localhost:54321/")):
             return route.abort()
         if (interrupt and req.method == "POST"
-                and urllib.parse.urlsplit(req.url).path == "/rest/v1/installments"):
+                and urllib.parse.urlsplit(req.url).path == "/rest/v1/" + table):
             attempted += 1
             if attempted > 1:
                 blocked += 1
+                if crash_table:
+                    # Keep the second request pending until the process dies.
+                    return
                 return route.abort("failed")
         route.continue_()
 
-    def run_import(interrupt=False, recovery=False):
-        ctx = browser.new_context(service_workers="block", viewport={"width": 1600, "height": 1000})
+    def run_import(interrupt=False, recovery=False, writer=None):
+        ctx = (writer or browser).new_context(service_workers="block", viewport={"width": 1600, "height": 1000})
         try:
             ctx.add_init_script("localStorage.setItem('el-imtiyaz.local-config', JSON.stringify("
                                 + json.dumps(config) + "))")
@@ -514,6 +519,33 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
             if interrupt:
                 assert workbook_signature(sql) == "", "interruption preview mutated business streams"
             commit.click()
+            if writer:
+                import signal
+                import time
+                deadline = time.monotonic() + 600
+                while not blocked and time.monotonic() < deadline:
+                    page.wait_for_timeout(100)
+                assert attempted == 2 and blocked == 1
+                assert writer is not browser and writer.is_connected()
+                # Only the new disposable Chromium instance. A pidfd pins
+                # the process even if its numeric PID later gets reused.
+                session = writer.new_browser_cdp_session()
+                processes = session.send("SystemInfo.getProcessInfo")["processInfo"]
+                pid, = [proc["id"] for proc in processes if proc["type"] == "browser"]
+                assert pid > 1
+                descriptor = os.pidfd_open(pid)
+                try:
+                    signal.pidfd_send_signal(descriptor, signal.SIGKILL)
+                    # Pump Playwright on the surviving controller until it
+                    # observes the writer disconnect.
+                    with browser.new_page() as observer:
+                        deadline = time.monotonic() + 15
+                        while writer.is_connected() and time.monotonic() < deadline:
+                            observer.wait_for_timeout(50)
+                finally:
+                    os.close(descriptor)
+                assert browser.is_connected() and not writer.is_connected()
+                return
             if interrupt:
                 expect(page.get_by_text(re.compile(r"Import interrompu|Import partiel")).first).to_be_visible(
                     timeout=600000)
@@ -523,26 +555,58 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
                 expect(page.get_by_role("button", name="Terminé", exact=True)).to_be_visible(timeout=600000)
                 expect(page.get_by_text("Import réussi", exact=True)).to_be_visible()
         finally:
-            ctx.close()
+            if not writer or writer.is_connected():
+                ctx.close()
 
     assert workbook_signature(sql) == "", "interruption tenant was not empty"
-    print("Starting controlled durable installment interruption", flush=True)
-    run_import(interrupt=True)
-    assert sql("""select count(*) from workbook_progress where tenant_id=:'tenant'
-        and completed_at is null and (writes->>'installments')::int=500;""") == "1"
+    if crash_table:
+        print("Isolated browser termination after first batch", table, flush=True)
+        writer = browser.browser_type.launch(channel="chrome", args=[
+            "--no-proxy-server", "--host-resolver-rules=MAP localhost 127.0.0.1, MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"])
+        try:
+            run_import(interrupt=True, writer=writer)
+        finally:
+            if writer.is_connected():
+                writer.close()
+    else:
+        print("Starting controlled durable installment interruption", flush=True)
+        run_import(interrupt=True)
+    assert sql(f"""select count(*) from workbook_progress where tenant_id=:'tenant'
+        and completed_at is null and (writes->>'{table}')::int=500;""") == "1"
     partial = workbook_signature(sql)
     report_race_signatures(expected, partial)
+
     def parse(value):
         return {row.split("|", 1)[0]: row for row in value.splitlines()}
+
     reference, observed = parse(expected), parse(partial)
     for stream in ("parents", "students"):
         assert observed.get(stream) == reference[stream], f"interrupted import lost active {stream} links"
-    assert set(reference) == set(observed), "missing stream after installment interruption"
-    for stream in ("parents", "students", "payments", "ledger"):
-        assert observed[stream] == reference[stream], "non-installment stream differs after interruption"
-    assert int(observed["installments"].split("|")[1]) == 500, "first durable installment batch not isolated"
-    assert observed["installments"] != reference["installments"], "interruption did not leave a partial stream"
-    print("Controlled interruption: one durable batch, four reconciled streams, no false success", flush=True)
+    if crash_table:
+        order = ["parents", "students", "ledger", "payments", "installments"]
+        stopped = "ledger" if table == "ledger_entries" else table
+        index = order.index(stopped)
+        assert set(observed) == set(order[:index+1])
+        for stream in order[:index]:
+            assert observed[stream] == reference[stream], stream
+        assert int(observed[stopped].split("|")[1]) == 500
+        # Confirm a real orphan before simulating passage of the 15-minute
+        # lease on this disposable tenant. No stream or checkpoint repair.
+        assert sql("""with expired as (
+          update workbook_admission a set expires_at=clock_timestamp()-interval '1 second'
+          from workbook_progress p where p.tenant_id=:'tenant' and p.tenant_id=a.tenant_id
+          and p.attempt=a.attempt and a.actor=:'uid' and a.expires_at>clock_timestamp()
+          and p.completed_at is null returning a.tenant_id)
+          select count(*) from expired;""") == "1"
+        assert workbook_signature(sql) == partial
+        print("Orphaned lease confirmed, expiry simulated", table, flush=True)
+    else:
+        assert set(reference) == set(observed), "missing stream after installment interruption"
+        for stream in ("parents", "students", "payments", "ledger"):
+            assert observed[stream] == reference[stream], "non-installment stream differs after interruption"
+        assert int(observed["installments"].split("|")[1]) == 500, "first durable installment batch not isolated"
+        assert observed["installments"] != reference["installments"], "interruption did not leave a partial stream"
+        print("Controlled interruption: one durable batch, four reconciled streams, no false success", flush=True)
 
     for turn in (1, 2):
         print("Fresh workstation recovery attempt", turn, flush=True)
@@ -702,7 +766,7 @@ def workbook_reader(tenant, account):
 
 
 def workbook_acceptance(context, account, tenant, origin, workbook, request, anon, service_key,
-                        race_against=None, recovery_against=None, packaged_page=None):
+                        race_against=None, recovery_against=None, packaged_page=None, crash_table=None):
     # Mirror T-626's isolated tenant and administrator. Neither the browser
     # nor the importer receives the database owner or service credential.
     from datetime import date
@@ -727,7 +791,7 @@ values (:'tenant','{start-1}-{start}','{start-1}-{start}','{start-1}-09-01','{st
 """)
     if recovery_against is not None:
         workbook_interrupted_import(context.browser, account, origin, workbook, anon, sql,
-                                    recovery_against)
+                                    recovery_against, crash_table)
         return
     if race_against is not None:
         workbook_first_import_race(context.browser, account, tenant, origin, workbook, request,
@@ -1259,11 +1323,13 @@ values (:'first', :'tenant', :'parent', 'CI90-A', 'CI90', 53211, 'cash', 'paid',
         expected = workbook_acceptance(importer, create_account(request, service_key), str(uuid.uuid4()),
                                        origin, workbook, request, anon, service_key)
         importer.close()
-        # Both acceptance cases remain mandatory, but a failure in either must
+        # All acceptance cases remain mandatory, but a failure in one must
         # not prevent the other from collecting its independent local evidence.
         failed_cases = []
         for case, options in (("first-import race", {"race_against": expected}),
-                              ("durable batch recovery", {"recovery_against": expected})):
+                              ("durable batch recovery", {"recovery_against": expected}),
+                              *((f"process termination {table}", {"recovery_against": expected, "crash_table": table})
+                                for table in ("ledger_entries", "payments", "installments"))):
             scenario_context = browser.new_context(service_workers="block")
             try:
                 workbook_acceptance(scenario_context, create_account(request, service_key),
