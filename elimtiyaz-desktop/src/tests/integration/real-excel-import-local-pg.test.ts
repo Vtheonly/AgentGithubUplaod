@@ -109,6 +109,7 @@ interface DbCounts {
 }
 
 describeOrSkip("Real Excel import + re-import against the LOCAL OFFLINE PostgreSQL (T-626)", () => {
+  const fixedCensus = process.env.ETAT_FIXED_CENSUS === "1";
   let server: ChildProcess | null = null;
   let client: Client;
   let tenantId = "";
@@ -223,6 +224,12 @@ describeOrSkip("Real Excel import + re-import against the LOCAL OFFLINE PostgreS
       auditSink: { async logAction() { /* no-op */ } },
     });
 
+    // Non-period receipts and paid installments use the import clock.
+    // Freeze that clock too, otherwise a later run invents future rows.
+    if (fixedCensus) {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-12-16T10:00:00Z"));
+    }
     // 3. IMPORT #1 — the real workbook, through the real engine + real SQL.
     const bytes = new Uint8Array(fs.readFileSync(XLSX_PATH!));
     // T-661: on a fresh disposable DB, interrupt one real stream immediately
@@ -284,6 +291,7 @@ describeOrSkip("Real Excel import + re-import against the LOCAL OFFLINE PostgreS
   }, IMPORT_TIMEOUT * 2);
 
   afterAll(async () => {
+    if (fixedCensus) vi.useRealTimers();
     try { await client?.end(); } catch { /* already closed */ }
     if (server != null && !server.killed) {
       server.kill("SIGTERM");
@@ -686,6 +694,44 @@ describeOrSkip("Real Excel import + re-import against the LOCAL OFFLINE PostgreS
     expect(report.findings.find((f) => f.parentName?.includes("TASLGHOUA") && f.id.includes("price-carried-debt")))
       .toMatchObject({ category: "reconciled", amount: 394_000 });
     console.info("Persisted local SQL Auditor census", JSON.stringify(report.counts));
+    // T-660: the real-time check above stays active. Independently compare
+    // two frozen cutoffs to distinguish period anchors from cash receipts.
+    if (!fixedCensus) return;
+    for (const now of ["2026-12-16T12:00:00Z", "2027-04-01T12:00:00Z"]) {
+      const { rows } = await client.query(
+        `select p.id, s.total_outstanding from parents p
+         cross join lateral compute_parent_summary(p.id, $2::timestamptz) s
+         where p.tenant_id=$1 and p.deleted_at is null`, [tenantId, now]);
+      const byParent = new Map(rows.map(r => [String(r.id), Number(r.total_outstanding)]));
+      expect(byParent.size).toBe(debtSummaries.length);
+      const audit = runWebhookDiagnostics({ ...inputs, now, debtSummaries: debtSummaries.map(d => ({
+        ...d, outstandingAmount: byParent.get(d.parentId)!,
+      })) });
+      const conflicts = audit.findings.filter(f => f.category === "date_semantic_conflict");
+      const kinds = conflicts.reduce<Record<string, number>>((summary, f) => {
+        const kind = f.id.split(":")[1];
+        summary[kind] = (summary[kind] ?? 0) + 1;
+        return summary;
+      }, {});
+      const { rows: [source] } = await client.query(
+        `select count(*)::int as payments, count(distinct parent_id)::int as families,
+          count(*) filter (where receipt_number not like 'IMP-%')::int as manual,
+          count(*) filter (where (collected_at at time zone 'UTC')::date <> date '2027-03-15')::int as other_dates
+         from payments where tenant_id=$1 and status in ('paid','partial')
+           and collected_at > $2::timestamptz + interval '1 day'`, [tenantId, now]);
+      console.info("Fixed-clock audit", now, JSON.stringify({ kinds, source }));
+      const beforeMarch = now.startsWith("2026");
+      expect(kinds).toEqual(beforeMarch ? { "recon-future": 137 } : {});
+      expect(source).toEqual({ payments: beforeMarch ? 280 : 0, families: beforeMarch ? 137 : 0,
+        manual: 0, other_dates: 0 });
+      const groups = await client.query(
+        `select parent_id, sum(amount) as amount from payments
+         where tenant_id=$1 and status in ('paid','partial') and collected_at > $2::timestamptz + interval '1 day'
+         group by parent_id`, [tenantId, now]);
+      const totals = new Map(groups.rows.map(r => [String(r.parent_id), Number(r.amount)]));
+      expect(conflicts.every(f => f.parentId && totals.get(f.parentId) === f.amount)).toBe(true);
+      expect(new Set(conflicts.map(f => f.parentId)).size).toBe(totals.size);
+    }
   }, IMPORT_TIMEOUT);
 
   // T-660 / handoff §1.2: the positive price-catalogue control. The
