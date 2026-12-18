@@ -828,6 +828,7 @@ describe("T-575 M — the migrations layout lane + deriveTargetRef", () => {
       // T-337 / Session 107 (REALTIME-105): the portal read-model tables
       // join the supabase_realtime publication.
       "0021_portal_realtime_publication.sql",
+      "0022_reimport_placeholder_preservation.sql",
     ]);
 
     expect(evaluateMigrationsLayout(["0002_next.sql"]).ok).toBe(false); // the baseline is missing
