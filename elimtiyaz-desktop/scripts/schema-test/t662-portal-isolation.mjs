@@ -1,8 +1,8 @@
 // Disposable loopback PostgreSQL only. Exercise the portal's ordinary reads
 // with RLS enabled, including identity switches over the same connection.
 // T-663 (Session 108) adds the storage-object authorization matrix:
-// per-family parent reads on attendance-justifications, the closed
-// student-documents boundary for portal identities, tenant-scoped staff
+// per-family parent reads on attendance-justifications, the private
+// staff document boundary and parent upload read-back, tenant-scoped staff
 // reads, and the cross-tenant staff refusal.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -83,7 +83,7 @@ try {
     assert.deepEqual(await objects("attendance-justifications"), [f.note],
       "a parent read a foreign family's attendance-justification object");
     assert.deepEqual(await objects("student-documents"), [],
-      "a parent read a student-documents object (staff-only bucket)");
+      "a parent read a staff document");
     await become(f.pupil, f.tenant);
     assert.deepEqual(await objects("attendance-justifications"), [],
       "a student read an attendance-justification object");
@@ -121,7 +121,35 @@ try {
     "the cross-tenant staff refusal failed on student-documents");
   assert.deepEqual(await objects("attendance-justifications"), otherSchool.map(f => f.note).sort(),
     "the cross-tenant staff refusal failed on attendance-justifications");
-  console.log("Storage object authorization passed: per-family parent reads, the closed student-documents boundary for portal identities, tenant-scoped staff reads and the cross-tenant refusal.");
+  const upload = name => query(
+    "insert into storage.objects(bucket_id,name,owner_id) values('student-documents',$1,auth.uid()::text) returning id",
+    [name],
+  );
+  const denied = async name => {
+    await query("savepoint denied_upload");
+    await assert.rejects(upload(name), error => error.code === "42501");
+    await query("rollback to denied_upload");
+  };
+  for (const family of families) {
+    const path = family.tenant + "/" + family.child + "/birth_certificate-1.pdf";
+    await become(family.adult, family.tenant);
+    const { rows: [own] } = await upload(path);
+    family.upload = own.id;
+    await denied(family.child + "/bad.pdf");
+    for (const other of families.filter(candidate => candidate !== family)) {
+      await denied(family.tenant + "/" + other.child + "/bad.pdf");
+      if (other.tenant !== family.tenant) await denied(other.tenant + "/" + family.child + "/bad.pdf");
+    }
+    await become(family.pupil, family.tenant);
+    await denied(path + ".pdf");
+    assert.deepEqual(await objects("student-documents"), []);
+  }
+  for (const family of families) {
+    await become(family.adult, family.tenant);
+    assert.deepEqual(await objects("student-documents"), [family.upload]);
+  }
+  console.log("Parent uploads and read-back passed. Staff files, malformed paths, pupils and foreign families isolated.");
+  console.log("Storage object authorization passed: per-family parent reads, private staff files, tenant-scoped staff reads and the cross-tenant refusal.");
 } finally {
   await query("rollback");
   await db.end();

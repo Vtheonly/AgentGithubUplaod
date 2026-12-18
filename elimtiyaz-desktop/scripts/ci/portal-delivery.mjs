@@ -15,19 +15,31 @@ let stage = "storage";
 let disconnected = false;
 try {
   const paths = families.map(f => f.tenant + "/" + f.child + "/test.pdf");
-  const bucket = "attendance-justifications";
-  for (const [i, path] of paths.entries()) {
-    const bytes = Buffer.from("%PDF-1.4\nlocal-test-" + i + "\n%%EOF");
-    const upload = await admin.storage.from(bucket).upload(path, bytes, { contentType: "application/pdf" });
-    assert.ifError(upload.error);
-    for (const [j, reader] of readers.entries()) {
-      const { data, error } = await reader.storage.from(bucket).download(path);
-      if (i === j) {
-        assert.ifError(error);
-        assert.deepEqual(Buffer.from(await data.arrayBuffer()), bytes);
-      } else {
-        assert.equal(data, null);
-        assert.ok([400, 403, 404].includes(Number(error?.status ?? error?.statusCode)));
+  for (const bucket of ["attendance-justifications", "student-documents"]) {
+    const documents = bucket === "student-documents";
+    for (const [i, path] of paths.entries()) {
+      const bytes = Buffer.from("%PDF-1.4\nlocal-test-" + i + "\n%%EOF");
+      const options = { contentType: "application/pdf", upsert: false };
+      stage = documents ? "parent upload" : "attendance upload";
+      const writer = documents ? readers[i] : admin;
+      const upload = await writer.storage.from(bucket).upload(path, bytes, options);
+      assert.ifError(upload.error);
+      for (const [j, reader] of readers.entries()) {
+        stage = documents ? "document download" : "attendance download";
+        const { data, error } = await reader.storage.from(bucket).download(path);
+        if (i === j) {
+          assert.ifError(error);
+          assert.deepEqual(Buffer.from(await data.arrayBuffer()), bytes);
+        } else {
+          assert.equal(data, null);
+          assert.ok([400, 403, 404].includes(Number(error?.status ?? error?.statusCode)));
+          if (documents) {
+            stage = "foreign upload refusal";
+            const denied = await reader.storage.from(bucket).upload(path + ".foreign.pdf", bytes, options);
+            assert.equal(denied.data, null);
+            assert.equal(Number(denied.error?.statusCode ?? denied.error?.status), 403);
+          }
+        }
       }
     }
   }

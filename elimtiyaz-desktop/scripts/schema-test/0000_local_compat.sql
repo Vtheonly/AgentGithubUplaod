@@ -143,6 +143,7 @@ create table if not exists storage.objects (
   bucket_id text references storage.buckets (id),
   name text,
   owner uuid,
+  owner_id text,
   metadata jsonb default '{}'::jsonb,
   created_at timestamptz default now(),
   updated_at timestamptz default now(),
@@ -184,7 +185,7 @@ $$;
 -- the actual gate). Without these two preconditions the policies sit inert
 -- in this harness and any storage-authorization probe would test nothing.
 alter table storage.objects enable row level security;
-grant select on storage.objects to authenticated;
+grant select, insert on storage.objects to authenticated;
 
 -- ── §4 The realtime publication ───────────────────────────────────
 do $$
