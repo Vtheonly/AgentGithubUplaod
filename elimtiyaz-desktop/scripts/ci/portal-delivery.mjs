@@ -127,21 +127,25 @@ try {
     const schoolRows = rows.filter(row => row.homework.tenant_id === families[i].tenant);
     assert.deepEqual(data.map(row => row.id).sort(), schoolRows.map(row => row.homework.id).sort());
   }));
-  // MSG-200 produces exactly one additional notification per private
-  // recipient. Resolve its generated ID independently of the event stream.
-  stage = "chat notification readback";
+  // MSG-200 and MSG-201 each fan out to one recipient here. Resolve
+  // the generated IDs independently and require all three notices.
   const expected = await Promise.all(rows.map(async (row, i) => {
-    const message = row.chat_messages;
-    const { data, error } = await admin.from("notifications")
-      .select("id,target_user_id,tenant_id,created_by")
-      .eq("link_entity_type", "chat_channel").eq("link_entity_id", message.channel_id).single();
-    assert.ifError(error);
-    assert.equal(data.tenant_id, families[i].tenant);
-    assert.equal(data.target_user_id, families[i].profile);
-    assert.equal(data.created_by, message.author_id);
-    assert.notEqual(data.id, row.notifications.id);
     const ids = Object.fromEntries(topics.map(table => [table, [row[table].id]]));
-    ids.notifications.push(data.id);
+    for (const [kind, link, author] of [
+      ["chat_channel", row.chat_messages.channel_id, row.chat_messages.author_id],
+      ["homework", row.homework.id, row.homework.teacher_id],
+    ]) {
+      stage = label(kind) + " notification readback";
+      const { data, error } = await admin.from("notifications")
+        .select("id,target_user_id,tenant_id,created_by")
+        .eq("link_entity_type", kind).eq("link_entity_id", link).single();
+      assert.ifError(error);
+      assert.equal(data.tenant_id, families[i].tenant);
+      assert.equal(data.target_user_id, families[i].profile);
+      assert.equal(data.created_by, author);
+      assert.ok(!ids.notifications.includes(data.id));
+      ids.notifications.push(data.id);
+    }
     return ids;
   }));
   const missing = () => seen.some((events, i) =>
