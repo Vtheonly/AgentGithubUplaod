@@ -55,6 +55,7 @@ else
 fi
 gate financial-equivalence npm test -- --layer=2,3 --skip-typecheck
 gate local-personas node scripts/schema-test/t612-reconcile-identities.mjs
+gate portal-reimport bash scripts/schema-test/portal-reimport.sh
 cd "$website"
 gate website-types npx --no-install tsc --noEmit
 gate website-lint npm run lint
