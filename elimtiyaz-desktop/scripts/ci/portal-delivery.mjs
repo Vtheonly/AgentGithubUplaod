@@ -36,14 +36,34 @@ try {
     await reader.realtime.setAuth(families[i].token);
     // Deliberately omit client filters so RLS alone must isolate events.
     await new Promise((resolve, reject) => {
-      const timer = setTimeout(reject, 20000);
+      // A channel join can precede the postgres_changes registration.
+      // Wait for both acknowledgements before creating any payment.
+      let joined = false;
+      let registered = false;
+      const timer = setTimeout(reject, 35000);
+      const ready = () => {
+        if (joined && registered) {
+          clearTimeout(timer);
+          resolve();
+        }
+      };
       reader.channel("local-" + randomUUID())
+        .on("system", {}, payload => {
+          if (payload.extension !== "postgres_changes") return;
+          if (payload.status === "ok") {
+            registered = true;
+            ready();
+          } else if (payload.status === "error") {
+            disconnected = true;
+            reject();
+          }
+        })
         .on("postgres_changes", { event: "INSERT", schema: "public", table: "payments" },
           row => seen[i].push(row.new.id))
         .subscribe(status => {
           if (status === "SUBSCRIBED") {
-            clearTimeout(timer);
-            resolve();
+            joined = true;
+            ready();
           } else if (["CHANNEL_ERROR", "CLOSED", "TIMED_OUT"].includes(status)) {
             clearTimeout(timer);
             disconnected = true;
@@ -61,6 +81,8 @@ try {
   stage = "event isolation";
   for (let n = 0; n < 150 && seen.some(events => !events.length); n++) await sleep(200);
   await sleep(2000);
+  stage = disconnected ? "disconnected" : seen.some(events => !events.length)
+    ? "missing payment event" : "unexpected payment event";
   assert.equal(disconnected, false);
   seen.forEach((events, i) => assert.deepEqual(events, [payments[i].id]));
   console.log("PASS");
