@@ -242,6 +242,58 @@ try {
     select $1,$2,id from roles where code='parent'`, [schools[1],lateProfile]);
   assert.deepEqual(await lateMembers(), [[lateProfile,fallback].sort()]);
   console.log("Parent activation, reactivation, manual reopen and private replies passed.");
+
+  // T-544. The private object and its metadata have separate RLS policies.
+  await query("reset role");
+  const assignee = await user(schools[0], "worker");
+  const peer = await user(schools[0], "worker");
+  const responsible = await profileFor(assignee);
+  const expense = randomUUID(), category = randomUUID();
+  await query("insert into expense_categories(id,tenant_id,code,label_fr) values($1,$2,'other','Test')",
+    [category, schools[0]]);
+  await query(`insert into expense_tickets(id,tenant_id,ticket_number,title,description,category_id,
+      requested_amount,justification,urgency,submitted_by,responsible_profile_id)
+    values($1,$2,'E1','Test','Test',$3,100,'Test','medium',$4,$5)`,
+    [expense,schools[0],category,member,responsible]);
+  await query("set local role authenticated");
+  const path = schools[0] + "/" + expense + "/";
+  const addProof = name => query(`insert into expense_attachments(tenant_id,expense_id,storage_path,
+      file_name,mime_type,size_bytes,uploaded_by)
+    values($1,$2,$3,'test.pdf','application/pdf',10,current_user_profile_id()) returning id`,
+    [schools[0],expense,name]);
+  for (const [actor, file] of [[worker,"one.pdf"], [assignee,"two.pdf"]]) {
+    await become(actor, schools[0]);
+    await query("insert into storage.objects(bucket_id,name,owner_id) values('expense-receipts',$1,$2)",
+      [path + file,actor]);
+    assert.equal((await addProof(path + file)).rowCount, 1);
+  }
+  for (const [actor, school, count] of [[worker,0,2],[assignee,0,2],[peer,0,0],
+    [families[0].adult,0,0],[staffB,1,0],[manager,0,2]]) {
+    await become(actor, schools[school]);
+    assert.equal((await query("select id from expense_attachments where expense_id=$1",[expense])).rowCount,count);
+    assert.equal((await query("select id from storage.objects where bucket_id='expense-receipts' and name like $1",
+      [path+"%"])).rowCount,count);
+    if (actor !== manager) {
+      assert.equal((await query("delete from expense_attachments where expense_id=$1",[expense])).rowCount,0);
+    }
+  }
+  await become(peer, schools[0]);
+  await query("savepoint unrelated_object");
+  await assert.rejects(query("insert into storage.objects(bucket_id,name) values('expense-receipts',$1)",
+    [path+"foreign.pdf"]), err => err.code === "42501");
+  await query("rollback to unrelated_object");
+  await query("savepoint unrelated");
+  await assert.rejects(addProof(path+"unrelated.pdf"), err => err.code === "42501");
+  await query("rollback to unrelated");
+  await become(worker, schools[0]);
+  await query("savepoint wrong_path");
+  await assert.rejects(addProof(schools[0]+"/"+randomUUID()+"/other.pdf"), err => err.code === "42501");
+  await query("rollback to wrong_path");
+  await become(manager, schools[0]);
+  assert.equal((await query("delete from expense_attachments where expense_id=$1",[expense])).rowCount,2);
+  await become(worker, schools[0]);
+  assert.equal((await query("select id from storage.objects where name=$1",[path+"one.pdf"])).rowCount,0);
+  console.log("Expense submitter and assignee attach and read. Outsiders denied, removal restricted.");
 } finally {
   await query("rollback");
   await db.end();

@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
 
 const url = "http://127.0.0.1:54321";
-const { anon, service, families } = JSON.parse(readFileSync(0, "utf8"));
+const { anon, service, families, workers } = JSON.parse(readFileSync(0, "utf8"));
 const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
 const readers = families.map(({ token }) => createClient(url, anon, { accessToken: async () => token }));
 const topics = ["payments", "installments", "ledger_entries", "notifications", "chat_messages", "homework"];
@@ -41,6 +41,50 @@ try {
             assert.equal(Number(denied.error?.statusCode ?? denied.error?.status), 403);
           }
         }
+      }
+    }
+  }
+  stage = "expense fixture";
+  const tenant = families[0].tenant;
+  const category = randomUUID(), ticket = randomUUID();
+  const staff = workers.map(({ token }) => createClient(url, anon, { accessToken: async () => token }));
+  assert.ifError((await admin.from("expense_categories").insert({
+    id: category, tenant_id: tenant, code: "other", label_fr: "Test",
+  })).error);
+  assert.ifError((await admin.from("expense_tickets").insert({
+    id: ticket, tenant_id: tenant, ticket_number: "E1", title: "Test", description: "Test",
+    category_id: category, requested_amount: 100, justification: "Test", urgency: "medium",
+    submitted_by: workers[0].profile, responsible_profile_id: workers[1].profile,
+  })).error);
+  const proof = Buffer.from("%PDF-1.4\nlocal-test\n%%EOF");
+  const bucket = "expense-receipts";
+  for (const [i, actor] of staff.entries()) {
+    stage = "expense upload";
+    const path = tenant + "/" + ticket + "/" + i + ".pdf";
+    const upload = await actor.storage.from(bucket).upload(path, proof, { contentType: "application/pdf" });
+    if (i === 2) {
+      assert.equal(upload.data, null);
+      assert.equal(Number(upload.error?.statusCode ?? upload.error?.status), 403);
+      continue;
+    }
+    assert.ifError(upload.error);
+    stage = "expense registration";
+    assert.ifError((await actor.from("expense_attachments").insert({
+      tenant_id: tenant, expense_id: ticket, storage_path: path, file_name: "test.pdf",
+      mime_type: "application/pdf", size_bytes: proof.length, uploaded_by: workers[i].profile,
+    }).select("id").single()).error);
+    stage = "expense signed access";
+    for (const [j, viewer] of staff.entries()) {
+      const signed = await viewer.storage.from(bucket).createSignedUrl(path, 60);
+      const download = await viewer.storage.from(bucket).download(path);
+      if (j === 2) {
+        assert.ok(signed.error && !signed.data);
+        assert.ok(download.error && !download.data);
+      } else {
+        assert.ifError(signed.error);
+        assert.ok(signed.data.signedUrl);
+        assert.ifError(download.error);
+        assert.deepEqual(Buffer.from(await download.data.arrayBuffer()), proof);
       }
     }
   }

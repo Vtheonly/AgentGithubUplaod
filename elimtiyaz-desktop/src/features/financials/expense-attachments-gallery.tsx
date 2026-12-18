@@ -35,9 +35,13 @@ const ALLOWED_MIME = ["image/jpeg", "image/png", "image/webp", "application/pdf"
 export function ExpenseAttachmentsGallery({
   expenseId,
   canManage,
+  submittedBy,
+  responsibleProfileId,
 }: {
   expenseId: string;
-  /** Whether the current user may add/remove (approval-surface readers get view-only). */
+  submittedBy?: string;
+  responsibleProfileId?: string | null;
+  /** Only reviewers may remove a registered attachment. */
   canManage: boolean;
 }) {
   const repos = useRepositories();
@@ -73,7 +77,7 @@ export function ExpenseAttachmentsGallery({
   }, [attachments]);
 
   async function handleFilesPicked(files: FileList | null) {
-    if (!files || !session) return;
+    if (!files || !session || !canAttach) return;
     setUploading(true);
     try {
       let ok = 0;
@@ -133,7 +137,8 @@ export function ExpenseAttachmentsGallery({
   }
 
   const canAttach =
-    canManage && !!session && session.permissions.has(Permission.SubmitExpense);
+    !!session && session.permissions.has(Permission.SubmitExpense) &&
+    (canManage || session.userId === submittedBy || session.userId === responsibleProfileId);
 
   return (
     <div className="space-y-2.5">

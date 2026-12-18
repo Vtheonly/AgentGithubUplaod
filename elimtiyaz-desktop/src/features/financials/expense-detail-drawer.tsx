@@ -315,7 +315,12 @@ export function ExpenseDetailDrawer({
       id: "attachments",
       label: "Justificatifs",
       content: () => (
-        <ExpenseAttachmentsGallery expenseId={e.id} canManage={canSettle || canApprove} />
+        <ExpenseAttachmentsGallery
+          expenseId={e.id}
+          submittedBy={e.submittedBy}
+          responsibleProfileId={e.responsibleProfileId}
+          canManage={canSettle || canApprove}
+        />
       ),
     },
   ];

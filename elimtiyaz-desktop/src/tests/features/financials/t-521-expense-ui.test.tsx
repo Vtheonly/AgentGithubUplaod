@@ -228,3 +228,16 @@ describe("T-521 — ExpenseAttachmentsGallery (the canonical data path)", () => 
     expect(screen.queryByText(/Ajouter des images/i)).toBeNull(); // read-only surface
   });
 });
+
+it.each(["submittedBy", "responsibleProfileId"])("allows %s to attach without removal", async field => {
+  addAttachmentMock.mockResolvedValue({ ok: true, value: ATTACHMENTS[0] });
+  const ticket = { submittedBy: "other", responsibleProfileId: "other", [field]: "usr-current" };
+  const { container } = render(<ExpenseAttachmentsGallery expenseId="exp-1" canManage={false} {...ticket} />);
+  expect(screen.queryByText(/Retirer/)).toBeNull();
+  expect(screen.getByText("Ajouter des images")).toBeTruthy();
+  const file = new File(["proof"], "proof.png", { type: "image/png" });
+  fireEvent.change(container.querySelector("input[type=file]")!, { target: { files: [file] } });
+  await waitFor(() => expect(addAttachmentMock).toHaveBeenCalledTimes(1));
+  expect(addAttachmentMock.mock.calls[0][0]).toBe("exp-1");
+  expect(addAttachmentMock.mock.calls[0][2]).toBe("usr-current");
+});

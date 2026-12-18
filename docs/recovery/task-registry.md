@@ -1,3 +1,7 @@
+## T-544 / UPLOAD-105 · IN_PROGRESS · Session 108
+
+Desktop contract confirmed at T-544. Verify submitter and responsible staff attachment read and add. Retain privileged removal and deny unrelated staff. T-545 clarification affects Android.
+
 ## T-661 · IN_PROGRESS · Session 108
 
 Add cooperative cancellation during a tracked import. Preserve committed rows, block later writes, keep the incomplete checkpoint and verify reviewed recovery.

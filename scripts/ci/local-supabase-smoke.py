@@ -107,13 +107,30 @@ values('{child}',:'tenant','{parent}','S{i}','Test','Élève','2014-01-01','{sec
         families.append(dict(tenant=tenant, parent=str(parent), child=str(child), profile=profile,
                              section=str(section), subject=subject,
                              token=sign_in(request, anon, account)))
+    workers = []
+    for _ in range(3):
+        account = create_account(request, service)
+        sql = workbook_reader(tenants[0], account)
+        profile = sql("""
+with activated as (
+ update user_profiles set tenant_id=:'tenant',status='active'
+ where auth_user_id=:'uid' returning id,tenant_id
+), granted as (
+ insert into role_assignments(tenant_id,user_profile_id,role_id)
+ select p.tenant_id,p.id,r.id from activated p cross join roles r where r.code='worker'
+ returning user_profile_id
+)
+select user_profile_id from granted;
+""")
+        workers.append(dict(profile=str(uuid.UUID(profile)), token=sign_in(request, anon, account)))
     probe = Path(__file__).resolve().parents[2] / "elimtiyaz-desktop/scripts/ci/portal-delivery.mjs"
     result = subprocess.run(["node", str(probe)], text=True, capture_output=True, timeout=110,
-                            input=json.dumps(dict(anon=anon, service=service, families=families)))
+                            input=json.dumps(dict(anon=anon, service=service, families=families, workers=workers)))
     if result.returncode or result.stdout.strip() != "PASS":
         if re.fullmatch(r"Failed local [a-z ]+", result.stdout.strip()):
             print(result.stdout.strip(), flush=True)
         raise RuntimeError("Local endpoint portal boundary probe failed")
+    print("Private expense upload, signed read and unrelated worker refusal passed.", flush=True)
     print("Authenticated storage and payment event isolation passed with private replies, ledger, installments, notifications and class-filtered homework for three families across two schools.", flush=True)
 
 
