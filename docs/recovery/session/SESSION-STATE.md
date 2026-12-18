@@ -1,3 +1,9 @@
+## Session 108 · T-663 / IMPORT-123 / TEST-511 · 2026-12-18
+
+IN_PROGRESS. Registration below supersedes the sidecar's assumptions about the push. 0022 was already present but the T-575 layout pin was absent. a32650e restores 52/52 after a reproduced 51/52. a2f0524 enforces six-identity RLS and placeholder preservation on disposable PGlite (both passed locally). cf6a0a8 adds packaged contact edits and replay. 331b0b7 adds authenticated attendance downloads and payment delivery. Inspect [CI](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/50280454918) before closure. Check student-document policy intent separately. No storage grants changed on the platform.
+
+T-542 / SEC-120 and T-543 / UI-351 IN_PROGRESS. Current search permissions prefilter repository calls but shared history and late responses can cross account boundaries. Sidebar still uses inline denial rows and gates the personal workspace behind directory access. Verify restricted workers, directory protection and session switches. T-544 / UPLOAD-105 attachment expansion deferred per T-545.
+
 ## Session 107 · COMPLETE · 2026-12-16 · 5fad65e verified
 
 Run 49869176689 both jobs SUCCESS. Next: T-662 portal boundaries (documents, chat, storage, realtime + parent language/phone packaged edits), then T-661 durable incomplete state and whole-workbook atomicity, then T-660 fixed-as-of-date census and historical evidence. See docs/recovery/REMAINING-TASKS.md.

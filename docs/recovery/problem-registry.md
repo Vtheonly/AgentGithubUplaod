@@ -1,3 +1,21 @@
+## Session 108 · T-663 / IMPORT-123 / TEST-511 · 2026-12-18
+
+IN_PROGRESS. Registration below supersedes the sidecar's assumptions about the push. 0022 was already present but the T-575 layout pin was absent. a32650e restores 52/52 after a reproduced 51/52. a2f0524 enforces six-identity RLS and placeholder preservation on disposable PGlite (both passed locally). cf6a0a8 adds packaged contact edits and replay. 331b0b7 adds authenticated attendance downloads and payment delivery. Inspect [CI](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/50280454918) before closure. Check student-document policy intent separately. No storage grants changed on the platform.
+
+T-542 / SEC-120 and T-543 / UI-351 IN_PROGRESS. Current search permissions prefilter repository calls but shared history and late responses can cross account boundaries. Sidebar still uses inline denial rows and gates the personal workspace behind directory access. Verify restricted workers, directory protection and session switches. T-544 / UPLOAD-105 attachment expansion deferred per T-545.
+
+## Session 108 continuation — 2026-12-18
+
+## Problem registration — IMPORT-123 (discovered this session, root-caused, fix in flight)
+
+**Title:** repeat-import phone clobber through the `(inconnu)` placeholder.
+**Severity:** High (data-integrity — the exact T-662 "repeat imports overwrite the clerk's manual choice" hazard 0016 removed for language).
+**Reproduction (local PGlite, t663 probe, RED before the fix):** `upsert_parent_from_import` UPDATE branch treats any non-empty `p_primary_phone` as authoritative; `buildEtatParentInput` sends `'(inconnu)'` for phoneless workbook rows, so re-importing the same workbook resets a manually corrected phone to `'(inconnu)'` (`actual: '(inconnu)'`, `expected: '0551 00 00 01'`).
+**Fix:** migration `0022_reimport_placeholder_preservation.sql` — the function recreated verbatim from 0016 with the one CASE extended (`AND TRIM(p_primary_phone) <> '(inconnu)'`); a real workbook phone still updates; new families still get the placeholder on INSERT.
+**Chain pins extended:** `pg15-local-baseline.py` (range 1..23, 22/22), t-575 layout pin (+0022).
+
+
+
 ## Session 105 · 2026-12-16 · T-314 fixed · T-660/T-661 TESTED · T-662 open
 
 [CI 2430b62](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/49837364062) passed both jobs with Website 76a3f11. c5aeb29 fixes the Dec 16 fixture. 6,511 Desktop passed, 11 skipped, 784 Website passed. Browser and ASAR rejected stale historical confirmation after an authenticated edit. Origin and open amount matched 634 families. Recovery from 500 visible installments passed. c862537 documents two cross-row discount references. See Investigation Archive/Handoffs/handoff-session-105.md for paired packaged editors, partial visibility, real historical restore and tariff decisions.

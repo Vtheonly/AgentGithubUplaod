@@ -1,3 +1,29 @@
+## Session 108 · T-663 / IMPORT-123 / TEST-511 · 2026-12-18
+
+IN_PROGRESS. Registration below supersedes the sidecar's assumptions about the push. 0022 was already present but the T-575 layout pin was absent. a32650e restores 52/52 after a reproduced 51/52. a2f0524 enforces six-identity RLS and placeholder preservation on disposable PGlite (both passed locally). cf6a0a8 adds packaged contact edits and replay. 331b0b7 adds authenticated attendance downloads and payment delivery. Inspect [CI](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/50280454918) before closure. Check student-document policy intent separately. No storage grants changed on the platform.
+
+T-542 / SEC-120 and T-543 / UI-351 IN_PROGRESS. Current search permissions prefilter repository calls but shared history and late responses can cross account boundaries. Sidebar still uses inline denial rows and gates the personal workspace behind directory access. Verify restricted workers, directory protection and session switches. T-544 / UPLOAD-105 attachment expansion deferred per T-545.
+
+## Session 108 continuation — 2026-12-18
+
+## Task registration — T-663 (IN_PROGRESS at registration)
+
+**Task:** T-663 — T-662 portal boundaries completion + the repeat-import placeholder fix.
+**Problem IDs:** IMPORT-123 (new, below); closes the R-2/R-5 residuals of T-662/TEST-511 and the T-337 event-delivery probe.
+**Registered:** 2026-12-17 (Session 108), BEFORE any implementation.
+
+**Scope (the six REMAINING-TASKS R-2/R-5 checks):**
+1. Parent **preferred language** packaged edit + restart persistence + unrelated-field isolation.
+2. **Legacy "(inconnu)" phone placeholder**: an unrelated edit never re-validates or re-sends it (the 8cc00fc prénom-class contract, phone side); replacement persists.
+3. **Repeat import** preserves the clerk's manual language and phone (0016 for language; **0022 — new migration — for the phone**, the discovered IMPORT-123 defect).
+4. **Storage object authorization** (attendance-justifications per-family parent reads; student-documents closed to portal identities; tenant-scoped staff reads; cross-tenant refusal) — PGlite probe `t662-portal-isolation.mjs` + CI SQL probe in `local-supabase-smoke.py`.
+5. **Realtime subscription isolation + event delivery** (the T-337 residual) — Node probe `elimtiyaz-desktop/scripts/ci/realtime-probe.mjs` over the real websocket: own-family events arrive, same-tenant other-family and cross-tenant inserts are refused.
+6. PGlite harness fidelity: `0000_local_compat.sql` now enables RLS on `storage.objects` + grants SELECT to authenticated (the platform preconditions the chain's §13 policies require).
+
+**Verification (local, before push):** t662+t663 probes GREEN on the PGlite chain; t663 RED without 0022 (`'(inconnu)'` clobber reproduced); t-575 52/52; check:migrations guard OK (22 files, +1); real-excel-import-local-pg 15 passed; tsc clean; py_compile + node --check clean.
+
+
+
 ## Session 107 · offline-verification GREEN on b0cf8ae · 2026-12-16
 
 Run 49868764591 (b0cf8ae): offline-verification SUCCESS — the full desktop suite passes with migration 0021 and every test re-pin. Its local-supabase failure is the known student-selection premise (DATA-018 placeholder, never NULL) fixed by 5fad65e; run 49869176689 is the definitive both-jobs verification. t-392 session eviction flaked once locally and passed 14/14 on rerun.

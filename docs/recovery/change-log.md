@@ -1,3 +1,9 @@
+## Session 108 · T-663 / IMPORT-123 / TEST-511 · 2026-12-18
+
+IN_PROGRESS. Registration below supersedes the sidecar's assumptions about the push. 0022 was already present but the T-575 layout pin was absent. a32650e restores 52/52 after a reproduced 51/52. a2f0524 enforces six-identity RLS and placeholder preservation on disposable PGlite (both passed locally). cf6a0a8 adds packaged contact edits and replay. 331b0b7 adds authenticated attendance downloads and payment delivery. Inspect [CI](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/50280454918) before closure. Check student-document policy intent separately. No storage grants changed on the platform.
+
+T-542 / SEC-120 and T-543 / UI-351 IN_PROGRESS. Current search permissions prefilter repository calls but shared history and late responses can cross account boundaries. Sidebar still uses inline denial rows and gates the personal workspace behind directory access. Verify restricted workers, directory protection and session switches. T-544 / UPLOAD-105 attachment expansion deferred per T-545.
+
 ## Session 107 · 2026-12-16 · Session 106 CI verified GREEN · REMAINING-TASKS reconciliation · T-337 migration · T-662 parent isolation
 
 [CI 49869176689](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/49869176689) at 5fad65e: BOTH JOBS SUCCESS. Desktop 6,514 passed / 11 skipped (425 files; the 6,511 baseline + 3 new regression tests), Website 784 passed, types/lint/build/migration guard/financial equivalence all exit=0, sibling Website parity present. Local stack: chain 21/21, portal realtime publication 5/5, workbook census 741/1,137/3,342/2,198/5,956 reproduced, receipts at 1024/800 (browser + ASAR), concurrent draft retained and stale edit refused (same + distinct accounts), both restarted editors agree and fresh save persisted (same + distinct), packaged middle-name edit and clearing preserved other pupil fields, staff login/failed save/identical retry readback.
