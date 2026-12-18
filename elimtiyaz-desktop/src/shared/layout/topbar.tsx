@@ -98,6 +98,16 @@ const RESULT_TYPE_META: Record<SearchResultType, { label: string; icon: typeof U
 };
 
 export function Topbar() {
+  const { session } = useAuth();
+  // Remount before paint so cached labels and in-flight requests cannot
+  // follow the previous account, school or grants into the next view.
+  const scope = session && JSON.stringify([
+    session.tenantId, session.userId, session.role, [...session.permissions].sort(),
+  ]);
+  return session ? <SessionTopbar key={scope} /> : null;
+}
+
+function SessionTopbar() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { session, signOut } = useAuth();
@@ -203,10 +213,10 @@ export function Topbar() {
 
   // Refresh recent searches whenever the palette opens
   useEffect(() => {
-    if (searchOpen) {
-      setRecentSearches(loadRecentSearches());
+    if (searchOpen && session) {
+      setRecentSearches(loadRecentSearches(session));
     }
-  }, [searchOpen]);
+  }, [searchOpen, session]);
 
   // Debounced search across all 6 indexes
   useEffect(() => {
@@ -216,21 +226,23 @@ export function Topbar() {
       setSearchResults([]);
       return;
     }
+    let active = true;
     const timer = setTimeout(async () => {
       const results = await searchIndex.search(q);
-      setSearchResults(results);
+      if (active) setSearchResults(results);
     }, 200);
-    return () => clearTimeout(timer);
+    return () => { active = false; clearTimeout(timer); };
   }, [searchQuery, searchOpen, searchIndex]);
 
   const handleResultClick = (result: SearchResult | RecentSearch) => {
+    if (!session) return;
     saveRecentSearch({
       type: result.type,
       id: result.id,
       label: result.label,
       subtitle: result.subtitle,
       route: result.route,
-    });
+    }, session);
     navigate(result.route);
     setSearchOpen(false);
     setSearchQuery("");
@@ -496,7 +508,7 @@ export function Topbar() {
                   <button
                     type="button"
                     onClick={() => {
-                      clearRecentSearches();
+                      clearRecentSearches(session);
                       setRecentSearches([]);
                     }}
                     className="flex items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground"

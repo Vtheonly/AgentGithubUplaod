@@ -239,9 +239,14 @@ export interface RecentSearch {
   at: number; // epoch ms
 }
 
-export function loadRecentSearches(): RecentSearch[] {
+// A legacy unscoped list has no provable owner. Never adopt it on login.
+function recentKey(session: Session): string {
+  return RECENT_SEARCHES_KEY + ":" + JSON.stringify([session.tenantId, session.userId]);
+}
+
+export function loadRecentSearches(session: Session): RecentSearch[] {
   try {
-    const raw = localStorage.getItem(RECENT_SEARCHES_KEY);
+    const raw = localStorage.getItem(recentKey(session));
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -251,22 +256,22 @@ export function loadRecentSearches(): RecentSearch[] {
   }
 }
 
-export function saveRecentSearch(entry: Omit<RecentSearch, "at">): void {
+export function saveRecentSearch(entry: Omit<RecentSearch, "at">, session: Session): void {
   try {
-    const existing = loadRecentSearches();
+    const existing = loadRecentSearches(session);
     // De-duplicate by (type, id) — move to front if it already exists.
     const filtered = existing.filter((r) => !(r.type === entry.type && r.id === entry.id));
     const next = [{ ...entry, at: Date.now() }, ...filtered].slice(0, MAX_RECENT_SEARCHES);
-    localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(next));
+    localStorage.setItem(recentKey(session), JSON.stringify(next));
   } catch {
     // Silently ignore quota / serialization errors — recent searches are a
     // best-effort convenience, not a critical feature.
   }
 }
 
-export function clearRecentSearches(): void {
+export function clearRecentSearches(session: Session): void {
   try {
-    localStorage.removeItem(RECENT_SEARCHES_KEY);
+    localStorage.removeItem(recentKey(session));
   } catch {
     // ignore
   }

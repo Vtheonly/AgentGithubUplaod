@@ -11,7 +11,7 @@
  * this file, not the component.
  */
 import { Permission as P } from "./permissions";
-import { Role as R } from "./roles";
+import { Role as R, STAFF_ROLES } from "./roles";
 import type { AccessRequirement } from "./access-requirement";
 import {
   empty,
@@ -111,7 +111,8 @@ export const Financials: FeatureNode = {
 export const Personnel: FeatureNode = {
   id: "section.personnel",
   label: "Personnel",
-  requirement: requiresPermission(P.ViewPersonnel),
+  // The personal workspace is separate from the privileged directory.
+  requirement: requiresRole([...STAFF_ROLES]),
   children: [
     { id: "pers.directory", label: "Annuaire", requirement: requiresPermission(P.ViewPersonnel) },
     { id: "pers.releve", label: "Relevé", requirement: requiresPermission(P.ViewReleve) },

@@ -2,8 +2,7 @@
  * App sidebar — primary navigation (plan §03.02).
  *
  * Persistent left sidebar with 4 Hubs + Personnel + Settings.
- * Each item is GatedContent-wrapped so locked sections render at reduced
- * opacity with a lock icon. Collapsible to a thin rail.
+ * Show only enabled sections. Direct route checks remain independent.
  *
  * T-541 / OPS-324 (180th session): the Routing (Tournées) entry is REMOVED —
  * the GPS Tournee driver feature was retired entirely from both clients.
@@ -33,7 +32,8 @@ import {
   WorkflowAutomation,
   Settings as SettingsNode,
 } from "../../core/rbac/feature-registry";
-import { GatedContent } from "./gated-content";
+import { useAuth } from "../../app/providers/auth-provider";
+import { evaluate, alwaysOnFlagProvider } from "../../core/rbac/feature-gate";
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from "../ui/tooltip";
 
 interface SidebarItemDef {
@@ -55,6 +55,7 @@ const ITEMS: SidebarItemDef[] = [
 export function Sidebar() {
   const { t } = useTranslation();
   const location = useLocation();
+  const { session } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
 
   return (
@@ -76,39 +77,35 @@ export function Sidebar() {
       <nav className="flex-1 overflow-y-auto p-2 no-scrollbar">
         <ul className="space-y-1">
           {ITEMS.map((item) => {
+            if (evaluate(item.node.requirement, { session, flags: alwaysOnFlagProvider }).kind !== "enabled") return null;
             const label = labelFor(item.node.id, t);
             const isActive = location.pathname === item.to ||
               (item.to !== "/" && location.pathname.startsWith(item.to));
             return (
               <li key={item.node.id}>
-                <GatedContent
-                  node={item.node}
-                  disabledStyle="inline"
-                >
-                  <TooltipProvider>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <NavLink
-                          to={item.to}
-                          className={cn(
-                            "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
-                            "hover:bg-accent/10",
-                            isActive && "bg-primary/15 text-primary font-medium",
-                            !isActive && "text-muted-foreground",
-                            collapsed && "justify-center px-0",
-                          )}
-                          title={collapsed ? label : undefined}
-                        >
-                          <item.icon className="h-4 w-4 shrink-0" />
-                          {!collapsed && <span className="truncate">{label}</span>}
-                        </NavLink>
-                      </TooltipTrigger>
-                      {collapsed && (
-                        <TooltipContent side="right">{label}</TooltipContent>
-                      )}
-                    </Tooltip>
-                  </TooltipProvider>
-                </GatedContent>
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <NavLink
+                        to={item.to}
+                        className={cn(
+                          "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
+                          "hover:bg-accent/10",
+                          isActive && "bg-primary/15 text-primary font-medium",
+                          !isActive && "text-muted-foreground",
+                          collapsed && "justify-center px-0",
+                        )}
+                        title={collapsed ? label : undefined}
+                      >
+                        <item.icon className="h-4 w-4 shrink-0" />
+                        {!collapsed && <span className="truncate">{label}</span>}
+                      </NavLink>
+                    </TooltipTrigger>
+                    {collapsed && (
+                      <TooltipContent side="right">{label}</TooltipContent>
+                    )}
+                  </Tooltip>
+                </TooltipProvider>
               </li>
             );
           })}
