@@ -372,7 +372,8 @@ export class SupabaseChatRepository implements ChatRepository {
         translated.push(id);
       }
     }
-    return Ok(translated);
+    // A selected personnel record may map back to the creator profile.
+    return Ok([...new Set(translated)]);
   }
 
   // ------------------------------------------------------------------

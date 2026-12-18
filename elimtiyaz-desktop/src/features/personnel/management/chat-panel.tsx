@@ -512,10 +512,8 @@ export function ChatPanel({
     }
     setFormSubmitting(true);
     setFormError(null);
-    // For direct channels, the creator is implicitly a member (with the 1 selected).
-    const memberIds = form.type === "direct"
-      ? [session.userId, ...form.memberIds]
-      : form.memberIds;
+    // chat_channels_insert requires creator membership for every channel.
+    const memberIds = [...new Set([session.userId, ...form.memberIds])];
     const r = await repos.chat.createChannel({
       type: form.type,
       name: channelName,

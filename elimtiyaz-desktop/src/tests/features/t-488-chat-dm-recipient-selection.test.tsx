@@ -416,6 +416,19 @@ describe("T-488 / CHAT-303 — the direct-DM recipient selection state machine",
     ).toBe(true);
   });
 
+  it("T-406: includes the authenticated creator in a staff group without requiring self-selection", async () => {
+    render(<ChatPanel scope="internal" />);
+    await openNewChannelModal();
+    await clickStaffRow(/Alice Martin/);
+    await clickStaffRow(/Bob Belaid/);
+    fillChannelName("Équipe");
+    await submitModal();
+    await waitFor(() => expect(createChannel).toHaveBeenCalledTimes(1));
+    expect(createChannel.mock.calls[0][0]).toMatchObject({
+      type: "group", createdBy: ME, memberIds: [ME, STAFF_A_ID, STAFF_B_ID],
+    });
+  });
+
   it("S2: switching the type group→direct trims the carried-over selection to one member", async () => {
     render(<ChatPanel scope="internal" />);
     await openNewChannelModal();

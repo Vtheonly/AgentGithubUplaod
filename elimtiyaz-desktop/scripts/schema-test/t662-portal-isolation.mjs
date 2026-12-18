@@ -150,6 +150,40 @@ try {
   }
   console.log("Parent uploads and read-back passed. Staff files, malformed paths, pupils and foreign families isolated.");
   console.log("Storage object authorization passed: per-family parent reads, private staff files, tenant-scoped staff reads and the cross-tenant refusal.");
+  // T-406: a manager who did not tick their own name is still a member.
+  await query("reset role");
+  const manager = await user(schools[0], "manager");
+  const worker = await user(schools[0], "worker");
+  const profileFor = async uid => (await query("select id from user_profiles where auth_user_id=$1", [uid])).rows[0].id;
+  const creator = await profileFor(manager), member = await profileFor(worker);
+  await query("set local role authenticated");
+  await become(manager, schools[0]);
+  const group = randomUUID();
+  const create = ids => query(`insert into chat_channels(id,tenant_id,code,name,channel_type,created_by,member_ids)
+    values($1,$2,'test-group','Équipe','group',$3,$4) returning scope`, [group, schools[0], creator, ids]);
+  await query("savepoint no_creator");
+  await assert.rejects(create([member]), err => err.code === "42501");
+  await query("rollback to no_creator");
+  assert.equal((await create([creator, member])).rows[0].scope, "internal");
+  const post = async (id, reply = null) => query(
+    `insert into chat_messages(id,tenant_id,channel_id,author_id,body,parent_message_id)
+     values($1,$2,$3,current_user_profile_id(),'Test',$4)`, [id, schools[0], group, reply]);
+  const message = randomUUID();
+  await post(message);
+  await become(worker, schools[0]);
+  await post(randomUUID(), message);
+  const history = async () => (await query("select id from chat_messages where channel_id=$1", [group])).rowCount;
+  assert.equal(await history(), 2);
+  await become(manager, schools[0]);
+  assert.equal(await history(), 2);
+  for (const [actor, school] of [[staffA, schools[0]], [families[0].adult, schools[0]], [staffB, schools[1]]]) {
+    await become(actor, school);
+    assert.equal(await history(), 0);
+    await query("savepoint outsider");
+    await assert.rejects(post(randomUUID()), err => err.code === "42501");
+    await query("rollback to outsider");
+  }
+  console.log("Manager and worker group post/reply passed. Non-members denied.");
 } finally {
   await query("rollback");
   await db.end();
