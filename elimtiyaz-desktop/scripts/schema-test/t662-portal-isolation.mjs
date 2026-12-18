@@ -53,6 +53,7 @@ try {
       [note, `${tenant}/${child}/absence-note.jpg`, dossier, `${tenant}/${child}/bulletin.pdf`]);
     families.push({ tenant, parent, child, receipt, adult, pupil, document, channel, message, note, dossier });
   }
+  await query("update parents set preferred_language='en' where id=$1", [families[0].parent]);
   const staffA = await user(schools[0], "financial_officer");
   const staffB = await user(schools[1], "financial_officer");
   await query("set local role authenticated");
@@ -90,7 +91,26 @@ try {
       "a student read a student-documents object");
   }
   const firstSchool = families.filter(f => f.tenant === schools[0]);
+  const roster = async (kind, school) =>
+    (await query("select * from pull_" + kind + "_for_sync($1)", [school])).rows;
   await become(staffA, schools[0]);
+  const receipts = async school => (await query("select pull_payments_for_sync($1) rows", [school])).rows[0].rows;
+  assert.equal((await receipts(schools[0])).length, 2);
+  assert.equal((await receipts(schools[1])).length, 0);
+  await become(families[0].adult, schools[0]);
+  assert.deepEqual((await receipts(schools[0])).map(row => row.id), [families[0].receipt]);
+  await become(staffA, schools[0]);
+  const parents = await roster("parents", schools[0]);
+  assert.equal(parents.find(row => row.id === families[0].parent)?.preferred_language, "en");
+  assert.equal(parents.find(row => row.id === families[1].parent)?.preferred_language, "fr");
+  for (const kind of ["parents", "students"]) {
+    assert.equal((await roster(kind, schools[1])).length, 0);
+    await become(families[0].adult, schools[0]);
+    const own = await roster(kind, schools[0]);
+    assert.deepEqual(own.map(row => row.id), [kind === "parents" ? families[0].parent : families[0].child]);
+    await become(staffA, schools[0]);
+  }
+  console.log("Cold roster pull preserves language and follows family and tenant visibility.");
   assert.deepEqual(await objects("student-documents"), firstSchool.map(f => f.dossier).sort(),
     "same-tenant staff student-documents visibility differs from the tenant roster");
   assert.deepEqual(await objects("attendance-justifications"), firstSchool.map(f => f.note).sort(),

@@ -830,6 +830,7 @@ describe("T-575 M — the migrations layout lane + deriveTargetRef", () => {
       "0021_portal_realtime_publication.sql",
       "0022_reimport_placeholder_preservation.sql",
       "0023_workbook_progress.sql",
+      "0024_roster_sync_language.sql",
     ]);
 
     expect(evaluateMigrationsLayout(["0002_next.sql"]).ok).toBe(false); // the baseline is missing
