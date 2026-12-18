@@ -10,7 +10,8 @@ const url = "http://127.0.0.1:54321";
 const { anon, service, families } = JSON.parse(readFileSync(0, "utf8"));
 const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
 const readers = families.map(({ token }) => createClient(url, anon, { accessToken: async () => token }));
-const seen = readers.map(() => []);
+const topics = ["payments", "installments", "ledger_entries", "notifications", "chat_messages"];
+const seen = readers.map(() => Object.fromEntries(topics.map(topic => [topic, []])));
 let stage = "storage";
 let disconnected = false;
 try {
@@ -43,6 +44,15 @@ try {
       }
     }
   }
+  stage = "activated contact";
+  const contacts = await Promise.all(readers.map(async (reader, i) => {
+    const { data, error } = await reader.from("chat_channels").select("id,member_ids")
+      .eq("scope", "portal").eq("channel_type", "direct").single();
+    assert.ifError(error);
+    assert.equal(data.member_ids.length, 2);
+    assert.ok(data.member_ids.includes(families[i].profile));
+    return { channel_id: data.id, author_id: data.member_ids.find(id => id !== families[i].profile) };
+  }));
   stage = "subscription";
   await Promise.all(readers.map(async (reader, i) => {
     await reader.realtime.setAuth(families[i].token);
@@ -59,7 +69,7 @@ try {
           resolve();
         }
       };
-      reader.channel("local-" + randomUUID())
+      const channel = reader.channel("local-" + randomUUID())
         .on("system", {}, payload => {
           if (payload.extension !== "postgres_changes") return;
           if (payload.status === "ok") {
@@ -69,10 +79,12 @@ try {
             disconnected = true;
             reject();
           }
-        })
-        .on("postgres_changes", { event: "INSERT", schema: "public", table: "payments" },
-          row => seen[i].push(row.new.id))
-        .subscribe(status => {
+        });
+      for (const table of topics) {
+        channel.on("postgres_changes", { event: "INSERT", schema: "public", table },
+          row => seen[i][table].push(row.new.id));
+      }
+      channel.subscribe(status => {
           if (status === "SUBSCRIBED") {
             joined = true;
             ready();
@@ -84,19 +96,33 @@ try {
         });
     });
   }));
-  stage = "payment insert";
-  const payments = families.map(({ tenant, parent, child }) => ({
-    id: randomUUID(), tenant_id: tenant, parent_id: parent, student_id: child,
-    payment_number: randomUUID(), amount: 100, method: "cash", status: "paid",
-  }));
-  assert.ifError((await admin.from("payments").insert(payments)).error);
-  stage = "event isolation";
-  for (let n = 0; n < 150 && seen.some(events => !events.length); n++) await sleep(200);
+  const rows = families.map(({ tenant, parent, child, profile }, i) => {
+    const base = () => ({ id: randomUUID(), tenant_id: tenant });
+    const student = () => ({ ...base(), parent_id: parent, student_id: child });
+    return {
+      payments: { ...student(), payment_number: randomUUID(), amount: 100, method: "cash", status: "paid" },
+      installments: { ...student(), amount_due: 100, due_date: "2027-01-01" },
+      ledger_entries: { ...student(), entry_number: randomUUID(), account_id: "tuition", entry_type: "charge", amount: 100 },
+      notifications: { ...base(), kind: "info", title: "Test", target_user_id: profile },
+      chat_messages: { ...base(), ...contacts[i], body: "Test" },
+    };
+  });
+  const label = table => table.replaceAll("_", " ");
+  for (const table of topics) {
+    stage = label(table) + " insert";
+    assert.ifError((await admin.from(table).insert(rows.map(row => row[table]))).error);
+  }
+  const missing = () => seen.some(events => topics.some(table => !events[table].length));
+  for (let n = 0; n < 150 && missing(); n++) await sleep(200);
   await sleep(2000);
-  stage = disconnected ? "disconnected" : seen.some(events => !events.length)
-    ? "missing payment event" : "unexpected payment event";
+  stage = "disconnected";
   assert.equal(disconnected, false);
-  seen.forEach((events, i) => assert.deepEqual(events, [payments[i].id]));
+  seen.forEach((events, i) => {
+    for (const table of topics) {
+      stage = (events[table].length ? "unexpected " : "missing ") + label(table) + " event";
+      assert.deepEqual(events[table], [rows[i][table].id]);
+    }
+  });
   console.log("PASS");
 } catch {
   console.log("Failed local " + stage);
