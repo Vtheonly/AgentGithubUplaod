@@ -593,7 +593,20 @@ and email='historical-edit@example.invalid';
     print("Historical confirmation rejected after authenticated family edit", flush=True)
 
 
-def check_receipt_table(page):
+def check_pdf_download(page, button):
+    # Chrome owns these temporary files. Never publish their names or data.
+    with page.expect_download(timeout=30000) as event:
+        button.press("Enter")
+    download = event.value
+    try:
+        assert download.failure() is None
+        data = download.path().read_bytes()
+        assert data.startswith(b"%PDF-") and data.rstrip().endswith(b"%%EOF")
+    finally:
+        download.delete()
+
+
+def check_receipt_table(page, *, browser_downloads):
     """Exercise the actual imported rows without printing any customer data."""
     from playwright.sync_api import expect
 
@@ -628,6 +641,39 @@ def check_receipt_table(page):
                 const r = el.closest('[role=region]').getBoundingClientRect();
                 return b.height >= 30 && b.left >= r.left && b.right <= r.right + 1;
             }"""), "receipt PDF unreachable"
+        if browser_downloads:
+            check_pdf_download(page, pdf)
+        page.get_by_role("tab", name="Paiements", exact=True).click()
+        payments = page.get_by_role("tabpanel", name="Paiements", exact=True)
+        payment_region = payments.get_by_role("region", name="Tableau de données")
+        payment = payment_region.locator("tbody tr[tabindex]").first
+        expect(payment).to_be_visible(timeout=30000)
+        for width in (1024, 800):
+            page.set_viewport_size({"width": width, "height": 720})
+            payment_region.focus()
+            expect(payment_region).to_be_focused()
+            assert payment_region.evaluate("""el => {
+                const rect = el.getBoundingClientRect();
+                el.scrollLeft = el.scrollWidth;
+                const last = el.querySelector("tbody tr td:last-child").getBoundingClientRect();
+                el.scrollLeft = 0;
+                return rect.left >= -1 && rect.right <= innerWidth + 1 && last.right <= rect.right + 1;
+            }"""), "payment table not contained or last column unreachable"
+            assert payment.evaluate("""el => {
+                const amount = el.cells[1];
+                return amount.textContent.trim().length > 0 && amount.scrollWidth <= amount.clientWidth + 1;
+            }"""), "payment amount clipped"
+            payment.press("Enter")
+            drawer = page.get_by_role("dialog")
+            action = drawer.get_by_role("button", name="Reçu PDF", exact=True)
+            expect(action).to_be_visible()
+            action.focus()
+            expect(action).to_be_focused()
+            if browser_downloads and width == 800:
+                check_pdf_download(page, action)
+            page.keyboard.press("Escape")
+            expect(drawer).not_to_be_visible()
+        print("Keyboard payment table and receipt drawer passed at 1024 and 800", flush=True)
         print("Receipt table, amounts and keyboard PDF access passed at 1024 and 800", flush=True)
     finally:
         if original:
@@ -729,7 +775,7 @@ select count(*) from public.parents where tenant_id=:'tenant' and email='concurr
 """) == "1"
             print("Concurrent parent edit invalidated reviewed preview", flush=True)
             historical_preview_race(page, workbook, start, sql, request, anon, account)
-            check_receipt_table(page)
+            check_receipt_table(page, browser_downloads=packaged_page is None)
             break
         commit.click()
         print(f"Workbook commit {turn}", flush=True)
