@@ -63,6 +63,34 @@ try {
   await query("rollback to failed_batch");
   assert.deepEqual(await amount(), { n: 1, total: 100 });
   assert.equal((await first("select count(*)::int n from sync_queue where id=$1", [tentative.id])).n, 0);
+  // T-074: section changes already flow through students_audit_row_change.
+  // Require both keys and the authenticated actor, even on direct updates.
+  const level = randomUUID(), sectionA = randomUUID(), sectionB = randomUUID();
+  await query("reset role");
+  await query(`insert into academic_levels(id,tenant_id,cycle,year_label,year_number,grade_code,sort_order)
+    values ($1,$2,'primaire','1AP',1,'1ap',1)`, [level, schools[0]]);
+  for (const [id, section] of [[sectionA, "A"], [sectionB, "B"]]) {
+    await query(`insert into classes(id,tenant_id,academic_year_id,academic_level_id,section,code)
+      select $1,tenant_id,id,$2,$3,$3 from academic_years where tenant_id=$4`,
+      [id, level, section, schools[0]]);
+  }
+  await asStaff(0);
+  const child = randomUUID();
+  await query(`insert into students(id,tenant_id,parent_id,student_code,first_name,last_name,date_of_birth,class_id)
+    select $1,tenant_id,id,'S074','Test','Test','2015-01-01',$2 from parents
+    where tenant_id=current_tenant_id() and parent_code='T661'`, [child, sectionA]);
+  for (let repeat = 0; repeat < 2; repeat++) {
+    assert.equal((await query("update students set class_id=$1 where id=$2", [sectionB, child])).rowCount, 1);
+  }
+  const trail = await query(`select before_json->>'class_id' as previous, after_json->>'class_id' as current
+    from audit_logs where entity_id=$1 and action='student.update' and tenant_id=current_tenant_id()
+    and actor_id=(select id from user_profiles where auth_user_id=auth.uid())`, [child]);
+  assert.deepEqual(trail.rows, [{ previous: sectionA, current: sectionB }]);
+  await asStaff(2);
+  assert.equal((await query("select id from audit_logs where entity_id=$1", [child])).rowCount, 0);
+  await asStaff(0);
+  console.log("One authenticated class transfer recorded, no duplicate on retry or cross-school visibility.");
+
   const old = await begin();
   assert.ok(old);
   const digest = "a".repeat(64);
