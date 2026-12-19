@@ -1,3 +1,7 @@
+## T-662 / T-432 PERF-509 · TESTED · 19 December 2026
+
+Concurrent financial reads shared by RPC name alone crossed clients. Scope by client, user and school and reject late results after a switch. Three new failures reproduced, 47 tests passed after repair. T-661 remains P0. Independent staff read a partial payment via direct SQL and RPC. See evidence/session-108/partial-reader.md.
+
 ## T-661 · completed attempts · TESTED · 19 December 2026
 
 A delayed payment write was accepted after completion before lease release. 0029 extends the 0015 admission guard and 0023 tracking. Late year and payment changes now fail with 55000, the checkpoint and amount stay unchanged, and a fresh reservation works. Local 29-migration probes and 63 tests passed. Next independent partial-reader and restore coverage.

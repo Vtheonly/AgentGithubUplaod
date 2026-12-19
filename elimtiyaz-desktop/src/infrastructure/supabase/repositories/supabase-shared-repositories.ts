@@ -793,11 +793,16 @@ export function isRpcUnavailableError(err: { code?: string | number; message?: s
  * zero staleness by construction; the repos' own TTL/freshness policies and
  * the realtime bridge keep the caches honest).
  */
-const inflightCollectionRpcs = new Map<string, Promise<unknown>>();
+let collectionRequests = new WeakMap<SupabaseClient, Map<string, Promise<unknown>>>();
+
+function collectionScope(fn: string): string {
+  const session = getSessionFromStorage();
+  return JSON.stringify([fn, session?.tenantId, session?.homeTenantId, session?.userId]);
+}
 
 /** Test seam: drop any stranded in-flight entries (isolation between tests). */
 export function __clearInflightCollectionRpcsForTests(): void {
-  inflightCollectionRpcs.clear();
+  collectionRequests = new WeakMap();
 }
 
 /**
@@ -811,8 +816,23 @@ export async function callCollectionRpc<R>(
 ): Promise<R[] | null> {
   // T-432: share the in-flight request with concurrent callers of the same
   // collection (see the comment above — dedupe only, never result caching).
-  const pending = inflightCollectionRpcs.get(fn);
-  if (pending) return (await pending) as R[] | null;
+  // A client may survive sign-out or a school switch. Recheck after waiting
+  // for a concurrency slot and before exposing either rows or a fallback.
+  const key = collectionScope(fn);
+  const requireScope = () => {
+    if (collectionScope(fn) !== key) throw new Error("La session a changé. Actualisez la page.");
+  };
+  let inflightCollectionRpcs = collectionRequests.get(client);
+  if (!inflightCollectionRpcs) {
+    inflightCollectionRpcs = new Map();
+    collectionRequests.set(client, inflightCollectionRpcs);
+  }
+  const pending = inflightCollectionRpcs.get(key);
+  if (pending) {
+    const result = await pending;
+    requireScope();
+    return result as R[] | null;
+  }
   const request = (async () => {
     let res: { data: R[] | null; error: { code?: string; message?: string } | null };
     try {
@@ -821,24 +841,31 @@ export async function callCollectionRpc<R>(
       // the bounded gate instead of stampeding the pool in one tick (the
       // dedupe above still shares this ONE gated request with every
       // same-tick caller of the same function; a waiter holds no own slot).
-      res = await runGatedCollectionRead(async () => await client.rpc(fn));
+      res = await runGatedCollectionRead(async () => {
+        requireScope();
+        return await client.rpc(fn);
+      });
     } catch (e) {
+      requireScope();
       if (isRpcUnavailableError(e as { message?: string })) return null;
       throw e;
     }
+    requireScope();
     if (res.error) {
       if (isRpcUnavailableError(res.error)) return null;
       throw res.error;
     }
     return res.data ?? [];
   })();
-  inflightCollectionRpcs.set(fn, request);
+  inflightCollectionRpcs.set(key, request);
   try {
-    return (await request) as R[] | null;
+    const result = await request;
+    requireScope();
+    return result as R[] | null;
   } finally {
     // Remove only when this entry is still OUR promise (a same-tick caller
     // may have re-registered after a rejection was observed elsewhere).
-    if (inflightCollectionRpcs.get(fn) === request) inflightCollectionRpcs.delete(fn);
+    if (inflightCollectionRpcs.get(key) === request) inflightCollectionRpcs.delete(key);
   }
 }
 

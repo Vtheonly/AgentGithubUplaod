@@ -93,3 +93,44 @@ describe("T-432 (PERF-509) — the collection-RPC in-flight dedupe", () => {
     expect(rows).toBeNull();
   });
 });
+
+describe("T-662 — financial read isolation", () => {
+  it("never shares an in-flight read between independent clients", async () => {
+    const read = (id: string) => callCollectionRpc(asClient({
+      rpc: async () => ({ data: [{ id }], error: null }),
+    }), "read_payments_collection");
+    expect(await Promise.all([read("first"), read("second")]))
+      .toEqual([[{ id: "first" }], [{ id: "second" }]]);
+  });
+
+  it.each(["tenantId", "userId"])("drops pending results when %s changes", async (field) => {
+    let signalStarted!: () => void;
+    let resume!: () => void;
+    const started = new Promise<void>((resolve) => { signalStarted = resolve; });
+    const paused = new Promise<void>((resolve) => { resume = resolve; });
+    let calls = 0;
+    const client = { async rpc() {
+      const id = ++calls;
+      signalStarted();
+      await paused;
+      return { data: [{ id }], error: null };
+    } };
+    const key = "el-imtiyaz.session";
+    const old = localStorage.getItem(key);
+    try {
+      const initial = { tenantId: "school", userId: "staff" };
+      localStorage.setItem(key, JSON.stringify(initial));
+      const first = callCollectionRpc(asClient(client), "read_payments_collection");
+      await started;
+      localStorage.setItem(key, JSON.stringify({ ...initial, [field]: "other" }));
+      const second = callCollectionRpc(asClient(client), "read_payments_collection");
+      resume();
+      await expect(first).rejects.toThrow("session");
+      await expect(second).resolves.toEqual([{ id: 2 }]);
+      expect(calls).toBe(2);
+    } finally {
+      if (old === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, old);
+    }
+  });
+});
