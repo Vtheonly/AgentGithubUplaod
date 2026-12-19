@@ -1,3 +1,11 @@
+## T-664 / SEC-119 · TESTED · 19 December 2026
+
+0030 narrows legacy family registration and backup expiration to authorized callers per permissions.ts. Reproduced inherited anonymous execute. Explicit grants preserve authenticated and scheduler callers. Role, tenant and actor tests plus 63 layout and preview checks passed. Next verify CI and resume T-661.
+
+## T-664 / SEC-119 · IN_PROGRESS · 19 December 2026
+
+Apply documented caller verification to legacy registration and backup expiration. Check role, school, actor, scheduler and grants on disposable PostgreSQL only.
+
 ## T-662 / T-432 PERF-509 · TESTED · 19 December 2026
 
 Concurrent financial reads shared by RPC name alone crossed clients. Scope by client, user and school and reject late results after a switch. Three new failures reproduced, 47 tests passed after repair. T-661 remains P0. Independent staff read a partial payment via direct SQL and RPC. See evidence/session-108/partial-reader.md.

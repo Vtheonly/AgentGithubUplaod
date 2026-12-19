@@ -18,8 +18,9 @@
 ## Historical disposition
 
 - Verified within disposable CI scope — T-662/T-663 including document paths, private chat, authenticated Realtime and replay. T-337 publication and delivery covered. T-074 ACAD-103 already audited transfers. T-544 UPLOAD-105 expense attachments covered by 0027 and run 50347798746. T-545 supersedes the scanner only.
+- T-664 SEC-119 TESTED on disposable PostgreSQL. Migration 0030 denies anonymous calls, checks authenticated role and school, binds registration actor and preserves scheduler access. No production application.
 - Prior records resolve T-028, T-037 (ADR-008/012), T-042 (T-404 ADR-020), T-066 (T-194 ADR-014), T-087, T-414 (tested), T-415/439/443/444/472/473/533/534. PARITY-010 unpaid semantics decided by ADR-033, separate from UI-328. T-441 resolved SCHED-110.
-- Unverified or uncertain — T-046 migration discipline device execution, T-047 performanceReviews inheritance without confirmed consumer, T-423 ACAD-511 missing histories (never fabricate), T-434 UI-322, OPS-312/315, I18N-501, DATA-020/022, SEC-119, NOTIF-107 and TEST-309. Recheck later closure evidence for T-093/094, T-344–346, T-449, T-541, T-546/547 and T-637. Registry headings and prose do not reliably denote current status.
+- Unverified or uncertain — T-046 migration discipline device execution, T-047 performanceReviews inheritance without confirmed consumer, T-423 ACAD-511 missing histories (never fabricate), T-434 UI-322, OPS-312/315, I18N-501, DATA-020/022, NOTIF-107 and TEST-309. Recheck later closure evidence for T-093/094, T-344–346, T-449, T-541, T-546/547 and T-637. Registry headings and prose do not reliably denote current status.
 - Deferred or decision dependent — T-073 ACAD-102 co-teaching, T-077 DRIFT-003 restart, T-075 GRADE-100 acknowledgement, T-487 BKUP-509 backup format. Operational evidence needed for T-076 SEC-003 rotation, T-086 DATA-006 onboarding, T-525 DATA-063 actual class assignments. D-3 maps T-038 NOTIF-100/104, T-045 DUP-005, T-059 CROSS-005/ARCH-003, T-067 DEAD-016, T-070 DEAD-200 and T-072 WEAK-100.
 
 ## Discount evidence

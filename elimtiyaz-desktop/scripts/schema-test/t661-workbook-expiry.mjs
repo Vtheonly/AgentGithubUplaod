@@ -38,6 +38,55 @@ try {
     const profile = await first("update user_profiles set tenant_id=$1, status='active' where auth_user_id=$2 returning id", [tenant, actor]);
     await query("insert into role_assignments(tenant_id,user_profile_id,role_id) select $1,$2,id from roles where code='super_admin'", [tenant, profile.id]);
   }
+  // SEC-119: exercise legacy RPC permissions inside this rollback-only fixture.
+  const signatures = ["batch_register_family(uuid,jsonb,jsonb,uuid,text)", "purge_expired_backups(uuid)"];
+  for (const signature of signatures) {
+    const acl = await first(`select has_function_privilege('anon',$1,'execute') as anonymous,
+      has_function_privilege('authenticated',$1,'execute') as signed_in,
+      has_function_privilege('service_role',$1,'execute') as scheduler`, [signature]);
+    assert.deepEqual(acl, { anonymous: false, signed_in: true, scheduler: true });
+  }
+  const actorId = async () => (await first("select current_user_profile_id() id")).id;
+  const register = (school, actor) => query(
+    "select parent_id from batch_register_family($1,$2,'[]'::jsonb,$3)",
+    [school, JSON.stringify({ first_name: "Local", last_name: "Trial", primary_phone: "0550000001" }), actor],
+  );
+  const purge = school => query("select * from purge_expired_backups($1)", [school]);
+  const denied = async action => {
+    await query("savepoint refused_rpc");
+    await assert.rejects(action(), err => err.code === "42501");
+    await query("rollback to refused_rpc");
+  };
+  await query("savepoint permissions");
+  await asStaff(1);
+  const colleague = await actorId();
+  await asStaff(0);
+  const self = await actorId();
+  await denied(() => register(schools[1], self));
+  await denied(() => register(schools[0], colleague));
+  await denied(() => purge(schools[1]));
+  assert.equal((await purge(schools[0])).rowCount, 0);
+  await query("reset role");
+  const setRole = async role => {
+    await query("reset role");
+    await query("update role_assignments set role_id=(select id from roles where code=$1) where user_profile_id=$2", [role, self]);
+    await asStaff(0);
+  };
+  await setRole("teacher");
+  await denied(() => register(schools[0], self));
+  await denied(() => purge(schools[0]));
+  await setRole("financial_officer");
+  await denied(() => register(schools[0], self));
+  assert.equal((await purge(schools[0])).rowCount, 0);
+  await setRole("support_staff");
+  await denied(() => purge(schools[0]));
+  assert.equal((await register(schools[0], self)).rowCount, 1);
+  await query("reset role");
+  await query("set local role service_role");
+  await query("select set_config('request.jwt.claims',$1,true)", [JSON.stringify({ role: "service_role" })]);
+  assert.equal((await purge(schools[1])).rowCount, 0);
+  await query("rollback to permissions");
+  console.log("SEC-119 legacy registration and backup caller checks passed.");
   await asStaff(0);
   const replay = (...items) => query("select sync_apply_batch($1::jsonb)", [JSON.stringify(items)]);
   const item = { id: randomUUID(), import_run_id: "old-import", tenant_id: schools[0],
