@@ -1,3 +1,9 @@
+## Session 108 · 19 December 2026 · f32be10
+
+[Combined verification 50480738216](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/50480738216) passed both jobs on f32be10073ced0a7bec8220c1d8afdf64c2e2604. Desktop 6,537 passed and 11 skipped, Website 784 passed, combined 7,321 passed. Both builds, type checks, lint, migration guard, financial equivalence, local personas, portal probes and packaged checks passed. No production deployment or readiness claim.
+
+T-661 remains P0. Another authenticated reader saw incomplete payments via direct and collection reads. Keep recovery review available and guard every final consumer. T-662 financial request isolation, T-664 SEC-119 and UI-322 late-day correction tested. Twelve reviewed residual rows including Android and packaged verification, not an exhaustive count. See docs/recovery/REMAINING-TASKS.md and Investigation Archive/Handoffs/handoff-session-108.md.
+
 ## Session 108 · 19 December 2026 · b1bfe42
 
 T-662/T-663 and TEST-511 verified on disposable CI. T-406 contact activation and T-544 expense access passed. T-532, DATA-021 and SCHED-108 tested. T-661 process recovery and cancellation passed, partial visibility and physical restore remain P0. T-660 fixed-clock diagnosis complete, tariff decisions pending. T-659 custom screens remain. See docs/recovery/REMAINING-TASKS.md and Investigation Archive/Handoffs/handoff-session-108.md. Next reproduce partial visibility with a second reader.

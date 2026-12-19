@@ -12,7 +12,7 @@ Session 106 runs 49851737365 and 49851091711 failed. 49850728940 passed. Session
 
 ## Local financial controls
 
-Repeated on 65fc004 with 28 migrations. Real workbook plus T-661 suite 36 passed. ETAT_ORIGIN_CENSUS=1 with generated variants matched 634/634 and 25/25 sampled SQL, Desktop and Website family comparisons. 741 families, 1,137 pupils, 3,342 ledger entries, 2,198 payments, 5,956 installments. Shifted historical year then produced 6,684 entries, 4,396 payments and 11,912 installments with 162,713,000 DA historical payments. This is a shifted posting test, not a historical backup. Session 92 check-workbooks.py compared 5,620 + 2,063 numeric cells and 11 + 11 totals.
+Repeated on 65fc004 with 28 migrations and on f32be10 with 30. Real workbook plus T-661 suite 36 passed. ETAT_ORIGIN_CENSUS=1 with generated variants matched 634/634 and 25/25 sampled SQL, Desktop and Website family comparisons. 741 families, 1,137 pupils, 3,342 ledger entries, 2,198 payments, 5,956 installments. Shifted historical year then produced 6,684 entries, 4,396 payments and 11,912 installments with 162,713,000 DA historical payments. This is a shifted posting test, not a historical backup. Session 92 check-workbooks.py compared 5,620 + 2,063 numeric cells and 11 + 11 totals.
 
 ETAT_FIXED_CENSUS=1 focused test passed. 2,995 reconciled, no confirmed mismatch, duplicate event or unjustified amount, one deliberately missing catalogue control. At 16 December 2026 all 137 date flags corresponded to 280 imported payments anchored on 15 March 2027, zero manual. At 1 April 2027 zero remained. Anchors cannot establish collection dates.
 
@@ -24,11 +24,11 @@ L647 includes 400,000 on top of 300,000. L954 uses 2,650,000 less 5,000. Respect
 
 SCHED-108 fixed on b1bfe42. A pre-existing unmet weekly period blocked an unrelated draft move. Both repositories use the same class/subject invariant and retain collision checks. Native failed reads prevent the write. 141 tests and TypeScript passed. The push path missed timetable logic so this checkpoint extends it.
 
-See [remaining work](../../docs/recovery/REMAINING-TASKS.md). Ten reviewed acceptance rows are a lower bound. The earlier six omitted residuals. No production readiness claim.
+See [remaining work](../../docs/recovery/REMAINING-TASKS.md). Twelve reviewed acceptance rows are a lower bound. The earlier six omitted residuals. No production readiness claim.
 
 ## Commit and CI index
 
-Intermediate failures include restart language, subscription readiness, additional notification triggers and T-407 missing-year instructions. 50347798746 passed both jobs with 6,526 Desktop passes, 11 skipped and 784 Website passes. 50349154767 passed native checks but failed the T-407 assertion, fixed with 12 targeted passes. Later runs pending at checkpoint. Blank cells indicate no run recorded here.
+Intermediate failures include restart language, subscription readiness, additional notification triggers and T-407 missing-year instructions. 50347798746 passed both jobs with 6,526 Desktop passes, 11 skipped and 784 Website passes. 50349154767 passed native checks but failed the T-407 assertion, fixed with 12 targeted passes. Both jobs passed on each run from 50478407706 through the final run listed below. Blank cells indicate no run recorded here.
 
 | Commit | Task | Run |
 |---|---|---|
@@ -68,3 +68,17 @@ Intermediate failures include restart language, subscription readiness, addition
 | [65fc004279271f47e1d5d0312e3e10919afc8415](https://github.com/Vtheonly/AgentGithubUplaod/commit/65fc004279271f47e1d5d0312e3e10919afc8415) | Task: T-532 / ACAD-516 | [50478680857](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/50478680857) |
 | [aa35b87a115f33c44f45a5fe7c080d4ac01d8217](https://github.com/Vtheonly/AgentGithubUplaod/commit/aa35b87a115f33c44f45a5fe7c080d4ac01d8217) | Task: DATA-021 / T-408 follow-up | [50479051487](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/50479051487) |
 | [b1bfe4275487690e1256638327ece0797fd75a3c](https://github.com/Vtheonly/AgentGithubUplaod/commit/b1bfe4275487690e1256638327ece0797fd75a3c) | Task: SCHED-108 / T-408 follow-up |  |
+| [8ff723fffc3e0064a7f5c028e2863133298579ae](https://github.com/Vtheonly/AgentGithubUplaod/commit/8ff723fffc3e0064a7f5c028e2863133298579ae) | CI timetable paths and checkpoint | [50479427009](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/50479427009) |
+| [4e7e1017134235fa1b2adecd3a890ce09ed8d54d](https://github.com/Vtheonly/AgentGithubUplaod/commit/4e7e1017134235fa1b2adecd3a890ce09ed8d54d) | T-661 seal completed attempts | [50479581994](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/50479581994) |
+| [fcb0835625328fa26dce0636ccad741c9e0a3e91](https://github.com/Vtheonly/AgentGithubUplaod/commit/fcb0835625328fa26dce0636ccad741c9e0a3e91) | T-662 isolate pending reads | [50479882591](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/50479882591) |
+| [5f591b42c119a5377bcdb5af64714255bee65d3c](https://github.com/Vtheonly/AgentGithubUplaod/commit/5f591b42c119a5377bcdb5af64714255bee65d3c) | T-664 SEC-119 legacy caller checks | [50480155512](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/50480155512) |
+| [f32be10073ced0a7bec8220c1d8afdf64c2e2604](https://github.com/Vtheonly/AgentGithubUplaod/commit/f32be10073ced0a7bec8220c1d8afdf64c2e2604) | T-434 UI-322 days late | [50480738216](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/50480738216) |
+
+## After checkpoint 8ff723f
+
+- T-661. A delayed payment changed the amount between completion and release. 0029 now rejects writes under a completed attempt and prevents reusing its generation. A new reservation still works. 63 focused tests and the disposable chain passed. This does not solve incomplete financial visibility. A second authenticated connection saw 120 instead of 100 through both the direct table and collection RPC while the checkpoint was incomplete. See [reproduction](../../docs/recovery/evidence/session-108/partial-reader.md).
+- T-662. Shared requests were keyed only by RPC name. Isolated pending financial reads by client and session, and checked scope before dispatch and return. Three red cases then 47 passes, including a suspended request across user and school switches.
+- T-664. SEC-119 confirmed anonymous permission inherited on both legacy routines. Migration 0030 applies the existing caller convention, checks authenticated school and role, and binds the registration actor. Explicit grants retain scheduled expiration. Local permitted and denied cases passed. No hosted changes.
+- T-434. A settled older installment made the cards display 30 days instead of 10. The pooled calculation retains the full range and separately tracks the earliest dated owing row. Both hints use the evaluation clock. 125 tests passed without changing the existing clock assertions. T-388 and UI-322 residuals now have separate acceptance rows.
+
+[Combined verification 50480738216](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/50480738216) passed both jobs on f32be10073ced0a7bec8220c1d8afdf64c2e2604. Desktop 6,537 passed and 11 skipped, Website 784 passed, combined 7,321 passed. Both builds, type checks, lint, migration guard, financial equivalence, local personas, portal probes and packaged checks passed. No production deployment or readiness claim.
