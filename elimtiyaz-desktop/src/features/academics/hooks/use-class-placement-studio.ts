@@ -794,7 +794,7 @@ export function useClassPlacementStudio(initialGradeLevel: GradeLevel = "1ap") {
     });
   }, []);
 
-  const createClassDraft = useCallback(
+  const buildSection = useCallback(
     (input: {
       name?: string;
       section: string;
@@ -834,14 +834,64 @@ export function useClassPlacementStudio(initialGradeLevel: GradeLevel = "1ap") {
         isNew: true,
       };
 
-      setCustomClassDrafts((prev) => [...prev, newDraft]);
-      toast.showSuccess(
-        "Section ajoutée",
-        `« ${derivedName} » est prête pour l'affectation.`,
-      );
+      return newDraft;
     },
-    [targetGradeLevel, targetYearId, targetYearCode, toast],
+    [targetGradeLevel, targetYearId, targetYearCode],
   );
+
+  const createClassDraft = useCallback((input: Parameters<typeof buildSection>[0]) => {
+    const draft = buildSection(input);
+    setCustomClassDrafts(prev => [...prev, draft]);
+    toast.showSuccess("Section ajoutée", `« ${draft.name} » est prête pour l’affectation.`);
+  }, [buildSection, toast]);
+
+  // Source omitted means the reserve only. Never reshuffle other sections.
+  const distributeSections = (count: number, capacity: number, sourceId?: string) => {
+    if (isSubmitting || draftConflict || !targetYearCode) return;
+    const source = classDrafts.find(d => d.id === sourceId);
+    const pupils = sourceId ? getAssignedCandidatesForClass(sourceId) : unassignedCandidates;
+    if ((sourceId && (!source || count !== 2)) || !Number.isSafeInteger(count) ||
+        count < 1 || count > pupils.length) {
+      toast.showError("Répartition impossible", "Prévoyez au moins un élève par section.");
+      return;
+    }
+    const required = Math.ceil(pupils.length / count);
+    if (!Number.isSafeInteger(capacity) || capacity < required) {
+      toast.showError("Capacité insuffisante", `Prévoyez au moins ${required} places par section.`);
+      return;
+    }
+    const used = new Set(classDrafts.flatMap(d => [d.section, d.name]).map(s => s.trim().toLowerCase()));
+    const drafts: ClassDraft[] = [];
+    for (let index = 0; drafts.length < count; index++) {
+      let suffix = "";
+      for (let n = index + 1; n > 0; n = Math.floor((n - 1) / 26)) {
+        suffix = String.fromCharCode(65 + (n - 1) % 26) + suffix;
+      }
+      const section = "Section " + suffix;
+      if (used.has(suffix.toLowerCase()) || used.has(section.toLowerCase())) continue;
+      const draft = buildSection({ section, capacity, filiereCode: source?.filiereCode,
+        specialiteCode: source?.specialiteCode });
+      if (!used.has(draft.name.toLowerCase())) drafts.push(draft);
+    }
+    const mapping = autoBalancePlacements(pupils, drafts);
+    const check = validatePlacementFinalization({ classes: drafts, candidates: pupils, assignedMap: mapping });
+    if (mapping.size !== pupils.length || !check.isValid) {
+      toast.showError("Répartition impossible", check.errors[0] ?? "Vérifiez la liste des élèves.");
+      return;
+    }
+    // Retire only a temporary source. Persisted classes remain in the school.
+    setCustomClassDrafts(prev => [...prev.filter(d => d.id !== sourceId), ...drafts]);
+    if (source?.isNew) setModifiedClassPatches(prev => {
+      const next = new Map(prev);
+      next.delete(source.id);
+      return next;
+    });
+    setAssignedMap(prev => new Map([...prev, ...mapping]));
+    const loads = new Map<string, number>();
+    for (const id of mapping.values()) loads.set(id, (loads.get(id) ?? 0) + 1);
+    const sizes = drafts.map(d => loads.get(d.id) ?? 0);
+    toast.showSuccess(`${pupils.length} élèves répartis`, `Effectifs par section · ${sizes.join(" / ")}`);
+  };
 
   const updateClassDraft = useCallback(
     (classId: string, patch: Partial<ClassDraft>) => {
@@ -1088,6 +1138,7 @@ export function useClassPlacementStudio(initialGradeLevel: GradeLevel = "1ap") {
     bulkAssignStudents,
     bulkUnassignStudents,
     createClassDraft,
+    distributeSections,
     updateClassDraft,
     removeClassDraft,
     applyAutoBalance,

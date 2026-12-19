@@ -579,7 +579,7 @@ class FixedSessionAuthRepository {
 }
 
 interface StudioHarness {
-  hook: { result: { current: ReturnType<typeof useClassPlacementStudio> } };
+  hook: { unmount: () => void; result: { current: ReturnType<typeof useClassPlacementStudio> } };
   placement: RecordingPlacementRepository;
 }
 
@@ -663,6 +663,54 @@ describe("T-370 useClassPlacementStudio (the hook wiring)", () => {
       if (key && key.startsWith("el-imtiyaz:placement-draft:")) {
         localStorage.removeItem(key);
       }
+    }
+  });
+
+  it("keeps all 50 pupils through 17/17/16 and a split, refusing insufficient capacity", async () => {
+    const original = store.students;
+    const placement = new RecordingPlacementRepository();
+    try {
+      store.students = Array.from({ length: 50 }, (_, i): Student => ({
+        ...ACTIVE_4AP_STUDENT, id: "bulk-" + i, code: "B-" + i,
+        gender: i % 3 === 0 ? "unspecified" : i % 3 === 1 ? "female" : "male",
+        gradeLevel: "3ap", gradeYear: 3, academicHistory: [],
+      }));
+      store.notifyStudents();
+      const { hook } = renderStudioHarness(placement);
+      await act(async () => hook.result.current.setTargetYearCode("2025-2026"));
+      const studio = () => hook.result.current;
+      expect(studio().poolSummary.totalUnassignedCount).toBe(50);
+      expect(studio().candidatePool.filter(c =>
+        c.provenance === "promoted" && c.gender === "unspecified")).toHaveLength(17);
+      act(() => studio().distributeSections(3, 16));
+      expect(studio().poolSummary.totalUnassignedCount).toBe(50);
+      expect(studio().classDrafts.filter(d => d.isNew)).toHaveLength(0);
+      act(() => studio().distributeSections(3, 17));
+      const drafts = studio().classDrafts.filter(d => d.isNew);
+      const roster = (id: string) => studio().candidatePool.filter(c => c.assignedClassId === id).map(c => c.studentId);
+      expect(drafts.map(d => roster(d.id).length).sort()).toEqual([16,17,17]);
+      expect(studio().poolSummary.totalUnassignedCount).toBe(0);
+      const [source, keep] = drafts;
+      const preserved = roster(keep.id);
+      const moved = roster(source.id);
+      act(() => studio().distributeSections(2, 17, source.id));
+      expect(roster(keep.id)).toEqual(preserved);
+      expect(roster(source.id)).toEqual([]);
+      const parts = studio().classDrafts.filter(d => d.isNew && !drafts.some(prior => prior.id === d.id));
+      expect(parts).toHaveLength(2);
+      expect(parts.flatMap(d => roster(d.id)).sort()).toEqual(moved.sort());
+      expect(Math.abs(roster(parts[0].id).length - roster(parts[1].id).length)).toBeLessThanOrEqual(1);
+      expect(studio().poolSummary.totalAssignedCount).toBe(50);
+      expect(new Set(studio().classDrafts.map(d => d.name)).size).toBe(studio().classDrafts.length);
+      expect(placement.calls).toHaveLength(0);
+      act(() => studio().updateClassDraft(keep.id, { capacity: 1 }));
+      await act(async () => { await studio().finalizePlacements(); });
+      expect(placement.calls).toHaveLength(0);
+      expect(studio().poolSummary.totalAssignedCount).toBe(50);
+      hook.unmount();
+    } finally {
+      store.students = original;
+      store.notifyStudents();
     }
   });
 

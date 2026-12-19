@@ -660,7 +660,8 @@ export function autoBalancePlacements(
     .filter((c) => c.provenance === "promoted" && c.gender === "female")
     .sort((a, b) => (b.previousGpa ?? 0) - (a.previousGpa ?? 0));
   const otherCandidates = candidates.filter(
-    (c) => c.provenance !== "repeating" && c.provenance !== "promoted",
+    (c) => c.provenance !== "repeating" &&
+      (c.provenance !== "promoted" || c.gender === "unspecified"),
   );
 
   // Phase A: Distribute repeaters evenly across classes
@@ -716,6 +717,19 @@ export function autoBalancePlacements(
       }
     }
     classBuckets[minIdx].push(other.studentId);
+  }
+
+  // Independent serpentine passes can leave both extra seats in one
+  // bucket. Move only surplus pupils until every size differs by at most one.
+  for (;;) {
+    let smallest = 0;
+    let largest = 0;
+    for (let i = 1; i < K; i++) {
+      if (classBuckets[i].length < classBuckets[smallest].length) smallest = i;
+      if (classBuckets[i].length > classBuckets[largest].length) largest = i;
+    }
+    if (classBuckets[largest].length - classBuckets[smallest].length <= 1) break;
+    classBuckets[smallest].push(classBuckets[largest].pop()!);
   }
 
   // Build final mapping
@@ -779,12 +793,20 @@ export function validatePlacementFinalization(params: {
   // fn_track_compatible guard (0107 §3). A conflicting stream is an ERROR
   // (the server rejects the batch with 22023); surface it client-side so
   // the studio never builds a payload the server will refuse.
+  const occupancy = new Map<string, number>();
   const classesById = new Map(params.classes.map((c) => [c.id, c] as const));
   for (const cand of params.candidates) {
     const targetId = params.assignedMap.get(cand.studentId) ?? cand.assignedClassId;
     if (!targetId) continue;
     const draft = classesById.get(targetId);
     if (!draft) continue;
+    const count = (occupancy.get(targetId) ?? 0) + 1;
+    occupancy.set(targetId, count);
+    // The placement RPC defaults new sections to 30 seats.
+    const limit = draft.capacity ?? (draft.isNew ? 30 : null);
+    if (limit !== null && count === limit + 1) {
+      errors.push(`${draft.name} dépasse sa capacité de ${limit} places.`);
+    }
     if (
       !trackCompatible(
         cand.student.filiereCode,

@@ -1,3 +1,7 @@
+## T-532 / ACAD-516 · IN_PROGRESS · 2026-12-19
+
+Extend the canonical balancing engine. Verify 50 into 3, unspecified gender, capacity, preservation of existing assignments and split before finalization.
+
 ## T-532 / ACAD-515 · IN_PROGRESS · Session 108
 
 Reproduce cross-year selection and missing source names after promotion. Guard placement before financial writes, retain optional unassigned enrollment and verify mock and SQL behavior.

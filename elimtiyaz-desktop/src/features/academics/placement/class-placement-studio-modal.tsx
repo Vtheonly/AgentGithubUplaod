@@ -85,6 +85,8 @@ export function ClassPlacementStudioModal({
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   // Dialog for adding / editing sections
+  const [sectionCount, setSectionCount] = useState("2");
+  const [seats, setSeats] = useState("30");
   const [sectionDialogOpen, setSectionDialogOpen] = useState(false);
   const [editingDraft, setEditingDraft] = useState<ClassDraft | null>(null);
 
@@ -363,6 +365,33 @@ export function ClassPlacementStudioModal({
             </Button>
           </div>
         </div>
+
+        {viewMode === "board" && (
+          <details className="rounded border p-2 text-sm">
+            <summary className="cursor-pointer">Créer ou diviser des sections</summary>
+            <div className="mt-2 flex flex-wrap items-end gap-3">
+              <label>Sections
+                <Input className="w-24" type="number" min={1} value={sectionCount}
+                  onChange={e => setSectionCount(e.target.value)} />
+              </label>
+              <label>Places par section
+                <Input className="w-32" type="number" min={1} value={seats}
+                  onChange={e => setSeats(e.target.value)} />
+              </label>
+              <Button size="sm" disabled={!studio.unassignedCandidates.length || studio.isSubmitting || !!studio.draftConflict}
+                onClick={() => studio.distributeSections(Number(sectionCount), Number(seats))}>
+                Répartir les élèves en réserve
+              </Button>
+            </div>
+            {studio.classSummaries.filter(c => c.totalAssigned >= 2).map(c => (
+              <Button key={c.classId} variant="outline" size="sm" className="mt-2 mr-2"
+                disabled={studio.isSubmitting || !!studio.draftConflict}
+                onClick={() => studio.distributeSections(2, Number(seats), c.classId)}>
+                Diviser {c.className} en deux ({c.totalAssigned})
+              </Button>
+            ))}
+          </details>
+        )}
 
         {/* VIEW 1: INTERACTIVE 2-COLUMN BOARD */}
         {viewMode === "board" && (
