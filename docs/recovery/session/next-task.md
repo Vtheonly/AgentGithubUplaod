@@ -1,3 +1,11 @@
+## T-661 · completed attempts · TESTED · 19 December 2026
+
+A delayed payment write was accepted after completion before lease release. 0029 extends the 0015 admission guard and 0023 tracking. Late year and payment changes now fail with 55000, the checkpoint and amount stay unchanged, and a fresh reservation works. Local 29-migration probes and 63 tests passed. Next independent partial-reader and restore coverage.
+
+## T-661 · IN_PROGRESS · completed attempt protection
+
+Verify a late tagged write between completion and lease release cannot reopen a completed generation. Preserve legitimate edits and independent retries.
+
 ## Session 108 · 19 December 2026 · b1bfe42
 
 T-662/T-663 and TEST-511 verified on disposable CI. T-406 contact activation and T-544 expense access passed. T-532, DATA-021 and SCHED-108 tested. T-661 process recovery and cancellation passed, partial visibility and physical restore remain P0. T-660 fixed-clock diagnosis complete, tariff decisions pending. T-659 custom screens remain. See docs/recovery/REMAINING-TASKS.md and Investigation Archive/Handoffs/handoff-session-108.md. Next reproduce partial visibility with a second reader.

@@ -191,8 +191,26 @@ try {
   assert.equal(await complete(next), true);
   assert.equal((await checkpoint()).incomplete, false);
   assert.notEqual((await checkpoint()).generation, pending.generation);
+  // A delayed batch can arrive after completion, before the separate release RPC.
+  const sealed = await checkpoint();
+  assert.equal(await track(next, sealed.generation), false);
+  await blocked("55000");
+  await query("savepoint late_batch");
+  await assert.rejects(
+    query("update payments set amount=125 where tenant_id=current_tenant_id() and payment_number='IMP-admission-T1'"),
+    err => err.code === "55000",
+  );
+  await query("rollback to late_batch");
+  assert.deepEqual(await checkpoint(), sealed);
+  assert.deepEqual(await amount(), { n: 1, total: 120 });
   assert.equal(await end(next), true);
   assert.equal(await complete(next), false);
+  await asStaff(1);
+  const fresh = await begin();
+  assert.ok(fresh && fresh !== next);
+  assert.equal(await track(fresh, sealed.generation), true);
+  assert.equal(await complete(fresh), true);
+  assert.equal(await end(fresh), true);
   console.log("Workbook progress, transaction rollback, expired writer and fresh generation checks passed.");
   await asStaff(0);
   assert.equal((await edit()).rowCount, 1);
