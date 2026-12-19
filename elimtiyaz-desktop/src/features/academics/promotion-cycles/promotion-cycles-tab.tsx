@@ -169,7 +169,7 @@ export function PromotionCyclesTab() {
               <GraduationCap className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
               <p className="text-sm font-medium">Aucun cycle de promotion</p>
               <p className="text-xs text-muted-foreground mt-1">
-                {nextTargetYear ? `Créez le cycle ${defaultSourceYear} → ${nextTargetYear} pour commencer la revue.`
+                {nextTargetYear ? `Créez le cycle de l'année courante ${defaultSourceYear} → ${nextTargetYear} pour commencer la revue.`
                   : "Définissez l’année en cours dans Années scolaires."}
               </p>
             </div>

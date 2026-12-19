@@ -6,7 +6,10 @@ on:
     branches: [main, session-100-historical-identity]
     paths:
       - 'elimtiyaz-desktop/src/tests/infrastructure/workflow-event-bridge.test.ts'
-      - 'elimtiyaz-desktop/src/domain/calc/academics/terms.ts'
+      - 'elimtiyaz-desktop/src/domain/calc/academics/**'
+      - 'elimtiyaz-desktop/src/features/academics/**'
+      - 'elimtiyaz-desktop/src/features/crm/re-enrollment/**'
+      - 'elimtiyaz-desktop/src/tests/features/t-370-class-placement-studio.test.tsx'
       - 'elimtiyaz-desktop/src/domain/calc/pricing/**'
       - 'elimtiyaz-desktop/src/features/crm/batch-registration/**'
       - '.github/workflows/offline-verification.yml'
