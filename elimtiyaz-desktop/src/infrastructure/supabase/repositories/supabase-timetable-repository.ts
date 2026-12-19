@@ -54,7 +54,7 @@ import {
   slotAssignmentFromEntry,
   TIMETABLE_CONSTRAINT_KINDS,
 } from "../../../domain/model/timetable";
-import { validateTimetable } from "../../../domain/calc/timetable/constraints";
+import { blockingMoveViolations, validateTimetable } from "../../../domain/calc/timetable/constraints";
 import {
   analyzeTimetableFeasibility,
   feasibilityErrorMessage,
@@ -1326,28 +1326,31 @@ export class SupabaseTimetableRepository implements TimetableRepository {
     const problemResult = await this.loadProblemForValidation(
       versionRow.academic_year_id,
     );
-    if (problemResult.ok) {
-      const { data: siblings } = await this.client
+    if (!problemResult.ok) return problemResult;
+    {
+      const { data: siblings, error: readError } = await this.client
         .from("timetable_entries")
         .select("*")
         .eq("version_id", before.versionId);
-      const candidate = (siblings ?? [])
+      if (readError) return Err(supabaseErrorToAppError(readError));
+      if (!siblings?.some((r) => r.id === entryId)) {
+        return Err(Errors.notFound("TimetableEntry", entryId));
+      }
+      const candidate = siblings
         .filter((r) => r.id !== entryId)
         .map((r) => slotAssignmentFromEntry(mapEntryRow(r)));
-      candidate.push(slotAssignmentFromEntry(after));
-      const hard = validateTimetable(problemResult.value, candidate).filter(
-        (v) => v.severity === "hard",
+      const hard = blockingMoveViolations(
+        problemResult.value, candidate, slotAssignmentFromEntry(before),
+        slotAssignmentFromEntry(after), versionRow.status === "draft",
       );
       if (hard.length > 0) {
         return Err(Errors.validation(hard.map((v) => v.message).join(" ")));
       }
     }
 
-    const period = problemResult.ok
-      ? problemResult.value.configuration.periods.find(
-          (p) => p.index === after.periodIndex,
-        )
-      : undefined;
+    const period = problemResult.value.configuration.periods.find(
+      (p) => p.index === after.periodIndex,
+    );
 
     const { data: updated, error } = await this.client
       .from("timetable_entries")

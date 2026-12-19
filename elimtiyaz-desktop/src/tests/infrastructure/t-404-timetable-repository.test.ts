@@ -17,6 +17,8 @@ import {
   MockTimetableRepository,
 } from "../../infrastructure/mock/repositories/timetable-repository";
 import { buildFixtureProblem } from "../../domain/calc/timetable/fixture";
+import { coverageGaps, validateTimetable } from "../../domain/calc/timetable/constraints";
+import { slotAssignmentFromEntry } from "../../domain/model/timetable";
 import type { TimetableProblem } from "../../domain/model/timetable";
 
 const ACTOR = { actorId: "actor-1", actorName: "Test Actor" };
@@ -181,6 +183,40 @@ describe("T-404 — TimetableRepository generation + workflow (mock)", () => {
       expect(moved.value.isLocked).toBe(true);
       expect(moved.value.source).toBe("manual");
     }
+  });
+
+  it("SCHED-108 permits a draft adjustment with an unchanged deficit but still blocks collisions", async () => {
+    const repo = new MockTimetableRepository();
+    const problem = fixtureProblemForRepository();
+    const gen = await repo.generateTimetable({ academicYearId: YEAR }, ACTOR, problem);
+    if (!gen.ok) throw new Error(gen.error.userMessage);
+    const entries = await collectEntries(repo, gen.value.id);
+    const a = entries[0];
+    const incomplete = {
+      ...problem,
+      requirements: problem.requirements.map((req, i) =>
+        i === 0 ? { ...req, weeklyHours: req.weeklyHours + 1 } : req,
+      ),
+    };
+    const b = entries.find((e) => e.classId === a.classId && e.id !== a.id)!;
+    const collision = await repo.moveEntry(a.id, { day: b.day, periodIndex: b.periodIndex }, ACTOR, incomplete);
+    expect(collision.ok).toBe(false);
+    const slots = entries.map(slotAssignmentFromEntry);
+    const gaps = coverageGaps(incomplete, slots);
+    expect(gaps).toHaveLength(1);
+    const target = problem.configuration.schoolDays.flatMap((day) =>
+      problem.configuration.periods.map((period) => ({ day, periodIndex: period.index })),
+    ).find((pos) =>
+      (pos.day !== a.day || pos.periodIndex !== a.periodIndex) &&
+      !validateTimetable(problem, [{ ...slots[0], ...pos }, ...slots.slice(1)])
+        .some((v) => v.severity === "hard"),
+    );
+    if (!target) throw new Error("No valid alternate slot");
+    const adjusted = await repo.moveEntry(a.id, target, ACTOR, incomplete);
+    expect(adjusted.ok).toBe(true);
+    const saved = await collectEntries(repo, gen.value.id);
+    expect(saved.find((e) => e.id === a.id)).toMatchObject(target);
+    expect(coverageGaps(incomplete, saved.map(slotAssignmentFromEntry))).toEqual(gaps);
   });
 
   it("REFUSES a manual move that creates a hard conflict (live validation)", async () => {

@@ -794,3 +794,20 @@ export function timetableInputViolations(
   }
   return issues;
 }
+
+// SCHED-108. coverageGaps counts class/subject pairs only. A one-for-one
+// draft replacement with the same pair cannot introduce or widen a gap.
+// Keep the full validator for every other violation and every other status.
+export function blockingMoveViolations(
+  problem: TimetableProblem,
+  siblings: readonly TimetableSlotAssignment[],
+  before: TimetableSlotAssignment,
+  after: TimetableSlotAssignment,
+  draft: boolean,
+): TimetableViolation[] {
+  const unchangedCoverage = draft &&
+    before.classId === after.classId && before.subjectId === after.subjectId;
+  return validateTimetable(problem, [...siblings, after]).filter(
+    (v) => v.severity === "hard" && !(unchangedCoverage && v.kind === "unmet_weekly_hours"),
+  );
+}

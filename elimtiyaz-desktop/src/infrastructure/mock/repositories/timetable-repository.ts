@@ -45,7 +45,7 @@ import {
   parseTimetableDay,
   slotAssignmentFromEntry,
 } from "../../../domain/model/timetable";
-import { validateTimetable } from "../../../domain/calc/timetable/constraints";
+import { blockingMoveViolations, validateTimetable } from "../../../domain/calc/timetable/constraints";
 import {
   analyzeTimetableFeasibility,
   feasibilityErrorMessage,
@@ -887,9 +887,9 @@ export class MockTimetableRepository implements TimetableRepository {
       const candidate = store.entries
         .filter((e) => e.versionId === version.id && e.id !== entryId)
         .map(slotAssignmentFromEntry);
-      candidate.push(slotAssignmentFromEntry(after));
-      const violations = validateTimetable(problem, candidate).filter(
-        (v) => v.severity === "hard",
+      const violations = blockingMoveViolations(
+        problem, candidate, slotAssignmentFromEntry(before),
+        slotAssignmentFromEntry(after), version.status === "draft",
       );
       if (violations.length > 0) {
         return Err(

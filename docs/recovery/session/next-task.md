@@ -1,3 +1,11 @@
+## SCHED-108 · T-408 follow-up · TESTED · 19 December 2026
+
+Unchanged weekly deficit blocked draft adjustments. Both repositories now retain every hard check except unchanged draft coverage. Refuse failed Supabase validation reads. Red before, 141 timetable tests passed including alternate slot readback, unchanged deficit and collision refusal. Authenticated native readback pending. Next T-661.
+
+## SCHED-108 · T-408 follow-up · IN_PROGRESS
+
+Reproduce a harmless draft move alongside an unmet weekly requirement. Keep all conflicts blocking and fail closed on missing validation reads.
+
 ## DATA-021 · TESTED · 2026-12-19
 
 Club enrollment and both therapy charge previews now use the authenticated school instead of a fixed mock tenant. Three source guards failed before the change. All 80 preview, ledger, club and therapy checks passed. No price, posting or historical data change. Next verify packaged school switching.
