@@ -1,3 +1,7 @@
+## Session 108 · 19 December 2026 · b1bfe42
+
+T-662/T-663 and TEST-511 verified on disposable CI. T-406 contact activation and T-544 expense access passed. T-532, DATA-021 and SCHED-108 tested. T-661 process recovery and cancellation passed, partial visibility and physical restore remain P0. T-660 fixed-clock diagnosis complete, tariff decisions pending. T-659 custom screens remain. See docs/recovery/REMAINING-TASKS.md and Investigation Archive/Handoffs/handoff-session-108.md. Next reproduce partial visibility with a second reader.
+
 ## SCHED-108 · T-408 follow-up · TESTED · 19 December 2026
 
 Unchanged weekly deficit blocked draft adjustments. Both repositories now retain every hard check except unchanged draft coverage. Refuse failed Supabase validation reads. Red before, 141 timetable tests passed including alternate slot readback, unchanged deficit and collision refusal. Authenticated native readback pending. Next T-661.

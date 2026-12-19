@@ -7,6 +7,10 @@ on:
     paths:
       - 'elimtiyaz-desktop/src/tests/infrastructure/workflow-event-bridge.test.ts'
       - 'elimtiyaz-desktop/src/domain/calc/academics/**'
+      - 'elimtiyaz-desktop/src/domain/calc/timetable/**'
+      - 'elimtiyaz-desktop/src/infrastructure/*/repositories/*timetable-repository.ts'
+      - 'elimtiyaz-desktop/src/tests/infrastructure/*timetable*.test.ts'
+      - 'elimtiyaz-desktop/src/tests/features/data-021-charge-preview.test.ts'
       - 'elimtiyaz-desktop/src/features/academics/**'
       - 'elimtiyaz-desktop/src/features/crm/re-enrollment/**'
       - 'elimtiyaz-desktop/src/tests/features/t-370-class-placement-studio.test.tsx'

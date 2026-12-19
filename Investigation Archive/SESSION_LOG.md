@@ -1,3 +1,7 @@
+## Session 108 · 19 December 2026 · b1bfe42
+
+T-662/T-663 and TEST-511 verified on disposable CI. T-406 contact activation and T-544 expense access passed. T-532, DATA-021 and SCHED-108 tested. T-661 process recovery and cancellation passed, partial visibility and physical restore remain P0. T-660 fixed-clock diagnosis complete, tariff decisions pending. T-659 custom screens remain. See docs/recovery/REMAINING-TASKS.md and Investigation Archive/Handoffs/handoff-session-108.md. Next reproduce partial visibility with a second reader.
+
 # Session 107 · 2026-12-16 · Session 106 CI verified GREEN · reconciliation · T-337 · 5fad65e
 
 Runs 49851091711/49851737365 diagnosed (impossible parent first_name filter; stale t-407 wire pins; parent-modal prénom requirement; DATA-018 premise) and fixed through df5dfcd, 8cc00fc, b0cf8ae, 5fad65e. Definitive run 49869176689 both jobs SUCCESS: Desktop 6,514/11 skipped, Website 784, chain 21/21, publication 5/5, census 741/1,137/3,342/2,198/5,956, paired editors same+distinct, packaged middle-name preservation, staff retry readback. docs/recovery/REMAINING-TASKS.md created: 12 engineering tasks, ~20 owner decisions, 4 flagged-uncertain. T-337 migration 0021 CI-verified. L708/L973 consumer map + precise owner decision; 137 date warnings root-caused to period anchors. See session-107-report.md and handoff-session-107.md.
