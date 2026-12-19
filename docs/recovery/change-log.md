@@ -1,3 +1,7 @@
+## DATA-021 · TESTED · 2026-12-19
+
+Club enrollment and both therapy charge previews now use the authenticated school instead of a fixed mock tenant. Three source guards failed before the change. All 80 preview, ledger, club and therapy checks passed. No price, posting or historical data change. Next verify packaged school switching.
+
 ## Session 108 · 2026-12-18 · dfa31f0
 
 T-406 CHAT-100 IN_PROGRESS. Next exercise automatic contact activation through ADR-012 and authenticated replies. T-661 incomplete-state protection and T-662 live delivery remain open. See REMAINING-TASKS.md for six reviewed streams and uncertainties. Run 50284598845 passed both jobs including T-659, T-663 and the 25-migration chain. T-660 fixed-date census reproduced 137 warnings. No discount policy or production change.

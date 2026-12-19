@@ -439,7 +439,10 @@ function EnrollMemberModal({
    *      satisfies that charge via the waterfall allocator.
    */
   async function handleEnrollAndCollect() {
-    if (!session) return;
+    if (!session?.tenantId) {
+      setAlert({ tone: "error", title: "Établissement introuvable", description: "Reconnectez-vous avant de poursuivre." });
+      return;
+    }
     setSubmitting(true);
     setAlert(null);
     const res = await repos.clubs.enrollMember({
@@ -462,7 +465,7 @@ function EnrollMemberModal({
     try {
       const charge = buildClubEnrollmentCharge(
         {
-          tenantId: "tenant-el-imtiyaz-oran-001",
+          tenantId: session.tenantId,
           parentId: stu.parentId,
           studentId: stu.id,
           actorId: session.userId,

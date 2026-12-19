@@ -1,3 +1,11 @@
+## DATA-021 · TESTED · 2026-12-19
+
+Club enrollment and both therapy charge previews now use the authenticated school instead of a fixed mock tenant. Three source guards failed before the change. All 80 preview, ledger, club and therapy checks passed. No price, posting or historical data change. Next verify packaged school switching.
+
+## DATA-021 · T-408 follow-up · IN_PROGRESS · 2026-12-19
+
+Remove the mock school ID from all three preview contexts. Verify canonical non-tuition charges and session binding.
+
 ## T-532 / ACAD-516 · IN_PROGRESS · 2026-12-19
 
 Extend the canonical balancing engine. Verify 50 into 3, unspecified gender, capacity, preservation of existing assignments and split before finalization.

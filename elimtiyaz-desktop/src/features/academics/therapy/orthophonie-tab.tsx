@@ -333,7 +333,10 @@ function CreateOrthoFollowUpModal({
    *      semester forfait (10,000 DA) pre-filled.
    */
   async function handleCreateAndCollect() {
-    if (!session) return;
+    if (!session?.tenantId) {
+      setAlert({ tone: "error", title: "Établissement introuvable", description: "Reconnectez-vous avant de poursuivre." });
+      return;
+    }
     setSubmitting(true);
     setAlert(null);
     // T-408 (ACAD-509): no synthetic year context (the "ay-2025-2026"
@@ -383,7 +386,7 @@ function CreateOrthoFollowUpModal({
     try {
       const charge = buildTherapyCharge(
         {
-          tenantId: "tenant-el-imtiyaz-oran-001",
+          tenantId: session.tenantId,
           parentId: stu.parentId,
           studentId: stu.id,
           actorId: session.userId,

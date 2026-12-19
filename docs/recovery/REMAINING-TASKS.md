@@ -1,3 +1,7 @@
+## DATA-021 · TESTED · 2026-12-19
+
+Club enrollment and both therapy charge previews now use the authenticated school instead of a fixed mock tenant. Three source guards failed before the change. All 80 preview, ledger, club and therapy checks passed. No price, posting or historical data change. Next verify packaged school switching.
+
 # Remaining engineering work · Session 108 · 2026-12-18
 
 **Six evidenced workstreams with outstanding acceptance checks** in the reviewed scope. The old 12 mixed eight rows with four uncertainties. R-5 and R-6 overlap R-2, R-8 is part of R-4. Five core streams plus Android navigation are listed below. This is a lower bound. The 590 distinct numeric task headings scanned omit inline registrations and include historical aliases. No exact all-platform total is defensible yet. Excludes the 6,450 duplication reviews, decisions and deferred candidates below.
