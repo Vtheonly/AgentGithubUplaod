@@ -145,7 +145,7 @@ export function WaveVelocityCard({
                 : isOverdue
                   ? "danger"
                   : "info";
-              const dueIso =
+              const dueIsoMin =
                 w.dueDateMin !== null
                   ? new Date(w.dueDateMin).toISOString()
                   : null;
@@ -153,14 +153,13 @@ export function WaveVelocityCard({
                 w.dueDateMax !== null
                   ? new Date(w.dueDateMax).toISOString()
                   : null;
-              const daysLate = dueIso
-                ? daysBetweenFloor(dueIso, nowEpochMs)
-                : 0;
+              const dueIso = w.firstOwingDue === null ? null : new Date(w.firstOwingDue).toISOString();
+              const daysLate = dueIso ? daysBetweenFloor(dueIso, nowEpochMs) : 0;
               const dueLineTone =
                 isOverdue && !isComplete
                   ? "text-status-danger"
                   : "text-muted-foreground";
-              const dueRangeLabel = formatDueDateRange(dueIso, dueIsoMax);
+              const dueRangeLabel = formatDueDateRange(dueIsoMin, dueIsoMax);
 
               return (
                 <div

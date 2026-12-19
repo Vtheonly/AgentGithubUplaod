@@ -182,3 +182,19 @@ describe("T-434 (DATA-050) — the reconciliation-basis regression guard", () =>
     expect(strip.tuitionPct).toBe(statistics.collectedPct);
   });
 });
+
+it("UI-322 measures lateness from the first owing row at the same historical instant", () => {
+  const now = Date.parse("2020-01-31T12:00:00Z");
+  const rows = [
+    mk({ parentId: "settled", dueDate: "2020-01-01T12:00:00Z", amountPaid: 100_000, status: "paid" }),
+    mk({ parentId: "owing", category: "transport", dueDate: "2020-01-21T12:00:00Z" }),
+  ];
+  renderWaveCard(rows, now);
+  const waves = deriveFinanceStrip(rows, now);
+  render(<TrancheWaveHeader waves={waves} basisLabel="toutes catégories confondues" showTuitionBreakdown />);
+  expect(waves[0].dueDate).toBe("2020-01-01T12:00:00.000Z");
+  expect(waves[0].dueDateMax).toBe("2020-01-21T12:00:00.000Z");
+  for (const id of ["wave-due-1", "strip-due-1"]) {
+    expect(screen.getByTestId(id).textContent).toContain("— 10 j de retard");
+  }
+});

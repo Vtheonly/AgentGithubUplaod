@@ -168,6 +168,7 @@ export interface TrancheWave {
    * closed wave (remaining 0) never claims lateness (the Statistics
    * card's rule, T-427/T-434).
    */
+  readonly daysLate: number;
   readonly isOverdue: boolean;
   readonly due: number;
   readonly paid: number;
@@ -275,6 +276,7 @@ export function deriveTrancheWaves(
       index, label, hint,
       dueDate: w.dueDateMin !== null ? new Date(w.dueDateMin).toISOString() : null,
       dueDateMax: w.dueDateMax !== null ? new Date(w.dueDateMax).toISOString() : null,
+      daysLate: w.firstOwingDue === null ? 0 : daysBetweenFloor(new Date(w.firstOwingDue).toISOString(), nowEpochMs),
       isOverdue: w.anyUnsettledOverdue,
       due: w.dueTotal, paid: w.paidTotal, pending: w.pendingTotal, remaining: w.remainingTotal,
       pct: w.collectedPct, tuitionPct,
@@ -339,13 +341,7 @@ export function TrancheWaveHeader({
         // row carries a parseable date — a hardcoded hint can silently lie
         // after the data drifts; the derived range never can.
         const dueRangeLabel = formatDueDateRange(w.dueDate, w.dueDateMax);
-        // T-549 (BUG-038) survey: presentation-layer display counter, wall-clock
-        // BY DESIGN — the card's late-days hint reflects "as of rendering". The
-        // VERDICT (w.isOverdue) comes from the derived wave, whose clock is the
-        // adapter's injected `nowEpochMs` — no behavior change here (T-470's
-        // explicit-evaluation-clock discipline applies to derivations, not to
-        // render-time display counters).
-        const daysLate = w.dueDate ? daysBetweenFloor(w.dueDate, Date.now()) : 0;
+        const daysLate = w.daysLate;
         const claimsLateness = w.isOverdue && w.remaining > 0;
         const dueLineTone = claimsLateness ? "text-status-danger" : "text-muted-foreground";
         return (

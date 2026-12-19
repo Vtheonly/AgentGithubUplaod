@@ -1,3 +1,7 @@
+## T-434 / UI-322 · TESTED · 19 December 2026
+
+A settled January 1 row caused 30 days late instead of 10 on a January 21 debt at January 31. Both cards retain the full due range and derive the hint from the first owing date at the evaluation clock. 125 tests and TypeScript passed. No change to amounts. Next packaged verification and T-661.
+
 ## T-664 / SEC-119 · TESTED · 19 December 2026
 
 0030 narrows legacy family registration and backup expiration to authorized callers per permissions.ts. Reproduced inherited anonymous execute. Explicit grants preserve authenticated and scheduler callers. Role, tenant and actor tests plus 63 layout and preview checks passed. Next verify CI and resume T-661.

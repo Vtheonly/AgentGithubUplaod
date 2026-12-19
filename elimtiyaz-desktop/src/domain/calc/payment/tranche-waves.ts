@@ -148,6 +148,8 @@ export interface PooledTrancheWave {
   readonly collectedPct: number;
   readonly dueDateMin: number | null;
   readonly dueDateMax: number | null;
+  /** First dated row still owing. The displayed range also includes settled rows. */
+  readonly firstOwingDue: number | null;
   readonly anyUnsettledOverdue: boolean;
   readonly anyUnsettledFuture: boolean;
   /**
@@ -221,6 +223,7 @@ interface WaveAcc {
   overCoverageTotal: number;
   dueDateMin: number | null;
   dueDateMax: number | null;
+  firstOwingDue: number | null;
   anyUnsettledOverdue: boolean;
   anyUnsettledFuture: boolean;
 }
@@ -241,6 +244,7 @@ function newWaveAcc(category: PaymentCategory, wave: number): WaveAcc {
     overCoverageTotal: 0,
     dueDateMin: null,
     dueDateMax: null,
+    firstOwingDue: null,
     anyUnsettledOverdue: false,
     anyUnsettledFuture: false,
   };
@@ -287,6 +291,9 @@ function accumulateWaveRow(
     // The grace value is the tenant's CONFIGURED threshold
     // (`debt.grace_period_days`, default 5) — never a wave-local rule.
     const daysLate = dueTs !== null ? daysBetweenFloor(i.dueDate, new Date(nowEpochMs)) : 0;
+    if (remaining > 0 && dueTs !== null && (acc.firstOwingDue === null || dueTs < acc.firstOwingDue)) {
+      acc.firstOwingDue = dueTs;
+    }
     const isPastDueBeyondGrace = dueTs !== null && daysLate > gracePeriodDays;
     if (remaining > 0 && isPastDueBeyondGrace) {
       acc.overdueDebtorFamilies.add(i.parentId);
@@ -410,6 +417,7 @@ export function emptyPooledWave(wave: 1 | 2 | 3): PooledTrancheWave {
     collectedPct: 0,
     dueDateMin: null,
     dueDateMax: null,
+    firstOwingDue: null,
     anyUnsettledOverdue: false,
     anyUnsettledFuture: false,
     perCategory: [],
@@ -433,6 +441,7 @@ function poolAccs(wave: 1 | 2 | 3, accs: WaveAcc[]): PooledTrancheWave {
   let overCoverageTotal = 0;
   let dueDateMin: number | null = null;
   let dueDateMax: number | null = null;
+  let firstOwingDue: number | null = null;
   let anyUnsettledOverdue = false;
   let anyUnsettledFuture = false;
   for (const acc of accs) {
@@ -451,6 +460,9 @@ function poolAccs(wave: 1 | 2 | 3, accs: WaveAcc[]): PooledTrancheWave {
     }
     if (acc.dueDateMax !== null && (dueDateMax === null || acc.dueDateMax > dueDateMax)) {
       dueDateMax = acc.dueDateMax;
+    }
+    if (acc.firstOwingDue !== null && (firstOwingDue === null || acc.firstOwingDue < firstOwingDue)) {
+      firstOwingDue = acc.firstOwingDue;
     }
     anyUnsettledOverdue = anyUnsettledOverdue || acc.anyUnsettledOverdue;
     anyUnsettledFuture = anyUnsettledFuture || acc.anyUnsettledFuture;
@@ -480,6 +492,7 @@ function poolAccs(wave: 1 | 2 | 3, accs: WaveAcc[]): PooledTrancheWave {
     collectedPct: pctOf(paidTotal, dueTotal),
     dueDateMin,
     dueDateMax,
+    firstOwingDue,
     anyUnsettledOverdue,
     anyUnsettledFuture,
     perCategory,

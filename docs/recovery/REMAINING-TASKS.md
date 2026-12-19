@@ -1,6 +1,6 @@
 # Remaining engineering work · 19 December 2026
 
-**Ten distinct follow-up rows in the reviewed scope**, including two read-only Android items and two packaged verification groups. This is a lower bound, not a total across every historical registration. Group by independent acceptance target. T-662 subsumes T-663, TEST-511 and T-337 delivery. Exclude the 6,450 duplication reviews, owner decisions and unresolved classifications below.
+**Twelve distinct follow-up rows in the reviewed scope**, including two read-only Android items and two packaged verification groups. This is a lower bound, not a total across every historical registration. Group by independent acceptance target. T-662 subsumes T-663, TEST-511 and T-337 delivery. Exclude the 6,450 duplication reviews, owner decisions and unresolved classifications below.
 
 | Task and problem | Priority / severity and evidence | Required work and acceptance | Dependencies and blocker |
 |---|---|---|---|
@@ -14,14 +14,16 @@
 | T-436 / DATA-056 | P1 medium, partial. year-history.ts allocation precedence M2 still unresolved. | Trace M5 stamps first, then prove frozen year beats date fallback. Recheck M1/M3 gap and partial coverage, M4 aging with SQL and both clients. | Existing registration, batch and aging functions. No tariff change. |
 | T-532 / ACAD-515 and ACAD-516 | P1 high, tested 535c6d8 through 65fc004. | Packaged re-enrollment and split, restart, verify grade/year and exact SQL rosters including unspecified gender and unchanged sections. | Local authenticated package. No blocker. |
 | T-542 / SEC-120 plus DATA-021 and Desktop T-543 | P2 medium, tested session history, sidebar and charge context. | Packaged account and school switch. Shared financial reads now check account, client and school. Assert no stale financial reads or search, inaccessible directory, correct school on both therapies and clubs, missing school refused. | Restricted staff and separate local schools. No blocker. |
+| T-434 / T-435 UI-322 | P3 low, partial. A settled row inflated days late. Finance also read the render clock. | Check both cards on a packaged mixed-category schedule. Confirm date range, grace boundary and absence of a false zero-day delay. Review static schedule hints against configuration. | Canonical tranche-waves and T-549 clock. No blocker. |
+| T-388 / I18N-501 | P2 medium, IN_PROGRESS per registry. New French literals still exist. | Recount user-facing strings with the existing locale scanner. Verify English and Arabic menus, RTL and font coverage on packaged screens. | Follow T-388 exclusions including French PDF and Excel. No blocker. |
 
 ## Historical disposition
 
 - Verified within disposable CI scope — T-662/T-663 including document paths, private chat, authenticated Realtime and replay. T-337 publication and delivery covered. T-074 ACAD-103 already audited transfers. T-544 UPLOAD-105 expense attachments covered by 0027 and run 50347798746. T-545 supersedes the scanner only.
 - T-664 SEC-119 TESTED on disposable PostgreSQL. Migration 0030 denies anonymous calls, checks authenticated role and school, binds registration actor and preserves scheduler access. No production application.
 - Prior records resolve T-028, T-037 (ADR-008/012), T-042 (T-404 ADR-020), T-066 (T-194 ADR-014), T-087, T-414 (tested), T-415/439/443/444/472/473/533/534. PARITY-010 unpaid semantics decided by ADR-033, separate from UI-328. T-441 resolved SCHED-110.
-- Unverified or uncertain — T-046 migration discipline device execution, T-047 performanceReviews inheritance without confirmed consumer, T-423 ACAD-511 missing histories (never fabricate), T-434 UI-322, OPS-312/315, I18N-501, DATA-020/022, NOTIF-107 and TEST-309. Recheck later closure evidence for T-093/094, T-344–346, T-449, T-541, T-546/547 and T-637. Registry headings and prose do not reliably denote current status.
-- Deferred or decision dependent — T-073 ACAD-102 co-teaching, T-077 DRIFT-003 restart, T-075 GRADE-100 acknowledgement, T-487 BKUP-509 backup format. Operational evidence needed for T-076 SEC-003 rotation, T-086 DATA-006 onboarding, T-525 DATA-063 actual class assignments. D-3 maps T-038 NOTIF-100/104, T-045 DUP-005, T-059 CROSS-005/ARCH-003, T-067 DEAD-016, T-070 DEAD-200 and T-072 WEAK-100.
+- Unverified or uncertain — T-046 migration discipline device execution, T-047 performanceReviews inheritance without confirmed consumer, T-423 ACAD-511 missing histories (never fabricate), OPS-312 transient read monitoring after T-504, OPS-315 rule numbering, Android DATA-022 year fallback and TEST-309 fixture consolidation. Recheck later closure evidence for T-093/094, T-344–346, T-449, T-541, T-546/547 and T-637. Registry headings and prose do not reliably denote current status.
+- Deferred or decision dependent — T-405 DATA-020 overdue versus total outstanding, T-502 NOTIF-107 recipient readback design, T-421 SPREAD-100 matrix equivalence, T-073 ACAD-102 co-teaching, T-077 DRIFT-003 restart, T-075 GRADE-100 acknowledgement, T-487 BKUP-509 backup format. Operational evidence needed for T-076 SEC-003 rotation, T-086 DATA-006 onboarding, T-525 DATA-063 actual class assignments. D-3 maps T-038 NOTIF-100/104, T-045 DUP-005, T-059 CROSS-005/ARCH-003, T-067 DEAD-016, T-070 DEAD-200 and T-072 WEAK-100.
 
 ## Discount evidence
 
