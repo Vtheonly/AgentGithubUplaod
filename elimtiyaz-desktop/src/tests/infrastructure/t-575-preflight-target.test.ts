@@ -68,29 +68,27 @@ const TEST_MANAGEMENT_TOKEN = "sbp_local-test-token";
 
 describe("T-575 A — the consolidated-baseline constants (the charter's audit of record)", () => {
   it("pins every census axis to the charter Part-2 table", () => {
-    // T-590..T-593 / Session 35: the Stage-A chain (0002..0005) moved the
-    // census to the whole applied chain.
-    expect(CONSOLIDATED_BASELINE.migrationCount).toBe(5);
-    expect(CONSOLIDATED_BASELINE.migrationVersion).toBe("0005");
-    expect(CONSOLIDATED_BASELINE.publicTables).toBe(99);
+    expect(CONSOLIDATED_BASELINE.migrationCount).toBe(31);
+    expect(CONSOLIDATED_BASELINE.migrationVersion).toBe("0031");
+    expect(CONSOLIDATED_BASELINE.publicTables).toBe(103);
     expect(CONSOLIDATED_BASELINE.views).toBe(14);
     expect(CONSOLIDATED_BASELINE.matviews).toBe(5);
     expect(CONSOLIDATED_BASELINE.buckets).toBe(11);
-    expect(CONSOLIDATED_BASELINE.functions).toBe(157);
-    expect(CONSOLIDATED_BASELINE.rlsEnabledTables).toBe(99);
+    expect(CONSOLIDATED_BASELINE.functions).toBe(178);
+    expect(CONSOLIDATED_BASELINE.rlsEnabledTables).toBe(103);
     expect(CONSOLIDATED_BASELINE.t376Checks).toBe(12);
   });
 
-  it("pins the policy split (242 public + 22 storage = the final live set, drops included)", () => {
-    expect(CONSOLIDATED_BASELINE.publicPolicies).toBe(242);
-    expect(CONSOLIDATED_BASELINE.storagePolicies).toBe(22);
-    expect(CONSOLIDATED_BASELINE.publicPolicies + CONSOLIDATED_BASELINE.storagePolicies).toBe(264);
+  it("pins the policy split (252 public + 26 storage = the local chain, drops included)", () => {
+    expect(CONSOLIDATED_BASELINE.publicPolicies).toBe(252);
+    expect(CONSOLIDATED_BASELINE.storagePolicies).toBe(26);
+    expect(CONSOLIDATED_BASELINE.publicPolicies + CONSOLIDATED_BASELINE.storagePolicies).toBe(278);
   });
 
-  it("pins the trigger split (89 public + the auth.users mirror = 90)", () => {
-    expect(CONSOLIDATED_BASELINE.publicTriggers).toBe(89);
+  it("pins the trigger split (105 public + the auth.users mirror = 106)", () => {
+    expect(CONSOLIDATED_BASELINE.publicTriggers).toBe(105);
     expect(CONSOLIDATED_BASELINE.authMirrorTriggers).toBe(1);
-    expect(CONSOLIDATED_BASELINE.publicTriggers + CONSOLIDATED_BASELINE.authMirrorTriggers).toBe(90);
+    expect(CONSOLIDATED_BASELINE.publicTriggers + CONSOLIDATED_BASELINE.authMirrorTriggers).toBe(106);
   });
 
   it("pins the EXACT five mv_* matview names (the §A.2 gate's `pg_matviews` expectation)", () => {
@@ -154,17 +152,17 @@ const BASELINE_VIEWS = Array.from({ length: 14 }, (_, i) => `v_baseline_${i}`);
 
 function baselineCensus() {
   return {
-    migrations: { count: 5, version: "0005" },
-    publicTables: 99,
+    migrations: { count: 31, version: "0031", sequenceValid: true },
+    publicTables: 103,
     views: [...BASELINE_VIEWS],
     matviews: [...CONSOLIDATED_BASELINE.matviewNames],
     buckets: 11,
-    publicPolicies: 242,
-    storagePolicies: 22,
-    functions: 157,
-    publicTriggers: 89,
+    publicPolicies: 252,
+    storagePolicies: 26,
+    functions: 178,
+    publicTriggers: 105,
     authMirrorTriggers: 1,
-    rlsEnabled: 99,
+    rlsEnabled: 103,
     rlsHelpers: RLS_HELPERS.map((proname) => ({
       proname,
       prosecdef: true,
@@ -221,6 +219,13 @@ describe("T-575 C — evaluateCensus (RED-then-GREEN on every axis)", () => {
     });
   }
 
+  it("rejects a substituted middle migration even with the expected count and head", () => {
+    const migrations = Array.from({ length: 31 }, (_, i) => ({ version: String(i + 1).padStart(4, "0") }));
+    migrations[12].version = "0012a";
+    const observed = { ...baselineCensus(), migrations: rowsToCensus({ migrations }).migrations };
+    expect(evaluateCensus(observed).failures.join(" ")).toContain("migrations-version");
+  });
+
   it("RED: the migration lane fails on a drifted count, a drifted version, or a multi-row table", () => {
     const twoRows = baselineCensus();
     (twoRows.migrations as { count: number }).count = 2;
@@ -245,23 +250,17 @@ describe("T-575 C — evaluateCensus (RED-then-GREEN on every axis)", () => {
     expect(verdict.failures.join(" ")).toContain("3/5");
   });
 
-  // T-614/P2 (Session 40): the MEASURED full-chain census (the charter Rule-3
-  // from-scratch validation — docs/recovery/t-a2-chain-from-scratch-validation-
-  // 2026-11-22.md) observes 157 public functions. The pre-Stage-A constant 147
-  // would have false-REDed the preflight of record at the owner's apply
-  // window (the C-29 family: constants lagging the chain). Pinned both ways:
-  // the measured observation passes; the stale 147 observation FAILS.
-  it("T-614/P2: the MEASURED 157 observation is GREEN; the stale 147 observation REDs the functions axis", () => {
+  it("accepts the current function count and rejects the old Stage A count", () => {
     const measured = baselineCensus();
-    measured.functions = 157;
+    measured.functions = 178;
     expect(evaluateCensus(measured).ok).toBe(true);
 
     const stale = baselineCensus();
-    stale.functions = 147;
+    stale.functions = 157;
     const verdict = evaluateCensus(stale);
     expect(verdict.ok).toBe(false);
     expect(verdict.failures.join(" ")).toContain("functions");
-    expect(verdict.failures.join(" ")).toContain("147");
+    expect(verdict.failures.join(" ")).toContain("157");
   });
 
   it("RED: an unpinned search_path on even ONE helper fails (the 54001 recursion trap)", () => {
@@ -297,23 +296,23 @@ describe("T-575 C — evaluateCensus (RED-then-GREEN on every axis)", () => {
   it("rowsToCensus reduces raw query rows (string counts coerced; helpers normalized)", () => {
     const reduced = rowsToCensus({
       migrations: [{ version: "0001" }],
-      publicTables: [{ n: "99" }],
+      publicTables: [{ n: "103" }],
       views: [{ viewname: "v_a" }, { viewname: "v_b" }],
       matviews: CONSOLIDATED_BASELINE.matviewNames.map((name: string) => ({ matviewname: name })),
       buckets: [{ n: 11 }],
-      publicPolicies: [{ n: "242" }],
-      storagePolicies: [{ n: "22" }],
-      functions: [{ n: "157" }],
-      publicTriggers: [{ n: "89" }],
+      publicPolicies: [{ n: "252" }],
+      storagePolicies: [{ n: "26" }],
+      functions: [{ n: "178" }],
+      publicTriggers: [{ n: "105" }],
       authMirrorTriggers: [{ n: "1" }],
-      rlsEnabled: [{ n: "99" }],
+      rlsEnabled: [{ n: "103" }],
       rlsHelpers: [
         { proname: "has_role", prosecdef: true, proconfig: null },
         { proname: "has_permission", prosecdef: "true", proconfig: "search_path=public" },
       ],
     });
-    expect(reduced.publicTables).toBe(99);
-    expect(reduced.publicPolicies).toBe(242);
+    expect(reduced.publicTables).toBe(103);
+    expect(reduced.publicPolicies).toBe(252);
     expect(reduced.views).toEqual(["v_a", "v_b"]);
     expect(reduced.matviews).toHaveLength(5);
     expect(reduced.rlsHelpers[0].prosecdef).toBe(true);
@@ -620,21 +619,19 @@ function rowsForQuery(query: string, overrides: QueryOverrides = {}): Array<Reco
   if (query.includes("proname, prosecdef")) {
     return RLS_HELPERS.map((proname: string) => ({ proname, prosecdef: true, proconfig: "search_path=public" }));
   }
-  if (query.includes("pg_policies") && query.includes("'storage'")) return [{ n: "22" }];
-  if (query.includes("pg_policies")) return [{ n: overrides.publicPolicies ?? "242" }];
+  if (query.includes("pg_policies") && query.includes("'storage'")) return [{ n: "26" }];
+  if (query.includes("pg_policies")) return [{ n: overrides.publicPolicies ?? "252" }];
   if (query.includes("pg_views")) return Array.from({ length: 14 }, (_, i) => ({ viewname: `v_${i}` }));
   if (query.includes("pg_matviews")) return CONSOLIDATED_BASELINE.matviewNames.map((name: string) => ({ matviewname: name }));
   if (query.includes("storage.buckets")) return [{ n: "11" }];
-  if (query.includes("information_schema.tables")) return [{ n: "99" }];
+  if (query.includes("information_schema.tables")) return [{ n: "103" }];
   if (query.includes("pg_trigger") && query.includes("'auth'")) return [{ n: "1" }];
-  if (query.includes("pg_trigger")) return [{ n: "89" }];
-  if (query.includes("relrowsecurity")) return [{ n: "99" }];
-  // T-590..T-593 / Session 35: the applied chain is 0001..0005 (the Stage-A
-  // SQL beside the consolidated baseline).
-  if (query.includes("supabase_migrations.schema_migrations")) return [
-    { version: "0001" }, { version: "0002" }, { version: "0003" }, { version: "0004" }, { version: "0005" },
-  ];
-  if (query.includes("pg_proc")) return [{ n: "157" }];
+  if (query.includes("pg_trigger")) return [{ n: "105" }];
+  if (query.includes("relrowsecurity")) return [{ n: "103" }];
+  if (query.includes("supabase_migrations.schema_migrations")) return Array.from(
+    { length: 31 }, (_, i) => ({ version: String(i + 1).padStart(4, "0") }),
+  );
+  if (query.includes("pg_proc")) return [{ n: "178" }];
   return [];
 }
 

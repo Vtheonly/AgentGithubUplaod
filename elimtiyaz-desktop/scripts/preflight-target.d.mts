@@ -45,7 +45,7 @@ export interface CensusVerdict {
 }
 
 export interface NormalizedCensus {
-  migrations: { count: number; version?: string };
+  migrations: { count: number; version?: string; sequenceValid?: boolean };
   publicTables: number;
   views: string[];
   matviews: string[];

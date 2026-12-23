@@ -10,17 +10,7 @@
  * 54001 wall):
  *
  *   REMOTE lanes (Management-API SQL, the §11.1/T-446 convention):
- *     - the census axes pinned to the charter's audit-of-record table
- *       (Investigation Archive/MIGRATION-CONSOLIDATION-AND-EGRESS-CHARTER.md
- *       Part 2 / SUPABASE-RELOCATION-AND-RELOAD-GUIDE.md §A.2 — as moved by
- *       the Stage-A chain, T-590..T-593 / Session 35: 5 migrations
- *       `0001`..`0005` (the consolidated baseline + the Stage-A
- *       aggregation/projection/delta/batch SQL; the census constants track
- *       the append-only chain — the charter's own design) / 99 public
- *       tables / 14 views / 5 matviews (the exact mv_*
- *       names) / 11 buckets / 242 public + 22 storage policies / 147
- *       functions / 89 public + 1 auth-mirror triggers / 99 RLS-enabled
- *       tables;
+ *     - the catalog axes measured on the full chain (see CONSOLIDATED_BASELINE);
  *     - the 5 RLS helpers' SECURITY DEFINER + search_path parity (the 54001
  *       regression family);
  *     - `scripts/verify_t-376.sql` 12/12 through the T-446 convention
@@ -61,13 +51,11 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 // ────────────────────────────────────────────────────────────────────────────
 
 export const CONSOLIDATED_BASELINE = Object.freeze({
-  // T-590..T-593 / Session 35: the Stage-A chain ships 0002..0005 beside the
-  // consolidated baseline — the census tracks the WHOLE applied chain (the
-  // pre-Stage-A record of 1/0001 is superseded; the append-only discipline
-  // itself is what the guard verifies).
-  migrationCount: 5,
-  migrationVersion: "0005",
-  publicTables: 99,
+  // T-575 session 109. Measured using CENSUS_SQL on disposable PG17.
+  // Keep the exact counts and order aligned with every new migration.
+  migrationCount: 31,
+  migrationVersion: "0031",
+  publicTables: 103,
   views: 14,
   matviews: 5,
   matviewNames: Object.freeze([
@@ -78,22 +66,12 @@ export const CONSOLIDATED_BASELINE = Object.freeze({
     "mv_top_debtors",
   ]),
   buckets: 11,
-  publicPolicies: 242,
-  storagePolicies: 22,
-  // T-614/P2 (Session 40): 147 was the 0001-only S26 value — the Stage-A
-  // chain adds 10 NEW public functions (read_dashboard_kpis/_revenue_by_month/
-  // _debt_aging/_demographics [0002], read_reconcile_inputs [0003],
-  // pull_installments_for_sync [0004], sync_safe_uuid/sync_j/
-  // fn_deterministic_student_code/sync_apply_batch [0005];
-  // refresh_materialized_view is an OR-REPLACE of 0001's). 157 is MEASURED by
-  // the charter Rule-3 from-scratch census of the full chain
-  // (docs/recovery/t-a2-chain-from-scratch-validation-2026-11-22.md) — the
-  // C-29 family (pre-Stage-A constants lagging the chain) closed on the
-  // function axis.
-  functions: 157,
-  publicTriggers: 89,
+  publicPolicies: 252,
+  storagePolicies: 26,
+  functions: 178,
+  publicTriggers: 105,
   authMirrorTriggers: 1,
-  rlsEnabledTables: 99,
+  rlsEnabledTables: 103,
   t376Checks: 12,
 });
 
@@ -157,7 +135,7 @@ function axis(axes, failures, id, expected, observed, ok, detail) {
  * evaluateCensus — RED/GREEN verdict on every census axis.
  *
  * @param {object} observed the normalized observation:
- *   migrations: { count: number, version?: string }
+ *   migrations: { count: number, version?: string, sequenceValid?: boolean }
  *   publicTables: number, views: string[], matviews: string[], buckets: number,
  *   publicPolicies: number, storagePolicies: number, functions: number,
  *   publicTriggers: number, authMirrorTriggers: number, rlsEnabled: number,
@@ -175,14 +153,14 @@ export function evaluateCensus(observed) {
     axes, failures, "migrations-count",
     B.migrationCount, migrations.count,
     Number(migrations.count) === B.migrationCount,
-    `supabase_migrations rows = ${migrations.count} (expected ${B.migrationCount} — the consolidated baseline + the Stage-A chain; the 152-file chain is frozen history, never registered)`,
+    `supabase_migrations rows = ${migrations.count} (expected ${B.migrationCount} — the full reviewed chain; the 152-file chain is frozen history, never registered)`,
   );
   const version = typeof migrations.version === "string" ? migrations.version : "(none)";
   axis(
     axes, failures, "migrations-version",
     B.migrationVersion, version,
-    version === B.migrationVersion,
-    `head version = ${version} (expected ${B.migrationVersion})`,
+    version === B.migrationVersion && migrations.sequenceValid === true,
+    `head version = ${version} (expected 0001 through ${B.migrationVersion} in sequence)`,
   );
 
   const scalar = (id, expected, observedValue, label) =>
@@ -258,7 +236,11 @@ export function rowsToCensus(responses) {
     // ASCENDING, so the HEAD (the latest applied migration) is the LAST row
     // (rows[0] was the oldest; with the pre-Stage-A single-row chain the two
     // coincided).
-    migrations: { count: migrationRows.length, version: migrationRows[migrationRows.length - 1]?.version },
+    migrations: {
+      count: migrationRows.length,
+      version: migrationRows[migrationRows.length - 1]?.version,
+      sequenceValid: migrationRows.every((row, i) => row?.version === String(i + 1).padStart(4, "0")),
+    },
     publicTables: count(r.publicTables),
     views: names(r.views, "viewname"),
     matviews: names(r.matviews, "matviewname"),
