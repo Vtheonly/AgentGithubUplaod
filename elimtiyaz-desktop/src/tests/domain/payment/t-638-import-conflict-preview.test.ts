@@ -230,6 +230,31 @@ describe("T-638 import preview — the idempotent re-import", () => {
     expect(report.summary.potentialDuplicates).toBe(0);
     expect(report.findings).toHaveLength(0);
     expect(report.pureReimport).toBe(true);
+    expect(report.families.find(r => r.category === "tuition")?.projectedPaid).toBe(89_000);
+    expect(report.summary.trancheChanges).toBe(0);
+  });
+
+  it("on an empty database counts a repeated child and field once and distinguishes another family", () => {
+    const report = analyze({
+      parents: [], students: [],
+      records: [
+        { record: makeRecord({ v2: 89_000 }), rowIndex: 2 },
+        { record: makeRecord({ v2: 80_000 }), rowIndex: 3 },
+        { record: makeRecord({ v2: 89_000, nem: "0550111222" }), rowIndex: 4 },
+      ],
+    });
+    expect(report.overlaps).toMatchObject([{ rowIndex: 3, previousRow: 2, incoming: 80_000, retained: 89_000, changed: true }]);
+    expect(report.summary.conflicts).toBe(1);
+    expect(report.families.reduce((sum, row) => sum + row.projectedPaid, 0)).toBe(178_000);
+  });
+
+  it("keeps an identical amount from a different academic year separate", () => {
+    const report = analyze({
+      records: [{ record: makeRecord({ v2: 89_000 }), rowIndex: 2 }],
+      existingPayments: [makePayment({ receiptNumber: "IMP-s-1-V2", importAcademicYearId: "prior", amount: 89_000 })],
+    });
+    expect(report.overlaps).toHaveLength(0);
+    expect(report.families[0].incoming).toBe(89_000);
   });
 
   it("the SAME source cell with a CHANGED amount → conflicting_information (overlapping workbooks)", () => {
@@ -249,6 +274,7 @@ describe("T-638 import preview — the idempotent re-import", () => {
     const f = report.findings[0];
     expect(f.class).toBe("conflicting_information");
     expect(f.incomingAmount).toBe(80_000);
+    expect(report.families.find(r => r.category === "tuition")?.projectedPaid).toBe(89_000);
     expect(f.existingAmount).toBe(89_000);
     expect(f.rowIndex).toBe(2);
   });
@@ -292,6 +318,7 @@ describe("T-638 import preview — near-miss duplicates", () => {
     const dup = report.findings.find((x) => x.class === "confirmed_duplicate");
     expect(dup).toBeDefined();
     expect(dup!.reason).toContain("cellule source");
+    expect(report.families.find(r => r.category === "tuition")?.projectedPaid).toBe(89_000);
   });
 
   it("the same student carrying V2 AND SEPTEMBRE (the same tranche 1 twice) → a high-confidence duplicate", () => {

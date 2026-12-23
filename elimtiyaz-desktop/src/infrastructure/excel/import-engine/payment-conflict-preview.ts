@@ -1,3 +1,4 @@
+import { classifyReconciliationAmount } from "./reconciliation/commit-reconciliation";
 import { etatKey, etatReceipt } from "../../../domain/calc/payment/etat-key";
 /**
  * Import payment-conflict preview — T-638 / FIN-115 / ADR-038.
@@ -106,7 +107,19 @@ export interface ImportPaymentConflictSummary {
   readonly requiresReview: number;
 }
 
+export interface PaymentOverlap {
+  readonly rowIndex: number;
+  readonly previousRow: number | null;
+  readonly student: string;
+  readonly label: string;
+  readonly incoming: number;
+  readonly retained: number;
+  readonly changed: boolean;
+}
+
 export interface ImportPaymentConflictReport {
+  /** One entry per payment the commit skips, never one per candidate pair. */
+  readonly overlaps: readonly PaymentOverlap[];
   readonly sourceFile: string;
   readonly summary: ImportPaymentConflictSummary;
   /** True when EVERY projected payment already exists identically and no
@@ -175,6 +188,10 @@ export function analyzeImportPaymentConflicts(
   const studentById = new Map(params.students.map((s) => [s.id, s] as const));
 
   // ── Project every row into payment subjects ────────────────────────
+  // Empty database: two rows can target one child before any SQL id
+  // exists. Require an exact contact/family AND full student identity.
+  // Keep these temporary references local to this analysis.
+  const pendingStudents = new Map<string, string>();
   const projections: RowProjection[] = [];
   for (const { record, rowIndex } of params.records) {
     const parentInput = buildEtatParentInput(record);
@@ -186,6 +203,13 @@ export function analyzeImportPaymentConflicts(
     const studentLabel =
       (record.nom as string | undefined)?.trim() || studentInput.displayName || null;
     const studentNameKey = normalizeStudentNameKey(studentLabel);
+    let projectedId = student?.id ?? null;
+    const contact = parent?.id ?? (parentInput.phone !== "(inconnu)" ? parentInput.phone : parentInput.email);
+    if (!projectedId && contact && studentInput.displayName) {
+      const identity = JSON.stringify([parent ? "stored" : "contact", contact, studentInput.displayName]);
+      projectedId = pendingStudents.get(identity) ?? `preview-${rowIndex}`;
+      pendingStudents.set(identity, projectedId);
+    }
 
     // The SAME pricing derivation the commit path uses.
     const { fi: fiExpected, tuitionTranches, transport: transportSchedule, destination } =
@@ -211,16 +235,12 @@ export function analyzeImportPaymentConflicts(
     const subjects: PaymentConflictSubject[] = [];
     for (const spec of specs) {
       if (spec.amount <= 0) continue;
-      // The source-cell identity: only meaningful when the row resolves to
-      // an EXISTING student (the commit will reuse that student's id, so
-      // the IMP- receipt is predictable). New students mint new ids — no
-      // source identity to conflict with.
-      const sourceKey = student ? etatReceipt(student.id, spec.field, params.importAcademicYearId) : null;
+      const sourceKey = projectedId ? etatReceipt(projectedId, spec.field, params.importAcademicYearId) : null;
       subjects.push({
         key: `imp-row${rowIndex}-${spec.field}`,
         origin: "import",
         parentId: parent ? parent.id : null,
-        studentId: student ? student.id : null,
+        studentId: projectedId,
         studentNameKey,
         amount: spec.amount,
         // The recorded-period anchor is the honest projected date; fields
@@ -329,12 +349,16 @@ export function analyzeImportPaymentConflicts(
       rowIndex: row ? row.rowIndex : null,
       parentLabel: row ? row.parentLabel : incomingSide.parentId ?? "—",
       studentLabel: row ? row.studentLabel : null,
-      reason: cf.reason,
+      reason: sourceKeyMatch
+        ? otherSide.origin === "application"
+          ? "Même élève et même rubrique. Vérifiez le reçu avant de corriger le montant enregistré."
+          : `La même cellule source du classeur pour cet élève (lignes ${row?.rowIndex} et ${rowBySubjectKey.get(otherSide.key)?.rowIndex}). Vérifiez les deux lignes.`
+        : cf.reason,
       matchingEvidence: cf.matchingEvidence,
       differingEvidence: cf.differingEvidence,
       missingEvidence: cf.missingEvidence,
       incomingAmount: incomingSide.amount,
-      existingAmount: existingAmountBySubjectKey.get(otherSide.key) ?? null,
+      existingAmount: existingAmountBySubjectKey.get(otherSide.key) ?? (sourceKeyMatch ? otherSide.amount : null),
       requiresReview: cf.requiresReview,
     });
   }
@@ -395,9 +419,36 @@ export function analyzeImportPaymentConflicts(
     const key = `${inst.parentId}|${inst.studentId ?? ""}|${inst.category}`;
     expectedTotals.set(key, (expectedTotals.get(key) ?? 0) + inst.amountDue);
   }
+  // Mirror the writer's year-scoped receipt filter. A near match alone
+  // cannot remove money. Already booked cells and later occurrences of
+  // the same receipt remain in the evidence, never in the projected sum.
+  const retained = new Map<string, PaymentConflictSubject>();
+  for (const payment of existingSubjects) {
+    if (payment.sourceKey) retained.set(payment.sourceKey, payment);
+  }
+  const overlaps: PaymentOverlap[] = [];
+  const additions = incomingSubjects.filter(payment => {
+    if (!payment.sourceKey) return true;
+    const first = retained.get(payment.sourceKey);
+    if (!first) {
+      retained.set(payment.sourceKey, payment);
+      return true;
+    }
+    const row = rowBySubjectKey.get(payment.key)!;
+    overlaps.push({
+      rowIndex: row.rowIndex,
+      previousRow: rowBySubjectKey.get(first.key)?.rowIndex ?? null,
+      student: row.studentLabel ?? row.parentLabel,
+      label: payment.label ?? "Paiement",
+      incoming: payment.amount,
+      retained: first.amount,
+      changed: classifyReconciliationAmount(payment.amount, first.amount) === "existing_conflict",
+    });
+    return false;
+  });
   const obligationRows = projectObligationTotals(
     existingSubjects,
-    incomingSubjects,
+    additions,
     expectedTotals,
     { amountToleranceDzd: thresholds.amountToleranceDzd },
   );
@@ -470,13 +521,11 @@ export function analyzeImportPaymentConflicts(
   const trancheChanges = obligationRows.filter((r) => r.changesTotal).length;
   const requiresReview = findings.filter((f) => f.requiresReview).length;
   const existingMatches = existingMatchKeys.size;
-  const newPayments =
-    incomingSubjects.length -
-    existingMatches -
-    implicatedIncoming.size;
+  const newPayments = additions.filter(payment => !implicatedIncoming.has(payment.key)).length;
 
   return {
     sourceFile: params.sourceFile,
+    overlaps,
     summary: {
       rows: params.records.length,
       projectedPayments: incomingSubjects.length,

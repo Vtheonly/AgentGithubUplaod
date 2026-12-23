@@ -442,8 +442,8 @@ export function comparePaymentSubjects(
       verdict: a.sourceKey === b.sourceKey ? "match" : "differ",
       detail:
         a.sourceKey === b.sourceKey
-          ? `Même cellule source du classeur (${a.sourceKey}) — même enregistrement source par construction`
-          : `Cellules sources différentes (${a.sourceKey} vs ${b.sourceKey})`,
+          ? `Même rubrique du classeur pour cet élève et cette période`
+          : `Cellules sources différentes`,
       weight: 0,
     });
   } else {
@@ -642,7 +642,7 @@ export function classifyPaymentPair(
   if (sameReceipt || sameSourceKey) {
     const identityLabel = sameReceipt
       ? `le même numéro de reçu (${a.receiptNumber})`
-      : `la même cellule source du classeur (${a.sourceKey})`;
+      : `la même cellule source du classeur`;
     if (amountsMatch && !studentDiffer && !familyDiffer) {
       return makeFinding(
         "confirmed_duplicate",

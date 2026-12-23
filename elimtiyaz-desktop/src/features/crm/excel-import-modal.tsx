@@ -1016,6 +1016,25 @@ export function ExcelImportModal({
                   : ""}
               </p>
 
+              {conflictReport.overlaps.length > 0 && (
+                <details className="text-xs">
+                  <summary className="cursor-pointer font-medium">
+                    {conflictReport.overlaps.length} paiement(s) déjà compté(s) · aucun ajout au total
+                  </summary>
+                  <ul className="mt-2 max-h-48 space-y-2 overflow-auto">
+                    {conflictReport.overlaps.map((item, index) => (
+                      <li key={index}>
+                        <strong>{item.student}</strong> · {item.label} · ligne {item.rowIndex}
+                        <p>
+                          {item.previousRow ? `Déjà compté ligne ${item.previousRow}` : "Déjà enregistré"} · {formatDzd(item.retained)}
+                          {item.changed && ` · Fichier ${formatDzd(item.incoming)}. Vérifiez le reçu avant toute correction.`}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+
               {conflictReport.findings.length > 0 && (
                 <ul className="space-y-2 max-h-64 overflow-y-auto">
                   {conflictReport.findings.map((f) => (
