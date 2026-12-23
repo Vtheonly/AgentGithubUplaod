@@ -237,7 +237,50 @@ try {
   assert.equal(await name(), "Correction");
   assert.equal((await query("update payments set amount=120 where tenant_id=current_tenant_id() and payment_number='IMP-admission-T1'")).rowCount, 1);
   assert.deepEqual(await amount(), { n: 1, total: 120 });
+  const collections = ["payments", "installments", "ledger_entries", "debt_summary"];
+  const collection = key => first(`select read_${key}_collection() rows`);
+  const pendingRead = async action => {
+    await query("savepoint pending_read");
+    await assert.rejects(action(), error => error.code === "55000" && /Import/.test(error.message));
+    await query("rollback to pending_read");
+  };
+  await asStaff(0);
+  await pendingRead(amount);
+  for (const key of collections) await pendingRead(() => collection(key));
+  for (const sql of [
+    "select pull_payments_for_sync(current_tenant_id())",
+    "select * from compute_debt_aging_summary()",
+    "select read_dashboard_kpis('2026-2027')",
+    "select read_dashboard_revenue_by_month('2026-09-01','2026-11-01')",
+    "select read_dashboard_debt_aging('2026-2027')",
+  ]) await pendingRead(() => query(sql));
+  await asStaff(0, next); // A copied attempt alone grants no access.
+  await pendingRead(amount);
+  await asStaff(2);
+  assert.deepEqual(await amount(), { n: 0, total: null });
+  for (const key of collections) assert.deepEqual((await collection(key)).rows, []);
+  await asStaff(1, next);
+  assert.equal((await collection("payments")).rows[0].amount, 120);
+  await query("savepoint interrupted");
+  assert.equal(await end(next), true);
+  await asStaff(1, next);
+  await pendingRead(amount);
+  await asStaff(0);
+  await pendingRead(() => collection("payments"));
+  const review = async generation => query("select set_config('request.headers',$1,true)",
+    [JSON.stringify({ "x-workbook-review": generation })]);
+  await review(pending.generation);
+  await pendingRead(amount);
+  await review((await checkpoint()).generation);
+  assert.deepEqual(await amount(), { n: 1, total: 120 });
+  assert.equal((await collection("payments")).rows[0].amount, 120);
+  await query("rollback to interrupted");
   assert.equal(await complete(next), true);
+  await asStaff(0);
+  assert.deepEqual(await amount(), { n: 1, total: 120 });
+  assert.equal((await collection("payments")).rows[0].amount, 120);
+  await asStaff(1, next);
+  console.log("Pending finance reads blocked, isolated review and completed reads passed.");
   assert.equal((await checkpoint()).incomplete, false);
   assert.notEqual((await checkpoint()).generation, pending.generation);
   // A delayed batch can arrive after completion, before the separate release RPC.

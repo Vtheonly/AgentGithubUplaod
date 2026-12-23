@@ -1,5 +1,26 @@
 import { getSupabaseClient } from "./supabase-client";
 
+import {
+  SupabaseInstallmentRepository, SupabaseLedgerRepository, SupabasePaymentRepository,
+} from "./repositories/supabase-shared-repositories";
+
+// Never seed the normal finance caches from an unfinished workbook.
+function isolatedFinance(client: ReturnType<typeof getSupabaseClient>) {
+  return {
+    payments: new SupabasePaymentRepository(client),
+    installments: new SupabaseInstallmentRepository(client),
+    ledger: new SupabaseLedgerRepository(client),
+  };
+}
+
+export function workbookReviewFinance(review: WorkbookCheckpoint | null) {
+  if (!review?.incomplete || !review.generation) return null;
+  const client = getSupabaseClient();
+  const rest = client.schema("public");
+  rest.headers.set("x-workbook-review", review.generation);
+  return isolatedFinance(Object.create(client, { rest: { value: rest } }));
+}
+
 // The SDK's schema() creates a request builder with independent Headers.
 // Use the singleton's authenticated fetch and the repositories' existing caches.
 // Never tag the singleton itself: unrelated edits and sync must stay untagged.
@@ -21,6 +42,7 @@ export async function reserveWorkbook() {
   };
   const scoped = Object.create(client, { rest: { value: rest } });
   return {
+    finance: () => isolatedFinance(scoped),
     cancel() { cancelled = true; },
     get cancelled() { return cancelled; },
     bind<T extends object>(repo: T): T {

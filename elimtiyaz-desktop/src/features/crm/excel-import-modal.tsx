@@ -32,7 +32,7 @@ import { useRepositories } from "../../app/providers/repository-provider";
 import { useToast } from "../../app/providers/toast-provider";
 import { useAuth } from "../../app/providers/auth-provider";
 import { useSyncActions } from "../../app/providers/sync-provider";
-import { readWorkbookCheckpoint, reserveWorkbook, type WorkbookCheckpoint, type WorkbookReservation } from "../../infrastructure/supabase/workbook-admission";
+import { workbookReviewFinance, readWorkbookCheckpoint, reserveWorkbook, type WorkbookCheckpoint, type WorkbookReservation } from "../../infrastructure/supabase/workbook-admission";
 import { isSupabaseConfigured, useSupabase } from "../../infrastructure/supabase/backend-access";
 import {
   pauseFinancialRealtime,
@@ -220,12 +220,13 @@ export function ExcelImportModal({
       // tab) AND `installments` rows (for the installment schedule tab).
       // Without these, the tabs showed "no payment history" / "no tranches"
       // even though the ledger entries existed.
+      const finance = reservation?.finance() ?? repos;
       const storage = new RepositoryStorageAdapter({
         parents: reservation?.bind(repos.parents) ?? repos.parents,
         students: reservation?.bind(repos.students) ?? repos.students,
-        ledger: reservation?.bind(repos.ledger) ?? repos.ledger,
-        payments: reservation?.bind(repos.payments) ?? repos.payments,
-        installments: reservation?.bind(repos.installments) ?? repos.installments,
+        ledger: finance.ledger,
+        payments: finance.payments,
+        installments: finance.installments,
         tenantId: session?.tenantId ?? "default",
         actorId: session?.userId ?? "system",
         actorName: session?.displayName ?? "System",
@@ -263,25 +264,26 @@ export function ExcelImportModal({
     return engineRef.current;
   }
 
-  async function snapshot(period?: string | null) {
+  async function snapshot(period?: string | null, review: WorkbookCheckpoint | null = checkpoint) {
+    const finance = workbookReviewFinance(review) ?? repos;
     const started = Date.now();
     const sources = ["parents", "students", "payments", "installments"];
     await Promise.all([repos.parents.refresh?.(), repos.students.refresh?.(),
-      repos.payments.refresh?.(), repos.installments.refresh?.()]);
+      finance.payments.refresh?.(), finance.installments.refresh?.()]);
     const [parents, students] = await Promise.all([repos.parents.search(""), repos.students.search("")]);
     const failed = isSupabaseConfigured() && (
       getSeedDiagnostics().some(d => d.at >= started && sources.includes(d.source)) ||
       sources.some(source => getSeedHealth(source)?.state === "degraded")
     );
     if (!parents.ok || !students.ok || failed) throw new Error("Données indisponibles");
-    const payments = repos.payments.observe().get();
-    const installments = repos.installments.observe().get();
+    const payments = finance.payments.observe().get();
+    const installments = finance.installments.observe().get();
     const anchor = period ? etatPeriodAnchorDate(period) : new Date();
     const year = await checkedEtatYear(
-      date => repos.installments.resolveImportAcademicYearId?.(date) ?? Promise.resolve(null),
+      date => finance.installments.resolveImportAcademicYearId?.(date) ?? Promise.resolve(null),
       anchor,
     );
-    const ledger = await repos.ledger.listImportLedgerSourceAmounts?.();
+    const ledger = await finance.ledger.listImportLedgerSourceAmounts?.();
     const version = await previewVersion([session?.tenantId ?? "", session?.userId ?? "", year],
       parents.value, students.value, payments, installments,
       Array.from(ledger ?? [], ([id, amount]) => ({ id, amount })));
@@ -337,11 +339,12 @@ export function ExcelImportModal({
           description: "Vérifiez les feuilles, les colonnes et les lignes signalées avant de réessayer." });
         return;
       }
-      if (useSupabase) setCheckpoint(await readWorkbookCheckpoint(ctx.fileChecksum));
+      const current = useSupabase ? await readWorkbookCheckpoint(ctx.fileChecksum) : null;
+      setCheckpoint(current);
       if (collectedRows.length) {
         setInspection("Comparaison des familles et des paiements…");
         try {
-          const data = await snapshot(ctx.historicalPreview);
+          const data = await snapshot(ctx.historicalPreview, current);
           setConflictReport(analyzeImportPaymentConflicts({
             records: collectedRows, parents: data.parents, students: data.students,
             now: data.anchor, importAcademicYearId: data.year, existingPayments: data.payments, installments: data.installments, sourceFile: file.name,

@@ -57,11 +57,11 @@ try {
   const staffA = await user(schools[0], "financial_officer");
   const staffB = await user(schools[1], "financial_officer");
   await query("set local role authenticated");
+  const ids = async table => (await query("select id from " + table)).rows.map(r => r.id);
   for (const f of [...families, families[0]]) {
     for (const actor of [f.adult, f.pupil]) {
       await query("select set_config('request.jwt.claims',$1,true)",
         [JSON.stringify({sub: actor, role:"authenticated", app_metadata:{tenant_id:f.tenant}})]);
-      const ids = async table => (await query("select id from " + table)).rows.map(r => r.id);
       assert.deepEqual(await ids("parents"), [f.parent]);
       assert.deepEqual(await ids("students"), [f.child]);
       assert.deepEqual(await ids("student_documents"), actor === f.adult ? [f.document] : []);
@@ -99,6 +99,19 @@ try {
   assert.equal((await receipts(schools[1])).length, 0);
   await become(families[0].adult, schools[0]);
   assert.deepEqual((await receipts(schools[0])).map(row => row.id), [families[0].receipt]);
+  await query("savepoint interrupted_workbook");
+  await query("reset role");
+  await query(`insert into workbook_progress(tenant_id,digest,attempt)
+    values ($1,repeat('b',64),gen_random_uuid())`, [schools[0]]);
+  await query("set local role authenticated");
+  await become(families[0].adult, schools[0]);
+  for (const read of [() => ids("payments"), () => receipts(schools[0])]) {
+    await query("savepoint portal_pending");
+    await assert.rejects(read(), e => e.code === "55000");
+    await query("rollback to portal_pending");
+  }
+  await query("rollback to interrupted_workbook");
+  assert.deepEqual(await ids("payments"), [families[0].receipt]);
   await become(staffA, schools[0]);
   const parents = await roster("parents", schools[0]);
   assert.equal(parents.find(row => row.id === families[0].parent)?.preferred_language, "en");

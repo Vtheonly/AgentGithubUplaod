@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { createClient } from "@supabase/supabase-js";
-import { readWorkbookCheckpoint, reserveWorkbook } from "../../infrastructure/supabase/workbook-admission";
+import { readWorkbookCheckpoint, reserveWorkbook, workbookReviewFinance } from "../../infrastructure/supabase/workbook-admission";
 
 const { getClient } = vi.hoisted(() => ({ getClient: vi.fn() }));
 vi.mock("../../infrastructure/supabase/supabase-client", () => ({ getSupabaseClient: getClient }));
@@ -96,4 +96,27 @@ it("lets the current batch settle but refuses later workbook calls and completio
   await lease.release();
   expect((await client.from("payments").insert({ amount: 3 })).error).toBeNull();
   expect(paths).toEqual(["begin_workbook_import", "payments", "end_workbook_import", "payments"]);
+});
+
+it("keeps review credentials and financial caches separate from ordinary reads", async () => {
+  const requests: Array<string | null> = [];
+  const client = createClient("http://127.0.0.1:54321", "local", {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { fetch: async (_, init) => {
+      requests.push(new Headers(init?.headers).get("x-workbook-review"));
+      return Response.json([]);
+    } },
+  });
+  getClient.mockReturnValue(client);
+  const state = { digest: "a".repeat(64), generation: "reviewed", incomplete: true, otherPending: false };
+  expect(workbookReviewFinance({ ...state, incomplete: false })).toBeNull();
+  const review = workbookReviewFinance(state);
+  if (!review) throw new Error("expected review");
+  expect(review.payments).not.toBe(workbookReviewFinance(state)?.payments);
+  // Inspect the SDK request on the repository's actual transport.
+  const transport = Reflect.get(review.payments, "client") as typeof client;
+  await transport.rpc("read_payments_collection");
+  await transport.from("ledger_entries").select("amount");
+  await client.from("payments").select("amount");
+  expect(requests).toEqual(["reviewed", "reviewed", null]);
 });
