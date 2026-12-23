@@ -1,3 +1,7 @@
+## Session 109 · 23 December 2026 · T-661 / T-575 TESTED
+
+The current hosted migration history, permissions, extensions, quota and pending imports remain unknown. No runtime fallback or public key proves a correct project. A packaged production build without a validated profile uses the factory endpoint even with Vite URL overrides. Check the profile before launch. Hosted testing remains gated by the session 109 rehearsal guide.
+
 ## Session 108 · T-660 · date classification resolved, quote terms unconfirmed
 
 The fresh 26-migration run fixed both the import and diagnostic clocks. At 2026-12-16, all 137 flagged family sums matched SQL for 280 imported payments anchored to March 15, 2027. No manual receipts were involved. At 2027-04-01 the population was empty. These dates cannot establish bank collection times. Keep the diagnostic intact. The no-catalogue control has 2,995 reconciled, one missing catalogue, two outliers, zero mismatches, zero duplicates and zero unjustified amounts.
