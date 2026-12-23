@@ -1,10 +1,12 @@
 ## Session 109 · 23 December 2026 · T-661 / T-575 TESTED
 
+[CI 51333806698](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/51333806698) passed both jobs on b896f93 with Website 9f28af7. Desktop 6,539 passed and 11 skipped. Website 785 passed. Both builds, type checks, lint, equivalence, local personas and portal probes passed. Disposable PG15 registered 31/31 migrations with the documented scratch projections, passed 7/7 preflight checks and 5/5 publication entries. Local Auth, REST, first-import race, cancellation and forced termination after the first ledger, payment and installment batches recovered all five streams on retry. Packaged Linux Electron passed. No hosted access, Windows package acceptance or full parent browser walkthrough. T-661 remains open for coverage beyond these scenarios and physical restore.
+
 Desktop f4e7b59 and Website 9f28af7 address the session 108 payment leak. Migration 0031 rejects pending direct finance reads and eight owner-executed readers. Separate review caches keep unfinished amounts out of ordinary preview reads. The portal withholds unavailable balances and statements. Local PG17 confirmed rejection after a committed write and disconnect. All three 500-row interruption runs recovered exact five-stream counts. Excel/CSV matched 7,683 numeric cells and 22 totals, 741 SQL balance comparisons, 25 families across both clients, 634 origin matches. T-661 remains P0 for remaining consumers and physical restore.
 
 0278ff8 added the read-only candidate check and rehearsal guide. 3554a51 corrected the CI chain pin. b896f93 corrected the Windows preflight from five migrations to the full 31, including sequence validation. 109 profile and target tests passed. No remote Supabase work. Keep production on hold. See Investigation Archive/Session Reports/session-109-report.md and docs/recovery/hosted-finance-rehearsal.md.
 
-Next check [combined CI](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/51333806698) and follow Investigation Archive/Handoffs/handoff-session-109.md. Keep hosted readiness in each handoff. Verify anonymous and authenticated boundaries, realtime, roster/year reads and recovery after restoring a prior database with newer queued edits before any hosted test.
+Next follow Investigation Archive/Handoffs/handoff-session-109.md. Keep hosted readiness in each handoff. Verify anonymous and authenticated boundaries, realtime, roster/year reads and recovery after restoring a prior database with newer queued edits before any hosted test.
 
 ## Session 108 · 19 December 2026 · f32be10
 
