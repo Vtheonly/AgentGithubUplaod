@@ -275,7 +275,7 @@ async function census(db) {
 }
 
 // ── Boot + apply ───────────────────────────────────────────────────────────
-async function bootAndApply() {
+export async function bootAndApply() {
   const t0 = Date.now();
   const db = PERSIST_DIR
     ? new PGlite({
