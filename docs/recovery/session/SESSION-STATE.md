@@ -1,3 +1,9 @@
+## Session 110 · 23 December 2026 · T-615 / T-640 TESTED locally
+
+Build from Excel only. Do not restore an old database for this task. Desktop 3936594 fixes the duplicate projection. Builder 1e0a5d7 imports both editions separately and runs the same detector. See docs/recovery/excel-first-build.md.
+
+Next follow Investigation Archive/Handoffs/handoff-session-110.md. Require receipt evidence for changed amounts and a verified student mapping for the Arabic register. Hosted readiness remains open. Resume the anonymous and authenticated boundary checks from session 109 on local Supabase. No hosted writes or migration of local identities.
+
 ## Session 109 · 23 December 2026 · T-661 / T-575 TESTED
 
 [CI 51333806698](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/51333806698) passed both jobs on b896f93 with Website 9f28af7. Desktop 6,539 passed and 11 skipped. Website 785 passed. Both builds, type checks, lint, equivalence, local personas and portal probes passed. Disposable PG15 registered 31/31 migrations with the documented scratch projections, passed 7/7 preflight checks and 5/5 publication entries. Local Auth, REST, first-import race, cancellation and forced termination after the first ledger, payment and installment batches recovered all five streams on retry. Packaged Linux Electron passed. No hosted access, Windows package acceptance or full parent browser walkthrough. T-661 remains open for coverage beyond these scenarios and physical restore.

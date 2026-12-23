@@ -1,3 +1,11 @@
+## Session 110 · 23 December 2026 · T-615 / T-640 TESTED locally
+
+Build from Excel only. Do not restore an old database for this task. Desktop 3936594 fixes the duplicate projection. Builder 1e0a5d7 imports both editions separately and runs the same detector. See docs/recovery/excel-first-build.md.
+
+All three distinct workbooks were read after 31 migrations on empty local PGlite. The 14 sheets contain 3,206 populated source rows including 522 Arabic register rows retained in intake. The current edition has 741 families, 1,137 students, 2,198 payments, 3,342 ledger records and 5,956 installments. The comparison has 891 payments. Both replays preserved payment identity and amount and five table counts. An independent reopen confirmed 3,089 linked receipts. The comparison CSV contains 652 six-column records plus its header. Keep the private archive out of Git.
+
+125 targeted Desktop tests passed. Three selected local PostgreSQL tests passed with 18 outside the filter. The workbook check covered 7,683 numeric cells and 22 totals. Type check, Desktop build and changed-file lint passed. This is local evidence only.
+
 ## Session 109 · 23 December 2026 · T-661 / T-575 TESTED
 
 [CI 51333806698](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/51333806698) passed both jobs on b896f93 with Website 9f28af7. Desktop 6,539 passed and 11 skipped. Website 785 passed. Both builds, type checks, lint, equivalence, local personas and portal probes passed. Disposable PG15 registered 31/31 migrations with the documented scratch projections, passed 7/7 preflight checks and 5/5 publication entries. Local Auth, REST, first-import race, cancellation and forced termination after the first ledger, payment and installment batches recovered all five streams on retry. Packaged Linux Electron passed. No hosted access, Windows package acceptance or full parent browser walkthrough. T-661 remains open for coverage beyond these scenarios and physical restore.
