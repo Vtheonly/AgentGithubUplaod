@@ -21,6 +21,7 @@ on:
       - 'scripts/ci/local-supabase-smoke.py'
       - 'elimtiyaz-desktop/scripts/ci/portal-delivery.mjs'
       - 'elimtiyaz-desktop/scripts/schema-test/portal-reimport.sh'
+      - 'elimtiyaz-desktop/scripts/schema-test/hosted-finance-preflight.sql'
       - 'elimtiyaz-desktop/scripts/schema-test/t66[23]-*.mjs'
       - 'elimtiyaz-desktop/src/infrastructure/mock/pedagogy-seed.ts'
       - 'elimtiyaz-desktop/src/tests/integration/pedagogy-repositories.test.ts'
@@ -199,6 +200,10 @@ jobs:
             exit 1
           fi
           python "$ci/pg15-local-baseline.py" verify-chain
+          preflight="$GITHUB_WORKSPACE/AgentGithubUplaod/elimtiyaz-desktop/scripts/schema-test/hosted-finance-preflight.sql"
+          checks="$(docker exec -i supabase_db_elimtiyaz-ci psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -Atq < "$preflight")"
+          printf '%s\n' "$checks"
+          awk -F'|' 'NF != 2 || $2 != "t" {exit 1} END {if (NR != 7) exit 1}' <<< "$checks"
           # T-337 / REALTIME-105: the portal's five realtime read-model
           # tables must be in the publication after the chain applies.
           pub_count="$(docker exec supabase_db_elimtiyaz-ci psql -X -U postgres -d postgres -Atc "select count(*) from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename in ('notifications','installments','payments','ledger_entries','homework')")"

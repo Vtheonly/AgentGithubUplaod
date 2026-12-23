@@ -837,6 +837,7 @@ describe("T-575 M — the migrations layout lane + deriveTargetRef", () => {
       "0028_re_enrollment_class_year.sql",
       "0029_completed_workbook_guard.sql",
       "0030_legacy_rpc_callers.sql",
+      "0031_workbook_finance_reads.sql",
     ]);
 
     expect(evaluateMigrationsLayout(["0002_next.sql"]).ok).toBe(false); // the baseline is missing
