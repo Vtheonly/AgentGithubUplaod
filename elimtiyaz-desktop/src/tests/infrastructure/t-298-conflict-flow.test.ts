@@ -59,7 +59,7 @@ function makeStubDetector(online: boolean) {
 
 interface MakeOpts {
   push?: (entry: SyncQueueEntry) => Promise<void>;
-  conflictGuard?: (entry: SyncQueueEntry) => Promise<SyncConflictRecord | null>;
+  conflictGuard?: typeof conflictGuard;
   onConflictDetected?: (entry: SyncQueueEntry, record: SyncConflictRecord) => void | Promise<void>;
   onConflictResolved?: (
     entry: SyncQueueEntry,
@@ -279,8 +279,8 @@ describe("T-298 — the conflict flow on the drain path", () => {
     expect(pushCalls).toHaveLength(2);
   });
 
-  it("a guard THROW fails open — the push proceeds (RPCs stay authoritative)", async () => {
-    const guard = vi.fn(async () => {
+  it("a failed comparison preserves the edit until a successful recheck", async () => {
+    const guard = vi.fn(async (): Promise<SyncConflictRecord> => {
       throw new Error("remote fetch failed");
     });
     const { service, pushCalls } = makeService({ conflictGuard: guard });
@@ -292,8 +292,12 @@ describe("T-298 — the conflict flow on the drain path", () => {
       { first_name: "Base", last_name: "X" },
     );
     await service.syncNow();
-    expect(pushCalls).toHaveLength(1);
-    expect(service.getSnapshot().conflictCount).toBe(0);
+    expect(pushCalls).toHaveLength(0);
+    expect(service.getSnapshot()).toMatchObject({ pendingCount: 1, failedCount: 0, conflictCount: 0 });
+    guard.mockImplementationOnce(async () => recordFor(["first_name"], { first_name: "Remote" }));
+    await service.syncNow();
+    expect(pushCalls).toHaveLength(0);
+    expect(service.getSnapshot().conflictCount).toBe(1);
   });
 
   it("a conflict-parked entry survives a restart (persisted on the queue entry)", async () => {
@@ -431,6 +435,21 @@ describe("T-298 — the production conflictGuard with a stubbed Supabase client"
       vi.doUnmock("../../infrastructure/supabase/backend-access");
     }
   }
+
+  it("a rejected Supabase read does not masquerade as a missing row", async () => {
+    const query = {
+      eq: () => query,
+      maybeSingle: async () => ({ data: null, error: { message: "denied" }, status: 403 }),
+    };
+    await withClient({ from: () => ({ select: () => query }) }, async () => {
+      const { service, pushCalls } = makeService({ conflictGuard });
+      await service.start();
+      await enqueueUpdate(service, { parent_code: "PAR-1", firstName: "New" }, { first_name: "Old" });
+      await service.syncNow();
+      expect(pushCalls).toHaveLength(0);
+      expect(service.getSnapshot().pendingCount).toBe(1);
+    });
+  });
 
   it("a DISJOINT remote edit returns the merged-payload verdict (SYNC-108) — the remote's field rides along, never silently reverted", async () => {
     const client = stubClient({

@@ -1,3 +1,4 @@
+import { checkBackendRestriction, isBackendRestricted } from "../../core/backend-restriction";
 /**
  * defaultPushHandler — the desktop's canonical sync-queue push dispatcher.
  *
@@ -86,7 +87,7 @@ export async function defaultPushHandler(entry: SyncQueueEntry): Promise<void> {
   // last_error; the first insert wins and mark_sync_queue_processed()
   // records each attempt's outcome. Previously every drain reset the
   // server-side audit trail to "pending".
-  const { error: queueErr } = await client
+  const { error: queueErr, status: queueStatus } = await client
     .from("sync_queue")
     .upsert(
       {
@@ -103,6 +104,7 @@ export async function defaultPushHandler(entry: SyncQueueEntry): Promise<void> {
       },
       { onConflict: "id", ignoreDuplicates: true },
     );
+  checkBackendRestriction(queueErr, queueStatus);
   if (queueErr) throw queueErr;
 
   try {
@@ -122,7 +124,7 @@ export async function defaultPushHandler(entry: SyncQueueEntry): Promise<void> {
             firstName: (p.firstName as string) ?? (p.first_name as string) ?? null,
             lastName: (p.lastName as string) ?? (p.last_name as string) ?? null,
           }, entry.id);
-        const { error } = await client.rpc("upsert_parent_from_import", {
+        const { error, status } = await client.rpc("upsert_parent_from_import", {
           p_tenant_id: entry.tenantId,
           p_parent_code: parentCode,
           p_first_name: (p.firstName as string) ?? (p.first_name as string) ?? "",
@@ -145,11 +147,12 @@ export async function defaultPushHandler(entry: SyncQueueEntry): Promise<void> {
           // p_activation_code when pushing parents).
           p_activation_code: deterministicActivationCode(parentCode, entry.tenantId),
         });
+        checkBackendRestriction(error, status);
         if (error) throw error;
         break;
       }
       case "student": {
-        const { error } = await client.rpc("upsert_student_from_import", {
+        const { error, status } = await client.rpc("upsert_student_from_import", {
           p_tenant_id: entry.tenantId,
           // T-018 (DRIFT-001): deterministic + retry-stable (see the parent case).
           p_student_code:
@@ -185,11 +188,12 @@ export async function defaultPushHandler(entry: SyncQueueEntry): Promise<void> {
           p_transport_tier: (p.transportTier as string) ?? (p.transport_tier as string) ?? null,
           p_payment_plan: (p.paymentPlan as string) ?? (p.payment_plan as string) ?? "tranches",
         });
+        checkBackendRestriction(error, status);
         if (error) throw error;
         break;
       }
       case "payment": {
-        const { error } = await client.rpc("upsert_payment_from_import", {
+        const { error, status } = await client.rpc("upsert_payment_from_import", {
           p_tenant_id: entry.tenantId,
           // T-015 / DRIFT-011 — receipt numbers are SERVER-AUTHORITATIVE
           // (ADR-004): when a queued payment carries no number we pass NULL
@@ -209,11 +213,12 @@ export async function defaultPushHandler(entry: SyncQueueEntry): Promise<void> {
           p_collected_by: uuidOrNull((p.collectedBy as string) ?? (p.collected_by as string)),
           p_notes: (p.notes as string) ?? null,
         });
+        checkBackendRestriction(error, status);
         if (error) throw error;
         break;
       }
       case "ledger_entry": {
-        const { error } = await client.rpc("upsert_ledger_entry_from_import", {
+        const { error, status } = await client.rpc("upsert_ledger_entry_from_import", {
           p_tenant_id: entry.tenantId,
           p_entry_number: (p.id as string) ?? (p.entry_number as string) ?? null,
           p_parent_id: (p.parentId as string) ?? (p.parent_id as string),
@@ -234,6 +239,7 @@ export async function defaultPushHandler(entry: SyncQueueEntry): Promise<void> {
           p_at: blankToNull(p.at as string | null),
           p_metadata: (p.metadata as Record<string, unknown>) ?? null,
         });
+        checkBackendRestriction(error, status);
         if (error) throw error;
         break;
       }
@@ -243,7 +249,7 @@ export async function defaultPushHandler(entry: SyncQueueEntry): Promise<void> {
         // desktop dispatcher was never updated (only Android's was), so
         // Excel-import installment entries were silently dropped while the
         // queue reported them "synced".
-        const { error } = await client.rpc("upsert_installment_from_import", {
+        const { error, status } = await client.rpc("upsert_installment_from_import", {
           p_tenant_id: entry.tenantId,
           p_parent_id: (p.parentId as string) ?? (p.parent_id as string),
           p_installment_ref: (p.id as string) ?? (p.installment_ref as string) ?? null,
@@ -259,13 +265,14 @@ export async function defaultPushHandler(entry: SyncQueueEntry): Promise<void> {
           p_academic_cycle: (p.academicCycle as string) ?? (p.academic_cycle as string) ?? null,
           p_academic_year: (p.academicYear as string) ?? (p.academic_year as string) ?? null,
         });
+        checkBackendRestriction(error, status);
         if (error) throw error;
         break;
       }
       case "attendance": {
         // SYNC-100 fix: canonical roll-call upsert (migration 0041) —
         // conflict key (tenant_id, student_id, record_date, session).
-        const { error } = await client.rpc("upsert_attendance_from_import", {
+        const { error, status } = await client.rpc("upsert_attendance_from_import", {
           p_tenant_id: entry.tenantId,
           p_student_id: (p.studentId as string) ?? (p.student_id as string),
           p_record_date: blankToNull((p.recordDate as string) ?? (p.record_date as string) ?? (p.date as string)),
@@ -276,13 +283,14 @@ export async function defaultPushHandler(entry: SyncQueueEntry): Promise<void> {
           p_note: (p.note as string) ?? null,
           p_recorded_by: uuidOrNull((p.recordedBy as string) ?? (p.recorded_by as string) ?? entry.actorId),
         });
+        checkBackendRestriction(error, status);
         if (error) throw error;
         break;
       }
       case "grade": {
         // SYNC-100 fix: canonical assessment upsert (migration 0041) —
         // conflict key (student, subject, term, academic_year).
-        const { error } = await client.rpc("upsert_assessment_from_import", {
+        const { error, status } = await client.rpc("upsert_assessment_from_import", {
           p_tenant_id: entry.tenantId,
           p_student_id: (p.studentId as string) ?? (p.student_id as string),
           p_subject_id: (p.subjectId as string) ?? (p.subject_id as string),
@@ -295,6 +303,7 @@ export async function defaultPushHandler(entry: SyncQueueEntry): Promise<void> {
           p_coefficient: (p.coefficient as number) ?? 1,
           p_entered_by: uuidOrNull(entry.actorId),
         });
+        checkBackendRestriction(error, status);
         if (error) throw error;
         break;
       }
@@ -318,7 +327,7 @@ export async function defaultPushHandler(entry: SyncQueueEntry): Promise<void> {
             attachments = undefined;
           }
         }
-        const { error } = await client.from("homework").upsert({
+        const { error, status } = await client.from("homework").upsert({
           id,
           tenant_id: entry.tenantId,
           class_id: classId,
@@ -334,6 +343,7 @@ export async function defaultPushHandler(entry: SyncQueueEntry): Promise<void> {
           created_at: (p.createdAt as string) ?? (p.created_at as string) ?? null,
           ...(attachments !== undefined ? { attachments } : {}),
         });
+        checkBackendRestriction(error, status);
         if (error) throw error;
         break;
       }
@@ -356,6 +366,7 @@ export async function defaultPushHandler(entry: SyncQueueEntry): Promise<void> {
       p_error: null,
     });
   } catch (err) {
+    if (isBackendRestricted(err)) throw err;
     // Mark as failed so the next drain attempt respects exponential backoff.
     const msg = err instanceof Error ? err.message : String(err);
     try {
@@ -423,9 +434,10 @@ export async function defaultBatchPushHandler(entries: SyncQueueEntry[]): Promis
   const client = getSupabaseClient();
   for (let i = 0; i < entries.length; i += SYNC_APPLY_BATCH_SIZE) {
     const chunk = entries.slice(i, i + SYNC_APPLY_BATCH_SIZE);
-    const { error } = await client.rpc("sync_apply_batch", {
+    const { error, status } = await client.rpc("sync_apply_batch", {
       p_mutations: chunk.map(toBatchMutation),
     });
+    checkBackendRestriction(error, status);
     if (error) {
       // FAIL LOUD (the SYNC-100 doctrine): the atomic chunk rolled back
       // server-side; the drain's fallback owns the per-item retry.

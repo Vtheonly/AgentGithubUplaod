@@ -882,10 +882,10 @@ describe("T-415 — the production conflictGuard (mocked client)", () => {
     expect(verdict.mergedPayload.last_name).toBe("REMOTE-LN");
   });
 
-  it("a remote fetch error fails OPEN (null — the push RPCs stay authoritative)", async () => {
+  it("a remote fetch error blocks the push until the comparison can run", async () => {
     mockState.client = null; // getSupabaseClient throws
     const { conflictGuard } = await import("../../infrastructure/sync/conflict-detector");
-    const record = await conflictGuard({
+    await expect(conflictGuard({
       id: "e3",
       queuedAt: new Date().toISOString(),
       lastAttemptAt: null,
@@ -899,7 +899,6 @@ describe("T-415 — the production conflictGuard (mocked client)", () => {
       status: "pending",
       attempts: 0,
       lastError: null,
-    });
-    expect(record).toBeNull();
+    })).rejects.toThrow();
   });
 });

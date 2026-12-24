@@ -1,3 +1,4 @@
+import { isBackendRestricted } from "../../core/backend-restriction";
 /**
  * Supabase client singleton.
  *
@@ -418,11 +419,7 @@ export function supabaseErrorToAppError(error: {
   // previously fell through to Errors.server — the login screen said
   // "Erreur interne du serveur" while the real problem was the TARGET
   // (the owner's dead vebfehrpzajhstyhinnw). Distinct, actionable code.
-  if (
-    code === "402" ||
-    msg.includes("exceed_egress_quota") ||
-    msg.includes("Service for this project is restricted")
-  ) {
+  if (isBackendRestricted(error)) {
     return Errors.backendRestricted(msg);
   }
   // Wrong credentials are NOT a server error — the previous fall-through

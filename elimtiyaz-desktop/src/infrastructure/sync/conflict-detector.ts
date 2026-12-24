@@ -1,3 +1,4 @@
+import { checkBackendRestriction } from "../../core/backend-restriction";
 /**
  * conflict-detector — T-298 (OFFLINE-400, 46th session, 2026-09-11).
  *
@@ -390,8 +391,7 @@ export async function conflictGuard(
 /**
  * Fetch the CURRENT server row for an entity's payload key. Returns null
  * when the kind has no mapping, the payload carries no derivable key, the
- * row does not exist, or the fetch errors (the guard treats a fetch error
- * as no-detection — the push RPCs stay authoritative on errors).
+ * or the row does not exist. A failed read must stop the push.
  */
 export async function fetchRemoteRow(
   entity: SyncEntityKind,
@@ -401,17 +401,14 @@ export async function fetchRemoteRow(
   if (!mapping) return null;
   const filters = mapping.keyFilters(payload);
   if (!filters) return null;
-  try {
-    const { getSupabaseClient } = await import("../supabase/backend-access");
-    const client = getSupabaseClient();
-    let query = client.from(mapping.table).select("*");
-    for (const [column, value] of Object.entries(filters)) {
-      query = query.eq(column, value);
-    }
-    const { data, error } = await query.maybeSingle();
-    if (error || !data) return null;
-    return data as Record<string, unknown>;
-  } catch {
-    return null;
+  const { getSupabaseClient } = await import("../supabase/backend-access");
+  const client = getSupabaseClient();
+  let query = client.from(mapping.table).select("*");
+  for (const [column, value] of Object.entries(filters)) {
+    query = query.eq(column, value);
   }
+  const { data, error, status } = await query.maybeSingle();
+  checkBackendRestriction(error, status);
+  if (error) throw new Error("Vérification impossible. Les modifications restent en attente.");
+  return data as Record<string, unknown> | null;
 }

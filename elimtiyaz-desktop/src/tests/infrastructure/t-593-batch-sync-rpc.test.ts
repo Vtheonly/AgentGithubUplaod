@@ -222,6 +222,7 @@ describe("T-593 — C. The drain's batch stage", () => {
   function makeService(opts: {
     pushBatch?: (entries: SyncQueueEntry[]) => Promise<void>;
     batchFails?: boolean;
+    autoStart?: boolean;
   }) {
     const pushCalls: SyncQueueEntry[] = [];
     const batchCalls: SyncQueueEntry[][] = [];
@@ -240,11 +241,53 @@ describe("T-593 — C. The drain's batch stage", () => {
             batchCalls.push(entries);
             if (opts.batchFails) throw new Error("batch boom");
           },
-      autoStart: false,
+      autoStart: opts.autoStart ?? false,
       onlineDetector: stubDetector(true) as never,
     });
     return { service, pushCalls, batchCalls };
   }
+
+  it("quota refusal keeps the entire batch pending without a per-row retry storm", async () => {
+    let blocked = true;
+    const { service, pushCalls } = makeService({
+      pushBatch: async () => {
+        if (blocked) throw { status: 402 };
+      },
+    });
+    await service.start();
+    for (let i = 0; i < 3; i++) {
+      await service.enqueue({ entity: "payment", operation: "insert", payload: { amount: i }, isMock: false });
+    }
+    await service.syncNow();
+    expect(pushCalls).toHaveLength(0);
+    expect(service.getSnapshot()).toMatchObject({ pendingCount: 3, failedCount: 0, syncedCount: 0 });
+    expect(service.getSnapshot().lastError).toBeTruthy();
+    blocked = false;
+    expect((await service.syncNow()).pushed).toBe(3);
+    expect(service.getSnapshot().lastError).toBeNull();
+  });
+
+  it("a cached egress quota stops background drains and preserves the retry budget", async () => {
+    vi.useFakeTimers();
+    const pushBatch = vi.fn(async () => { throw new Error("exceed_cached_egress_quota"); });
+    const { service } = makeService({ pushBatch, autoStart: true });
+    try {
+      await service.start();
+      await vi.advanceTimersByTimeAsync(1);
+      await service.enqueue({ entity: "payment", operation: "insert", payload: { amount: 20 }, isMock: false });
+      await service.syncNow();
+      await vi.advanceTimersByTimeAsync(60000);
+      expect(pushBatch).toHaveBeenCalledTimes(1);
+      const [pending] = await getSyncQueueStore().listByStatus("pending");
+      expect(pending.attempts).toBe(0);
+      expect(pending.payload).toEqual({ amount: 20 });
+      await vi.advanceTimersByTimeAsync(16 * 60000);
+      expect(pushBatch).toHaveBeenCalledTimes(2);
+    } finally {
+      service.stop();
+      vi.useRealTimers();
+    }
+  });
 
   it("the ready set rides ONE batch call; every entry marked synced", async () => {
     const { service, batchCalls, pushCalls } = makeService({});

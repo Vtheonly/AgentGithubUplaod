@@ -1,3 +1,4 @@
+import { isBackendRestricted } from "../../core/backend-restriction";
 /**
  * SyncService — the heart of the offline-first sync layer.
  *
@@ -106,6 +107,7 @@ export class SyncService {
   private drainTimer: ReturnType<typeof setTimeout> | null = null;
   private pollTimer: ReturnType<typeof setInterval> | null = null;
   private draining = false;
+  private restrictedUntil = 0;
   private started = false;
 
   constructor(opts: SyncServiceConstructorOptions) {
@@ -509,7 +511,7 @@ export class SyncService {
    * will skip it (and mark it `skipped_mock`) without calling `push`.
    */
   private async drain(opts: { force?: boolean } = {}): Promise<{ pushed: number; failed: number; skippedMock: number }> {
-    if (this.draining) return { pushed: 0, failed: 0, skippedMock: 0 };
+    if (this.draining || (!opts.force && Date.now() < this.restrictedUntil)) return { pushed: 0, failed: 0, skippedMock: 0 };
     const onlineState = this.detector.getState();
     const supabaseReady = this.opts.isSupabaseConfigured();
     if (!opts.force && (!onlineState.online || !supabaseReady)) {
@@ -620,14 +622,8 @@ export class SyncService {
           entryToPush.basePayload &&
           this.opts.conflictGuard
         ) {
-          let outcome: Awaited<ReturnType<NonNullable<SyncServiceOptions["conflictGuard"]>>> = null;
-          try {
-            outcome = await this.opts.conflictGuard(entryToPush);
-          } catch {
-            // A guard failure (e.g. remote fetch error) must NOT eat the
-            // push — the entry proceeds (the push RPCs stay authoritative).
-            outcome = null;
-          }
+          // An unavailable comparison cannot authorize an overwrite.
+          const outcome = await this.opts.conflictGuard(entryToPush);
           const isVerdict =
             !!outcome &&
             typeof outcome === "object" &&
@@ -691,7 +687,8 @@ export class SyncService {
             await this.store.update(patched);
             pushed++;
           }
-        } catch {
+        } catch (err) {
+          if (isBackendRestricted(err)) throw err;
           // The soak-period fallback: the atomic chunk rolled back
           // server-side (its own transaction guarantees zero residue) —
           // the per-entry path re-applies with the standard bookkeeping.
@@ -714,12 +711,20 @@ export class SyncService {
       // so the settings page could show "Jamais" forever. Persisted so it
       // survives restarts.
       const completedAt = new Date().toISOString();
+      this.restrictedUntil = 0;
       this.snapshot.lastSyncAt = completedAt;
       persistLastSyncAt(completedAt);
       this.snapshot.lastAttemptAt = completedAt;
       this.snapshot.lastError = null;
     } catch (err) {
-      this.snapshot.lastError = err instanceof Error ? err.message : String(err);
+      this.snapshot.lastAttemptAt = new Date().toISOString();
+      if (isBackendRestricted(err)) {
+        // Slow automatic probes for this service. A manual retry can resume immediately.
+        this.restrictedUntil = Date.now() + 15 * 60_000;
+        this.snapshot.lastError = "Synchronisation suspendue. Les modifications restent en attente.";
+      } else {
+        this.snapshot.lastError = err instanceof Error ? err.message : String(err);
+      }
     } finally {
       this.draining = false;
       await this.refreshSnapshot();
@@ -755,6 +760,7 @@ export class SyncService {
       await this.store.update(patched);
       return "pushed";
     } catch (err) {
+      if (isBackendRestricted(err)) throw err;
       const attempts = entry.attempts + 1;
       const failed_permanently = attempts >= this.opts.maxAttempts;
       const patched: SyncQueueEntry = {
