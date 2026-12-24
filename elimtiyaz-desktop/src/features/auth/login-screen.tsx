@@ -12,6 +12,7 @@
  * credential literals here.
  */
 import { useState } from "react";
+import { DirectoryButton } from "./offline-directory";
 import { useTranslation } from "react-i18next";
 import { LogIn } from "lucide-react";
 import { useAuth } from "../../app/providers/auth-provider";
@@ -101,6 +102,7 @@ export function LoginScreen() {
                 {isLoading ? t("auth.signingIn") : t("auth.signIn")}
               </Button>
             </form>
+            <DirectoryButton />
           </CardContent>
         </Card>
       </div>

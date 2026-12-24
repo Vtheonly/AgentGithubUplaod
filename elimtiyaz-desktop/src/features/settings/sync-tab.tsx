@@ -23,6 +23,7 @@
  * Built with the same shadcn-style primitives as every other tab.
  */
 import { useEffect, useState } from "react";
+import { DirectoryButton } from "../auth/offline-directory";
 import { RefreshCw, Trash2, AlertCircle, CheckCircle2, Clock, CloudOff, Cloud, RotateCcw } from "lucide-react";
 import { useSyncStatus, useSyncActions } from "../../app/providers/sync-provider";
 import { getSyncService } from "../../infrastructure/sync/sync-service";
@@ -151,6 +152,7 @@ export function SyncTab() {
 
   return (
     <div className="space-y-4 max-w-4xl">
+      <DirectoryButton />
       {/* Status card */}
       <Card>
         <CardHeader>
