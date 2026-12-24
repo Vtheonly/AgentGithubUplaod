@@ -1,3 +1,9 @@
+## Session 111 · 24 December 2026 · T-661 / T-575 TESTED locally
+
+Desktop b8d83f3 adds migration 0032. The previous preflight accepted anonymous grants on eight finance readers and three tables. No disclosure of business records was demonstrated. Local SQL denied anonymous reads, protected private workbook state and detected all three grant regressions. The portal isolation and queue recovery probes passed. Excel and CSV matched on 7,683 cells and 22 totals.
+
+Hold production. See Investigation Archive/Handoffs/handoff-session-111.md for the remaining Supabase, client recovery and receipt checks. Preserve the two workbook editions separately and keep the Arabic register in intake until identities are verified.
+
 ## Session 110 · 23 December 2026 · T-615 / T-640 TESTED locally
 
 Build from Excel only. Do not restore an old database for this task. Desktop 3936594 fixes the duplicate projection. Builder 1e0a5d7 imports both editions separately and runs the same detector. See docs/recovery/excel-first-build.md.
