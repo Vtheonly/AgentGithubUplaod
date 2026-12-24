@@ -1,3 +1,7 @@
+## Session 114 · 24 December 2026 · Production hold
+
+[Current agent assignment and release checklist](../AGENT-START.md). Start with T-661 recovery after termination at 500 installments, then sign-out queue loss. T-599 and T-601 remain partial. Desktop must work without a dedicated school server. Keep Website on remote Supabase. Documentation only in session 114. Earlier instructions below are historical wherever priorities differ.
+
 Continue El-Imtiyaz from the current main branches of Vtheonly/AgentGithubUplaod and Vtheonly/elimtiyaz-website. First open Investigation Archive/Handoffs/ZAI-after-session-102.md in the Desktop repository. Read it fully as my engineering assignment, including its source references, acceptance checks and safety boundaries. Verify the latest handoffs and commit history before changing anything. Earlier sessions are cumulative.
 
 Start with the Settings price matrix and discount investigation. The isolated audit omitted pricing inputs. Do not assume the institution lacks a catalogue. Tell me which reductions I can increase, decrease, turn off or inspect, exactly where in the app, and what appears on the actual payment receipt and reprint. Inspect and test existing behavior first. Do not change discount policy or implement new discount features without my decision.

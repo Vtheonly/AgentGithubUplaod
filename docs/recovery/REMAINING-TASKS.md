@@ -1,3 +1,7 @@
+## Session 114 · 24 December 2026 · Production hold
+
+[Current agent assignment and release checklist](AGENT-START.md). Start with T-661 recovery after termination at 500 installments, then sign-out queue loss. T-599 and T-601 remain partial. Desktop must work without a dedicated school server. Keep Website on remote Supabase. Documentation only in session 114. Earlier instructions below are historical wherever priorities differ.
+
 # Remaining engineering work · 23 December 2026
 
 [Combined verification 50480738216](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/50480738216) passed both jobs on f32be10073ced0a7bec8220c1d8afdf64c2e2604. Desktop 6,537 passed and 11 skipped, Website 784 passed, combined 7,321 passed. Both builds, type checks, lint, migration guard, financial equivalence, local personas, portal probes and packaged checks passed. No production deployment or readiness claim.

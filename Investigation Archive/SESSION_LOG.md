@@ -1,3 +1,7 @@
+## Session 114 · 24 December 2026 · Production hold
+
+[Current agent assignment and release checklist](../docs/recovery/AGENT-START.md). Start with T-661 recovery after termination at 500 installments, then sign-out queue loss. T-599 and T-601 remain partial. Desktop must work without a dedicated school server. Keep Website on remote Supabase. Documentation only in session 114. Earlier instructions below are historical wherever priorities differ.
+
 ## Session 113 · 24 December 2026 · T-599 / T-601 partial · T-595 TESTED locally
 
 Desktop 2a122c2 adds an encrypted directory with offline file setup, authorized download and manual conflict resolution. Chromium restart and two-profile replay passed. Website dc46194 coalesces bursts and backs off restricted REST GETs. Desktop 102 focused tests and Website 785 passed. Keep the portal remote. No dedicated LAN server. Production remains on hold for T-661 recovery, local finance, account isolation and packaged checks. See Investigation Archive/Handoffs/handoff-session-113.md.
