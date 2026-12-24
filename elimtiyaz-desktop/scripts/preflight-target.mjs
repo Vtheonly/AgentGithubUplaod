@@ -53,8 +53,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 export const CONSOLIDATED_BASELINE = Object.freeze({
   // T-575 session 109. Measured using CENSUS_SQL on disposable PG17.
   // Keep the exact counts and order aligned with every new migration.
-  migrationCount: 31,
-  migrationVersion: "0031",
+  migrationCount: 32,
+  migrationVersion: "0032",
   publicTables: 103,
   views: 14,
   matviews: 5,

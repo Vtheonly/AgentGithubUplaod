@@ -54,6 +54,7 @@ else
   failed=1
 fi
 gate financial-equivalence npm test -- --layer=2,3 --skip-typecheck
+gate finance-permissions node scripts/schema-test/t661-finance-permissions.mjs
 gate local-personas node scripts/schema-test/t612-reconcile-identities.mjs
 gate portal-reimport bash scripts/schema-test/portal-reimport.sh
 cd "$website"
