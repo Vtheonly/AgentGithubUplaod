@@ -1,3 +1,7 @@
+## Session 112 · 24 December 2026 · T-661 / T-619 TESTED locally
+
+5fd9ebd blocks unchecked pushes after conflict read errors and pauses automatic queue retries for 15 minutes on cloud restriction. 116 focused tests passed. Production hold remains. CI 51567112052 failed fresh workstation recovery after termination at 500 installments. T-599 / T-601 local and relay profiles are still mock. Address sign-out queue loss and offline exchange before release. See Investigation Archive/Handoffs/handoff-session-112.md.
+
 ## Session 111 · 24 December 2026 · T-661 / T-575 TESTED locally
 
 Desktop b8d83f3 adds migration 0032. The previous preflight accepted anonymous grants on eight finance readers and three tables. No disclosure of business records was demonstrated. Local SQL denied anonymous reads, protected private workbook state and detected all three grant regressions. The portal isolation and queue recovery probes passed. Excel and CSV matched on 7,683 cells and 22 totals.
