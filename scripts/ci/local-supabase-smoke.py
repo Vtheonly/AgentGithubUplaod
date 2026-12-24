@@ -1,5 +1,6 @@
 """Disposable real Auth/REST smoke; never print credentials, response bodies or row data."""
 import json
+import time
 from contextlib import contextmanager
 import os
 import re
@@ -11,6 +12,81 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+
+
+class PhaseLog:
+    """T-661 diagnostics: elapsed times, phase names, aggregate counters and
+    request dispositions only. Never credentials, response bodies, row data
+    or free-form error text. Fixed UI titles and progress labels are safe."""
+
+    def __init__(self, label):
+        self.label = label
+        self.started = time.monotonic()
+        self.history = []
+        self.current = None
+        self.current_started = None
+
+    def enter(self, phase):
+        self.close()
+        self.current = phase
+        self.current_started = time.monotonic()
+        print("[phase]", self.label + ":" + phase, "start", flush=True)
+
+    def note(self, message):
+        elapsed = round(time.monotonic() - self.started, 1)
+        print("[phase]", self.label + ":" + (self.current or "idle"),
+              "+" + str(elapsed) + "s", message, flush=True)
+
+    def close(self, status="ok"):
+        if self.current is None:
+            return
+        elapsed = round(time.monotonic() - self.current_started, 1)
+        self.history.append(self.current + "=" + status + ":" + str(elapsed) + "s")
+        print("[phase]", self.label + ":" + self.current, "end", status,
+              "elapsed=" + str(elapsed) + "s", flush=True)
+        self.current = None
+
+    def report(self):
+        self.close("open")
+        summary = "; ".join(self.history) if self.history else "empty"
+        return "[phase] " + self.label + " history " + summary
+
+
+PHASES = []  # Active case trackers, reported by the failed-case loop.
+
+
+def await_visible(page, locator, total_seconds, phases, snapshot, what):
+    """Wait for the locator up to total_seconds while recording safe aggregate
+    diagnostics (a first check after 3 seconds, then every 20 seconds) instead
+    of one opaque timeout. The failing assertion carries the last status."""
+    from playwright.sync_api import TimeoutError
+    started = time.monotonic()
+    first_poll = True
+    last_note = started
+    while True:
+        remaining = (started + total_seconds) - time.monotonic()
+        if remaining <= 0:
+            raise AssertionError(
+                f"{what} not visible after {total_seconds}s; last status: {snapshot()}")
+        try:
+            poll = 3000 if first_poll else 20000
+            locator.wait_for(state="visible", timeout=int(min(poll, remaining * 1000)))
+            return
+        except TimeoutError:
+            first_poll = False
+            now = time.monotonic()
+            if now >= started + total_seconds:
+                raise AssertionError(
+                    f"{what} not visible after {total_seconds}s; last status: {snapshot()}") from None
+            if now - last_note >= 1:
+                last_note = now
+                phases.note("awaiting " + what + ": " + snapshot())
+        except Exception:
+            # A real page failure (closed context, navigation crash) must fail
+            # fast under its own class; never mask it behind the polling loop.
+            time.sleep(0.25)
+            raise
+
 
 def main():
     staff_mode = "--staff" in sys.argv[2:]
@@ -113,8 +189,7 @@ values('{child}',:'tenant','{parent}','S{i}','Test','Élève','2014-01-01','{sec
         sql = workbook_reader(tenants[0], account)
         profile = sql("""
 with activated as (
- update user_profiles set tenant_id=:'tenant',status='active'
- where auth_user_id=:'uid' returning id,tenant_id
+ update user_profiles set tenant_id=:'tenant',status='active' where auth_user_id=:'uid' returning id,tenant_id
 ), granted as (
  insert into role_assignments(tenant_id,user_profile_id,role_id)
  select p.tenant_id,p.id,r.id from activated p cross join roles r where r.code='worker'
@@ -501,9 +576,49 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
     assert table in ("ledger_entries", "payments", "installments")
     attempted = 0
     blocked = 0
+    passed = 0
+    phases = PhaseLog("workbook:" + (crash_table or ("cancel" if cancel else "batch")))
+    PHASES.append(phases)
+
+    def checkpoint_state():
+        try:
+            return sql("""select coalesce(writes::text, 'none') ||
+                case when completed_at is null then '' else ' done' end
+                from public.workbook_progress where tenant_id=:'tenant';""") or "absent"
+        except Exception:
+            return "unavailable"
+
+    def lease_state():
+        try:
+            return sql("select case when attempt is null then 'none' "
+                "when expires_at <= clock_timestamp() then 'expired' else 'active' end "
+                "from public.workbook_admission where tenant_id=:'tenant';") or "absent"
+        except Exception:
+            return "unavailable"
+
+    def status_snapshot(page):
+        # Status class only: fixed UI titles/labels, checkpoint and lease
+        # aggregates, request dispositions. Never descriptions or row data.
+        parts = []
+        try:
+            status = page.get_by_role("status").first
+            if status.count() and status.is_visible():
+                parts.append("ui=" + (status.text_content() or "")[:48])
+        except Exception:
+            parts.append("ui=unavailable")
+        try:
+            if page.get_by_role("alert").count():
+                parts.append("alert=" + ("interrupted" if page.get_by_text(
+                    "Import interrompu", exact=False).count() else "present"))
+        except Exception:
+            parts.append("alert=unavailable")
+        parts.append("checkpoint=" + checkpoint_state())
+        parts.append("lease=" + lease_state())
+        parts.append("requests=allowed:%d,intercepted:%d,blocked:%d" % (passed, attempted, blocked))
+        return " ".join(parts)
 
     def local_only(route, interrupt):
-        nonlocal attempted, blocked
+        nonlocal attempted, blocked, passed
         req = route.request
         if not req.url.startswith((origin + "/", "http://localhost:54321/")):
             return route.abort()
@@ -521,9 +636,10 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
                     # Keep the second request pending until the process dies.
                     return
                 return route.abort("failed")
+        passed += 1
         route.continue_()
 
-    def run_import(interrupt=False, recovery=False, writer=None):
+    def run_import(interrupt=False, recovery=False, writer=None, label="run"):
         ctx = (writer or browser).new_context(service_workers="block", viewport={"width": 1600, "height": 1000})
         try:
             ctx.add_init_script("localStorage.setItem('el-imtiyaz.local-config', JSON.stringify("
@@ -531,19 +647,25 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
             ctx.route("**/*", lambda route: local_only(route, interrupt))
             page = ctx.new_page()
             page.set_default_timeout(30000)
+            phases.enter(label + ":sign-in")
             page.goto(origin)
             page.locator("input[type=email]").fill(account[1])
             page.locator("input[type=password]").fill(account[2])
             page.get_by_text("Se connecter", exact=True).click()
+            phases.enter(label + ":navigate")
             page.get_by_text("Élèves & Parents", exact=True).first.click()
             page.get_by_text("Inscription groupée", exact=True).first.click()
+            phases.enter(label + ":preview-digest")
             page.get_by_role("button", name="Import Excel", exact=True).first.click()
             page.locator("input[type=file]").set_input_files(workbook)
             commit = page.get_by_role("button", name=re.compile(r"^Importer \("))
             commit.wait_for(timeout=90000)
+            phases.note("preview ready; checkpoint=" + checkpoint_state()
+                        + "; lease=" + lease_state())
             ack = page.get_by_role("checkbox", name=re.compile("J'ai examiné"))
             if ack.is_visible():
                 ack.check()
+            phases.enter(label + ":review-dialog")
             review = page.get_by_role("checkbox", name=re.compile("Import interrompu"))
             if recovery:
                 expect(commit).to_be_disabled()
@@ -553,13 +675,16 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
             expect(commit).to_be_enabled()
             if interrupt:
                 assert workbook_signature(sql) == "", "interruption preview mutated business streams"
+            phases.enter(label + ":commit-batches")
             commit.click()
             if interrupt and cancel:
+                phases.enter(label + ":cancellation")
                 deadline = time.monotonic() + 600
                 while not held and time.monotonic() < deadline:
                     page.wait_for_timeout(100)
                 (route, response), = held
                 assert response.ok
+                phases.note("held acknowledgement observed")
                 page.get_by_role("button", name="Arrêter l’import", exact=True).click()
                 route.fulfill(response=response)
                 expect(page.get_by_text("Import arrêté.", exact=False).first).to_be_visible(timeout=90000)
@@ -571,6 +696,7 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
                     page.wait_for_timeout(250)
                 else:
                     raise AssertionError("Cancelled writer did not release admission")
+                phases.note("cancelled writer released admission")
                 print("Clerk cancellation preserved the batch and released admission", flush=True)
                 return
             if writer:
@@ -580,6 +706,8 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
                     page.wait_for_timeout(100)
                 assert attempted == 2 and blocked == 1
                 assert writer is not browser and writer.is_connected()
+                phases.enter(label + ":route-teardown")
+                phases.note("first acknowledged batch checkpoint=" + checkpoint_state())
                 # Only the new disposable Chromium instance. A pidfd pins
                 # the process even if its numeric PID later gets reused.
                 session = writer.new_browser_cdp_session()
@@ -598,18 +726,25 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
                 finally:
                     os.close(descriptor)
                 assert browser.is_connected() and not writer.is_connected()
+                phases.note("writer browser disconnected; surviving browser connected")
+                phases.close()
                 return
             if interrupt:
-                expect(page.get_by_text(re.compile(r"Import interrompu|Import partiel")).first).to_be_visible(
-                    timeout=600000)
+                phases.enter(label + ":interrupted-state")
+                await_visible(page, page.get_by_text(re.compile(r"Import interrompu|Import partiel")).first,
+                              600, phases, lambda: status_snapshot(page), "interrupted banner")
                 expect(page.get_by_text("Import réussi", exact=True)).not_to_be_visible()
                 assert attempted > 1 and blocked > 0, "installment failure was not injected"
             else:
-                expect(page.get_by_role("button", name="Terminé", exact=True)).to_be_visible(timeout=600000)
+                phases.enter(label + ":final-ui-state")
+                await_visible(page, page.get_by_role("button", name="Terminé", exact=True),
+                              600, phases, lambda: status_snapshot(page), "Terminé button")
                 expect(page.get_by_text("Import réussi", exact=True)).to_be_visible()
+                phases.close()
         finally:
             if not writer or writer.is_connected():
                 ctx.close()
+            phases.close("ended")
 
     assert workbook_signature(sql) == "", "interruption tenant was not empty"
     if crash_table:
@@ -617,17 +752,20 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
         writer = browser.browser_type.launch(channel="chrome", args=[
             "--no-proxy-server", "--host-resolver-rules=MAP localhost 127.0.0.1, MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"])
         try:
-            run_import(interrupt=True, writer=writer)
+            run_import(interrupt=True, writer=writer, label="interrupt")
         finally:
             if writer.is_connected():
                 writer.close()
     else:
         print("Starting controlled durable installment interruption", flush=True)
-        run_import(interrupt=True)
+        run_import(interrupt=True, label="interrupt")
+    phases.enter("verify-partial")
     assert sql(f"""select count(*) from workbook_progress where tenant_id=:'tenant'
         and completed_at is null and (writes->>'{table}')::int=500;""") == "1"
+    phases.note("durable partial checkpoint=" + checkpoint_state())
     partial = workbook_signature(sql)
     report_race_signatures(expected, partial)
+    phases.close()
 
     def parse(value):
         return {row.split("|", 1)[0]: row for row in value.splitlines()}
@@ -652,6 +790,9 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
           and p.completed_at is null returning a.tenant_id)
           select count(*) from expired;""") == "1"
         assert workbook_signature(sql) == partial
+        phases.enter("lease-expiry")
+        phases.note("orphaned lease expired")
+        phases.close()
         print("Orphaned lease confirmed, expiry simulated", table, flush=True)
     else:
         assert set(reference) == set(observed), "missing stream after installment interruption"
@@ -663,12 +804,17 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
 
     for turn in (1, 2):
         print("Fresh workstation recovery attempt", turn, flush=True)
-        run_import(recovery=turn == 1)
+        run_import(recovery=turn == 1, label="recovery-%d" % turn)
+        phases.enter("recovery-%d:checkpoint-completion" % turn)
         assert sql("select count(*) from workbook_progress where tenant_id=:'tenant' and completed_at is not null;") == "1"
+        phases.note("completed checkpoint=" + checkpoint_state())
         actual = workbook_signature(sql)
         report_race_signatures(expected, actual)
         assert actual == expected, "fresh workstation recovery differs from sequential control"
+    phases.close()
     print("Interrupted workbook recovered and identical retry preserved all five streams", flush=True)
+    if phases in PHASES:
+        PHASES.remove(phases)
 
 
 def historical_preview_race(page, workbook, start, sql, request, anon, account):
@@ -1392,6 +1538,15 @@ values (:'first', :'tenant', :'parent', 'CI90-A', 'CI90', 53211, 'cash', 'paid',
             except Exception as exc:
                 failed_cases.append(case)
                 print("Workbook acceptance case failed:", case, type(exc).__name__, flush=True)
+                if isinstance(exc, AssertionError):
+                    # Our own assertion messages and expect() locator
+                    # summaries are fixed strings, never response bodies
+                    # or row data. Other exception types stay type-only.
+                    inner = str(exc).splitlines()[0][:200] if str(exc) else ""
+                    if inner:
+                        print("Workbook acceptance inner assertion:", inner, flush=True)
+                while PHASES:
+                    print(PHASES.pop().report(), flush=True)
             finally:
                 scenario_context.close()
         browser.close()
