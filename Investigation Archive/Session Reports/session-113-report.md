@@ -1,0 +1,9 @@
+# Session 113 · 24 December 2026 · T-599 / T-601 partial · T-595 tested locally
+
+Desktop 2a122c2 provides an encrypted directory in IndexedDB. First setup accepts a password-protected transfer without connectivity or an explicit roster download by authorized staff. Each slot uses a revision check to reject stale writers. A file can propose changes to addresses and occupations. It cannot log someone in. Publication requires an authorized connected session, confirmation of the live value and an update using the exact server timestamp. The reference roster is a dated snapshot. See docs/recovery/offline-directory.md.
+
+Desktop passed 102 focused tests, changed-file lint, TypeScript and Vite. A Chromium test opened the built renderer with external networking blocked, imported synthetic data offline, changed an occupation and reopened the saved change after restarting the browser. Two isolated contexts exchanged conflicting occupations, chose a value and converged after an old transfer was replayed. Reproduced and fixed JSON property order differences on replay and file picker cancellation closing the dialog. The download and server submission tests used a stubbed client. No hosted changes or packaged Windows tests.
+
+Website dc46194 keeps Supabase. The Realtime test delivered 500 events to one subscription with two invalidations in the measured interval. The REST test suppressed another GET after a 402 for 15 minutes without intercepting auth or writes. Website passed 785 tests with one skip, changed-file lint, TypeScript and Next build. No measured production egress or guaranteed quota savings.
+
+The full Desktop backend, offline financial processing, automatic device replication, and sender identity verification remain open. There was no change to calculations. No real workbook or SQL financial parity rerun in this session. Production remains on hold.

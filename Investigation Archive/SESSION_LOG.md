@@ -1,3 +1,7 @@
+## Session 113 · 24 December 2026 · T-599 / T-601 partial · T-595 TESTED locally
+
+Desktop 2a122c2 adds an encrypted directory with offline file setup, authorized download and manual conflict resolution. Chromium restart and two-profile replay passed. Website dc46194 coalesces bursts and backs off restricted REST GETs. Desktop 102 focused tests and Website 785 passed. Keep the portal remote. No dedicated LAN server. Production remains on hold for T-661 recovery, local finance, account isolation and packaged checks. See Investigation Archive/Handoffs/handoff-session-113.md.
+
 ## Session 112 · 24 December 2026 · T-661 / T-619 TESTED locally
 
 5fd9ebd blocks unchecked pushes after conflict read errors and pauses automatic queue retries for 15 minutes on cloud restriction. 116 focused tests passed. Production hold remains. CI 51567112052 failed fresh workstation recovery after termination at 500 installments. T-599 / T-601 local and relay profiles are still mock. Address sign-out queue loss and offline exchange before release. See Investigation Archive/Handoffs/handoff-session-112.md.
