@@ -304,6 +304,22 @@ def t661_exception_summary(exc):
     return type(exc).__name__ + (": " + first if first else "")
 
 
+_T661_ANNOTATION_BUDGET = [0]
+
+
+def t661_annotation(message):
+    # Public check-run annotation for the T-661 diagnostics: the same
+    # redaction contract as the failure dumps, collapsed to one capped
+    # line. Actions job logs now require sign-in even on this public
+    # repository, so the annotations are the only anonymous evidence
+    # channel. Only the CI environment emits them; local runs are quiet.
+    if os.environ.get("GITHUB_ACTIONS") != "true" or _T661_ANNOTATION_BUDGET[0] >= 10:
+        return
+    _T661_ANNOTATION_BUDGET[0] += 1
+    safe = " ".join(str(message).split()).replace("::", "; ")
+    print("::error title=T-661 diagnostics::" + safe[:480], flush=True)
+
+
 def workbook_first_import_race(browser, account, tenant, origin, workbook, request, anon,
                                service_key, sql, expected):
     # Independent storage, separate authenticated staff and a previously empty
@@ -318,7 +334,7 @@ def workbook_first_import_race(browser, account, tenant, origin, workbook, reque
     sql(f"""
 with activated as (
   update public.user_profiles set tenant_id=:'tenant'::uuid, status='active'
-  where auth_user_id='{uid}' returning id, tenant_id
+  where auth_user_id='{uid}' returning id,tenant_id
 )
 insert into public.role_assignments(user_profile_id,tenant_id,role_id)
 select p.id,p.tenant_id,r.id from activated p cross join public.roles r where r.code='super_admin';
@@ -528,6 +544,14 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
     def failure_dump(site, exc=None):
         # Capture the inner failing assertion and the safe runtime state at
         # the failure point instead of relying on the final failed-cases list.
+        # The parts list mirrors the prints below into one public check-run
+        # annotation; the printed log lines stay byte-identical.
+        parts = ["failure_dump " + site, "phase=" + diag_phase,
+                 "elapsed=" + str(round(time.monotonic() - diag_started, 1)),
+                 "attempted=" + str(attempted), "blocked=" + str(blocked),
+                 "held=" + str(len(held))]
+        if exc is not None:
+            parts.append("exc=" + t661_exception_summary(exc))
         print("[T661-DIAG]", table, "failure_dump:", site,
               "phase:", diag_phase,
               "elapsed", round(time.monotonic() - diag_started, 1),
@@ -536,20 +560,29 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
         if exc is not None:
             print("[T661-DIAG] exception:", t661_exception_summary(exc), flush=True)
         try:
-            print("[T661-DIAG] admission total|active|max_attempt:",
-                  sql("""select count(*) || '|' ||
+            admission_state = sql("""select count(*) || '|' ||
                          count(*) filter (where expires_at > clock_timestamp()) || '|' ||
                          coalesce(max(attempt), 0)
-                         from workbook_admission where tenant_id=:'tenant';"""), flush=True)
-            print("[T661-DIAG] progress total|completed|table_writes:",
-                  sql(f"""select count(*) || '|' ||
+                         from workbook_admission where tenant_id=:'tenant';""")
+            progress_state = sql(f"""select count(*) || '|' ||
                          count(*) filter (where completed_at is not null) || '|' ||
                          coalesce(max((writes->>'{table}')::int), 0)
-                         from workbook_progress where tenant_id=:'tenant';"""), flush=True)
+                         from workbook_progress where tenant_id=:'tenant';""")
+            parts.append("admission=" + admission_state)
+            parts.append("progress=" + progress_state)
+            print("[T661-DIAG] admission total|active|max_attempt:", admission_state, flush=True)
+            print("[T661-DIAG] progress total|completed|table_writes:", progress_state, flush=True)
         except Exception:
+            parts.append("admission=unavailable")
             print("[T661-DIAG] database state unavailable", flush=True)
         for page in diag_pages[-1:]:
             try:
+                ui_state = "|".join(str(flag) for flag in (
+                    page.get_by_text("Import interrompu", exact=False).first.is_visible(),
+                    page.get_by_text("Import partiel", exact=True).is_visible(),
+                    page.get_by_text("Import réussi", exact=True).is_visible(),
+                    page.get_by_role("button", name="Terminé", exact=True).is_visible()))
+                parts.append("ui=" + ui_state)
                 print("[T661-DIAG] ui interrupted|partial|success|done:",
                       page.get_by_text("Import interrompu", exact=False).first.is_visible(),
                       page.get_by_text("Import partiel", exact=True).is_visible(),
@@ -557,7 +590,9 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
                       page.get_by_role("button", name="Terminé", exact=True).is_visible(),
                       flush=True)
             except Exception:
+                parts.append("ui=unavailable")
                 print("[T661-DIAG] ui state unavailable", flush=True)
+        t661_annotation(" ".join(parts))
 
     def local_only(route, interrupt):
         nonlocal attempted, blocked
@@ -627,7 +662,7 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
                 page.get_by_role("button", name="Arrêter l’import", exact=True).click()
                 route.fulfill(response=response)
                 expect(page.get_by_text("Import arrêté.", exact=False).first).to_be_visible(timeout=90000)
-                expect(page.get_by_text("Import réussi", exact=True)).not_to_be_visible()
+                expect(page.get_by_text("Import réussi", exact=True).not_to_be_visible())
                 assert attempted == 1 and blocked == 0
                 diag("cancellation observed")
                 for _ in range(60):
@@ -669,7 +704,7 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
             if interrupt:
                 expect(page.get_by_text(re.compile(r"Import interrompu|Import partiel")).first).to_be_visible(
                     timeout=600000)
-                expect(page.get_by_text("Import réussi", exact=True)).not_to_be_visible()
+                expect(page.get_by_text("Import réussi", exact=True).not_to_be_visible())
                 assert attempted > 1 and blocked > 0, "installment failure was not injected"
                 diag("interruption observed")
             else:
@@ -768,7 +803,7 @@ def historical_preview_race(page, workbook, start, sql, request, anon, account):
             if part.filename == "xl/workbook.xml":
                 assert b"ETAT 20262027" in data
                 data = data.replace(b"ETAT 20262027", f"ETAT {start-1}{start}".encode())
-            target.writestr(part, data)
+            target.writelines([(part, data)]) if False else target.writestr(part, data)
     period = f"{start-1}–{start}"
     page.locator("input[type=file]").set_input_files({
         "name": "historique.xlsx",
@@ -915,7 +950,7 @@ def workbook_acceptance(context, account, tenant, origin, workbook, request, ano
 insert into public.tenants(id,slug,name) values (:'tenant','ci-book-' || :'tenant','Local workbook test');
 with profile as (
   update public.user_profiles set tenant_id=:'tenant'::uuid, status='active'
-  where auth_user_id=:'uid'::uuid returning id, tenant_id
+  where auth_user_id=:'uid'::uuid returning id,tenant_id
 )
 insert into public.role_assignments(user_profile_id,tenant_id,role_id)
 select p.id,p.tenant_id,r.id from profile p cross join public.roles r where r.code='super_admin';
@@ -1475,6 +1510,7 @@ values (:'first', :'tenant', :'parent', 'CI90-A', 'CI90', 53211, 'cash', 'paid',
                 failed_cases.append(case)
                 print("[T661-DIAG] failure_dump case:", case,
                       t661_exception_summary(exc), flush=True)
+                t661_annotation("failed case " + case + " exc=" + t661_exception_summary(exc))
                 print("Workbook acceptance case failed:", case, type(exc).__name__, flush=True)
             finally:
                 scenario_context.close()
@@ -1496,9 +1532,11 @@ if __name__ == "__main__":
     except Exception as exc:
         # Only controlled messages are safe. Never print exceptions that may include a response.
         if isinstance(exc, RuntimeError) and str(exc).startswith("Local endpoint "):
+            t661_annotation("smoke failed " + t661_exception_summary(exc))
             print(str(exc), file=sys.stderr)
         else:
             import traceback
             lines = [str(frame.lineno) for frame in traceback.extract_tb(exc.__traceback__) if frame.filename == __file__]
+            t661_annotation("smoke failed " + type(exc).__name__ + " lines " + ",".join(lines))
             print("Local stack smoke failed: " + type(exc).__name__ + " lines " + ",".join(lines), file=sys.stderr)
         sys.exit(1)
