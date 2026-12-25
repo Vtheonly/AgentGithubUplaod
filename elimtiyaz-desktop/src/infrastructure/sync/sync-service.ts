@@ -306,7 +306,12 @@ export class SyncService {
    * @returns the number of entries re-queued.
    */
   async retryFailed(): Promise<number> {
-    const failed = await this.store.listByStatus("failed");
+    // T-662: recovery actions are OWNER-SCOPED — another operator's
+    // terminal failures (preserved in the durable store since sign-out no
+    // longer clears the queue) are never re-queued from this session.
+    const failed = (await this.store.listByStatus("failed")).filter((e) =>
+      this.isEntryVisibleToCurrentSession(e),
+    );
     if (failed.length === 0) return 0;
     for (const entry of failed) {
       const patched: SyncQueueEntry = {
@@ -335,7 +340,11 @@ export class SyncService {
    * @returns the number of entries removed.
    */
   async discardFailed(): Promise<number> {
-    const failed = await this.store.listByStatus("failed");
+    // T-662: discard is destructive — it may only remove the CURRENT
+    // session owner's terminal failures, never another operator's work.
+    const failed = (await this.store.listByStatus("failed")).filter((e) =>
+      this.isEntryVisibleToCurrentSession(e),
+    );
     if (failed.length === 0) return 0;
     await this.store.deleteMany(failed.map((e) => e.id));
     await this.refreshSnapshot();
@@ -355,7 +364,13 @@ export class SyncService {
    * payload / conflict record; the 3-way is recomputed at render time).
    */
   async listConflicts(): Promise<SyncQueueEntry[]> {
-    return this.store.listByStatus("conflict");
+    // T-662: the conflict work list carries base/local/remote payloads —
+    // another operator's records must never surface in this session's
+    // resolver. The drain still parks foreign conflicts durably; they stay
+    // quarantined until their owner signs in.
+    return (await this.store.listByStatus("conflict")).filter((e) =>
+      this.isEntryVisibleToCurrentSession(e),
+    );
   }
 
   /**
@@ -382,6 +397,10 @@ export class SyncService {
     const conflicts = await this.store.listByStatus("conflict");
     const entry = conflicts.find((e) => e.id === entryId);
     if (!entry || !entry.conflict) return null;
+    // T-662: only the current session's owner may adjudicate this
+    // conflict — a foreign operator's parked entry is refused (returns
+    // null, stays untouched in storage).
+    if (!this.isEntryVisibleToCurrentSession(entry)) return null;
 
     const base = entry.basePayload ?? null;
     const local = entry.payload;
@@ -434,6 +453,17 @@ export class SyncService {
     return { ...this.snapshot };
   }
 
+  /**
+   * T-662: re-scope the visible view after a session change (sign-in,
+   * sign-out or tenant switch). The durable queue persists across
+   * sign-out; the counts, the conflict list and the recovery actions belong
+   * to the CURRENT session identity only. Wired by the SyncProvider's
+   * session effect.
+   */
+  async onSessionChanged(): Promise<void> {
+    await this.refreshSnapshot();
+  }
+
   /** Clear all queue entries — used by tests + the "Reset sync" button. */
   async clearQueue(): Promise<void> {
     await this.store.clear();
@@ -446,6 +476,17 @@ export class SyncService {
   }
 
   // ── Private helpers ────────────────────────────────────────────────
+
+  private isEntryVisibleToCurrentSession(entry: SyncQueueEntry): boolean {
+    const currentActor = this.opts.actorId();
+    const currentTenant = this.opts.tenantId();
+    const actorOwns = !entry.actorId || entry.actorId === currentActor;
+    const tenantMatches =
+      !entry.tenantId ||
+      entry.tenantId === currentTenant ||
+      !isUuidString(entry.tenantId);
+    return actorOwns && tenantMatches;
+  }
 
   private scheduleDebouncedDrain(): void {
     if (this.drainTimer) clearTimeout(this.drainTimer);
@@ -477,7 +518,12 @@ export class SyncService {
 
   private async refreshSnapshot(): Promise<void> {
     const onlineState = this.detector.getState();
-    const all = await this.store.listAll();
+    // T-662: the visible view is OWNER-SCOPED — another operator's durable
+    // entries (preserved across sign-out since T-662) never surface in the
+    // counts of the current session.
+    const all = (await this.store.listAll()).filter((e) =>
+      this.isEntryVisibleToCurrentSession(e),
+    );
     const supabaseConfigured = this.opts.isSupabaseConfigured();
     this.snapshot = {
       online: onlineState.online,
@@ -572,13 +618,15 @@ export class SyncService {
           continue;
         }
 
-        // SYNC-102 (defense in depth): never push another user's entries
-        // under the CURRENT session's JWT (confused-deputy writes with the
-        // wrong actor identity). Foreign entries stay pending for their
-        // owner. Sign-out additionally clears the whole queue (see the
-        // auth provider), so this only fires on process-lifetime leaks.
+        // SYNC-102 (defense in depth, T-662 supersession): never push
+        // another user's entries under the CURRENT session's JWT
+        // (confused-deputy writes with the wrong actor identity). Foreign
+        // entries stay pending for their owner. Sign-out no longer clears
+        // the queue (T-662 preserves outstanding work), so this gate is
+        // now the PRIMARY owner boundary — including the signed-out
+        // ("system") actor, which may only push unattributed or
+        // system-owned entries, never another operator's work.
         if (
-          currentActor !== "system" &&
           entryToPush.actorId &&
           entryToPush.actorId !== currentActor
         ) {
