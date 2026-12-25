@@ -334,7 +334,7 @@ def workbook_first_import_race(browser, account, tenant, origin, workbook, reque
     sql(f"""
 with activated as (
   update public.user_profiles set tenant_id=:'tenant'::uuid, status='active'
-  where auth_user_id='{uid}' returning id,tenant_id
+  where auth_user_id='{uid}' returning id, tenant_id
 )
 insert into public.role_assignments(user_profile_id,tenant_id,role_id)
 select p.id,p.tenant_id,r.id from activated p cross join public.roles r where r.code='super_admin';
@@ -662,7 +662,7 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
                 page.get_by_role("button", name="Arrêter l’import", exact=True).click()
                 route.fulfill(response=response)
                 expect(page.get_by_text("Import arrêté.", exact=False).first).to_be_visible(timeout=90000)
-                expect(page.get_by_text("Import réussi", exact=True).not_to_be_visible())
+                expect(page.get_by_text("Import réussi", exact=True)).not_to_be_visible()
                 assert attempted == 1 and blocked == 0
                 diag("cancellation observed")
                 for _ in range(60):
@@ -704,7 +704,7 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
             if interrupt:
                 expect(page.get_by_text(re.compile(r"Import interrompu|Import partiel")).first).to_be_visible(
                     timeout=600000)
-                expect(page.get_by_text("Import réussi", exact=True).not_to_be_visible())
+                expect(page.get_by_text("Import réussi", exact=True)).not_to_be_visible()
                 assert attempted > 1 and blocked > 0, "installment failure was not injected"
                 diag("interruption observed")
             else:
@@ -803,7 +803,7 @@ def historical_preview_race(page, workbook, start, sql, request, anon, account):
             if part.filename == "xl/workbook.xml":
                 assert b"ETAT 20262027" in data
                 data = data.replace(b"ETAT 20262027", f"ETAT {start-1}{start}".encode())
-            target.writelines([(part, data)]) if False else target.writestr(part, data)
+            target.writestr(part, data)
     period = f"{start-1}–{start}"
     page.locator("input[type=file]").set_input_files({
         "name": "historique.xlsx",
