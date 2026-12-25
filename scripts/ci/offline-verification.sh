@@ -27,15 +27,25 @@ gate() {
 import re, sys, subprocess
 s = re.sub(r'\x1b\[[0-9;]*m', '', open(sys.argv[1], errors='replace').read())
 tracked = set(subprocess.check_output(["git", "ls-files"], text=True).splitlines())
+emitted = 0
 for line in s.splitlines():
     failed = re.match(r'^\s*FAIL\s+([a-zA-Z0-9_./-]+\.test\.tsx?)(?:\s|$)', line)
     if failed and failed[1] in tracked:
         print("Failing suite", failed[1])
+        if emitted < 8:
+            # Public check-run annotation: suite path only, same redaction
+            # discipline as the log line above it.
+            print("::error title=offline-verification::failing suite " + failed[1])
+            emitted += 1
     if re.fullmatch(r'\s*(?:Test Files|Tests)\s+(?:\d+\s+(?:failed|passed|skipped)(?:\s+\|\s+)?)+\s*(?:\(\d+\))?\s*', line):
         print(line.strip())
+        if emitted < 8:
+            print("::error title=offline-verification::vitest " + line.strip())
+            emitted += 1
 PY
   fi
   if ((rc != 0)); then
+    echo "::error title=offline-verification::gate $label exit=$rc"
     python "$root/scripts/ci/ci-diagnostics.py" "$logs/$label"
     failed=1
   fi
@@ -78,5 +88,8 @@ gate website-build env \
   NEXT_PUBLIC_SUPABASE_ANON_KEY=local-ci-public-key NEXT_TELEMETRY_DISABLED=1 npm run build
 kill "$relay_pid"
 trap 'rm -rf "$logs"' EXIT
+if ((failed)); then
+  echo "::error title=offline-verification summary::one or more offline gates failed; see the gate annotations for names and exit codes"
+fi
 echo "Scope: Docker-free PGlite/TS verification only, not actual Supabase Auth or full browser acceptance."
 exit "$failed"
