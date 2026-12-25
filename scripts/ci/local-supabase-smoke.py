@@ -295,6 +295,15 @@ def report_race_signatures(expected, actual):
               "signature_equal", before == after, flush=True)
 
 
+def t661_exception_summary(exc):
+    # One safe line for the T-661 failure dumps: the exception class plus the
+    # first line of its message, with any hash-like token redacted. Never
+    # tracebacks, response bodies, row data or workbook identifiers.
+    first = str(exc).splitlines()[0] if str(exc) else ""
+    first = re.sub(r"[0-9a-f]{32}", "<hash>", first)[:200]
+    return type(exc).__name__ + (": " + first if first else "")
+
+
 def workbook_first_import_race(browser, account, tenant, origin, workbook, request, anon,
                                service_key, sql, expected):
     # Independent storage, separate authenticated staff and a previously empty
@@ -501,6 +510,54 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
     assert table in ("ledger_entries", "payments", "installments")
     attempted = 0
     blocked = 0
+    # T-661 diagnostics: per-phase evidence for the failed fresh-workstation
+    # recovery CI run. Only phase names, elapsed seconds, request counters
+    # and aggregate counts are printed. Never credentials, rows, hashes,
+    # response bodies or workbook identifiers.
+    diag_started = time.monotonic()
+    diag_phase = "preparing interruption tenant"
+    diag_pages = []
+
+    def diag(marker):
+        nonlocal diag_phase
+        diag_phase = marker
+        print("[T661-DIAG]", table, "phase:", marker,
+              "elapsed", round(time.monotonic() - diag_started, 1),
+              "attempted", attempted, "blocked", blocked, flush=True)
+
+    def failure_dump(site, exc=None):
+        # Capture the inner failing assertion and the safe runtime state at
+        # the failure point instead of relying on the final failed-cases list.
+        print("[T661-DIAG]", table, "failure_dump:", site,
+              "phase:", diag_phase,
+              "elapsed", round(time.monotonic() - diag_started, 1),
+              "attempted", attempted, "blocked", blocked,
+              "held", len(held), flush=True)
+        if exc is not None:
+            print("[T661-DIAG] exception:", t661_exception_summary(exc), flush=True)
+        try:
+            print("[T661-DIAG] admission total|active|max_attempt:",
+                  sql("""select count(*) || '|' ||
+                         count(*) filter (where expires_at > clock_timestamp()) || '|' ||
+                         coalesce(max(attempt), 0)
+                         from workbook_admission where tenant_id=:'tenant';"""), flush=True)
+            print("[T661-DIAG] progress total|completed|table_writes:",
+                  sql(f"""select count(*) || '|' ||
+                         count(*) filter (where completed_at is not null) || '|' ||
+                         coalesce(max((writes->>'{table}')::int), 0)
+                         from workbook_progress where tenant_id=:'tenant';"""), flush=True)
+        except Exception:
+            print("[T661-DIAG] database state unavailable", flush=True)
+        for page in diag_pages[-1:]:
+            try:
+                print("[T661-DIAG] ui interrupted|partial|success|done:",
+                      page.get_by_text("Import interrompu", exact=False).first.is_visible(),
+                      page.get_by_text("Import partiel", exact=True).is_visible(),
+                      page.get_by_text("Import réussi", exact=True).is_visible(),
+                      page.get_by_role("button", name="Terminé", exact=True).is_visible(),
+                      flush=True)
+            except Exception:
+                print("[T661-DIAG] ui state unavailable", flush=True)
 
     def local_only(route, interrupt):
         nonlocal attempted, blocked
@@ -530,17 +587,22 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
                                 + json.dumps(config) + "))")
             ctx.route("**/*", lambda route: local_only(route, interrupt))
             page = ctx.new_page()
+            diag_pages.append(page)
             page.set_default_timeout(30000)
+            diag("sign-in start")
             page.goto(origin)
             page.locator("input[type=email]").fill(account[1])
             page.locator("input[type=password]").fill(account[2])
             page.get_by_text("Se connecter", exact=True).click()
+            diag("sign-in complete")
             page.get_by_text("Élèves & Parents", exact=True).first.click()
             page.get_by_text("Inscription groupée", exact=True).first.click()
+            diag("registration navigation complete")
             page.get_by_role("button", name="Import Excel", exact=True).first.click()
             page.locator("input[type=file]").set_input_files(workbook)
             commit = page.get_by_role("button", name=re.compile(r"^Importer \("))
             commit.wait_for(timeout=90000)
+            diag("preview ready")
             ack = page.get_by_role("checkbox", name=re.compile("J'ai examiné"))
             if ack.is_visible():
                 ack.check()
@@ -551,9 +613,11 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
             else:
                 expect(review).to_have_count(0)
             expect(commit).to_be_enabled()
+            diag("review dialog resolved")
             if interrupt:
                 assert workbook_signature(sql) == "", "interruption preview mutated business streams"
             commit.click()
+            diag("admission submitted")
             if interrupt and cancel:
                 deadline = time.monotonic() + 600
                 while not held and time.monotonic() < deadline:
@@ -565,6 +629,7 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
                 expect(page.get_by_text("Import arrêté.", exact=False).first).to_be_visible(timeout=90000)
                 expect(page.get_by_text("Import réussi", exact=True)).not_to_be_visible()
                 assert attempted == 1 and blocked == 0
+                diag("cancellation observed")
                 for _ in range(60):
                     if sql("select count(*) from workbook_admission where tenant_id=:'tenant' and attempt is null;") == "1":
                         break
@@ -579,6 +644,7 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
                 while not blocked and time.monotonic() < deadline:
                     page.wait_for_timeout(100)
                 assert attempted == 2 and blocked == 1
+                diag("termination boundary reached")
                 assert writer is not browser and writer.is_connected()
                 # Only the new disposable Chromium instance. A pidfd pins
                 # the process even if its numeric PID later gets reused.
@@ -598,15 +664,21 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
                 finally:
                     os.close(descriptor)
                 assert browser.is_connected() and not writer.is_connected()
+                diag("writer process terminated")
                 return
             if interrupt:
                 expect(page.get_by_text(re.compile(r"Import interrompu|Import partiel")).first).to_be_visible(
                     timeout=600000)
                 expect(page.get_by_text("Import réussi", exact=True)).not_to_be_visible()
                 assert attempted > 1 and blocked > 0, "installment failure was not injected"
+                diag("interruption observed")
             else:
                 expect(page.get_by_role("button", name="Terminé", exact=True)).to_be_visible(timeout=600000)
                 expect(page.get_by_text("Import réussi", exact=True)).to_be_visible()
+        except Exception as exc:
+            failure_dump(("recovery run" if recovery else "interrupt run")
+                         + (" with writer termination" if writer else ""), exc)
+            raise
         finally:
             if not writer or writer.is_connected():
                 ctx.close()
@@ -624,50 +696,60 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
     else:
         print("Starting controlled durable installment interruption", flush=True)
         run_import(interrupt=True)
-    assert sql(f"""select count(*) from workbook_progress where tenant_id=:'tenant'
-        and completed_at is null and (writes->>'{table}')::int=500;""") == "1"
-    partial = workbook_signature(sql)
-    report_race_signatures(expected, partial)
+    try:
+        assert sql(f"""select count(*) from workbook_progress where tenant_id=:'tenant'
+            and completed_at is null and (writes->>'{table}')::int=500;""") == "1"
+        partial = workbook_signature(sql)
+        report_race_signatures(expected, partial)
 
-    def parse(value):
-        return {row.split("|", 1)[0]: row for row in value.splitlines()}
+        def parse(value):
+            return {row.split("|", 1)[0]: row for row in value.splitlines()}
 
-    reference, observed = parse(expected), parse(partial)
-    for stream in ("parents", "students"):
-        assert observed.get(stream) == reference[stream], f"interrupted import lost active {stream} links"
-    if crash_table:
-        order = ["parents", "students", "ledger", "payments", "installments"]
-        stopped = "ledger" if table == "ledger_entries" else table
-        index = order.index(stopped)
-        assert set(observed) == set(order[:index+1])
-        for stream in order[:index]:
-            assert observed[stream] == reference[stream], stream
-        assert int(observed[stopped].split("|")[1]) == 500
-        # Confirm a real orphan before simulating passage of the 15-minute
-        # lease on this disposable tenant. No stream or checkpoint repair.
-        assert sql("""with expired as (
-          update workbook_admission a set expires_at=clock_timestamp()-interval '1 second'
-          from workbook_progress p where p.tenant_id=:'tenant' and p.tenant_id=a.tenant_id
-          and p.attempt=a.attempt and a.actor=:'uid' and a.expires_at>clock_timestamp()
-          and p.completed_at is null returning a.tenant_id)
-          select count(*) from expired;""") == "1"
-        assert workbook_signature(sql) == partial
-        print("Orphaned lease confirmed, expiry simulated", table, flush=True)
-    else:
-        assert set(reference) == set(observed), "missing stream after installment interruption"
-        for stream in ("parents", "students", "payments", "ledger"):
-            assert observed[stream] == reference[stream], "non-installment stream differs after interruption"
-        assert int(observed["installments"].split("|")[1]) == 500, "first durable installment batch not isolated"
-        assert observed["installments"] != reference["installments"], "interruption did not leave a partial stream"
-        print("Controlled interruption: one durable batch, four reconciled streams, no false success", flush=True)
+        reference, observed = parse(expected), parse(partial)
+        for stream in ("parents", "students"):
+            assert observed.get(stream) == reference[stream], f"interrupted import lost active {stream} links"
+        if crash_table:
+            order = ["parents", "students", "ledger", "payments", "installments"]
+            stopped = "ledger" if table == "ledger_entries" else table
+            index = order.index(stopped)
+            assert set(observed) == set(order[:index+1])
+            for stream in order[:index]:
+                assert observed[stream] == reference[stream], stream
+            assert int(observed[stopped].split("|")[1]) == 500
+            # Confirm a real orphan before simulating passage of the 15-minute
+            # lease on this disposable tenant. No stream or checkpoint repair.
+            assert sql("""with expired as (
+              update workbook_admission a set expires_at=clock_timestamp()-interval '1 second'
+              from workbook_progress p where p.tenant_id=:'tenant' and p.tenant_id=a.tenant_id
+              and p.attempt=a.attempt and a.actor=:'uid' and a.expires_at>clock_timestamp()
+              and p.completed_at is null returning a.tenant_id)
+              select count(*) from expired;""") == "1"
+            assert workbook_signature(sql) == partial
+            print("Orphaned lease confirmed, expiry simulated", table, flush=True)
+        else:
+            assert set(reference) == set(observed), "missing stream after installment interruption"
+            for stream in ("parents", "students", "payments", "ledger"):
+                assert observed[stream] == reference[stream], "non-installment stream differs after interruption"
+            assert int(observed["installments"].split("|")[1]) == 500, "first durable installment batch not isolated"
+            assert observed["installments"] != reference["installments"], "interruption did not leave a partial stream"
+            print("Controlled interruption: one durable batch, four reconciled streams, no false success", flush=True)
+        diag("interrupted stream state recorded")
+    except Exception as exc:
+        failure_dump("interrupted state verification", exc)
+        raise
 
     for turn in (1, 2):
         print("Fresh workstation recovery attempt", turn, flush=True)
-        run_import(recovery=turn == 1)
-        assert sql("select count(*) from workbook_progress where tenant_id=:'tenant' and completed_at is not null;") == "1"
-        actual = workbook_signature(sql)
-        report_race_signatures(expected, actual)
-        assert actual == expected, "fresh workstation recovery differs from sequential control"
+        try:
+            run_import(recovery=turn == 1)
+            assert sql("select count(*) from workbook_progress where tenant_id=:'tenant' and completed_at is not null;") == "1"
+            actual = workbook_signature(sql)
+            report_race_signatures(expected, actual)
+            assert actual == expected, "fresh workstation recovery differs from sequential control"
+            diag("checkpoint completed")
+        except Exception as exc:
+            failure_dump("fresh workstation recovery attempt " + str(turn), exc)
+            raise
     print("Interrupted workbook recovered and identical retry preserved all five streams", flush=True)
 
 
@@ -1391,6 +1473,8 @@ values (:'first', :'tenant', :'parent', 'CI90-A', 'CI90', 53211, 'cash', 'paid',
                                     service_key, **options)
             except Exception as exc:
                 failed_cases.append(case)
+                print("[T661-DIAG] failure_dump case:", case,
+                      t661_exception_summary(exc), flush=True)
                 print("Workbook acceptance case failed:", case, type(exc).__name__, flush=True)
             finally:
                 scenario_context.close()
