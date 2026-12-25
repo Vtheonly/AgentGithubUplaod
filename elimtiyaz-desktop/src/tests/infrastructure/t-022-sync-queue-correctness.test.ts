@@ -13,8 +13,12 @@
  * clobbering the server-side audit trail. Fixed: ignoreDuplicates.
  *
  * SYNC-102: the queue survived logout/login (user A's entries pushed under
- * user B's JWT). Fixed: sign-out clears the queue + the drain skips foreign
- * actors (defense in depth).
+ * user B's JWT). First fixed by clearing the queue at sign-out + the
+ * foreign-actor drain skip. T-662 superseded the clear: sign-out now
+ * PRESERVES the durable queue (outstanding offline work is never
+ * destroyed at the logout click) and closes the exposure instead by
+ * owner-scoping the visible counts, the conflict list, the recovery
+ * actions and the drain pushes — including the signed-out "system" actor.
  *
  * CACHE-102: the IndexedDB→memory fallback was console.warn-only. Fixed:
  * isUsingFallback() + snapshot field + the indicator's explicit warning.
@@ -211,16 +215,27 @@ describe("T-022 — SYNC-101: the sync_queue upsert no longer clobbers audit his
 });
 
 describe("T-022 — SYNC-102: queue is session-scoped", () => {
-  it("source-scan: sign-out clears the sync queue", () => {
-    const text = readFileSync(join(SRC, "app/providers/auth-provider.tsx"), "utf8");
-    expect(text).toContain("getSyncQueueStore().clear()");
+  it("source-scan: sign-out PRESERVES the queue (T-662) and closes exposure by owner-scoping", () => {
+    const auth = readFileSync(join(SRC, "app/providers/auth-provider.tsx"), "utf8");
+    // T-662 supersession: the destructive clear is gone from sign-out —
+    // outstanding work survives for its authorized owner.
+    expect(auth).not.toContain("getSyncQueueStore().clear()");
+    // The exposure the clear guarded against is closed by owner-scoping.
+    const service = readFileSync(join(SRC, "infrastructure/sync/sync-service.ts"), "utf8");
+    expect(service).toContain("isEntryVisibleToCurrentSession");
+    expect(service).toContain("async onSessionChanged()");
+    // The session-change re-scope is wired in the provider.
+    const provider = readFileSync(PROVIDER, "utf8");
+    expect(provider).toContain("service.onSessionChanged()");
   });
 
   it("source-scan: the drain skips entries owned by another actor", () => {
     const text = readFileSync(join(SRC, "infrastructure/sync/sync-service.ts"), "utf8");
     // T-171 renamed the loop variable to entryToPush (legacy tenant re-scope
     // patch) — the SYNC-102 foreign-actor skip semantics are unchanged and
-    // additionally pinned behaviorally by t-171-sync-recovery.test.ts.
+    // additionally pinned behaviorally by t-171-sync-recovery.test.ts and
+    // t-662-signout-queue-preservation.test.tsx (which covers the
+    // signed-out "system" actor too).
     expect(text).toContain("entryToPush.actorId !== currentActor");
   });
 });
