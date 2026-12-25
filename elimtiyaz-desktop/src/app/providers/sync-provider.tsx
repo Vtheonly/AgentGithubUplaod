@@ -205,6 +205,14 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     };
   }, [service]);
 
+  // T-662 (SYNC-102 supersession): the durable queue PERSISTS across
+  // sign-out — the visible snapshot (counts, conflicts, recovery surface)
+  // must re-scope to the new session identity the moment the account
+  // changes, so the previous operator's entries never surface.
+  useEffect(() => {
+    void service.onSessionChanged();
+  }, [service, session]);
+
   const actions = useMemo<SyncActions>(
     () => ({
       enqueue: (input) => service.enqueue(input),

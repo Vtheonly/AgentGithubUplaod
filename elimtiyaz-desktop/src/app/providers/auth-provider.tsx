@@ -29,7 +29,6 @@ import {
 } from "react";
 import type { Session } from "../../core/rbac/session";
 import { isSuperAdmin } from "../../core/rbac/session";
-import { getSyncQueueStore } from "../../infrastructure/sync/sync-queue-store";
 import { isExpired } from "../../core/rbac/session";
 import { Permission } from "../../core/rbac/permissions";
 import { isNetworkError } from "../../core/app-error";
@@ -215,11 +214,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       /* ignore */
     }
 
-    try {
-      await getSyncQueueStore().clear();
-    } catch (err) {
-      logger.warn("Failed to clear the sync queue on sign-out", { err });
-    }
+    // T-662 (SYNC-102 supersession): the durable queue SURVIVES sign-out.
+    // The old whole-queue clear (removed) destroyed every operator's
+    // outstanding offline work at the logout click (enqueue → network
+    // loss → sign-out → restart = silent data loss). Outstanding work
+    // stays stored for its authorized owner; the cross-operator exposure
+    // the clear guarded against is closed by the owner-scoped view,
+    // actions and drain gates in SyncService, and the SyncProvider
+    // re-scopes the visible snapshot on every session change.
     clearSession();
     setSession(null);
   }, [repos]);
