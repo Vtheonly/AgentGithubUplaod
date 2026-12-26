@@ -1183,7 +1183,7 @@ export function mapPaymentRow(r: PaymentRow): Payment {
   };
 }
 
-function mapLedgerRow(r: LedgerEntryRow): LedgerEntry {
+export function mapLedgerRow(r: LedgerEntryRow): LedgerEntry {
   return {
     id: r.id,
     tenantId: r.tenant_id,

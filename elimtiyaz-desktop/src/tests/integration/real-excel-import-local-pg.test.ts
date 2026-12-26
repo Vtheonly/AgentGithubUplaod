@@ -21,6 +21,7 @@ import { agingBucketFromDays } from "../../domain/calc/payment/queries";
  * Environment-gated: runs only when the workbook + the harness script exist
  * (or LOCAL_PG_URL is set); otherwise the suite skips with an explicit reason.
  */
+import { validateDatabase, account } from "../../infrastructure/offline/school-database";
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -1048,6 +1049,11 @@ describeOrSkip("Real Excel import + re-import against the LOCAL OFFLINE PostgreS
     const portalSource = path.resolve(REPO_ROOT, "../../elimtiyaz-website/src/lib/canonical/portal-derive.ts");
     const portal = fs.existsSync(portalSource) ? await import(/* @vite-ignore */ portalSource) : null;
     if (!portal) console.info("Portal parity NOT RUN: sibling elimtiyaz-website checkout is unavailable; TS/SQL checks still run.");
+    const base = (await client.query("select public.workstation_snapshot() as document")).rows[0].document;
+    const portable = validateDatabase({ version: 2, project: "https://school.invalid", base, events: [], held: [] });
+    expect(portable.base.payments).toHaveLength(2198);
+    expect(portable.base.installments).toHaveLength(5956);
+    expect(portable.base.ledger).toHaveLength(3342);
     for (const p of families) {
       // The SQL canonical summary.
       const { rows } = await client.query(`select * from compute_parent_summary($1, now())`, [p.id]);
@@ -1077,6 +1083,7 @@ describeOrSkip("Real Excel import + re-import against the LOCAL OFFLINE PostgreS
         expect(web.totalAdjusted).toBe(ts.totalAdjusted);
         expect(web.outstanding).toBe(ts.totalOutstanding);
       }
+      expect(account(portable, p.id).confirmed).toBe(ts.totalOutstanding);
       const c = 0;
       expect(Math.abs((ts.totalCharged ?? 0) - Number(sql.total_charged))).toBeLessThanOrEqual(c);
       expect(Math.abs((ts.totalPaid ?? 0) - Number(sql.total_paid))).toBeLessThanOrEqual(c);

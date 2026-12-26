@@ -1,0 +1,103 @@
+{
+  "version": 2,
+  "project": "https://school.invalid",
+  "base": {
+    "school": "00000000-0000-4000-8000-000000000001",
+    "actor": "00000000-0000-4000-8000-000000000002",
+    "captured": "2026-12-22T13:14:15.000Z",
+    "years": [
+      {
+        "id": "00000000-0000-4000-8000-000000000005",
+        "code": "2026-2027",
+        "start_date": "2026-09-01",
+        "end_date": "2027-06-30"
+      }
+    ],
+    "classes": [
+      {
+        "id": "00000000-0000-4000-8000-000000000006",
+        "grade_code": "1ap",
+        "name": "Groupe A",
+        "academic_year_id": "00000000-0000-4000-8000-000000000005"
+      }
+    ],
+    "families": [
+      {
+        "id": "00000000-0000-4000-8000-000000000003",
+        "first_name": "Test",
+        "last_name": "Synthétique",
+        "display_name": null,
+        "deleted_at": null,
+        "primary_phone": "0550000001",
+        "address": null,
+        "occupation": null
+      }
+    ],
+    "students": [
+      {
+        "id": "00000000-0000-4000-8000-000000000004",
+        "first_name": "Test",
+        "last_name": "Synthétique",
+        "display_name": null,
+        "deleted_at": null,
+        "parent_id": "00000000-0000-4000-8000-000000000003",
+        "grade_level_code": "1ap",
+        "class_id": "00000000-0000-4000-8000-000000000006"
+      }
+    ],
+    "installments": [
+      {
+        "id": "00000000-0000-4000-8000-00000000000b",
+        "parent_id": "00000000-0000-4000-8000-000000000003",
+        "student_id": "00000000-0000-4000-8000-000000000004",
+        "category": "tuition",
+        "tranche_number": 1,
+        "label": "T1",
+        "amount_due": 100,
+        "amount_paid": 0,
+        "amount_pending": 0,
+        "status": "unpaid",
+        "due_date": "2026-07-15",
+        "paid_date": null,
+        "academic_year_id": "00000000-0000-4000-8000-000000000005"
+      },
+      {
+        "id": "00000000-0000-4000-8000-00000000000c",
+        "parent_id": "00000000-0000-4000-8000-000000000003",
+        "student_id": "00000000-0000-4000-8000-000000000004",
+        "category": "tuition",
+        "tranche_number": 2,
+        "label": "T2",
+        "amount_due": 100,
+        "amount_paid": 0,
+        "amount_pending": 0,
+        "status": "unpaid",
+        "due_date": "2026-08-15",
+        "paid_date": null,
+        "academic_year_id": "00000000-0000-4000-8000-000000000005"
+      }
+    ],
+    "payments": [],
+    "allocations": [],
+    "ledger": [
+      {
+        "id": "00000000-0000-4000-8000-000000000014",
+        "parent_id": "00000000-0000-4000-8000-000000000003",
+        "student_id": "00000000-0000-4000-8000-000000000004",
+        "account_id": "test",
+        "category": "tuition",
+        "entry_type": "charge",
+        "amount": 200,
+        "method": null,
+        "receipt_number": null,
+        "payment_status": null,
+        "reverses_id": null,
+        "at": "2026-12-22T13:14:15.000Z",
+        "source_type": "installment",
+        "source_id": "test"
+      }
+    ]
+  },
+  "events": [],
+  "held": []
+}
