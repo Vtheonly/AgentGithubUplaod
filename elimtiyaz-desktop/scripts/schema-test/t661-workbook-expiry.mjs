@@ -199,6 +199,10 @@ try {
   const roster = async () => (await query(`select s.id,s.class_id,s.grade_level_code,s.gender,c.academic_year_id
     from students s join classes c on c.id=s.class_id where s.id=any($1::uuid[]) order by s.id`,
     [[child,...extra]])).rows;
+  const classes = (await first("select public.workstation_snapshot()->'classes' roster")).roster;
+  assert.deepEqual(classes.find(c=>c.id===parallel),{
+    id:parallel, name:"Next-B", grade_code:"1ap", academic_year_id:nextYear,
+  });
   const original = await roster();
   assert.equal(original.length,4);
   const assign = (studentId,targetClassId,gradeLevel="1ap") => ({studentId,targetClassId,gradeLevel});

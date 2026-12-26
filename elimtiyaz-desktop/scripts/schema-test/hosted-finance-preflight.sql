@@ -1,11 +1,11 @@
 -- Session 109. Run once as the project database owner on an isolated
--- candidate after 0035. No business rows, identifiers or secrets in output.
+-- candidate after 0036. No business rows, identifiers or secrets in output.
 begin transaction isolation level repeatable read read only;
 set local statement_timeout = '5s';
 set local lock_timeout = '1s';
 set local search_path = pg_catalog;
 with expected as (
-  select lpad(n::text,4,'0') version from generate_series(1,35) n
+  select lpad(n::text,4,'0') version from generate_series(1,36) n
 ), history as (
   select version from supabase_migrations.schema_migrations
 ), guarded as (
@@ -16,7 +16,7 @@ with expected as (
     'public.read_dashboard_revenue_by_month(date,date)','public.read_dashboard_debt_aging(text,date)'
   ])::regprocedure as fn
 ), checks as (
-  select 'migration_versions_0001_to_0035' as check_name, not exists (
+  select 'migration_versions_0001_to_0036' as check_name, not exists (
     select from expected e full join history h using(version)
     where e.version is null or h.version is null) as ok
   union all
