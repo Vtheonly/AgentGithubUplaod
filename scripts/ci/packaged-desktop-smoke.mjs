@@ -13,6 +13,37 @@ const app = spawn(resolve("release/win-unpacked/El-Imtiyaz Desktop.exe"), [
 let startError;
 app.on("error", e => { startError = e; });
 
+// Runs in the disposable ASAR renderer. Never enter credentials, import
+// school data, or contact a server. Check that the signed-out user can
+// reach local setup and lock it again without losing the login form.
+async function checkSignedOutDesktop() {
+  const visible = element => !!element?.offsetWidth;
+  const button = label => [...document.querySelectorAll("button")]
+    .find(el => el.innerText.trim() === label && visible(el));
+  const signInReady = () => ["email", "password"].every(type =>
+    visible(document.querySelector("input[type=" + type + "]"))) &&
+    document.body.innerText.includes("Se connecter");
+  if (location.protocol !== "file:" || !location.pathname.includes("app.asar/dist/index.html") ||
+      !signInReady()) return false;
+  const open = button("Annuaire hors ligne");
+  if (!open) return false;
+  open.click();
+  const waitFor = async predicate => {
+    for (let i = 0; i < 30; i++) {
+      if (predicate()) return true;
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
+    return false;
+  };
+  const lock = () => button("Fermer et verrouiller");
+  if (!await waitFor(lock)) return false;
+  const setup = button("Ouvrir sur ce poste");
+  const locked = setup?.disabled === true && !button("Télécharger les familles et les élèves") &&
+    document.body.innerText.includes("Importer un dossier chiffré");
+  lock().click();
+  return locked && await waitFor(() => !lock() && !button("Ouvrir sur ce poste") && signInReady());
+}
+
 async function ready(url) {
   const ws = new WebSocket(url);
   try {
@@ -20,10 +51,7 @@ async function ready(url) {
       ws.onerror = () => reject(new Error("Renderer unattached"));
       ws.onopen = () => ws.send(JSON.stringify({
         id: 1, method: "Runtime.evaluate",
-        params: { expression: `location.protocol === "file:" &&
-          location.pathname.includes("app.asar/dist/index.html") &&
-          ["email","password"].every(type => document.querySelector("input[type="+type+"]")?.offsetWidth > 0) &&
-          document.body.innerText.includes("Se connecter")`, returnByValue: true },
+        params: { expression: `(${checkSignedOutDesktop.toString()})()`, awaitPromise: true, returnByValue: true },
       }));
       ws.onmessage = ({ data }) => {
         const reply = JSON.parse(data);
@@ -54,8 +82,8 @@ try {
       if (passed) break;
     } catch { /* Chromium publishes the port before the renderer is ready. */ }
   }
-  if (!passed) throw new Error("Packaged sign-in form was not visible");
-  console.log("Packaged Windows ASAR rendered email, password and sign-in controls.");
+  if (!passed) throw new Error("Packaged sign-in or locked offline directory check failed");
+  console.log("Packaged Windows ASAR rendered email, password and sign-in controls. Offline directory setup opened and locked again.");
 } finally {
   if (app.pid && app.exitCode === null) app.kill();
   await rm(profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 300 });
