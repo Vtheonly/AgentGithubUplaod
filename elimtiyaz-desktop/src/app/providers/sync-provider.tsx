@@ -23,7 +23,7 @@ import {
   getSyncService,
   _resetSyncServiceForTests,
 } from "../../infrastructure/sync/sync-service";
-import type { SyncConflictRecord, SyncQueueEntry, SyncStatusSnapshot } from "../../infrastructure/sync/sync-types";
+import type { SyncQueueEntry, SyncStatusSnapshot } from "../../infrastructure/sync/sync-types";
 import { isSupabaseConfigured } from "../../infrastructure/supabase/backend-access";
 import { useAuth } from "../../app/providers/auth-provider";
 import { useRepositories } from "../../app/providers/repository-provider";
@@ -63,7 +63,10 @@ export interface SyncActions {
     basePayload?: Record<string, unknown> | null;
   }>) => Promise<string[]>;
   /** Manually trigger a sync drain. */
-  syncNow: () => Promise<{ pushed: number; failed: number; skippedMock: number }>;
+  syncNow: () => Promise<{
+    pushed: number; failed: number; skippedMock: number;
+    pendingCount: number; lastError: string | null;
+  }>;
   /**
    * T-171 (SYNC-200): re-queue every terminal-failed entry for a fresh
    * retry cycle. Returns the number of entries re-queued.
@@ -75,7 +78,9 @@ export interface SyncActions {
    * Returns the number of entries removed.
    */
   discardFailed: () => Promise<number>;
-  /** Clear all queue entries (admin only — wire to a confirmation modal). */
+  /** Only the active operator's entries for the current school. */
+  listEntries: () => Promise<SyncQueueEntry[]>;
+  /** Destructive. Limited to the same scope as listEntries. */
   clearQueue: () => Promise<void>;
   /** Force an online probe. */
   probeNow: () => Promise<boolean>;
@@ -101,7 +106,12 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   sessionRef.current = session;
   const reposRef = useRef(repos);
   reposRef.current = repos;
-  const [snapshot, setSnapshot] = useState<SyncStatusSnapshot | null>(null);
+  const [view, setView] = useState<{
+    session: typeof session;
+    snapshot: SyncStatusSnapshot;
+  } | null>(null);
+  // Hide the old counts and error immediately, before session effects run.
+  const snapshot = view?.session === session ? view?.snapshot ?? null : null;
 
   // Construct the service once.
   // (T-158: the session is read through `sessionRef` — a ref, not reactive
@@ -195,12 +205,15 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    let active = true;
     let unsub: (() => void) | undefined;
     void (async () => {
       await service.start();
-      unsub = service.subscribe(setSnapshot);
+      if (!active) return;
+      unsub = service.subscribe((snapshot) => setView({ session: sessionRef.current, snapshot }));
     })();
     return () => {
+      active = false;
       if (unsub) unsub();
     };
   }, [service]);
@@ -217,9 +230,14 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     () => ({
       enqueue: (input) => service.enqueue(input),
       enqueueBatch: (inputs) => service.enqueueBatch(inputs),
-      syncNow: () => service.syncNow(),
+      syncNow: async () => {
+        const result = await service.syncNow();
+        const { pendingCount, lastError } = service.getSnapshot();
+        return { ...result, pendingCount, lastError };
+      },
       retryFailed: () => service.retryFailed(),
       discardFailed: () => service.discardFailed(),
+      listEntries: () => service.listEntries(),
       clearQueue: () => service.clearQueue(),
       probeNow: () => getSyncServiceProbeNow(service),
       listConflicts: () => service.listConflicts(),

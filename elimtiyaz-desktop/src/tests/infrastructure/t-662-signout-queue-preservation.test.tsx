@@ -14,8 +14,8 @@
  *      state is cleared; the storage survives for the authorized owner).
  *   2. The snapshot counts, the conflict list, the retry/discard actions
  *      and the drain's pushes are scoped to the CURRENT session's actor +
- *      tenant (legacy placeholder tenants / unattributed entries stay in
- *      the T-171 re-scope class).
+ *      tenant (only an owned "default" placeholder may be
+ *      re-scoped, unattributed entries remain quarantined).
  *   3. A signed-out ("system") session neither sees nor pushes another
  *      operator's entries.
  *   4. After a restart, the SAME user's preserved work drains exactly once.
@@ -25,7 +25,7 @@
  * database, never a wipe). The service-level harness mirrors
  * t-171-sync-recovery.test.ts (structural OnlineDetector stub).
  */
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import "fake-indexeddb/auto";
 import { renderHook, act } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -91,7 +91,7 @@ class InMemoryAuthRepository implements AuthRepository {
   async refreshSession(): Promise<Result<Session | null>> {
     return Ok(null);
   }
-  async changePassword(_current: string, _next: string): Promise<Result<void>> {
+  async changePassword(): Promise<Result<void>> {
     return Err(Errors.validation("not used"));
   }
 }
@@ -129,10 +129,10 @@ function makeEntry(overrides: Partial<SyncQueueEntry> = {}): SyncQueueEntry {
 /** Same stub shape as t-171-sync-recovery.test.ts (structural OnlineDetector). */
 function makeStubDetector(online: boolean) {
   return {
-    start() {},
-    stop() {},
+    start() { /* no timers in the stub */ },
+    stop() { /* no timers in the stub */ },
     subscribe() {
-      return () => {};
+      return () => undefined;
     },
     getState: () => ({
       navigatorOnline: online,
@@ -149,6 +149,8 @@ interface MakeServiceOpts {
   actor?: string;
   online?: boolean;
   push?: (entry: SyncQueueEntry) => Promise<void>;
+  pushBatch?: (batch: SyncQueueEntry[]) => Promise<void>;
+  conflictGuard?: () => Promise<null>;
 }
 
 /** Service whose session identity is MUTABLE — the sign-in/sign-out switch. */
@@ -168,6 +170,8 @@ function makeService(opts: MakeServiceOpts = {}) {
       (async (entry: SyncQueueEntry) => {
         pushCalls.push(entry);
       }),
+    pushBatch: opts.pushBatch,
+    conflictGuard: opts.conflictGuard,
     autoStart: false,
     onlineDetector: makeStubDetector(opts.online ?? true) as unknown as ConstructorParameters<
       typeof SyncService
@@ -183,6 +187,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   _resetSyncServiceForTests();
   await _resetSyncQueueStoreForTests();
   localStorage.clear();
@@ -469,6 +474,8 @@ describe("T-662 — legacy placeholder-tenant and system-actor branches", () => 
     const signedOut = makeService({ actor: "system", tenant: "default" });
     await signedOut.service.start();
     expect(signedOut.service.getSnapshot().pendingCount).toBe(1);
+    await signedOut.service.syncNow();
+    expect(signedOut.pushCalls).toHaveLength(0);
 
     // …a signed-in operator does not (foreign actor, foreign tenant).
     const b = makeService({ actor: "user-B", tenant: TENANT_B });
@@ -503,5 +510,168 @@ describe("T-662 — sync-provider session-change wiring (source-scan)", () => {
       "utf8",
     );
     expect(src).not.toContain("getSyncQueueStore().clear()");
+  });
+});
+
+describe("T-662 — account changes while work is in flight", () => {
+  it("filters the settings table and clears only this owner's entries", async () => {
+    const { service } = makeService();
+    await service.start();
+    const store = service.getStore();
+    await store.addBatch([
+      makeEntry({ id: "mine" }), makeEntry({ id: "different-user", actorId: "other" }),
+      makeEntry({ id: "different-school", tenantId: TENANT_B }),
+      makeEntry({ id: "unknown-owner", actorId: "" }),
+    ]);
+    expect((await service.listEntries()).map(e => e.id)).toEqual(["mine"]);
+    await service.clearQueue();
+    expect((await store.listAll()).map(e => e.id).sort()).toEqual(["different-school", "different-user", "unknown-owner"]);
+  });
+
+  it("does not claim another owner's placeholder or push an unattributed record", async () => {
+    const { service, pushCalls } = makeService({ actor: "other", tenant: TENANT_B });
+    await service.start();
+    const store = service.getStore();
+    await store.addBatch([
+      makeEntry({ id: "legacy", tenantId: "default" }),
+      makeEntry({ id: "unknown", actorId: "", tenantId: TENANT_B }),
+    ]);
+    await service.syncNow();
+    expect((await store.get("legacy"))?.tenantId).toBe("default");
+    expect(pushCalls).toHaveLength(0);
+    expect((await store.listByStatus("pending"))).toHaveLength(2);
+  });
+
+  it.each(["actor", "tenant", "sign out and back"])("abandons a late comparison on %s switch", async kind => {
+    const { service, identity, pushCalls } = makeService({
+      conflictGuard: async () => {
+        if (kind === "tenant") identity.tenant = TENANT_B;
+        else identity.actor = "other";
+        await service.onSessionChanged();
+        if (kind === "sign out and back") {
+          identity.actor = "user-1";
+          await service.onSessionChanged();
+        }
+        return null;
+      },
+    });
+    await service.start();
+    await service.getStore().add(makeEntry({ operation: "update", basePayload: { amount: 10 } }));
+    await service.syncNow();
+    expect(pushCalls).toEqual([]);
+    expect(await service.getStore().listByStatus("pending")).toHaveLength(1);
+  });
+
+  it("leaves the next chunk untouched when the account changes during an acknowledged request", async () => {
+    const { service, identity, pushCalls } = makeService({
+      pushBatch: async () => { identity.actor = "other"; },
+    });
+    await service.start();
+    await service.getStore().addBatch(Array.from({ length: 51 }, () => makeEntry()));
+    expect((await service.syncNow()).pushed).toBe(50);
+    expect(pushCalls).toHaveLength(0);
+    expect(await service.getStore().listByStatus("pending")).toHaveLength(1);
+    expect(await service.getStore().listByStatus("synced")).toHaveLength(50);
+    expect(service.getSnapshot().lastSyncAt).toBeNull();
+  });
+
+  it("only falls back for the rolled-back chunk and never replays acknowledged work", async () => {
+    const pushBatch = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(Error("rollback"));
+    const { service, pushCalls } = makeService({ pushBatch });
+    await service.start();
+    await service.getStore().addBatch(Array.from({ length: 61 }, () => makeEntry()));
+    expect((await service.syncNow()).pushed).toBe(61);
+    expect(pushBatch.mock.calls.map(([rows]) => rows.length)).toEqual([50, 11]);
+    expect(pushCalls.map(e => e.id)).toEqual(pushBatch.mock.calls[1][0].map((e: SyncQueueEntry) => e.id));
+  });
+
+  it("keeps failed local acknowledgements out of per-item fallback", async () => {
+    const { service, pushCalls } = makeService({ pushBatch: async () => undefined });
+    await service.start();
+    const store = service.getStore();
+    await store.add(makeEntry());
+    vi.spyOn(store, "addBatch").mockRejectedValueOnce(Error("disk full"));
+    await service.syncNow();
+    expect(pushCalls).toHaveLength(0);
+    expect(await store.listByStatus("pending")).toHaveLength(1);
+    expect(service.getSnapshot().lastError).toBeTruthy();
+  });
+
+  it("does not acknowledge a write whose transaction aborts after request success", async () => {
+    const store = getSyncQueueStore();
+    await store.init();
+    const original = IDBObjectStore.prototype.put;
+    vi.spyOn(IDBObjectStore.prototype, "put").mockImplementationOnce(function (this: IDBObjectStore, row) {
+      const req = original.call(this, row);
+      req.addEventListener("success", () => this.transaction.abort());
+      return req;
+    });
+    await expect(store.addBatch([makeEntry()])).rejects.toThrow();
+    expect(await store.listAll()).toHaveLength(0);
+  });
+
+  it("shows a last sync time only to the account and school that completed it", async () => {
+    const { service, identity } = makeService();
+    await service.start();
+    await service.syncNow();
+    const stamp = service.getSnapshot().lastSyncAt;
+    expect(stamp).toBeTruthy();
+    identity.actor = "other";
+    await service.onSessionChanged();
+    expect(service.getSnapshot().lastSyncAt).toBeNull();
+    identity.actor = "user-1";
+    identity.tenant = TENANT_B;
+    await service.onSessionChanged();
+    expect(service.getSnapshot().lastSyncAt).toBeNull();
+    identity.tenant = TENANT_A;
+    await service.onSessionChanged();
+    expect(service.getSnapshot().lastSyncAt).toBe(stamp);
+  });
+
+  it("never deletes either queue when the operator changes during a clear", async () => {
+    const { service, identity } = makeService();
+    await service.start();
+    const store = service.getStore();
+    await store.addBatch([makeEntry(), makeEntry({ actorId: "other" })]);
+    const clear = service.clearQueue();
+    identity.actor = "other";
+    await expect(clear).rejects.toThrow();
+    expect(await store.listAll()).toHaveLength(2);
+  });
+
+  it("refuses to retry a different operator's rows after an asynchronous read", async () => {
+    const { service, identity } = makeService();
+    await service.start();
+    await service.getStore().addBatch([
+      makeEntry({ status: "failed" }), makeEntry({ actorId: "other", status: "failed" }),
+    ]);
+    const retry = service.retryFailed();
+    identity.actor = "other";
+    expect(await retry).toBe(0);
+    expect(await service.getStore().listByStatus("failed")).toHaveLength(2);
+  });
+
+  it("stops per-item fallback if a failed batch crosses sign-out", async () => {
+    const { service, pushCalls, identity } = makeService({
+      pushBatch: async () => {
+        identity.actor = "system";
+        throw new Error("abandoned request");
+      },
+    });
+    await service.start();
+    await service.getStore().add(makeEntry());
+    await service.syncNow();
+    expect(pushCalls).toHaveLength(0);
+    expect(service.getSnapshot().lastError).toBeNull();
+    expect((await service.getStore().listAll())[0]).toMatchObject({ attempts: 0, status: "pending" });
+  });
+
+  it("rolls back earlier puts if a later value cannot be cloned", async () => {
+    const store = getSyncQueueStore();
+    await store.init();
+    await expect(store.addBatch([
+      makeEntry(), makeEntry({ payload: { invalid: () => 42 } }),
+    ])).rejects.toThrow();
+    expect(await store.listAll()).toHaveLength(0);
   });
 });

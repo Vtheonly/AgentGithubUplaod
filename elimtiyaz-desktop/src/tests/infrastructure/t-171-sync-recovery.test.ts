@@ -33,15 +33,15 @@ import type { SyncQueueEntry } from "../../infrastructure/sync/sync-types";
 
 const TENANT_A = "00000000-0000-0000-0000-000000000001";
 const TENANT_B = "00000000-0000-0000-0000-000000000002";
-const LAST_SYNC_KEY = "el-imtiyaz.sync.lastSyncAt";
+const LAST_SYNC_KEY = "el-imtiyaz.sync.lastSyncAt." + JSON.stringify([TENANT_A, "staff-1"]);
 
 /** Same stub shape as sync-batch.test.ts (structural OnlineDetector). */
 function makeStubDetector(online: boolean) {
   return {
-    start() {},
-    stop() {},
+    start() { /* no timers in the stub */ },
+    stop() { /* no timers in the stub */ },
     subscribe() {
-      return () => {};
+      return () => undefined;
     },
     getState: () => ({
       navigatorOnline: online,

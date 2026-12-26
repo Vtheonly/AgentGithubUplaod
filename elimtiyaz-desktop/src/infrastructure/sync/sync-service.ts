@@ -38,8 +38,9 @@ import type {
   SyncServiceOptions,
   SyncStatusSnapshot,
 } from "./sync-types";
+import { SYNC_APPLY_BATCH_SIZE } from "./default-push-handler";
 import { getSyncQueueStore } from "./sync-queue-store";
-import { getOnlineDetector, OnlineDetector, type OnlineState } from "./online-detector";
+import { getOnlineDetector, OnlineDetector } from "./online-detector";
 import {
   computeThreeWay,
   resolveThreeWay,
@@ -61,20 +62,20 @@ const BACKOFF_BASE_MS = 1_000;
  */
 const LAST_SYNC_STORAGE_KEY = "el-imtiyaz.sync.lastSyncAt";
 
-function loadPersistedLastSyncAt(): string | null {
+function loadPersistedLastSyncAt(key: string): string | null {
   try {
     if (typeof localStorage === "undefined") return null;
-    const raw = localStorage.getItem(LAST_SYNC_STORAGE_KEY);
+    const raw = localStorage.getItem(key);
     return raw && !Number.isNaN(Date.parse(raw)) ? raw : null;
   } catch {
     return null;
   }
 }
 
-function persistLastSyncAt(iso: string): void {
+function persistLastSyncAt(key: string, iso: string): void {
   try {
     if (typeof localStorage !== "undefined") {
-      localStorage.setItem(LAST_SYNC_STORAGE_KEY, iso);
+      localStorage.setItem(key, iso);
     }
   } catch {
     // Quota/private-mode — the in-memory value still works this session.
@@ -106,9 +107,11 @@ export class SyncService {
   private listeners = new Set<(s: SyncStatusSnapshot) => void>();
   private drainTimer: ReturnType<typeof setTimeout> | null = null;
   private pollTimer: ReturnType<typeof setInterval> | null = null;
+  private sessionEpoch = 0;
   private draining = false;
   private restrictedUntil = 0;
   private started = false;
+  private storageReady = false;
 
   constructor(opts: SyncServiceConstructorOptions) {
     const { onlineDetector, ...rest } = opts;
@@ -131,7 +134,7 @@ export class SyncService {
       conflictCount: 0,
       queueUsingFallback: false,
       // T-171: restore the persisted timestamp (was always null at boot).
-      lastSyncAt: loadPersistedLastSyncAt(),
+      lastSyncAt: loadPersistedLastSyncAt(this.lastSyncKey()),
       lastAttemptAt: null,
       lastError: null,
     };
@@ -142,6 +145,7 @@ export class SyncService {
     if (this.started) return;
     this.started = true;
     await this.store.init();
+    this.storageReady = true;
     this.detector.start();
     this.detector.subscribe(() => this.handleOnlineChange());
     // Initial snapshot.
@@ -309,20 +313,19 @@ export class SyncService {
     // T-662: recovery actions are OWNER-SCOPED — another operator's
     // terminal failures (preserved in the durable store since sign-out no
     // longer clears the queue) are never re-queued from this session.
+    const isCurrent = this.sessionGuard();
     const failed = (await this.store.listByStatus("failed")).filter((e) =>
       this.isEntryVisibleToCurrentSession(e),
     );
-    if (failed.length === 0) return 0;
-    for (const entry of failed) {
-      const patched: SyncQueueEntry = {
-        ...entry,
-        status: "pending",
-        attempts: 0,
-        lastAttemptAt: null,
-      };
-      await this.store.update(patched);
-    }
+    if (!isCurrent() || failed.length === 0) return 0;
+    await this.store.addBatch(failed.map((entry) => ({
+      ...entry,
+      status: "pending",
+      attempts: 0,
+      lastAttemptAt: null,
+    })));
     await this.refreshSnapshot();
+    if (!isCurrent()) return 0;
     // The re-queued entries are immediately drainable (no backoff window).
     this.scheduleDebouncedDrain();
     return failed.length;
@@ -342,13 +345,14 @@ export class SyncService {
   async discardFailed(): Promise<number> {
     // T-662: discard is destructive — it may only remove the CURRENT
     // session owner's terminal failures, never another operator's work.
+    const isCurrent = this.sessionGuard();
     const failed = (await this.store.listByStatus("failed")).filter((e) =>
       this.isEntryVisibleToCurrentSession(e),
     );
-    if (failed.length === 0) return 0;
+    if (!isCurrent() || failed.length === 0) return 0;
     await this.store.deleteMany(failed.map((e) => e.id));
     await this.refreshSnapshot();
-    return failed.length;
+    return isCurrent() ? failed.length : 0;
   }
 
   /** Subscribe to snapshot changes (UI indicator, settings page). */
@@ -364,13 +368,9 @@ export class SyncService {
    * payload / conflict record; the 3-way is recomputed at render time).
    */
   async listConflicts(): Promise<SyncQueueEntry[]> {
-    // T-662: the conflict work list carries base/local/remote payloads —
-    // another operator's records must never surface in this session's
-    // resolver. The drain still parks foreign conflicts durably; they stay
-    // quarantined until their owner signs in.
-    return (await this.store.listByStatus("conflict")).filter((e) =>
-      this.isEntryVisibleToCurrentSession(e),
-    );
+    const isCurrent = this.sessionGuard();
+    const entries = await this.store.listByStatus("conflict");
+    return isCurrent() ? entries.filter((e) => this.isEntryVisibleToCurrentSession(e)) : [];
   }
 
   /**
@@ -394,7 +394,9 @@ export class SyncService {
     entryId: string,
     choices: ConflictChoices,
   ): Promise<SyncQueueEntry | null> {
+    const isCurrent = this.sessionGuard();
     const conflicts = await this.store.listByStatus("conflict");
+    if (!isCurrent()) return null;
     const entry = conflicts.find((e) => e.id === entryId);
     if (!entry || !entry.conflict) return null;
     // T-662: only the current session's owner may adjudicate this
@@ -432,6 +434,7 @@ export class SyncService {
     await this.store.update(resolved);
     await this.refreshSnapshot();
 
+    if (!isCurrent()) return null;
     if (this.opts.onConflictResolved) {
       try {
         await this.opts.onConflictResolved(entry, resolved, {
@@ -443,6 +446,7 @@ export class SyncService {
       }
     }
 
+    if (!isCurrent()) return null;
     // The resolved entry is immediately drainable.
     this.scheduleDebouncedDrain();
     return resolved;
@@ -461,31 +465,61 @@ export class SyncService {
    * session effect.
    */
   async onSessionChanged(): Promise<void> {
-    await this.refreshSnapshot();
+    ++this.sessionEpoch;
+    this.snapshot = {
+      ...this.snapshot,
+      pendingCount: 0, syncedCount: 0, failedCount: 0, skippedMockCount: 0, conflictCount: 0,
+      lastError: null, lastAttemptAt: null,
+      lastSyncAt: loadPersistedLastSyncAt(this.lastSyncKey()),
+    };
+    this.emit();
+    // The provider's first session effect can run while IndexedDB is opening.
+    // start() takes the initial snapshot after storage is ready.
+    if (this.storageReady) await this.refreshSnapshot();
   }
 
-  /** Clear all queue entries — used by tests + the "Reset sync" button. */
+  /** Settings and its destructive actions share the same ownership rule. */
+  async listEntries(): Promise<SyncQueueEntry[]> {
+    const isCurrent = this.sessionGuard();
+    const entries = await this.store.listAll();
+    return isCurrent() ? entries.filter((e) => this.isEntryVisibleToCurrentSession(e)) : [];
+  }
+
   async clearQueue(): Promise<void> {
-    await this.store.clear();
+    const isCurrent = this.sessionGuard();
+    const entries = await this.listEntries();
+    if (!isCurrent() || this.draining) throw new Error("La session ou la synchronisation a changé. Réessayez.");
+    await this.store.deleteMany(entries.map((entry) => entry.id));
     await this.refreshSnapshot();
   }
 
-  /** Expose the underlying store (for tests + advanced UI). */
+  /** Raw device store for persistence tests. UI consumers use listEntries(). */
   getStore() {
     return this.store;
   }
 
   // ── Private helpers ────────────────────────────────────────────────
 
+  // The legacy device-wide timestamp has no trustworthy owner.
+  private lastSyncKey(): string {
+    return LAST_SYNC_STORAGE_KEY + "." + JSON.stringify([this.opts.tenantId(), this.opts.actorId()]);
+  }
+
+  // The generation also distinguishes sign-out and re-login by the same
+  // operator, even when the actor and tenant end up identical.
+  private sessionGuard(): () => boolean {
+    const epoch = this.sessionEpoch;
+    const actor = this.opts.actorId();
+    const tenant = this.opts.tenantId();
+    return () => epoch === this.sessionEpoch &&
+      actor === this.opts.actorId() && tenant === this.opts.tenantId();
+  }
+
   private isEntryVisibleToCurrentSession(entry: SyncQueueEntry): boolean {
-    const currentActor = this.opts.actorId();
-    const currentTenant = this.opts.tenantId();
-    const actorOwns = !entry.actorId || entry.actorId === currentActor;
-    const tenantMatches =
-      !entry.tenantId ||
-      entry.tenantId === currentTenant ||
-      !isUuidString(entry.tenantId);
-    return actorOwns && tenantMatches;
+    const tenant = this.opts.tenantId();
+    return !!entry.actorId && entry.actorId === this.opts.actorId() &&
+      !!entry.tenantId && (entry.tenantId === tenant ||
+        (entry.tenantId === "default" && isUuidString(tenant)));
   }
 
   private scheduleDebouncedDrain(): void {
@@ -518,12 +552,9 @@ export class SyncService {
 
   private async refreshSnapshot(): Promise<void> {
     const onlineState = this.detector.getState();
-    // T-662: the visible view is OWNER-SCOPED — another operator's durable
-    // entries (preserved across sign-out since T-662) never surface in the
-    // counts of the current session.
-    const all = (await this.store.listAll()).filter((e) =>
-      this.isEntryVisibleToCurrentSession(e),
-    );
+    const isCurrent = this.sessionGuard();
+    const all = await this.listEntries();
+    if (!isCurrent()) return;
     const supabaseConfigured = this.opts.isSupabaseConfigured();
     this.snapshot = {
       online: onlineState.online,
@@ -568,16 +599,21 @@ export class SyncService {
       return { pushed: 0, failed: 0, skippedMock: 0 };
     }
 
+    const isCurrent = this.sessionGuard();
+    const currentActor = this.opts.actorId();
+    const currentTenant = this.opts.tenantId();
+    if (!currentActor || currentActor === "system" || !currentTenant) {
+      return { pushed: 0, failed: 0, skippedMock: 0 };
+    }
     this.draining = true;
-    await this.refreshSnapshot();
     let pushed = 0;
     let failed = 0;
     let skippedMock = 0;
 
     try {
+      await this.refreshSnapshot();
+      if (!isCurrent()) return { pushed, failed, skippedMock };
       const pending = await this.store.listByStatus("pending");
-      const currentActor = this.opts.actorId();
-      const currentTenant = this.opts.tenantId();
       // T-593 (E7A-4): the entries that pass EVERY per-entry gate (the
       // tenant re-scope / the foreign-tenant + actor + mock skips / the
       // backoff window / the conflict guard with its merged payload) are
@@ -585,52 +621,16 @@ export class SyncService {
       // transactional batch seam when wired, or per-entry otherwise.
       const ready: Array<{ entry: SyncQueueEntry; merged: Record<string, unknown> | null }> = [];
       for (const entry of pending) {
-        // T-171 (SYNC-200) — LEGACY TENANT RE-SCOPE: entries enqueued while
-        // the app ran in MOCK mode carry the placeholder tenantId "default"
-        // (the sync-provider's no-session fallback). Once Supabase is
-        // configured, the pre-push `sync_queue` audit upsert (RLS:
-        // tenant_id = current_tenant_id()) REJECTS them — the entry fails
-        // before any entity RPC runs, exhausts its 5 attempts and sticks as
-        // a terminal failure (the owner's 1 170-badge report). Re-scoping a
-        // NON-UUID placeholder to the CURRENT session's tenant is safe: the
-        // data was imported by THIS user on THIS machine; only the placeholder
-        // was baked in. Foreign UUID tenants are handled below (skipped,
-        // never re-scoped — multi-tenant isolation, SYNC-102 semantics).
+        if (!isCurrent()) return { pushed, failed, skippedMock };
         let entryToPush = entry;
-        if (
-          entry.tenantId &&
-          !isUuidString(entry.tenantId) &&
-          isUuidString(currentTenant)
-        ) {
+        // T-662: establish the owner BEFORE any durable legacy migration.
+        // Unknown owners and unrelated schools stay untouched on disk.
+        if (!entryToPush.actorId || entryToPush.actorId !== currentActor) continue;
+        if (!this.isEntryVisibleToCurrentSession(entryToPush)) continue;
+        if (entryToPush.tenantId === "default" && isUuidString(currentTenant)) {
           entryToPush = { ...entry, tenantId: currentTenant };
           await this.store.update(entryToPush);
-        }
-
-        // Foreign REAL tenants are skipped, never re-scoped and never
-        // pushed under this session's JWT: the server's sync_queue RLS
-        // (tenant_id = current_tenant_id()) would reject them anyway —
-        // skipping locally saves the futile attempt-burn. They stay
-        // pending for an owner of that tenant.
-        if (
-          isUuidString(entryToPush.tenantId ?? "") &&
-          entryToPush.tenantId !== currentTenant
-        ) {
-          continue;
-        }
-
-        // SYNC-102 (defense in depth, T-662 supersession): never push
-        // another user's entries under the CURRENT session's JWT
-        // (confused-deputy writes with the wrong actor identity). Foreign
-        // entries stay pending for their owner. Sign-out no longer clears
-        // the queue (T-662 preserves outstanding work), so this gate is
-        // now the PRIMARY owner boundary — including the signed-out
-        // ("system") actor, which may only push unattributed or
-        // system-owned entries, never another operator's work.
-        if (
-          entryToPush.actorId &&
-          entryToPush.actorId !== currentActor
-        ) {
-          continue;
+          if (!isCurrent()) return { pushed, failed, skippedMock };
         }
 
         // DEFENSE IN DEPTH: never push mock data, even if it ended up
@@ -672,6 +672,7 @@ export class SyncService {
         ) {
           // An unavailable comparison cannot authorize an overwrite.
           const outcome = await this.opts.conflictGuard(entryToPush);
+          if (!isCurrent()) return { pushed, failed, skippedMock };
           const isVerdict =
             !!outcome &&
             typeof outcome === "object" &&
@@ -693,7 +694,7 @@ export class SyncService {
               lastError: null,
             };
             await this.store.update(parked);
-            if (this.opts.onConflictDetected) {
+            if (isCurrent() && this.opts.onConflictDetected) {
               try {
                 await this.opts.onConflictDetected(parked, record);
               } catch {
@@ -711,48 +712,41 @@ export class SyncService {
         ready.push({ entry: entryToPush, merged: mergedPayloadOverride });
       }
 
-      // ── T-593 (E7A-4): THE PUSH STAGE ─────────────────────────────
-      // The ~3-4-requests-per-queued-item pattern collapses: the ready set
-      // rides ONE `sync_apply_batch` transaction per bounded chunk (the
-      // RPC applies every mutation through the canonical upsert RPCs,
-      // upserts the queue rows, and bulk-marks them synced — atomically;
-      // a mid-batch failure rolls back the applies AND the queue rows).
-      // On ANY batch failure the soak-period fallback re-pushes the ready
-      // set PER-ENTRY through `push` (the unchanged attempts/backoff
-      // bookkeeping); an absent seam keeps the original per-item pipeline.
-      if (this.opts.pushBatch && ready.length > 0) {
-        try {
-          await this.opts.pushBatch(
-            ready.map((r) => (r.merged ? { ...r.entry, payload: r.merged } : r.entry)),
-          );
-          for (const r of ready) {
-            const patched: SyncQueueEntry = {
-              ...r.entry,
-              status: "synced",
-              lastAttemptAt: new Date().toISOString(),
-              lastError: null,
-            };
-            await this.store.update(patched);
-            pushed++;
+      // T-593/T-662: commit each acknowledged transaction locally before
+      // sending the next. A failure in a later chunk must never replay an
+      // earlier one. A local write failure is not a server rollback.
+      for (let i = 0; i < ready.length; i += SYNC_APPLY_BATCH_SIZE) {
+        if (!isCurrent()) return { pushed, failed, skippedMock };
+        const chunk = ready.slice(i, i + SYNC_APPLY_BATCH_SIZE);
+        if (this.opts.pushBatch) {
+          let acknowledged = false;
+          try {
+            await this.opts.pushBatch(
+              chunk.map(({ entry, merged }) => merged ? { ...entry, payload: merged } : entry),
+              isCurrent,
+            );
+            acknowledged = true;
+          } catch (err) {
+            if (!isCurrent() || isBackendRestricted(err)) throw err;
+            // Only this chunk enters the per-item compatibility fallback.
           }
-        } catch (err) {
-          if (isBackendRestricted(err)) throw err;
-          // The soak-period fallback: the atomic chunk rolled back
-          // server-side (its own transaction guarantees zero residue) —
-          // the per-entry path re-applies with the standard bookkeeping.
-          for (const r of ready) {
-            const outcome = await this.pushAndRecord(r.entry, r.merged);
-            if (outcome === "pushed") pushed++;
-            else if (outcome === "failed_permanent") failed++;
+          if (acknowledged) {
+            const lastAttemptAt = new Date().toISOString();
+            await this.store.addBatch(chunk.map(({ entry }) => ({
+              ...entry, status: "synced", lastAttemptAt, lastError: null,
+            })));
+            pushed += chunk.length;
+            continue;
           }
         }
-      } else {
-        for (const r of ready) {
-          const outcome = await this.pushAndRecord(r.entry, r.merged);
+        for (const { entry, merged } of chunk) {
+          if (!isCurrent()) return { pushed, failed, skippedMock };
+          const outcome = await this.pushAndRecord(entry, merged, isCurrent);
           if (outcome === "pushed") pushed++;
           else if (outcome === "failed_permanent") failed++;
         }
       }
+      if (!isCurrent()) return { pushed, failed, skippedMock };
       // T-171 (SYNC-200): a completed ONLINE drain is a successful sync even
       // when it pushed 0 rows (the queue was already consistent — the daily
       // no-op pass). The pre-T-171 code set lastSyncAt only when pushed > 0,
@@ -761,10 +755,11 @@ export class SyncService {
       const completedAt = new Date().toISOString();
       this.restrictedUntil = 0;
       this.snapshot.lastSyncAt = completedAt;
-      persistLastSyncAt(completedAt);
+      persistLastSyncAt(this.lastSyncKey(), completedAt);
       this.snapshot.lastAttemptAt = completedAt;
       this.snapshot.lastError = null;
     } catch (err) {
+      if (!isCurrent()) return { pushed, failed, skippedMock };
       this.snapshot.lastAttemptAt = new Date().toISOString();
       if (isBackendRestricted(err)) {
         // Slow automatic probes for this service. A manual retry can resume immediately.
@@ -792,23 +787,17 @@ export class SyncService {
   private async pushAndRecord(
     entry: SyncQueueEntry,
     mergedPayloadOverride: Record<string, unknown> | null,
+    isCurrent: () => boolean,
   ): Promise<"pushed" | "pending" | "failed_permanent"> {
     try {
       await this.opts.push(
         mergedPayloadOverride
           ? { ...entry, payload: mergedPayloadOverride }
           : entry,
+        isCurrent,
       );
-      const patched: SyncQueueEntry = {
-        ...entry,
-        status: "synced",
-        lastAttemptAt: new Date().toISOString(),
-        lastError: null,
-      };
-      await this.store.update(patched);
-      return "pushed";
     } catch (err) {
-      if (isBackendRestricted(err)) throw err;
+      if (!isCurrent() || isBackendRestricted(err)) throw err;
       const attempts = entry.attempts + 1;
       const failed_permanently = attempts >= this.opts.maxAttempts;
       const patched: SyncQueueEntry = {
@@ -821,6 +810,10 @@ export class SyncService {
       await this.store.update(patched);
       return failed_permanently ? "failed_permanent" : "pending";
     }
+    await this.store.update({
+      ...entry, status: "synced", lastAttemptAt: new Date().toISOString(), lastError: null,
+    });
+    return "pushed";
   }
 }
 
@@ -831,7 +824,7 @@ function generateId(): string {
 
 /**
  * T-171: minimal UUID shape check (8-4-4-4-12 hex). Used ONLY to detect the
- * mock-era placeholder tenant ("default", "tenant-test", …) so the drain can
+ * real session tenant for a legacy "default" entry so the drain can
  * re-scope legacy entries to the real session tenant. NOT a security check —
  * RLS on the server remains the authority for tenant isolation.
  */

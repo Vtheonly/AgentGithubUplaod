@@ -55,6 +55,11 @@ function uuidOrNull(value: string | null | undefined): string | null {
   return isUuid(value) ? value : null;
 }
 
+// A session can change while the SDK loads or an earlier request is in flight.
+function requireCurrentSession(isCurrent?: () => boolean): void {
+  if (isCurrent && !isCurrent()) throw new Error("La session a changé.");
+}
+
 /**
  * Default push handler — calls the appropriate Supabase upsert RPC for the
  * entity kind. Each RPC is SECURITY DEFINER + idempotent (declared in
@@ -71,13 +76,14 @@ function uuidOrNull(value: string | null | undefined): string | null {
  *   5. On failure, call `mark_sync_queue_processed(id, 'failed', error)`
  *      so the next drain attempt respects backoff.
  */
-export async function defaultPushHandler(entry: SyncQueueEntry): Promise<void> {
+export async function defaultPushHandler(entry: SyncQueueEntry, isCurrent?: () => boolean): Promise<void> {
   // A rejected workbook must never fall back to unfenced per-table RPCs.
-  if (entry.importRunId) return defaultBatchPushHandler([entry]);
+  if (entry.importRunId) return defaultBatchPushHandler([entry], isCurrent);
   // We use the dynamic import so the renderer doesn't crash when
   // Supabase isn't configured (the import would throw).
   const { getSupabaseClient } = await import("../supabase/backend-access");
   const { deterministicActivationCode } = await import("../../core/format/id");
+  requireCurrentSession(isCurrent);
   const client = getSupabaseClient();
   const p = entry.payload ?? {};
 
@@ -106,6 +112,7 @@ export async function defaultPushHandler(entry: SyncQueueEntry): Promise<void> {
     );
   checkBackendRestriction(queueErr, queueStatus);
   if (queueErr) throw queueErr;
+  requireCurrentSession(isCurrent);
 
   try {
     switch (entry.entity) {
@@ -359,14 +366,16 @@ export async function defaultPushHandler(entry: SyncQueueEntry): Promise<void> {
       }
     }
 
-    // Mark the queue row as synced.
+    // The mutation was acknowledged. Avoid starting a follow-up audit
+    // request under a different session, or replaying the applied entry.
+    if (isCurrent && !isCurrent()) return;
     await client.rpc("mark_sync_queue_processed", {
       p_id: entry.id,
       p_status: "synced",
       p_error: null,
     });
   } catch (err) {
-    if (isBackendRestricted(err)) throw err;
+    if ((isCurrent && !isCurrent()) || isBackendRestricted(err)) throw err;
     // Mark as failed so the next drain attempt respects exponential backoff.
     const msg = err instanceof Error ? err.message : String(err);
     try {
@@ -428,11 +437,13 @@ function toBatchMutation(entry: SyncQueueEntry): Record<string, unknown> {
  * `defaultPushHandler` (the unchanged per-entry attempts/backoff
  * bookkeeping).
  */
-export async function defaultBatchPushHandler(entries: SyncQueueEntry[]): Promise<void> {
+export async function defaultBatchPushHandler(entries: SyncQueueEntry[], isCurrent?: () => boolean): Promise<void> {
   if (entries.length === 0) return;
   const { getSupabaseClient } = await import("../supabase/backend-access");
+  requireCurrentSession(isCurrent);
   const client = getSupabaseClient();
   for (let i = 0; i < entries.length; i += SYNC_APPLY_BATCH_SIZE) {
+    requireCurrentSession(isCurrent);
     const chunk = entries.slice(i, i + SYNC_APPLY_BATCH_SIZE);
     const { error, status } = await client.rpc("sync_apply_batch", {
       p_mutations: chunk.map(toBatchMutation),

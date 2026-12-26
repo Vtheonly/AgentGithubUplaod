@@ -19,6 +19,7 @@ import { useNavigate } from "react-router-dom";
 import {
   Cloud, CloudOff, CloudUpload, Check, AlertCircle, Loader2, RefreshCw, RotateCcw, GitMerge,
 } from "lucide-react";
+import { useAuth } from "../../app/providers/auth-provider";
 import { useSyncStatus, useSyncActions } from "../../app/providers/sync-provider";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../../shared/ui/tooltip";
 import { Button } from "../../shared/ui/button";
@@ -27,6 +28,12 @@ import { ConflictResolverModal } from "../../features/settings/conflict-resolver
 import type { SyncQueueEntry } from "./sync-types";
 
 export function SyncIndicator() {
+  const { session } = useAuth();
+  // Drop the previous account's open resolver, pending confirmation and rows.
+  return <SessionSyncIndicator key={JSON.stringify([session?.tenantId, session?.userId])} />;
+}
+
+function SessionSyncIndicator() {
   const status = useSyncStatus();
   const actions = useSyncActions();
   const navigate = useNavigate();

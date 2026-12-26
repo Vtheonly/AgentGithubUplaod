@@ -152,7 +152,7 @@ export interface SyncStatusSnapshot {
 }
 
 /** Handler that pushes one queue entry to Supabase. */
-export type SyncPushHandler = (entry: SyncQueueEntry) => Promise<void>;
+export type SyncPushHandler = (entry: SyncQueueEntry, isCurrent?: () => boolean) => Promise<void>;
 
 /**
  * T-593 (E7A-4 / OPS-015 class 4): the BATCH push handler — one bounded
@@ -162,7 +162,7 @@ export type SyncPushHandler = (entry: SyncQueueEntry) => Promise<void>;
  * soak-period FALLBACK: the drain re-pushes per-entry on a batch failure
  * (or when this seam is not wired — the version-skew / pre-0005 DBs).
  */
-export type SyncBatchPushHandler = (entries: SyncQueueEntry[]) => Promise<void>;
+export type SyncBatchPushHandler = (entries: SyncQueueEntry[], isCurrent?: () => boolean) => Promise<void>;
 
 /** Options for constructing a SyncService. */
 export interface SyncServiceOptions {

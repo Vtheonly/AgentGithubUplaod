@@ -215,6 +215,22 @@ describe("T-022 — SYNC-101: the sync_queue upsert no longer clobbers audit his
 });
 
 describe("T-022 — SYNC-102: queue is session-scoped", () => {
+  it("stops after queue admission when the original session ends before the entity write", async () => {
+    const { client, rpcCalls, tableCalls } = makeClient();
+    const handler = await loadHandler(client);
+    await expect(handler(entry("payment", {}), () => tableCalls.length === 0)).rejects.toThrow(/session/);
+    expect(tableCalls).toHaveLength(1);
+    expect(rpcCalls).toHaveLength(0);
+  });
+
+  it("cancels stale workbook requests before calling the batch RPC", async () => {
+    const { client, rpcCalls, tableCalls } = makeClient();
+    const handler = await loadHandler(client);
+    await expect(handler({ ...entry("parent", {}), importRunId: "run" }, () => false)).rejects.toThrow(/session/);
+    expect(tableCalls).toHaveLength(0);
+    expect(rpcCalls).toHaveLength(0);
+  });
+
   it("source-scan: sign-out PRESERVES the queue (T-662) and closes exposure by owner-scoping", () => {
     const auth = readFileSync(join(SRC, "app/providers/auth-provider.tsx"), "utf8");
     // T-662 supersession: the destructive clear is gone from sign-out —

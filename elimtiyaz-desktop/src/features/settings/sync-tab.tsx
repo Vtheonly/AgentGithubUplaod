@@ -25,8 +25,8 @@
 import { useEffect, useState } from "react";
 import { DirectoryButton } from "../auth/offline-directory";
 import { RefreshCw, Trash2, AlertCircle, CheckCircle2, Clock, CloudOff, Cloud, RotateCcw } from "lucide-react";
+import { useAuth } from "../../app/providers/auth-provider";
 import { useSyncStatus, useSyncActions } from "../../app/providers/sync-provider";
-import { getSyncService } from "../../infrastructure/sync/sync-service";
 import type { SyncQueueEntry } from "../../infrastructure/sync/sync-types";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "../../shared/ui/card";
 import { Button } from "../../shared/ui/button";
@@ -40,6 +40,12 @@ import { ConflictResolverModal } from "./conflict-resolver-modal";
 import { TooltipHint } from "../../shared/ui/tooltip";
 
 export function SyncTab() {
+  const { session } = useAuth();
+  // Drop the previous account's open resolver, pending confirmation and rows.
+  return <SessionSyncTab key={JSON.stringify([session?.tenantId, session?.userId])} />;
+}
+
+function SessionSyncTab() {
   const status = useSyncStatus();
   const actions = useSyncActions();
   const toast = useToast();
@@ -55,19 +61,24 @@ export function SyncTab() {
   // Refresh the queue entries whenever the snapshot changes.
   useEffect(() => {
     if (!status) return;
+    let active = true;
     void (async () => {
       try {
-        const all = await getSyncService().getStore().listAll();
+        const all = await actions.listEntries();
+        if (!active) return;
         // Sort: conflicts first (they block the push), then pending, then
         // failed, then synced, then skipped_mock.
         const order: Record<string, number> = { conflict: 0, pending: 1, failed: 2, synced: 3, skipped_mock: 4 };
         all.sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9));
         setEntries(all.slice(0, 50));
       } catch (err) {
+        if (!active) return;
+        setEntries([]);
         console.error("[SyncTab] Failed to load entries:", err);
       }
     })();
-  }, [status]);
+    return () => { active = false; };
+  }, [status, actions]);
 
   if (!status) {
     return <div className="text-sm text-muted-foreground">Chargement…</div>;
@@ -77,10 +88,14 @@ export function SyncTab() {
     setSyncing(true);
     try {
       const result = await actions.syncNow();
-      if (result.pushed > 0) {
-        toast.showSuccess("Synchronisation terminée", `${result.pushed} entrée(s) synchronisée(s).`);
+      if (result.lastError) {
+        toast.showError("Synchronisation interrompue", "Vérifiez la file avant de réessayer.");
       } else if (result.failed > 0) {
         toast.showError("Échecs de synchronisation", `${result.failed} entrée(s) en échec.`);
+      } else if (result.pendingCount > 0) {
+        toast.showWarning("Synchronisation incomplète", `${result.pendingCount} entrée(s) en attente.`);
+      } else if (result.pushed > 0) {
+        toast.showSuccess("Synchronisation terminée", `${result.pushed} entrée(s) synchronisée(s).`);
       } else if (status.failedCount > 0) {
         // T-171 (SYNC-200): the drain only processes PENDING entries —
         // terminal failures are not retried by "Synchroniser maintenant".
@@ -145,9 +160,14 @@ export function SyncTab() {
   };
 
   const handleClear = async () => {
-    await actions.clearQueue();
-    setConfirmClear(false);
-    toast.showSuccess("File d'attente", "Toutes les entrées ont été supprimées.");
+    try {
+      await actions.clearQueue();
+      toast.showSuccess("File d'attente", "Vos entrées pour cet établissement ont été supprimées.");
+    } catch {
+      toast.showError("Suppression impossible", "Vérifiez votre session et attendez la fin de la synchronisation.");
+    } finally {
+      setConfirmClear(false);
+    }
   };
 
   return (
@@ -353,9 +373,9 @@ export function SyncTab() {
           )}
 
           <div className="flex justify-end mt-3">
-            <Button size="sm" variant="outline" onClick={() => setConfirmClear(true)} disabled={entries.length === 0}>
+            <Button size="sm" variant="outline" onClick={() => setConfirmClear(true)} disabled={entries.length === 0 || status.syncing}>
               <Trash2 className="h-3.5 w-3.5" />
-              Vider la file
+              Vider ma file
             </Button>
           </div>
         </CardContent>
@@ -364,8 +384,8 @@ export function SyncTab() {
       <ConfirmModal
         open={confirmClear}
         onOpenChange={setConfirmClear}
-        title="Vider la file d'attente ?"
-        description="Toutes les entrées en attente, synchronisées et en échec seront supprimées. Cette action est irréversible."
+        title="Vider ma file d'attente ?"
+        description={`Vous allez supprimer toutes vos entrées locales pour cet établissement, dont ${status.pendingCount} en attente, ${status.failedCount} en échec et ${status.conflictCount} en conflit. Les modifications non envoyées seront perdues. Cette action est irréversible.`}
         confirmLabel="Vider"
         destructive
         onConfirm={handleClear}

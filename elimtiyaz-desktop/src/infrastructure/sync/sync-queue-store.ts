@@ -39,7 +39,7 @@ class IndexedDBQueueStore {
       this.usingFallback = true;
       return;
     }
-    return new Promise((resolve, reject) => {
+    return new Promise((resolve) => {
       const req = indexedDB.open(DB_NAME, DB_VERSION);
       req.onupgradeneeded = () => {
         const db = req.result;
@@ -88,27 +88,8 @@ class IndexedDBQueueStore {
       for (const entry of entries) this.memFallback.set(entry.id, entry);
       return;
     }
-    return new Promise((resolve, reject) => {
-      const txn = this.db!.transaction(STORE_NAME, "readwrite");
-      const os = txn.objectStore(STORE_NAME);
-      let pending = entries.length;
-      let firstError: DOMException | null = null;
-      for (const entry of entries) {
-        const req = os.put(entry);
-        req.onsuccess = () => {
-          if (--pending === 0) {
-            if (firstError) reject(firstError);
-            else resolve();
-          }
-        };
-        req.onerror = () => {
-          if (!firstError) firstError = req.error;
-          if (--pending === 0) reject(firstError ?? req.error);
-        };
-      }
-      // If no entries were processed (shouldn't happen — we checked above),
-      // resolve immediately so the promise doesn't dangle.
-      if (entries.length === 0) resolve();
+    return this.txn("readwrite", (os) => {
+      for (const entry of entries) os.put(entry);
     });
   }
 
@@ -172,29 +153,8 @@ class IndexedDBQueueStore {
       for (const id of ids) this.memFallback.delete(id);
       return;
     }
-    return new Promise((resolve, reject) => {
-      const txn = this.db!.transaction(STORE_NAME, "readwrite");
-      const os = txn.objectStore(STORE_NAME);
-      let pending = ids.length;
-      let firstError: DOMException | null = null;
-      const settle = () => {
-        if (pending === 0) {
-          if (firstError) reject(firstError);
-          else resolve();
-        }
-      };
-      for (const id of ids) {
-        const req = os.delete(id);
-        req.onsuccess = () => {
-          pending--;
-          settle();
-        };
-        req.onerror = () => {
-          if (!firstError) firstError = req.error;
-          pending--;
-          settle();
-        };
-      }
+    return this.txn("readwrite", (os) => {
+      for (const id of ids) os.delete(id);
     });
   }
 
@@ -216,13 +176,20 @@ class IndexedDBQueueStore {
     return this.usingFallback;
   }
 
-  private txn(mode: IDBTransactionMode, fn: (os: IDBObjectStore) => IDBRequest): Promise<void> {
+  // A successful request can still be rolled back before commit. This
+  // boundary also covers quota errors and a synchronous put failure partway
+  // through a batch (e.g. an uncloneable value).
+  private txn(mode: IDBTransactionMode, fn: (os: IDBObjectStore) => void): Promise<void> {
     return new Promise((resolve, reject) => {
       const txn = this.db!.transaction(STORE_NAME, mode);
-      const os = txn.objectStore(STORE_NAME);
-      const req = fn(os);
-      req.onsuccess = () => resolve();
-      req.onerror = () => reject(req.error);
+      txn.oncomplete = () => resolve();
+      txn.onabort = () => reject(txn.error ?? new Error("Transaction de synchronisation annulée."));
+      try {
+        fn(txn.objectStore(STORE_NAME));
+      } catch (error) {
+        txn.abort();
+        reject(error);
+      }
     });
   }
 }

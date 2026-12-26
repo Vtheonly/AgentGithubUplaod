@@ -57,6 +57,13 @@ gate desktop-electron-types npx --no-install tsc -p electron/tsconfig.json --noE
 gate desktop-lint npm run lint
 gate desktop-build env VITE_SUPABASE_URL=http://127.0.0.1:54321 VITE_SUPABASE_ANON_KEY=local-ci-public-key npm run build
 gate migration-guard npm run check:migrations
+# Also exercise account changes with the packaged Supabase flags. Use the
+# loopback-only namespace, synthetic identities and a repeatable shuffled order.
+gate desktop-session-vitest env VITE_USE_SUPABASE=true VITE_SUPABASE_URL=http://127.0.0.1:54321 VITE_SUPABASE_ANON_KEY=local-ci-public-key \
+  npx --no-install vitest run --minWorkers=1 --maxWorkers=1 --sequence.shuffle --sequence.seed=662 \
+  src/tests/infrastructure/t-662-signout-queue-preservation.test.tsx \
+  src/tests/infrastructure/t-022-sync-queue-correctness.test.ts \
+  src/tests/infrastructure/t-171-sync-recovery.test.ts
 gate desktop-vitest npx --no-install vitest run --maxWorkers=2 --minWorkers=1
 if grep -Eq 'Exact financial parity: SQL/Desktop [0-9]+ families; Website [0-9]+\.' "$logs/desktop-vitest"; then
   echo "Sibling Website parity output present"
