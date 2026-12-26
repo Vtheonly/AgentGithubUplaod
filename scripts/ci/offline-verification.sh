@@ -61,6 +61,7 @@ gate migration-guard npm run check:migrations
 # loopback-only namespace, synthetic identities and a repeatable shuffled order.
 gate desktop-session-vitest env VITE_USE_SUPABASE=true VITE_SUPABASE_URL=http://127.0.0.1:54321 VITE_SUPABASE_ANON_KEY=local-ci-public-key \
   npx --no-install vitest run --minWorkers=1 --maxWorkers=1 --sequence.shuffle --sequence.seed=662 \
+  src/tests/infrastructure/t-599-school-file.test.ts \
   src/tests/infrastructure/t-662-signout-queue-preservation.test.tsx \
   src/tests/infrastructure/t-022-sync-queue-correctness.test.ts \
   src/tests/infrastructure/t-171-sync-recovery.test.ts

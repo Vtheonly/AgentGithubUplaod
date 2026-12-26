@@ -85,6 +85,13 @@ try {
   if (!passed) throw new Error("Packaged sign-in or locked offline directory check failed");
   console.log("Packaged Windows ASAR rendered email, password and sign-in controls. Offline directory setup opened and locked again.");
 } finally {
-  if (app.pid && app.exitCode === null) app.kill();
+  if (app.pid && app.exitCode === null) {
+    const exited = new Promise(ok => app.once("exit", ok));
+    app.kill();
+    await exited;
+  }
   await rm(profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 300 });
 }
+
+// Five separate packaged launches, signed out and without a server.
+await import("./school-transfer.mjs");

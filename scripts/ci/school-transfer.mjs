@@ -1,0 +1,209 @@
+// Exercise the built UI. Only the opening snapshot is injected, in a fresh
+// test profile. The two workstations exchange actual files through the UI.
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { mkdtemp, readFile, mkdir, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { setTimeout as sleep } from "node:timers/promises";
+
+const fixture = JSON.parse(await readFile("src/tests/_helpers/synthetic-school.json", "utf8"));
+const windows = process.platform === "win32";
+const app = windows ? resolve("release/win-unpacked/El-Imtiyaz Desktop.exe") : process.argv[2];
+const root = await mkdtemp(resolve(tmpdir(), "ei-transfer-"));
+const archive = resolve(root, "files");
+const a = resolve(root, "a"), b = resolve(root, "b");
+await Promise.all([a,b,archive].map(dir => mkdir(dir)));
+
+async function until(get, label, limit = 20000) {
+  const end = Date.now() + limit;
+  while (Date.now() < end) {
+    const result = await get();
+    if (result) return result;
+    await sleep(125);
+  }
+  throw Error("Timeout: " + label);
+}
+
+async function workstation(profile, run) {
+  await rm(resolve(profile, "DevToolsActivePort"), { force: true });
+  const child = spawn(app, [
+    "--user-data-dir=" + profile, "--remote-debugging-address=127.0.0.1", "--remote-debugging-port=0",
+    "--host-resolver-rules=MAP * ~NOTFOUND", "--disable-background-networking", "--no-proxy-server",
+    ...windows ? [] : ["--disable-gpu", "--no-sandbox", "--allow-file-access-from-files", pathToFileURL(resolve("dist/index.html")).href],
+  ], { stdio: "ignore" });
+  let ws;
+  try {
+    const target = await until(async () => {
+      if (child.exitCode !== null) throw Error("Test process exited before sign-in");
+      try {
+        const port = Number((await readFile(resolve(profile,"DevToolsActivePort"),"utf8")).split("\n")[0]);
+        if (!port) return false;
+        const list = await (await fetch("http://127.0.0.1:" + port + "/json/list")).json();
+        return list.find(t => t.type === "page" && t.url.startsWith("file:") &&
+          (!windows || t.url.includes("app.asar/dist/index.html")) && t.webSocketDebuggerUrl?.startsWith("ws://127.0.0.1:" + port + "/"));
+      } catch { return false; }
+    }, "test window", 55000);
+    ws = new WebSocket(target.webSocketDebuggerUrl);
+    await new Promise((ok, fail) => { ws.onopen = ok; ws.onerror = fail; });
+    let sequence = 0;
+    const request = (method, params = {}) => new Promise((ok, fail) => {
+      const id = ++sequence;
+      const timer = setTimeout(() => fail(Error("Renderer timeout " + method)), 15000);
+      ws.onmessage = event => {
+        const msg = JSON.parse(event.data);
+        if (msg.id !== id) return;
+        clearTimeout(timer);
+        if (msg.error || msg.result?.exceptionDetails) fail(Error("Failed renderer action " + method + " #" + id));
+        else ok(msg.result);
+      };
+      ws.send(JSON.stringify({ method, id, params }));
+    });
+    const evaluate = async (fn, arg) => (await request("Runtime.evaluate", {
+      expression: "(" + fn.toString() + ")(" + JSON.stringify(arg) + ")", awaitPromise: true, returnByValue: true,
+      userGesture: true,
+    })).result.value;
+    const button = label => until(() => evaluate(label => {
+      const button = [...document.querySelectorAll("button")].find(e => !e.disabled && e.offsetWidth && e.innerText.trim() === label);
+      if (button) button.click();
+      return !!button;
+    }, label), "button " + label);
+    const fill = (name, value) => evaluate(([name,value]) => {
+      const input = document.querySelector('input[name="' + name + '"]');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    }, [name, value]);
+    const waitText = text => until(() => evaluate(txt => document.body.innerText.includes(txt), text), "screen " + text);
+    await request("Page.setDownloadBehavior", { behavior: "allow", downloadPath: archive });
+    await button("Base hors ligne");
+    const code = await until(() => evaluate(() => document.querySelector('input[name="local-code"]')?.value), "persistent public code");
+    assert.equal(code.length, 88);
+    await fill("local-alias", "trial");
+    await fill("local-secret", "temporary local trial only");
+    async function send(peer) {
+      const before = await readdir(archive);
+      await fill("peer-code", peer);
+      await button("Exporter pour ce poste");
+      const name = await until(async () => (await readdir(archive)).find(f => f.endsWith(".eibase") && !before.includes(f)), "encrypted transfer");
+      const file = resolve(archive, name);
+      const value = await readFile(file, "utf8");
+      assert(value.startsWith("EI2.") && !value.includes("Synthétique"));
+      return file;
+    }
+    async function receive(peer, file, install) {
+      await fill("peer-code", peer);
+      const { root } = await request("DOM.getDocument");
+      const { nodeId } = await request("DOM.querySelector", { nodeId: root.nodeId, selector: 'input[accept=".eibase"]' });
+      await request("DOM.setFileInputFiles", { nodeId, files: [file] });
+      await button(install ? "Installer la copie" : "Rapprocher sans remplacer");
+      await waitText("Enregistrement local confirmé");
+    }
+    async function choose() {
+      await waitText("Synthétique");
+      assert(await evaluate(() => {
+        const row = [...document.querySelectorAll("button")].find(e => e.innerText.includes("Synthétique"));
+        row?.click();
+        return !!row;
+      }));
+      await waitText("Solde");
+    }
+    const verifyLanguages = await run({ code, evaluate, button, fill, send, receive, choose, waitText });
+    await button("Verrouiller la base");
+    await until(() => evaluate(() => !document.querySelector('input[name="local-code"]') &&
+      !document.body.innerText.includes("Synthétique")), "lock");
+    if (verifyLanguages) {
+      for (const [locale, label, dir, font] of [["en", "Offline database", "ltr", "Inter"],
+        ["ar", "قاعدة البيانات المحلية", "rtl", "IBM Plex Sans Arabic"]]) {
+        await evaluate(value => localStorage.setItem("el-imtiyaz:prefs", JSON.stringify({ locale: value })), locale);
+        await request("Page.reload");
+        await waitText(label);
+        assert(await evaluate(async ([locale, label, dir, font]) => {
+          const faces = await document.fonts.load('14px "' + font + '"', label);
+          return document.documentElement.lang === locale && document.documentElement.dir === dir &&
+            faces.length > 0 && faces.every(face => face.status === "loaded");
+        }, [locale, label, dir, font]));
+      }
+      console.log("English and Arabic sign-in, writing direction and bundled fonts passed.");
+    }
+  } finally {
+    ws?.close();
+    if (child.exitCode === null) {
+      const exited = new Promise(ok => child.once("exit", ok));
+      child.kill();
+      await exited;
+    }
+  }
+}
+
+// Independent writer for the documented EI2L format. The test must also
+// open a database created before an app update, with a persistent key.
+async function seed(data) {
+  const bytes = s => new TextEncoder().encode(s);
+  const encode = a => btoa(String.fromCharCode(...new Uint8Array(a)));
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const password = document.querySelector('input[name="local-secret"]').value;
+  const k = await crypto.subtle.importKey("raw", bytes(password), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt, hash: "SHA-256", iterations: 100000 }, k,
+    { name: "AES-GCM", length: 256 }, false, ["encrypt"]);
+  const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, bytes(JSON.stringify(data)));
+  const file = ["EI2L", encode(salt), encode(iv), encode(encrypted)].join(".");
+  await new Promise((ok, fail) => {
+    const req = indexedDB.open("ei-offline-directory",1);
+    req.onupgradeneeded = () => req.result.createObjectStore("vault");
+    req.onerror = fail;
+    req.onsuccess = () => {
+      const db = req.result;
+      const tx = db.transaction("vault","readwrite");
+      tx.onabort = fail;
+      tx.oncomplete = () => { db.close(); ok(); };
+      tx.objectStore("vault").add({ file, revision:crypto.randomUUID() }, "school-v2:trial");
+    };
+  });
+}
+
+try {
+  let first, second, outgoing, back;
+  await workstation(b, async p => { second = p.code; });
+  await workstation(a, async p => {
+    first = p.code;
+    assert.notEqual(first, second);
+    await p.evaluate(seed, fixture);
+    await p.button("Ouvrir la base");
+    await p.choose();
+    await p.waitText("200,00");
+    outgoing = await p.send(second);
+  });
+  await workstation(b, async p => {
+    assert.equal(p.code, second);
+    await p.receive(first, outgoing, true);
+    await p.choose();
+    await p.fill("operator", "Trial");
+    await p.fill("cash", "50");
+    await p.button("Enregistrer un versement provisoire");
+    await p.waitText("150,00");
+  });
+  await workstation(b, async p => {
+    assert.equal(p.code, second);
+    await p.button("Ouvrir la base");
+    await p.choose();
+    await p.waitText("150,00");
+    await p.receive(first, outgoing, false);
+    await p.waitText("150,00");
+    back = await p.send(first);
+  });
+  await workstation(a, async p => {
+    assert.equal(p.code, first);
+    await p.button("Ouvrir la base");
+    await p.choose();
+    await p.receive(second, back, false);
+    await p.waitText("150,00");
+    await p.waitText("200,00");
+    await p.waitText("Opérations locales 1");
+    return true;
+  });
+  console.log("Offline A to B to A passed: two profiles, five launches, old replay, durable provisional cash and confirmed balance.");
+} finally {
+  await rm(root, { recursive: true, force: true, maxRetries: 8, retryDelay: 300 });
+}

@@ -7,6 +7,7 @@ import { getSupabaseClient, useSupabase } from "../infrastructure/supabase/backe
 import { DesktopWindowFrame } from "../shared/layout/window-frame";
 import { Button } from "../shared/ui/button";
 import { LoadingState } from "../shared/layout/state-views";
+import { SchoolButton } from "../features/auth/school-button";
 import { DirectoryButton } from "../features/auth/offline-directory";
 
 const Recovery = lazy(() => import("../features/crm/excel-import-modal").then(m => ({ default: m.ExcelImportModal })));
@@ -109,7 +110,7 @@ function Reader({ school, actor, review, children }: {
         {access === "pending" && review && <Button onClick={() => setRecover(true)}>{t("workstation.resume")}</Button>}
         {access === "reload" ? <Button onClick={() => window.location.reload()}>{t("workstation.refresh")}</Button> :
           <Button variant="outline" onClick={() => setRetry(n => n + 1)}>{t("workstation.retry")}</Button>}
-        <DirectoryButton />
+        <DirectoryButton /> <SchoolButton />
         <Button variant="outline" onClick={() => void signOut()}>{t("workstation.exit")}</Button>
       </div>
       {recover && review && <Suspense fallback={<LoadingState />}><Recovery open onOpenChange={setRecover} /></Suspense>}

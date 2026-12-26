@@ -23,6 +23,7 @@
  * Built with the same shadcn-style primitives as every other tab.
  */
 import { useEffect, useState } from "react";
+import { SchoolButton } from "../auth/school-button";
 import { DirectoryButton } from "../auth/offline-directory";
 import { RefreshCw, Trash2, AlertCircle, CheckCircle2, Clock, CloudOff, Cloud, RotateCcw } from "lucide-react";
 import { useAuth } from "../../app/providers/auth-provider";
@@ -172,7 +173,7 @@ function SessionSyncTab() {
 
   return (
     <div className="space-y-4 max-w-4xl">
-      <DirectoryButton />
+      <DirectoryButton /> <SchoolButton />
       {/* Status card */}
       <Card>
         <CardHeader>
