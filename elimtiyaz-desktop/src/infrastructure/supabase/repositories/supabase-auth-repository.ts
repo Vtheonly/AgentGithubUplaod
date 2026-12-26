@@ -67,7 +67,10 @@ export function mapPermissionCodes(codes: string[]): ReadonlySet<Permission> {
 }
 
 export class SupabaseAuthRepository implements AuthRepository {
-  constructor(private readonly client: SupabaseClient) {}
+  constructor(
+    private readonly client: SupabaseClient,
+    private readonly onSignIn?: () => void,
+  ) {}
 
   async signIn(email: string, password: string): Promise<Result<Session>> {
     const { data, error } = await this.client.auth.signInWithPassword({ email, password });
@@ -78,7 +81,9 @@ export class SupabaseAuthRepository implements AuthRepository {
       return Err(Errors.unauthorized("No user returned from Supabase"));
     }
 
-    return this.buildSession(data.user, data.session);
+    const session = await this.buildSession(data.user, data.session);
+    if (session.ok) this.onSignIn?.();
+    return session;
   }
 
   /**

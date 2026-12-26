@@ -138,7 +138,6 @@ export function getSupabaseRepositories(): Repositories {
   }
 
   const client = getSupabaseClient();
-  const auth = new SupabaseAuthRepository(client);
   // T-588 (BUG-017): the RBAC matrix persistence — the 0006 RPCs over
   // tenant_role_overrides (replaces the localStorage placebo).
   const rbac = new SupabaseRbacRepository(client);
@@ -186,6 +185,12 @@ export function getSupabaseRepositories(): Repositories {
   // with a mock-era `al-<gradeCode>` string → live HTTP 400 (22P02).
   const academicLevels = new SupabaseAcademicLevelRepository(client);
   const classes = new SupabaseClassRepository(client);
+  // Repository construction can precede a password login. Anonymous RLS
+  // legitimately returned an empty catalogue. Refresh once with the user's
+  // session, independently of token renewals and the finance polling loop.
+  const auth = new SupabaseAuthRepository(client, () => {
+    void Promise.allSettled([academicYears.refresh(), academicLevels.refresh(), classes.refresh()]);
+  });
   const subjects = new SupabaseSubjectRepository(client);
   const grades = new SupabaseGradeRepository(client);
   const attendance = new SupabaseAttendanceRepository(client);

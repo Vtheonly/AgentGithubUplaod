@@ -58,6 +58,10 @@ export const fr = {
     ratio: "Garçons parmi les données renseignées",
   },
   workstation: {
+    reviewCash: "Familles avec versements provisoires",
+    conflicts: "Familles avec versements simultanés à contrôler",
+    sharedPhone: "Préinscriptions avec un téléphone déjà utilisé. Vérifiez les dossiers avant validation.",
+    check: "À contrôler",
     intro: "Copie locale chiffrée des familles, élèves, classes et finances. Opérations à vérifier sur le serveur. Personnel autorisé uniquement.",
     alias: "Nom local de la base",
     password: "Mot de passe local, 14 caractères minimum",

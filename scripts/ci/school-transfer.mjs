@@ -121,6 +121,17 @@ async function workstation(profile, run) {
     await button("Verrouiller la base");
     await until(() => evaluate(() => !document.querySelector('input[name="local-code"]') &&
       !document.body.innerText.includes("Synthétique")), "lock");
+    if (upgrade === "portable") {
+      // The portable bootstrapper wraps a child Electron process. Let the
+      // app close through its own preload API and wait for extraction cleanup.
+      assert(await evaluate(() => {
+        if (!window.elImtiyaz?.window?.close) return false;
+        setTimeout(() => window.elImtiyaz.window.close(), 100);
+        return true;
+      }));
+      await until(() => child.exitCode !== null, "portable application exit", 40000);
+      assert.equal(child.exitCode, 0);
+    }
     if (verifyLanguages) {
       await checkTables(evaluate, request);
       console.log("Checking packaged languages");
@@ -218,7 +229,7 @@ async function createDraft(p) {
 }
 
 async function upgradeCheck(mode) {
-  assert(["prepare", "verify"].includes(mode));
+  assert(["prepare", "verify", "portable"].includes(mode));
   const profile = resolve(process.env.RUNNER_TEMP, "ei-version-upgrade");
   const publicKey = resolve(profile,"before.txt");
   if (mode === "prepare") await mkdir(profile);
@@ -241,13 +252,17 @@ async function upgradeCheck(mode) {
     await p.waitText("Opérations locales 1");
   });
   console.log(mode === "prepare" ? "Stored an offline payment before updating." :
+    mode === "portable" ? "Portable executable reopened the same pairing key, vault, payment and balances." :
     "Updated app reopened the same vault, pairing key, payment and both balances.");
 }
 
 try {
   if (upgrade) await upgradeCheck(upgrade);
   else {
-  let first, second, outgoing, back;
+  let first, second, outgoing, back, third, independent, concurrent;
+  const c = resolve(root, "c");
+  await mkdir(c);
+  await workstation(c, async p => { third = p.code; });
   console.log("Opening offline profile");
   await workstation(b, async p => { second = p.code; });
   console.log("Opening offline profile");
@@ -260,6 +275,7 @@ try {
     await p.choose();
     await p.waitText("200,00");
     outgoing = await p.send(second);
+    independent = await p.send(third);
   });
   console.log("Opening offline profile");
   await workstation(b, async p => {
@@ -294,9 +310,48 @@ try {
     await p.choose();
     await p.receive(second, back, false);
     await checkDraft(p);
+  });
+  console.log("Offline A to B to A passed: old replay, durable provisional cash, note, two-pupil draft and confirmed balance.");
+  await workstation(c, async p => {
+    assert.equal(p.code, third);
+    await p.receive(first, independent, true);
+    await p.choose();
+    await p.fill("operator", "Another operator");
+    await p.fill("cash", "50");
+    await p.button("Enregistrer un versement provisoire");
+    await p.waitText("150,00");
+    await createDraft(p);
+    concurrent = await p.send(first);
+  });
+  const conflict = "Familles avec versements simultanés à contrôler · 1";
+  await workstation(a, async p => {
+    await p.button("Ouvrir la base");
+    await p.waitText("Opérations locales 2");
+    await p.receive(third, concurrent, false);
+    await p.waitText(conflict);
+    await p.waitText("Préinscriptions avec un téléphone déjà utilisé");
+  });
+  await workstation(a, async p => {
+    await p.button("Ouvrir la base");
+    await p.waitText(conflict);
+    await p.receive(second, back, false);
+    await p.waitText("Opérations locales 4");
+    assert(await p.evaluate(() => {
+      const review = [...document.querySelectorAll("summary")].find(
+        s => s.textContent.includes("Familles avec versements provisoires"));
+      if (!review) return false;
+      review.click();
+      review.parentElement.querySelector("button").click();
+      return true;
+    }));
+    await p.waitText("Le solde provisoire est suspendu");
+    await p.waitText("200,00");
+    assert(await p.evaluate(() =>
+      !document.querySelector('input[name="cash"]') &&
+      new Set([...document.querySelectorAll("small")].map(s => s.textContent).filter(s => s.startsWith("PROV-"))).size === 2));
     return true;
   });
-  console.log("Offline A to B to A passed: two profiles, five launches, old replay, durable provisional cash, note, two-pupil draft and confirmed balance.");
+  console.log("Three PCs, nine launches. Equal independent payments and matching phones flagged on restart. No provisional double counting.");
   }
 } finally {
   await rm(root, { recursive: true, force: true, maxRetries: 8, retryDelay: 300 });

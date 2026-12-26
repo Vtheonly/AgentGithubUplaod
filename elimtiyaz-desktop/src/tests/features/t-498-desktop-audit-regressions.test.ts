@@ -185,7 +185,7 @@ describe("T-498 §4 — class gradeYear derives from the canonical helper", () =
   );
 
   it("mapClassRow uses gradeYearFromGradeLevel (the students' derivation)", () => {
-    expect(file).toContain("gradeYear: gradeYearFromGradeLevel(row.grade_code as GradeLevel) ?? 1");
+    expect(file).toContain("gradeYear: gradeYearFromGradeLevel(gradeCode) ?? 1");
   });
 
   it("the includes(\"ap\") parseInt hack is GONE", () => {

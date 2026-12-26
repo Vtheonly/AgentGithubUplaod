@@ -108,6 +108,8 @@ jobs:
             throw 'The installed application did not update'
           }
           node ../scripts/ci/school-transfer.mjs "$destination/El-Imtiyaz Desktop.exe" verify
+          $portable = Get-Item release/*-win-x64-portable.exe
+          node ../scripts/ci/school-transfer.mjs $portable.FullName portable
           $files = @(Get-ChildItem release/*-win-x64-*.exe -File)
           if ($files.Count -ne 2) { throw 'Expected installer and portable executable' }
           $files | Get-FileHash -Algorithm SHA256 | ForEach-Object {

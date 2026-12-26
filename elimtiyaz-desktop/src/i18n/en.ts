@@ -62,6 +62,10 @@ export const en = {
     ratio: "Boys among pupils with recorded gender",
   },
   workstation: {
+    reviewCash: "Families with provisional payments",
+    conflicts: "Families with concurrent payments to check",
+    sharedPhone: "Preregistrations with a phone number already in use. Check the records before confirming.",
+    check: "Review",
     intro: "Encrypted local copy of families, pupils, classes and finances. Changes need server review. Authorized staff only.",
     alias: "Local database name",
     password: "Local password, 14 characters minimum",

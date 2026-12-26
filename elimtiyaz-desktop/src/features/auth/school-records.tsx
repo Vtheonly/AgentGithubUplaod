@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "../../shared/ui/button";
 import { Input } from "../../shared/ui/input";
 import { deviceId } from "../../infrastructure/offline/workstation";
-import { account, draftRegistration, recordCash, type SchoolDatabase } from "../../infrastructure/offline/school-database";
+import { account, draftRegistration, recordCash, reviewSchool, type SchoolDatabase } from "../../infrastructure/offline/school-database";
 
 export function download(content: string, filename: string) {
   const link = document.createElement("a");
@@ -42,7 +42,12 @@ export function SchoolRecords({ data, save, run, setDirty }: {
     }
     return map;
   }, [base]);
-  const family = base.families.find(p => p.id === selected && !p.deleted_at);
+  const people = useMemo(() => new Map(base.families.filter(p => !p.deleted_at).map(p => [p.id,p])), [base]);
+  const groups = useMemo(() => new Map(base.classes.map(g => [g.id,g.name])), [base]);
+  const years = useMemo(() => new Map(base.years.map(y => [y.id,y.code])), [base]);
+  const { payments, sharedPhone } = useMemo(() => reviewSchool(data), [data]);
+  const conflicts = payments.filter(p => p.conflict).length;
+  const family = people.get(selected);
   const info = useMemo(() => family ? account(data, family.id) : null, [data, family]);
   const matches = base.families.filter(p => !p.deleted_at && [label(p), p.primary_phone, ...(names.get(p.id) ?? [])]
     .join(" ").toLowerCase().includes(query.trim().toLowerCase())).slice(0, 50);
@@ -51,6 +56,21 @@ export function SchoolRecords({ data, save, run, setDirty }: {
       {w("date")} {when(base.captured)} · {w("families")} {base.families.filter(p => !p.deleted_at).length}
       {" · "}{w("students")} {base.students.filter(s => !s.deleted_at).length} · {w("operations")} {data.events.length}
     </div>
+    {conflicts > 0 && <p role="alert" className="font-semibold text-status-danger">{w("conflicts")} · {conflicts}</p>}
+    {sharedPhone.size > 0 && <p role="status" className="text-sm">{w("sharedPhone")} · {sharedPhone.size}</p>}
+    {payments.length > 0 && <details className="rounded-lg border p-3 text-sm">
+      <summary className="cursor-pointer">{w("reviewCash")} · {payments.length}</summary>
+      <div className="max-h-48 overflow-auto">
+        {payments.map(({ family: id, count, conflict }) => {
+          const parent = people.get(id);
+          return parent && <button type="button" key={id} disabled={!!value} aria-pressed={selected === id}
+            onClick={() => select(id)} className="block w-full break-words border-b p-2 text-start hover:bg-accent aria-pressed:bg-accent">
+            {conflict && <strong className="text-status-danger">{w("check")} · </strong>}
+            {label(parent)} · <bdi>{parent.primary_phone}</bdi> · {count}
+          </button>;
+        })}
+      </div>
+    </details>}
     <label className="block">{w("operator")}<Input name="operator" value={operator} maxLength={180} onChange={e => setOperator(e.target.value)} /></label>
     <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
       <div className="min-w-0">
@@ -81,6 +101,7 @@ export function SchoolRecords({ data, save, run, setDirty }: {
         </>}
         {info.records.map(e => <div key={e.id} className="border-t py-2">
           {when(e.at)} · {e.operator} · {sum(e.amount)}
+          <small className="block font-mono" dir="ltr">PROV-{e.id}</small>
           <button type="button" className="block text-start underline" onClick={() => download([
             "JUSTIFICATIF PROVISOIRE — NE VAUT PAS REÇU OFFICIEL", "PROV-" + e.id,
             label(family), "Espèces · " + sum(e.amount), when(e.at), e.operator,
@@ -92,7 +113,10 @@ export function SchoolRecords({ data, save, run, setDirty }: {
     <details className="space-y-2 border-t py-2">
       <summary className="cursor-pointer">{w("registration")}</summary>
       {data.events.map(e => e.kind === "registration" && <p key={e.id} className="break-words text-sm">
-        {e.parent} · {e.phone} · {e.pupils.map(p => p.name).join(", ")} · {when(e.at)}</p>)}
+        {sharedPhone.has(e.id) && <strong className="block">{w("check")} · {w("phone")}</strong>}
+        {e.parent} · {e.phone} · {e.pupils.map(p => p.name).join(", ")} · {when(e.at)} · {e.operator}
+        {e.pupils.map(p => <small key={p.id} className="block">{p.name} · <bdi>{p.birth}</bdi> · {years.get(p.year)} · {groups.get(p.group)}</small>)}
+      </p>)}
       <form className="space-y-2" onChange={() => setEditing(true)}
         onSubmit={event => {
           event.preventDefault();

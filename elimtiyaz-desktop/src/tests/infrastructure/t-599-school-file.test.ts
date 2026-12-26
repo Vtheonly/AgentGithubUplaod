@@ -1,7 +1,7 @@
 // @vitest-environment node
 import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
-import { account, draftRegistration, mergeSchool, recordCash, validateDatabase } from "../../infrastructure/offline/school-database";
+import { account, reviewSchool, draftRegistration, mergeSchool, recordCash, validateDatabase } from "../../infrastructure/offline/school-database";
 import { exportSchool, importSchool, openSchool, saveSchool, stationCode, stationKeys } from "../../infrastructure/offline/school-file";
 import fixture from "../_helpers/synthetic-school.json";
 
@@ -73,6 +73,30 @@ describe("manual transport without a backend", () => {
     expect(() => mergeSchool(result, { ...first, base: { ...first.base, school: uuid() } })).toThrow();
     expect(() => mergeSchool(result, { ...first, project: "https://another.invalid" })).toThrow();
     expect(() => mergeSchool(result, { ...first, base: { ...first.base, captured: new Date().toISOString() } })).toThrow();
+  });
+
+  it("finds conflicts before anyone opens a family, without counting an old replay twice", () => {
+    const first = recordCash(initial, family, 50, "Alpha", a);
+    const copy = mergeSchool(first, first);
+    expect(reviewSchool(copy).payments).toEqual([{ family, count: 1, conflict: false }]);
+    const conflict = mergeSchool(copy, recordCash(initial, family, 50, "Beta", b));
+    expect(reviewSchool(mergeSchool(conflict, copy)).payments).toEqual([{ family, count: 2, conflict: true }]);
+    expect(account(conflict, family)).toMatchObject({ confirmed: 200, conflict: true });
+  });
+
+  it("flags shared phones for review without deleting drafts, guessing identity or counting placeholders", () => {
+    const left = register(a);
+    const right = register(b);
+    expect(reviewSchool(mergeSchool(left, left)).sharedPhone.size).toBe(0);
+    const both = mergeSchool(left, right);
+    expect(reviewSchool(both).sharedPhone.size).toBe(2);
+    expect(both.events).toHaveLength(2);
+    const event = right.events[0];
+    if (event.kind !== "registration") throw Error();
+    const same = { ...event, phone: "+213 550 00 00 01" };
+    expect(reviewSchool({ ...right, events: [same] }).sharedPhone.has(event.id)).toBe(true);
+    const dummy = { ...same, phone: "0000000000" };
+    expect(reviewSchool({ ...right, events: [dummy,{ ...dummy, id: uuid() }] }).sharedPhone.size).toBe(0);
   });
 
   it("keeps both queue revisions without scheduling replay or reviving a deleted row", async () => {

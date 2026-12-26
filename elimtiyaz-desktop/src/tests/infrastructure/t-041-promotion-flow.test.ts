@@ -62,6 +62,24 @@ afterAll(() => {
 
 const TENANT = "00000000-0000-0000-0000-000000000001";
 
+it("a late signed-out response cannot erase the signed-in school year", async () => {
+  let finish!: (value: { data: unknown[] }) => void;
+  const before = new Promise<{ data: unknown[] }>(resolve => { finish = resolve; });
+  let first = true;
+  const client = { from: () => ({ select: () => ({ order: () => {
+    if (first) { first = false; return before; }
+    return Promise.resolve({ data: [{ code: "2026-2027", is_current: true }] });
+  } }) }) } as unknown as SupabaseClient;
+  const years = new SupabaseAcademicYearRepository(client);
+  const seen: string[][] = [];
+  const dispose = years.observeAll().subscribe(rows => seen.push(rows.map(y => y.code)));
+  await years.refresh();
+  finish({data: []});
+  await before;
+  dispose();
+  expect(seen.at(-1)).toEqual(["2026-2027"]);
+});
+
 interface RpcCall {
   fn: string;
   args: Record<string, unknown>;

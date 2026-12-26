@@ -234,6 +234,25 @@ describe("T-313 — createAcademicYear carries tenant_id (ACAD-104)", () => {
 });
 
 describe("T-313 — createClass carries tenant_id (ACAD-104)", () => {
+  it("reads a code-only section through its actual academic level on refresh", async () => {
+    const row = { id: UUID_A, tenant_id: TENANT_ID, name: null, code: "3AM-C",
+      grade_code: null, academic_levels: { grade_code: "3am" }, academic_years: { code: "2027-2028" } };
+    const client = { from: (table: string) => {
+      const q = {
+        select: () => q, eq: () => q, not: () => q,
+        is: async () => ({ data: [] }),
+        order: async () => ({ data: table === "classes" ? [row] : [] }),
+      };
+      return q;
+    } } as unknown as SupabaseClient;
+    const repo = new SupabaseClassRepository(client);
+    await repo.refresh();
+    const seen: AcademicClass[] = [];
+    const dispose = repo.observe().subscribe(classes => seen.push(...classes));
+    dispose();
+    expect(seen[0]).toMatchObject({ name: "3AM-C", gradeCode: "3am", level: "cem", gradeYear: 3 });
+  });
+
   it("stamps the working tenant on the INSERT payload", async () => {
     const captures: InsertCapture[] = [];
     const repo = new SupabaseClassRepository(makeCapturingClient(captures));

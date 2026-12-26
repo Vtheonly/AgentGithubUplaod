@@ -1,3 +1,4 @@
+import { normalizePhones } from "../../domain/identity/normalize";
 import { z } from "zod";
 import { allocatePaymentToInstallments } from "../../domain/calc/payment/waterfall-allocator";
 import { computeParentSummary } from "../../domain/calc/ledger/balance";
@@ -140,6 +141,45 @@ export function mergeSchool(local: SchoolDatabase, incoming: SchoolDatabase): Sc
     held: [...records.values()].sort((a,b) => a.original < b.original ? -1 : a.original > b.original ? 1 : 0) });
 }
 
+// Two successors of one acknowledged state require review even when
+// amounts, operators or collection times happen to match.
+function successors(records: Cash[]) {
+  const next = new Map<string | null, Cash>();
+  for (const record of records) {
+    if (next.has(record.previous)) return null;
+    next.set(record.previous, record);
+  }
+  return next;
+}
+
+export function reviewSchool(data: SchoolDatabase) {
+  const cashByFamily = new Map<string, Cash[]>();
+  const phones = new Map<string, number>();
+  const countPhone = (raw: string | null) => {
+    for (const phone of normalizePhones(raw)) phones.set(phone, (phones.get(phone) ?? 0) + 1);
+  };
+  const sharedPhone = new Set<string>();
+  for (const event of data.events) {
+    if (event.kind === "cash") {
+      const group = cashByFamily.get(event.family) ?? [];
+      group.push(event);
+      cashByFamily.set(event.family, group);
+    } else countPhone(event.phone);
+  }
+  if (phones.size) {
+    for (const family of data.base.families) if (!family.deleted_at) countPhone(family.primary_phone);
+    for (const event of data.events) {
+      if (event.kind === "registration" && normalizePhones(event.phone).some(p => (phones.get(p) ?? 0) > 1)) {
+        sharedPhone.add(event.id);
+      }
+    }
+  }
+  const payments = Array.from(cashByFamily, ([family, records]) => ({
+    family, count: records.length, conflict: !successors(records),
+  })).sort((a,b) => Number(b.conflict) - Number(a.conflict));
+  return { payments, sharedPhone };
+}
+
 export function account(data: SchoolDatabase, family: string) {
   const { base } = data;
   const parent = base.families.find(f => f.id === family && !f.deleted_at);
@@ -150,11 +190,8 @@ export function account(data: SchoolDatabase, family: string) {
   const schedule = base.installments.filter(i => i.parent_id === family)
     .map(i => mapInstallmentRow({ ...i, tenant_id: base.school } as InstallmentRow));
   const records = data.events.filter((e): e is Cash => e.kind === "cash" && e.family === family);
-  const following = new Map<string | null, Cash>();
-  for (const e of records) {
-    if (following.has(e.previous)) return { confirmed, records, conflict: true as const };
-    following.set(e.previous, e);
-  }
+  const following = successors(records);
+  if (!following) return { confirmed, records, conflict: true as const };
   let previous: string | null = null;
   for (let index = 0; index < records.length; index++) {
     const e: Cash | undefined = following.get(previous);

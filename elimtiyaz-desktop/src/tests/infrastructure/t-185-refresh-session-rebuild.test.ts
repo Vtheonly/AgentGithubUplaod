@@ -97,6 +97,16 @@ function makeClient(opts: { refreshError?: unknown } = {}) {
 }
 
 describe("T-185 — refreshSession rebuilds without a password grant (AUTH-301)", () => {
+  it("reseeds the school catalogue once after sign-in, never on token renewal", async () => {
+    const { client } = makeClient();
+    let seeds = 0;
+    const repo = new SupabaseAuthRepository(client, () => { seeds++; });
+    expect((await repo.signIn(PROFILE.email, "trial")).ok).toBe(true);
+    expect(seeds).toBe(1);
+    expect((await repo.refreshSession()).ok).toBe(true);
+    expect(seeds).toBe(1);
+  });
+
   it("returns the rebuilt Session and NEVER issues a password grant", async () => {
     const { client, signInCalls } = makeClient();
     const repo = new SupabaseAuthRepository(client);

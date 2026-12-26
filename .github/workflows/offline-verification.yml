@@ -7,6 +7,12 @@ on:
     paths:
       - 'elimtiyaz-desktop/src/tests/infrastructure/workflow-event-bridge.test.ts'
       - 'elimtiyaz-desktop/src/domain/calc/academics/**'
+      - 'elimtiyaz-desktop/src/infrastructure/offline/**'
+      - 'elimtiyaz-desktop/src/features/auth/**'
+      - 'elimtiyaz-desktop/src/app/providers/auth-provider.tsx'
+      - 'elimtiyaz-desktop/src/infrastructure/supabase/repositories/supabase-academic-repository.ts'
+      - 'elimtiyaz-desktop/src/infrastructure/supabase/repositories/supabase-auth-repository.ts'
+      - 'elimtiyaz-desktop/src/infrastructure/supabase/supabase-repositories.ts'
       - 'elimtiyaz-desktop/src/domain/calc/timetable/**'
       - 'elimtiyaz-desktop/src/infrastructure/*/repositories/*timetable-repository.ts'
       - 'elimtiyaz-desktop/src/tests/infrastructure/*timetable*.test.ts'

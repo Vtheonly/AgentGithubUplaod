@@ -93,13 +93,15 @@ export class SupabaseAcademicYearRepository implements AcademicYearRepository {
     this.refresh();
   }
 
-  private async refresh(): Promise<void> {
+  private sequence = 0;
+  async refresh(): Promise<void> {
+    const request = ++this.sequence;
     const { data } = await this.client
       .from("academic_years")
       .select("*")
       .order("start_date", { ascending: false });
 
-    if (data) {
+    if (request === this.sequence && data) {
       this.subject.set(data.map(mapAcademicYearRow));
     }
   }
@@ -290,14 +292,16 @@ export class SupabaseAcademicLevelRepository implements AcademicLevelRepository 
     this.refresh();
   }
 
-  private async refresh(): Promise<void> {
+  private sequence = 0;
+  async refresh(): Promise<void> {
+    const request = ++this.sequence;
     const { data } = await this.client
       .from("academic_levels")
       .select("*")
       .eq("is_active", true)
       .order("sort_order", { ascending: true });
 
-    if (data) {
+    if (request === this.sequence && data) {
       this.subject.set(data.map(mapAcademicLevelRow));
     }
   }
@@ -325,6 +329,7 @@ export class SupabaseAcademicLevelRepository implements AcademicLevelRepository 
 // ============================================================================
 export class SupabaseClassRepository implements ClassRepository {
   private readonly subject = new SubjectBehavior<AcademicClass[]>([]);
+  private sequence = 0;
   /** Per-class enrolled-student counts (students.class_id histogram). */
   private enrolledByClass = new Map<string, number>();
 
@@ -340,6 +345,7 @@ export class SupabaseClassRepository implements ClassRepository {
    * instead of waiting for the CROSS-104 TTL/focus policy.
    */
   async refresh(): Promise<void> {
+    const request = ++this.sequence;
     try {
       const [{ data, error }, enrolled] = await Promise.all([
         this.client
@@ -347,7 +353,7 @@ export class SupabaseClassRepository implements ClassRepository {
           .select(
             `
             *,
-            academic_years!inner(code, label)
+            academic_years!inner(code, label), academic_levels(grade_code)
           `,
           )
           .eq("is_active", true)
@@ -368,7 +374,9 @@ export class SupabaseClassRepository implements ClassRepository {
           .is("deleted_at", null),
       ] as const);
 
+      if (request !== this.sequence) return;
       if (error) throw error;
+      if (enrolled.error) throw enrolled.error;
 
       this.enrolledByClass = new Map<string, number>();
       for (const row of (enrolled.data ?? []) as { class_id: string | null }[]) {
@@ -476,7 +484,7 @@ export class SupabaseClassRepository implements ClassRepository {
           : null,
         homeroom_teacher_name: input.homeroomTeacherName,
       })
-      .select(`*, academic_years!inner(code, label)`)
+      .select(`*, academic_years!inner(code, label), academic_levels(grade_code)`)
       .single();
 
     if (error) return Err(supabaseErrorToAppError(error));
@@ -511,7 +519,7 @@ export class SupabaseClassRepository implements ClassRepository {
       .from("classes")
       .update(patch)
       .eq("id", id)
-      .select(`*, academic_years!inner(code, label)`)
+      .select(`*, academic_years!inner(code, label), academic_levels(grade_code)`)
       .single();
 
     if (error) return Err(supabaseErrorToAppError(error));
@@ -1919,6 +1927,7 @@ function mapClassRow(
   row: Record<string, any>,
   enrolledCount?: number,
 ): AcademicClass {
+  const gradeCode = (row.grade_code ?? row.academic_levels?.grade_code) as GradeLevel;
   const cycleMap: Record<string, AcademicLevel> = {
     prescolaire_1: "primaire",
     prescolaire_2: "primaire",
@@ -1942,12 +1951,12 @@ function mapClassRow(
     academicYearId: row.academic_year_id,
     academicLevelId: row.academic_level_id,
     code: row.code,
-    name: row.name,
-    gradeCode: row.grade_code as GradeLevel,
+    name: row.name?.trim() || row.code,
+    gradeCode,
     // T-401 (0107): the class's academic classification (NULL = untagged).
     filiereCode: row.filiere_code ?? null,
     specialiteCode: row.specialite_code ?? null,
-    level: cycleMap[row.grade_code] ?? "primaire",
+    level: cycleMap[gradeCode] ?? "primaire",
     // T-498 (D2): the canonical derivation — gradeYearFromGradeLevel (the
     // ONE helper students use, supabase-shared-repositories.ts:738 /
     // mapStudentRow:2058 / the mock's own class mapper:1127). The previous
@@ -1959,7 +1968,7 @@ function mapClassRow(
     // them — a mock↔live divergence with a direct user-facing break.
     // grade_code is free-text/nullable at the DB level: an unknown code
     // keeps the legacy year-1 fallback (the domain field is required).
-    gradeYear: gradeYearFromGradeLevel(row.grade_code as GradeLevel) ?? 1,
+    gradeYear: gradeYearFromGradeLevel(gradeCode) ?? 1,
     section: row.section,
     room: row.room,
     capacity: row.capacity ?? null,
