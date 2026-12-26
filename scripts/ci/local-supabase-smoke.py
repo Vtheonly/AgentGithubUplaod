@@ -1396,11 +1396,19 @@ select p.tenant_id,p.id,r.id from activated p cross join roles r where r.code='w
                 expect(dialog).not_to_contain_text(re.compile(accounts[1-i][2],re.I))
                 result.click()
                 page.wait_for_function("() => localStorage.getItem('el-imtiyaz.session') && Object.keys(localStorage).some(k => k.startsWith('el-imtiyaz:recent-searches') && k.includes('" + school + "'))")
+                # Search navigation loads CRM lazily. Escape before the drawer
+                # mounts leaves it blocking the next navigation.
+                details = page.get_by_text("Coordonnées Administratives", exact=True).first
+                expect(details).to_be_visible(timeout=30000)
                 page.keyboard.press("Escape")
+                expect(details).to_be_hidden()
+                print("Checking recent search after leaving CRM", i+1, flush=True)
                 page.locator('nav a[href$="/settings"]').first.click()
                 palette()
                 expect(page.get_by_role("dialog").last).to_contain_text(re.compile(label,re.I))
                 page.keyboard.press("Escape")
+                expect(field).to_be_hidden()
+                print("Signing out of packaged school", i+1, flush=True)
                 leave()
 
             print("Checking restricted staff on the same profile", flush=True)
