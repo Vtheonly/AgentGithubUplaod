@@ -29,7 +29,7 @@
 import type { Repositories } from "../app/providers/repository-provider";
 import { parentDisplayName } from "../domain/model/parent";
 import { Permission } from "../core/rbac/permissions";
-import { can } from "../core/rbac/session";
+import { can, isSuperAdmin } from "../core/rbac/session";
 import { formatDzdPlain } from "../core/format/currency";
 import type { Session } from "../core/rbac/session";
 
@@ -64,6 +64,7 @@ export const SEARCH_TYPE_PERMISSIONS: Record<SearchResultType, Permission> = {
  * topbar does not render the palette without a session anyway.
  */
 export function permittedSearchTypes(session: Session | null): SearchResultType[] {
+  if (!session?.tenantId?.trim()) return [];
   return (Object.keys(SEARCH_TYPE_PERMISSIONS) as SearchResultType[]).filter((t) =>
     can(session, SEARCH_TYPE_PERMISSIONS[t]),
   );
@@ -90,7 +91,11 @@ export function makeSearchIndex(repos: Repositories, session: Session | null): S
   return {
     async search(query: string): Promise<SearchResult[]> {
       const q = query.trim().toLowerCase();
-      if (!q) return [];
+      const school = session?.tenantId;
+      if (!q || !school?.trim()) return [];
+      // A repository may still be publishing its previous snapshot during
+      // a school switch. Check the actual row before projecting a label.
+      const here = (row: { tenantId: string }) => row.tenantId === school;
 
       // T-542 / SEC-120: the permission gate runs BEFORE the repository is
       // touched — an unpermitted type is NEVER QUERIED (no repository call,
@@ -118,7 +123,7 @@ export function makeSearchIndex(repos: Repositories, session: Session | null): S
 
       // Parents
       if (parentRes?.ok) {
-        for (const p of parentRes.value.slice(0, MAX_RESULTS_PER_TYPE)) {
+        for (const p of parentRes.value.filter(here).slice(0, MAX_RESULTS_PER_TYPE)) {
           results.push({
             type: "parent",
             id: p.id,
@@ -131,7 +136,7 @@ export function makeSearchIndex(repos: Repositories, session: Session | null): S
 
       // Students
       if (studentRes && studentRes.ok) {
-        for (const s of studentRes.value.slice(0, MAX_RESULTS_PER_TYPE)) {
+        for (const s of studentRes.value.filter(here).slice(0, MAX_RESULTS_PER_TYPE)) {
           results.push({
             type: "student",
             id: s.id,
@@ -144,7 +149,7 @@ export function makeSearchIndex(repos: Repositories, session: Session | null): S
 
       // Payments — search by receipt number / method
       let paymentCount = 0;
-      for (const pmt of payments ?? []) {
+      for (const pmt of (payments ?? []).filter(here)) {
         if (paymentCount >= MAX_RESULTS_PER_TYPE) break;
         const receiptMatch = pmt.receiptNumber?.toLowerCase().includes(q);
         const methodMatch = pmt.method?.toLowerCase().includes(q);
@@ -162,7 +167,7 @@ export function makeSearchIndex(repos: Repositories, session: Session | null): S
 
       // Expenses — search by requestCode / payee / title / description
       let expenseCount = 0;
-      for (const exp of expenses ?? []) {
+      for (const exp of (expenses ?? []).filter(here)) {
         if (expenseCount >= MAX_RESULTS_PER_TYPE) break;
         const codeMatch = exp.requestCode?.toLowerCase().includes(q);
         const payeeMatch = exp.payee?.toLowerCase().includes(q);
@@ -183,7 +188,7 @@ export function makeSearchIndex(repos: Repositories, session: Session | null): S
       // Audit — search by entity ID / action / actor name
       if (auditRes?.ok) {
         let auditCount = 0;
-        for (const entry of auditRes.value) {
+        for (const entry of auditRes.value.filter(here)) {
           if (auditCount >= MAX_RESULTS_PER_TYPE) break;
           const entityMatch = entry.entityId?.toLowerCase().includes(q);
           const actionMatch = entry.action?.toLowerCase().includes(q);
@@ -203,7 +208,10 @@ export function makeSearchIndex(repos: Repositories, session: Session | null): S
 
       // Personnel — search by name / staffCategory / phone / email
       let personnelCount = 0;
-      for (const person of personnel ?? []) {
+      for (const person of (personnel ?? []).filter(here)) {
+        // The staff hub includes a personal workspace. Its directory is
+        // reserved for administrators, even when staff can see themselves.
+        if (!isSuperAdmin(session) && (!person.userId || person.userId !== session?.userId)) continue;
         if (personnelCount >= MAX_RESULTS_PER_TYPE) break;
         const nameMatch = `${person.firstName} ${person.lastName}`.toLowerCase().includes(q);
         const categoryMatch = person.staffCategory?.toLowerCase().includes(q);
@@ -241,7 +249,8 @@ export interface RecentSearch {
 
 // A legacy unscoped list has no provable owner. Never adopt it on login.
 function recentKey(session: Session): string {
-  return RECENT_SEARCHES_KEY + ":" + JSON.stringify([session.tenantId, session.userId]);
+  if (!session.tenantId?.trim()) throw new Error("Établissement requis.");
+  return RECENT_SEARCHES_KEY + ":" + JSON.stringify([session.tenantId, session.userId, session.role, permittedSearchTypes(session)]);
 }
 
 export function loadRecentSearches(session: Session): RecentSearch[] {

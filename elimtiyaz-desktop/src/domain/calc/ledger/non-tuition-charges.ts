@@ -81,6 +81,7 @@ export function buildClubEnrollmentCharge(
     (s) => s.qualifier === qualifierMap[clubCategory],
   );
   const amount = fromSeed?.amount ?? CLUB_CATEGORY_PRICE[clubCategory];
+  if (!input.tenantId?.trim()) throw new Error("Établissement requis pour la facturation.");
   return createChargeEntry({
     tenantId: input.tenantId,
     parentId: input.parentId,
@@ -128,6 +129,7 @@ export function buildTherapyCharge(
   const kindLabelFr =
     therapyKind === "psychology" ? "Psychologie" : "Orthophonie";
   const periodLabelFr = period === "annual" ? "Annuel" : "Semestre";
+  if (!input.tenantId?.trim()) throw new Error("Établissement requis pour la facturation.");
   return createChargeEntry({
     tenantId: input.tenantId,
     parentId: input.parentId,
@@ -206,6 +208,7 @@ export function buildAdditionalServiceCharge(
   if (amount <= 0) {
     throw new Error(`No price configured for service: ${serviceQualifier}`);
   }
+  if (!input.tenantId?.trim()) throw new Error("Établissement requis pour la facturation.");
   return createChargeEntry({
     tenantId: input.tenantId,
     parentId: input.parentId,

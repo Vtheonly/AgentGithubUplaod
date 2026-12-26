@@ -385,6 +385,7 @@ function SessionTopbar() {
           <DropdownMenuTrigger asChild>
             <button
               type="button"
+              data-testid="staff-profile-menu"
               className="flex items-center gap-2 rounded-md p-1 transition-colors hover:bg-accent/10"
             >
               <Avatar className="h-7 w-7">

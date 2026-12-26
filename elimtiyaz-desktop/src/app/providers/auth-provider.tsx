@@ -33,6 +33,7 @@ import { isExpired } from "../../core/rbac/session";
 import { Permission } from "../../core/rbac/permissions";
 import { isNetworkError } from "../../core/app-error";
 import { useRepositories } from "./repository-provider";
+import { useSupabase } from "../../infrastructure/supabase/backend-access";
 import { AuditActions } from "../../core/audit-actions";
 import { logger } from "../../core/logger";
 
@@ -224,6 +225,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // re-scopes the visible snapshot on every session change.
     clearSession();
     setSession(null);
+    // Drop the process-wide roster caches, outstanding subscriptions and
+    // delta cursors before the next user signs in. Durable work stays on disk.
+    if (useSupabase) window.location.reload();
   }, [repos]);
 
   const switchTenant = useCallback(

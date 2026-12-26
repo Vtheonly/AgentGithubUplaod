@@ -53,6 +53,21 @@ describe("Desktop staff access", () => {
       expect(evaluate(Personnel.requirement, { ...ctx, session: actor(role) }).kind).not.toBe("enabled");
     }
   });
+  it("discards stale school entries, unrelated employees and broader account history", async () => {
+    const row = { tenantId:"school-a", userId:"one", id:"self", firstName:"Test", lastName:"User" };
+    const people = [row, {...row,tenantId:"school-b",id:"foreign"}, {...row,userId:"two",id:"colleague"}];
+    const read = vi.fn(() => ({ get: () => people }));
+    const repos = { personnel: { observe: read } } as unknown as Parameters<typeof makeSearchIndex>[0];
+    const worker = actor();
+    expect((await makeSearchIndex(repos,worker).search("Test")).map(p => p.id)).toEqual(["self"]);
+    const admin = { ...worker, role:Role.SuperAdmin };
+    expect((await makeSearchIndex(repos,admin).search("Test")).map(p=>p.id)).toEqual(["self","colleague"]);
+    saveRecentSearch({ type:"personnel",id:"colleague",label:"Test",route:"/personnel",subtitle:"" },admin);
+    expect(loadRecentSearches(worker)).toEqual([]);
+    expect(await makeSearchIndex(repos,{ ...admin,tenantId:null }).search("Test")).toEqual([]);
+    expect(read).toHaveBeenCalledTimes(2);
+    clearRecentSearches(admin);
+  });
   it("retains all seven sections for an administrator", () => {
     session = actor(Role.SuperAdmin);
     const { container } = render(<MemoryRouter><Sidebar /></MemoryRouter>);

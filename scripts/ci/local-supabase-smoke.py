@@ -1310,6 +1310,123 @@ def open_crm_editor(page, account, code, *, student=False):
     return editor
 
 
+def verify_school_switch(pw, dist, config, request, service):
+    """One ASAR profile, two synthetic schools and three accounts."""
+    import tempfile
+    from pathlib import Path
+    from playwright.sync_api import expect
+
+    accounts = []
+    for label in ("CedarTrial", "OliveTrial"):
+        school = str(uuid.uuid4())
+        actor = create_account(request, service)
+        sql = workbook_reader(school, actor)
+        sql(f"""
+insert into tenants(id,name,slug) values(:'tenant','Test','ci-access-' || :'tenant');
+insert into academic_years(tenant_id,code,label,start_date,end_date,term_structure,is_current,is_archived)
+values(:'tenant','2026-2027','2026-2027','2026-09-01','2027-06-30','trimester',true,false);
+insert into academic_levels(tenant_id,cycle,year_label,year_number,grade_code,sort_order)
+values(:'tenant','primaire','1AP',1,'1ap',1);
+insert into classes(tenant_id,academic_year_id,academic_level_id,section,code)
+select y.tenant_id,y.id,l.id,'A','1AP-A' from academic_years y join academic_levels l
+ on l.tenant_id=y.tenant_id where y.tenant_id=:'tenant';
+insert into parents(tenant_id,parent_code,first_name,last_name,primary_phone)
+values(:'tenant','P01','Test','{label}','0550000099');
+insert into payments(tenant_id,parent_id,payment_number,receipt_number,amount,method,status,category)
+select tenant_id,id,'{label}','{label}',100,'cash','paid','tuition' from parents where tenant_id=:'tenant';
+with activated as (
+ update user_profiles set tenant_id=:'tenant',status='active',display_name='Administrator'
+ where auth_user_id=:'uid' returning id,tenant_id
+)
+insert into role_assignments(tenant_id,user_profile_id,role_id)
+select p.tenant_id,p.id,r.id from activated p cross join roles r where r.code='super_admin';
+""")
+        accounts.append((actor, school, label))
+    worker = create_account(request, service)
+    workbook_reader(accounts[1][1],worker)("""
+with activated as (
+ update user_profiles set tenant_id=:'tenant',status='active',display_name='Worker'
+ where auth_user_id=:'uid' returning id,tenant_id
+)
+insert into role_assignments(tenant_id,user_profile_id,role_id)
+select p.tenant_id,p.id,r.id from activated p cross join roles r where r.code='worker';
+""")
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "switch"
+        with package_window(pw, dist, config, path) as page:
+            def enter(actor):
+                email = page.locator("input[type=email]").first
+                email.wait_for(timeout=45000)
+                email.fill(actor[1])
+                page.locator("input[type=password]").fill(actor[2])
+                page.get_by_text("Se connecter", exact=True).click()
+                page.locator('nav a[href$="/personnel"]').first.wait_for(timeout=45000)
+
+            def leave():
+                page.get_by_test_id("staff-profile-menu").click()
+                with page.expect_event("load", timeout=30000):
+                    page.get_by_role("menuitem", name="Se déconnecter").click()
+                page.locator("input[type=email]").first.wait_for(timeout=30000)
+
+            def palette():
+                page.get_by_text("Rechercher…", exact=True).first.click()
+                field = page.get_by_placeholder(re.compile("^Rechercher ou poser"))
+                expect(field).to_be_visible()
+                return field
+
+            for i,(actor, school, label) in enumerate(accounts):
+                print("Checking packaged school", i + 1, flush=True)
+                enter(actor)
+                page.locator('nav a[href$="/settings"]').first.click()
+                page.get_by_role("tab",name="Synchronisation").first.click()
+                page.get_by_role("button",name="Base hors ligne",exact=True).click()
+                page.locator('[name="local-alias"]').fill("copy" + str(i))
+                page.locator('[name="local-secret"]').fill("private synthetic trial")
+                page.get_by_role("button",name="Créer une copie depuis le serveur").click()
+                expect(page.get_by_text("Enregistrement local confirmé",exact=True)).to_be_visible(timeout=30000)
+                expect(page.get_by_role("button",name=re.compile(label,re.I)).first).to_be_visible()
+                page.get_by_role("button",name="Verrouiller la base").click()
+                print("Checking packaged search and recent results", i+1, flush=True)
+                field = palette()
+                dialog = page.get_by_role("dialog").last
+                expect(dialog).not_to_contain_text(re.compile(accounts[1-i][2],re.I))
+                field.fill("Trial")
+                result = dialog.get_by_text(re.compile(label,re.I)).first
+                expect(result).to_be_visible(timeout=15000)
+                expect(dialog).not_to_contain_text(re.compile(accounts[1-i][2],re.I))
+                result.click()
+                page.wait_for_function("() => localStorage.getItem('el-imtiyaz.session') && Object.keys(localStorage).some(k => k.startsWith('el-imtiyaz:recent-searches') && k.includes('" + school + "'))")
+                page.keyboard.press("Escape")
+                page.locator('nav a[href$="/settings"]').first.click()
+                palette()
+                expect(page.get_by_role("dialog").last).to_contain_text(re.compile(label,re.I))
+                page.keyboard.press("Escape")
+                leave()
+
+            print("Checking restricted staff on the same profile", flush=True)
+            enter(worker)
+            page.locator('nav a[href$="/personnel"]').first.click()
+            expect(page.get_by_role("tab",name="Mon espace")).to_be_visible()
+            expect(page.get_by_role("tab",name="Annuaire & Profils")).to_have_count(0)
+            expect(page.locator('nav a[href$="/financials"]')).to_have_count(0)
+            field = palette()
+            dialog = page.get_by_role("dialog").last
+            expect(dialog).not_to_contain_text(re.compile("OliveTrial",re.I))
+            expect(dialog).not_to_contain_text("Paiements")
+            field.fill("Trial")
+            expect(dialog).to_contain_text("Aucun résultat")
+            page.keyboard.press("Escape")
+            leave()
+        with package_window(pw, dist, config, path) as page:
+            page.get_by_role("button",name="Base hors ligne",exact=True).click(timeout=45000)
+            page.locator('[name="local-alias"]').fill("copy0")
+            page.locator('[name="local-secret"]').fill("private synthetic trial")
+            page.get_by_role("button",name="Ouvrir la base").click()
+            expect(page.get_by_role("button",name=re.compile("CedarTrial",re.I)).first).to_be_visible()
+            expect(page.locator("body")).not_to_contain_text(re.compile("OliveTrial",re.I))
+        print("Packaged profile switched between two schools and restricted staff, then reopened the first encrypted snapshot.", flush=True)
+
+
 def verify_package(pw, dist, config, workbook, request, anon, service_key):
     """Two independent ASAR profiles, including a cold process restart."""
     import tempfile
@@ -1519,6 +1636,8 @@ values (:'first', :'tenant', :'parent', 'CI90-A', 'CI90', 53211, 'cash', 'paid',
         context = browser.new_context(service_workers="block", viewport={"width": 1600, "height": 1000})
         config = dict(supabase_url="http://localhost:54321", supabase_anon_key=anon, supabase_use_supabase=True)
         context.add_init_script("localStorage.setItem('el-imtiyaz.local-config', JSON.stringify(" + json.dumps(config) + "))")
+        if "--package" in sys.argv[2:]:
+            verify_school_switch(pw, dist, config, request, service_key)
         submissions = []
 
         def local_only(route):
