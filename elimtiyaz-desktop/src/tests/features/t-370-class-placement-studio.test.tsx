@@ -31,7 +31,9 @@
  *   npx vitest run src/tests/features/t-370-class-placement-studio.test.tsx
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { renderHook, act } from "@testing-library/react";
+import { computeClassCompositionSummary, analyzeCohortBalance } from "../../domain/calc/academics/class-placement";
+import { StudentPlacementCard } from "../../features/academics/placement/student-placement-card";
+import { renderHook, act, render } from "@testing-library/react";
 import type { ReactNode } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import "../../i18n/i18n";
@@ -690,6 +692,23 @@ describe("T-370 useClassPlacementStudio (the hook wiring)", () => {
       const roster = (id: string) => studio().candidatePool.filter(c => c.assignedClassId === id).map(c => c.studentId);
       expect(drafts.map(d => roster(d.id).length).sort()).toEqual([16,17,17]);
       expect(studio().poolSummary.totalUnassignedCount).toBe(0);
+      const unknown = studio().candidatePool.filter(c => c.gender === "unspecified");
+      const summary = computeClassCompositionSummary(drafts[0], unknown);
+      const second = computeClassCompositionSummary(drafts[1], unknown);
+      expect(summary.totalAssigned).toBe(17);
+      expect(summary.unspecifiedCount).toBe(17);
+      expect(summary.genderRatioBoysPct).toBeNull();
+      expect(analyzeCohortBalance([summary, second]).warnings).toEqual([]);
+      const mixed = ["male", "female", "unspecified"].flatMap(gender =>
+        studio().candidatePool.filter(c => c.gender === gender).slice(0, 3));
+      expect(computeClassCompositionSummary(drafts[0], mixed).genderRatioBoysPct).toBe(50);
+      const boys = studio().candidatePool.filter(c => c.gender === "male").slice(0, 6);
+      expect(analyzeCohortBalance(drafts.map(d => computeClassCompositionSummary(d, boys)))
+        .warnings.join(" ")).toMatch(/Déséquilibre/);
+      const card = render(<StudentPlacementCard candidate={unknown[0]} classes={drafts} />);
+      expect(card.container.textContent).not.toMatch(/👧|👦/u);
+      expect(card.container.textContent).toContain("Non renseigné");
+      card.unmount();
       const [source, keep] = drafts;
       const preserved = roster(keep.id);
       const moved = roster(source.id);

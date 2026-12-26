@@ -1,6 +1,7 @@
 // ============================================================================
 // FILE: src/features/academics/placement/class-card-dropzone.tsx
 // ============================================================================
+import { PlacementCounts } from "./placement-gender";
 import { useState } from "react";
 import {
   School,
@@ -112,7 +113,7 @@ export function ClassCardDropzone({
           <div className="p-1.5 rounded bg-surface-elevated/40 border border-border/40">
             <span className="text-muted-foreground block text-[9px] uppercase">Mixité</span>
             <span className="font-mono font-semibold text-xs text-foreground">
-              {summary.boysCount}👦 {summary.girlsCount}👧
+              <PlacementCounts summary={summary} />
             </span>
           </div>
 

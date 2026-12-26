@@ -50,6 +50,13 @@ export const fr = {
     records: "Dossiers des élèves",
     counts: "Effectifs et reste à payer",
   },
+  placementGender: {
+    male: "Garçon",
+    female: "Fille",
+    unspecified: "Non renseigné",
+    missing: "Sexe non renseigné",
+    ratio: "Garçons parmi les données renseignées",
+  },
   workstation: {
     intro: "Copie locale chiffrée des familles, élèves, classes et finances. Opérations à vérifier sur le serveur. Personnel autorisé uniquement.",
     alias: "Nom local de la base",

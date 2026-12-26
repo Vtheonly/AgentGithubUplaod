@@ -54,6 +54,13 @@ export const en = {
     records: "Student records",
     counts: "Enrolment and outstanding amounts",
   },
+  placementGender: {
+    male: "Boy",
+    female: "Girl",
+    unspecified: "Unspecified",
+    missing: "Gender unspecified",
+    ratio: "Boys among pupils with recorded gender",
+  },
   workstation: {
     intro: "Encrypted local copy of families, pupils, classes and finances. Changes need server review. Authorized staff only.",
     alias: "Local database name",

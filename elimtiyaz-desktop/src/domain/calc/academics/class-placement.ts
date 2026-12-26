@@ -135,7 +135,9 @@ export interface ClassCompositionSummary {
   readonly newStudentCount: number;
   readonly boysCount: number;
   readonly girlsCount: number;
-  readonly genderRatioBoysPct: number;
+  readonly unspecifiedCount: number;
+  /** Fraction among pupils with a recorded gender only. */
+  readonly genderRatioBoysPct: number | null;
   readonly averagePreviousGpa: number | null;
   readonly gpaMin: number | null;
   readonly gpaMax: number | null;
@@ -486,8 +488,8 @@ export function computeClassCompositionSummary(
   const girlsCount = assignedCandidates.filter(
     (c) => c.gender === "female",
   ).length;
-  const genderRatioBoysPct =
-    totalAssigned > 0 ? Math.round((boysCount / totalAssigned) * 100) : 50;
+  const recorded = boysCount + girlsCount;
+  const genderRatioBoysPct = recorded ? Math.round((boysCount / recorded) * 100) : null;
 
   const gpas = assignedCandidates
     .map((c) => c.previousGpa)
@@ -514,6 +516,7 @@ export function computeClassCompositionSummary(
     newStudentCount,
     boysCount,
     girlsCount,
+    unspecifiedCount: totalAssigned - recorded,
     genderRatioBoysPct,
     averagePreviousGpa,
     gpaMin,
@@ -579,7 +582,7 @@ export function analyzeCohortBalance(
 
   // 3. Gender parity check
   for (const s of summaries) {
-    if (s.totalAssigned >= 6) {
+    if (s.boysCount + s.girlsCount >= 6 && s.genderRatioBoysPct !== null) {
       if (s.genderRatioBoysPct > 75 || s.genderRatioBoysPct < 25) {
         score -= 20;
         warnings.push(
@@ -661,7 +664,7 @@ export function autoBalancePlacements(
     .sort((a, b) => (b.previousGpa ?? 0) - (a.previousGpa ?? 0));
   const otherCandidates = candidates.filter(
     (c) => c.provenance !== "repeating" &&
-      (c.provenance !== "promoted" || c.gender === "unspecified"),
+      (c.provenance !== "promoted" || (c.gender !== "male" && c.gender !== "female")),
   );
 
   // Phase A: Distribute repeaters evenly across classes

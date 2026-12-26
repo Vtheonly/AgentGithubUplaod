@@ -1,6 +1,7 @@
 // ============================================================================
 // FILE: src/features/academics/placement/student-placement-card.tsx
 // ============================================================================
+import { PlacementGender } from "./placement-gender";
 import { useState } from "react";
 import {
   TrendingUp,
@@ -82,7 +83,7 @@ export function StudentPlacementCard({
               {candidate.studentName}
             </span>
             <span className="text-[10px] text-muted-foreground font-mono">
-              {candidate.gender === "male" ? "👦" : "👧"}
+              <PlacementGender gender={candidate.gender} compact />
             </span>
             <span className="text-[10px] font-mono text-muted-foreground">
               {candidate.studentCode}

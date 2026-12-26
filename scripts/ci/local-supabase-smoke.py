@@ -1310,6 +1310,71 @@ def open_crm_editor(page, account, code, *, student=False):
     return editor
 
 
+def placement_signature(sql):
+    return sql("""
+select c.id, string_agg(s.student_code,',' order by s.student_code),count(s.id),
+ count(s.id) filter (where s.gender is null)
+from classes c join academic_years y on y.id=c.academic_year_id
+ left join students s on s.class_id=c.id and s.tenant_id=c.tenant_id and s.grade_level_code=c.grade_code
+where c.tenant_id=:'tenant' and y.code='2027-2028' and c.grade_code='1ap'
+group by c.id order by c.id
+""")
+
+
+def check_packaged_schedule_and_placement(page, sql):
+    from playwright.sync_api import expect
+    from datetime import date
+
+    print("Comparing packaged mixed schedule across Dashboard and Finance", flush=True)
+    page.locator('nav a[href$="#/"]').first.click()
+    # This fixture uses a settled September row and unpaid transport in
+    # October. Both screens must show the range but age only October.
+    due = page.get_by_test_id("wave-due-1")
+    span = re.compile(r"15 sept\. 2026\s*→\s*15 oct\. 2026")
+    expect(due).to_contain_text(span, timeout=30000)
+    first = due.inner_text()
+    page.locator('nav a[href$="/financials"]').first.click()
+    page.get_by_role("tab", name="Tranches", exact=True).click()
+    year = page.get_by_test_id("year-filter")
+    year.click()
+    page.get_by_role("option", name="2026-2027", exact=True).click()
+    strip = page.get_by_test_id("strip-due-1")
+    expect(strip).to_contain_text(span, timeout=30000)
+    today = date.fromisoformat(page.evaluate("new Date().toISOString().slice(0,10)"))
+    days = (today - date(2026,10,15)).days
+    for line in (first, strip.inner_text()):
+        assert not re.search(r"\b0 j de retard", line)
+        if days > 30:
+            lag = re.search(r"(\d+) j de retard", line)
+            assert lag and int(lag[1]) in (days-1, days)
+    print("Mixed schedule and unpaid date passed on both screens", flush=True)
+
+    print("Splitting an actual draft in the packaged class studio", flush=True)
+    page.locator('nav a[href$="/academics"]').first.click()
+    page.get_by_role("tab", name="Niveaux & Classes").first.click()
+    page.get_by_role("button",name="Constitution des Classes & Répartition").first.click()
+    studio = page.get_by_role("dialog").last
+    expect(studio).to_contain_text("2027-2028",timeout=30000)
+    expect(studio.get_by_text("Non renseigné",exact=True)).to_have_count(2,timeout=30000)
+    studio.get_by_text("Créer ou diviser des sections",exact=True).click()
+    studio.get_by_role("button",name="Répartir les élèves en réserve").click()
+    halves = studio.get_by_role("button",name=re.compile(r"^Diviser .* en deux \(3\)"))
+    expect(halves).to_have_count(2)
+    halves.first.click()
+    expect(halves).to_have_count(1)
+    expect(studio.get_by_role("button",name=re.compile(r"^Diviser .* en deux \(2\)"))).to_have_count(1)
+    print("Saving three draft classes and six pupils in one submission", flush=True)
+    studio.get_by_role("button",name="Confirmer la Répartition (6)").click()
+    expect(page.get_by_text("Constitution des classes validée",exact=True).first).to_be_visible(timeout=30000)
+    signature = placement_signature(sql)
+    rows = [line.split('|') for line in signature.splitlines()]
+    assert sorted(int(r[2]) for r in rows) == [1,2,3]
+    assert sum(int(r[3]) for r in rows) == 2
+    assert sorted(code for r in rows for code in r[1].split(',')) == ["U"+str(n) for n in range(1,7)]
+    print("SQL confirms grades, year, exact roster, two unspecified and section sizes 1/2/3",flush=True)
+    return signature
+
+
 def verify_school_switch(pw, dist, config, request, service):
     """One ASAR profile, two synthetic schools and three accounts."""
     import tempfile
@@ -1432,7 +1497,42 @@ select p.tenant_id,p.id,r.id from activated p cross join roles r where r.code='w
             page.get_by_role("button",name="Ouvrir la base").click()
             expect(page.get_by_role("button",name=re.compile("CedarTrial",re.I)).first).to_be_visible()
             expect(page.locator("body")).not_to_contain_text(re.compile("OliveTrial",re.I))
-        print("Packaged profile switched between two schools and restricted staff, then reopened the first encrypted snapshot.", flush=True)
+            page.get_by_role("button",name="Verrouiller la base").click()
+            print("Packaged profile switched between two schools and restricted staff, then reopened the first encrypted snapshot.", flush=True)
+            actor, school, _ = accounts[0]
+            sql = workbook_reader(school,actor)
+            sql("""
+insert into academic_years(tenant_id,code,label,start_date,end_date,term_structure,is_current,is_archived)
+values(:'tenant','2027-2028','2027-2028','2027-09-01','2028-06-30','trimester',false,false);
+insert into students(tenant_id,parent_id,student_code,first_name,last_name,date_of_birth,
+ grade_level_code,grade_level_id,gender)
+select p.tenant_id,p.id,'U'||n,'Test','Placement'||n,'2019-04-01','1ap',l.id,
+ case n%3 when 1 then 'male' when 2 then 'female' end
+from parents p join academic_levels l on p.tenant_id=l.tenant_id
+cross join generate_series(1,6) as n where p.tenant_id=:'tenant';
+insert into installments(tenant_id,parent_id,student_id,academic_year_id,category,label,tranche_number,
+ amount_due,amount_paid,due_date,status)
+select s.tenant_id,s.parent_id,s.id,y.id,v.category,'Tranche 1',1,100,v.paid,v.due,v.status
+from students s join academic_years y on s.tenant_id=y.tenant_id and y.is_current
+join (values ('U1','tuition',100,date '2026-09-15','paid'),
+             ('U2','transport',0,date '2026-10-15','unpaid')) v(code,category,paid,due,status)
+on v.code=s.student_code where s.tenant_id=:'tenant';
+""")
+            enter(actor)
+            saved = check_packaged_schedule_and_placement(page,sql)
+        with package_window(pw, dist, config, path) as page:
+            login = page.locator("input[type=email]").first
+            classes = page.locator('nav a[href$="/academics"]').first
+            login.or_(classes).first.wait_for(timeout=45000)
+            if login.is_visible():
+                enter(actor)
+            classes.click()
+            page.get_by_role("tab", name="Niveaux & Classes").first.click()
+            page.get_by_role("button",name="Constitution des Classes & Répartition").first.click()
+            studio = page.get_by_role("dialog").last
+            expect(studio.get_by_role("button",name="Confirmer la Répartition (6)")).to_be_enabled(timeout=30000)
+            assert placement_signature(sql) == saved
+            print("The restarted package reloaded six assignments and the SQL roster stayed identical.",flush=True)
 
 
 def verify_package(pw, dist, config, workbook, request, anon, service_key):

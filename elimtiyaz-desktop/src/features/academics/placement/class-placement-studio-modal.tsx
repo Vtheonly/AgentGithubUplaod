@@ -11,6 +11,7 @@
  *   4. Review Mode: Final pre-commit breakdown and atomic execution.
  */
 
+import { PlacementCounts, PlacementGender } from "./placement-gender";
 import { tableLabel } from "../../../shared/ui/table-label";
 import { useState, useMemo, useEffect } from "react";
 import {
@@ -581,7 +582,7 @@ export function ClassPlacementStudioModal({
                             {PROVENANCE_LABELS_FR[c.provenance]}
                           </span>
                         </td>
-                        <td className="py-2 px-3 text-center">{c.gender === "male" ? "Garçon 👦" : "Fille 👧"}</td>
+                        <td className="py-2 px-3 text-center"><PlacementGender gender={c.gender} /></td>
                         <td className="py-2 px-3 text-center font-mono font-bold">
                           {c.previousGpa !== null ? (
                             <span className={c.previousGpa >= 10 ? "text-status-success" : "text-status-danger"}>
@@ -664,7 +665,7 @@ export function ClassPlacementStudioModal({
                   <div className="space-y-1.5 text-xs">
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">Mixité filles / garçons :</span>
-                      <span className="font-mono font-semibold">{s.boysCount} 👦 / {s.girlsCount} 👧 ({s.genderRatioBoysPct}%)</span>
+                      <span className="font-mono font-semibold"><PlacementCounts summary={s} ratio /></span>
                     </div>
 
                     <div className="flex justify-between">
