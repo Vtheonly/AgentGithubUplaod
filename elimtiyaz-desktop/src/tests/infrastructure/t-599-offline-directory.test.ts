@@ -100,4 +100,18 @@ describe("authorized, bounded remote access", () => {
     expect(data.families[0].occupation).toBe("Avant");
     expect((await send(true)).families[0].occupation).toBe("Proposition");
   });
+  it("awaits an async confirmation (the UI decides through the canonical modal)", async () => {
+    mocks.rpc.mockResolvedValue({ data: true });
+    mocks.from.mockImplementation(() => query([row]));
+    const data = revise(initial, family, "occupation", "Proposition");
+    const updateParent = vi.fn().mockResolvedValue({ ok: true, value: { occupation: "Proposition" } });
+    const repo = { updateParent } as unknown as ParentRepository;
+    const later = (ok: boolean) => () =>
+      new Promise<boolean>(resolve => setTimeout(() => resolve(ok), 0));
+    const published = await publishEdit(staff, repo, data, data.edits[0], later(true));
+    expect(published.families[0].occupation).toBe("Proposition");
+    expect(updateParent).toHaveBeenCalledTimes(1);
+    await expect(publishEdit(staff, repo, data, data.edits[0], later(false))).rejects.toThrow();
+    expect(updateParent).toHaveBeenCalledTimes(1);
+  });
 });

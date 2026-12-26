@@ -1,14 +1,19 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../app/providers/auth-provider";
 import { useRepositories } from "../../app/providers/repository-provider";
 import { Button } from "../../shared/ui/button";
 import { Input } from "../../shared/ui/input";
+import { ConfirmModal, UnifiedModal } from "../../shared/ui/unified-modal";
 import { exchange, fields, heads, maxBytes, openDirectory, revise, seal, vault,
   type Directory, type Family, type Field } from "../../infrastructure/offline/directory";
 import { authorized, downloadDirectory, publishEdit } from "../../infrastructure/offline/directory-cloud";
 
 const labels = { address: "Adresse", occupation: "Profession" };
 type Opened = { data: Directory; revision: string };
+// DUP-034: every destructive decision goes through the canonical
+// ConfirmModal instead of the blocking browser dialog.
+type DiscardAsk = { proceed: () => void };
+type ChangeAsk = { name: string; label: string; previous: string; proposed: string; resolve: (ok: boolean) => void };
 
 export function DirectoryButton() {
   const [visible, show] = useState(false);
@@ -20,7 +25,6 @@ export function DirectoryButton() {
 }
 
 function DirectoryDialog({ close }: { close: () => void }) {
-  const modal = useRef<HTMLDialogElement>(null);
   const { session } = useAuth();
   const repos = useRepositories();
   const [alias, setAlias] = useState("");
@@ -34,6 +38,8 @@ function DirectoryDialog({ close }: { close: () => void }) {
   const [pending, setPending] = useState(false);
   const [selected, select] = useState("");
   const [draft, setDraft] = useState(false);
+  const [discardAsk, setDiscardAsk] = useState<DiscardAsk | null>(null);
+  const [changeAsk, setChangeAsk] = useState<ChangeAsk | null>(null);
   const data = opened?.data;
   const current = data?.families.find(f => f.id === selected);
   const active = useMemo(() => data ? heads(data) : [], [data]);
@@ -44,13 +50,11 @@ function DirectoryDialog({ close }: { close: () => void }) {
   const matches = data?.families.filter(f => (!pending || changes.has(f.id)) &&
     [f.name, f.phone, ...f.students].join(" ").toLowerCase().includes(search.trim().toLowerCase()));
   const slot = alias.trim().toLowerCase();
+  // A session change remounts this dialog. Do not leave an unanswered
+  // publication pending, or disable the inactivity lock while awaiting input.
+  useEffect(() => () => changeAsk?.resolve(false), [changeAsk]);
   useEffect(() => {
-    const el = modal.current;
-    el?.showModal();
-    return () => el?.close();
-  }, []);
-  useEffect(() => {
-    if (!opened || busy) return;
+    if (!opened || (busy && !changeAsk)) return;
     let timer: ReturnType<typeof setTimeout>;
     const reset = () => { clearTimeout(timer); timer = setTimeout(close, 10 * 60_000); };
     reset();
@@ -61,14 +65,24 @@ function DirectoryDialog({ close }: { close: () => void }) {
       window.removeEventListener("keydown", reset);
       window.removeEventListener("pointerdown", reset);
     };
-  }, [opened, busy, close]);
+  }, [opened, busy, changeAsk, close]);
+
+  function requestClose() {
+    if (busy) return;
+    if (draft) setDiscardAsk({ proceed: close });
+    else close();
+  }
 
   async function run(action: () => Promise<void>) {
     if (busy) return;
     setBusy(true);
     setMessage("");
     try { await action(); }
-    catch {
+    catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") {
+        setMessage("Envoi annulé. La modification reste enregistrée sur ce poste.");
+        return;
+      }
       setMessage("Opération non confirmée. Vérifiez les mots de passe, le fichier et le stockage. Pour le serveur, vérifiez la connexion et rouvrez la fiche.");
     } finally { setBusy(false); }
   }
@@ -126,21 +140,19 @@ function DirectoryDialog({ close }: { close: () => void }) {
       {single && single.value !== family[field] && authorized(session) && data &&
         <Button type="button" variant="outline" disabled={draft} onClick={() => void run(async () => {
           const next = await publishEdit(session, repos.parents, data, single, (name, previous, proposed) =>
-            window.confirm([name, labels[field], "Serveur : " + (previous || "—"), "Proposition : " + (proposed || "—"),
-              "Confirmer la modification sur le serveur ?"].join("\n")));
+            new Promise<boolean>(resolve => setChangeAsk({ name, label: labels[field], previous, proposed, resolve })));
           await save(next);
           setMessage("Mise à jour confirmée sur le serveur.");
         })}>Vérifier et envoyer</Button>}
     </div>;
   }
 
-  return <dialog ref={modal} onCancel={event => { if (event.target !== event.currentTarget) return; event.preventDefault(); if (!busy && (!draft || window.confirm("Abandonner la saisie en cours ?"))) close(); }}
-    className="m-auto max-h-[90vh] w-[min(94vw,54rem)] overflow-auto rounded-xl border bg-surface-panel p-5 text-foreground backdrop:bg-black/50">
-    <div className="mb-4 flex items-center justify-between gap-3">
-      <h2 className="text-lg font-semibold">Annuaire hors ligne</h2>
-      <Button disabled={busy} variant="outline" onClick={() => { if (!draft || window.confirm("Abandonner la saisie en cours ?")) close(); }}>Fermer et verrouiller</Button>
+  return <UnifiedModal open onOpenChange={(o) => { if (!o) requestClose(); }} title="Annuaire hors ligne"
+      size="xl" hideFooter locked={busy} closeOnBackdropClick={false}>
+    <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
+      <p role="status" className="text-sm">{busy ? "Veuillez patienter…" : draft ? "Saisie non enregistrée." : message}</p>
+      <Button disabled={busy} variant="outline" onClick={requestClose}>Fermer et verrouiller</Button>
     </div>
-    <div role="status" className="mb-2 text-sm">{busy ? "Veuillez patienter…" : draft ? "Saisie non enregistrée." : message}</div>
     <fieldset className="min-w-0 space-y-4" disabled={busy}>
       {!data ? <>
         <p className="text-sm">Sur ce poste, ouvrez un dossier ou choisissez un nouveau nom pour la première installation.</p>
@@ -159,12 +171,16 @@ function DirectoryDialog({ close }: { close: () => void }) {
         {!session && <p className="text-sm">Avec Internet, connectez-vous puis ouvrez Réglages → Synchronisation. Sans Internet, importez le fichier remis par votre établissement.</p>}
       </> : <>
         <p>{data.families.length} familles · Liste du {new Date(data.captured).toLocaleString("fr-FR")} · {changes.size} à vérifier</p>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="min-w-0 space-y-2">
             <Input aria-label="Rechercher" placeholder="Famille, élève ou téléphone" value={search} onChange={e => setSearch(e.target.value)} />
             <label className="text-sm"><input type="checkbox" checked={pending} onChange={e => setPending(e.target.checked)} /> À vérifier uniquement</label>
             <div className="max-h-72 overflow-auto">{matches?.map(f =>
-              <button key={f.id} className="block w-full break-words border-b p-2 text-start hover:bg-accent" onClick={() => { if (!draft || (current?.id !== f.id && window.confirm("Abandonner la saisie en cours ?"))) { select(f.id); setDraft(false); } }}>
+              <button key={f.id} className="block w-full break-words border-b p-2 text-start hover:bg-accent" onClick={() => {
+                if (current?.id === f.id) return;
+                if (draft) setDiscardAsk({ proceed: () => { select(f.id); setDraft(false); } });
+                else select(f.id);
+              }}>
                 {f.name} {changes.has(f.id) ? " · À vérifier" : ""}<small className="block">{f.phone}</small>
               </button>)}</div>
           </div>
@@ -206,5 +222,24 @@ function DirectoryDialog({ close }: { close: () => void }) {
         </div>
       </details>
     </fieldset>
-  </dialog>;
+    <ConfirmModal
+      open={!!discardAsk}
+      onOpenChange={(o) => { if (!o) setDiscardAsk(null); }}
+      title="Abandonner la saisie en cours ?"
+      description="Les modifications non enregistrées seront perdues."
+      destructive
+      confirmLabel="Abandonner"
+      onConfirm={() => { const proceed = discardAsk?.proceed; setDiscardAsk(null); proceed?.(); }}
+    />
+    <ConfirmModal
+      open={!!changeAsk}
+      onOpenChange={(o) => { if (!o) { const resolve = changeAsk?.resolve; setChangeAsk(null); resolve?.(false); } }}
+      title="Confirmer la modification sur le serveur ?"
+      description={changeAsk ? <span className="break-words">{changeAsk.name} — {changeAsk.label}<br />
+        Serveur : {changeAsk.previous || "—"}<br />
+        Proposition : {changeAsk.proposed || "—"}</span> : undefined}
+      confirmLabel="Envoyer"
+      onConfirm={() => { const resolve = changeAsk?.resolve; setChangeAsk(null); resolve?.(true); }}
+    />
+  </UnifiedModal>;
 }

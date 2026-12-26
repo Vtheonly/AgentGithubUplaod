@@ -61,7 +61,7 @@ export async function downloadDirectory(session: Session | null): Promise<Direct
 }
 
 export async function publishEdit(session: Session | null, repo: ParentRepository, data: Directory, edit: Edit,
-  confirmChange: (name: string, previous: string, proposed: string) => boolean): Promise<Directory> {
+  confirmChange: (name: string, previous: string, proposed: string) => boolean | Promise<boolean>): Promise<Directory> {
   const matches = heads(data).filter(e => e.family === edit.family && e.field === edit.field);
   if (matches.length !== 1 || matches[0].id !== edit.id || matches[0].value !== edit.value) throw Error("Vérifiez les modifications.");
   const { client, tenant } = await checkedClient(session, data);
@@ -72,7 +72,7 @@ export async function publishEdit(session: Session | null, repo: ParentRepositor
   const current = row[edit.field] ?? "";
   if (current !== edit.value) {
     const name = parentDisplayName({ firstName: row.first_name, lastName: row.last_name, displayName: row.display_name });
-    if (!confirmChange(name, current, edit.value)) throw Error("Annulé.");
+    if (!(await confirmChange(name, current, edit.value))) throw new DOMException("Annulé.", "AbortError");
     const result = await repo.updateParent(row.id, { [edit.field]: edit.value || null }, row.updated_at);
     if (!result.ok || (result.value[edit.field] ?? "") !== edit.value) throw Error("Enregistrement non confirmé.");
   }
