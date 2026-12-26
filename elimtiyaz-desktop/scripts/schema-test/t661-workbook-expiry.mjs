@@ -179,6 +179,46 @@ try {
   await query("rollback to no_class");
   await enroll(nextClass,"1ap");
   assert.equal((await first("select class_id from students where id=$1",[child])).class_id,nextClass);
+  // T-532: drive the actual placement RPC with two sections, including
+  // unknown gender (NULL), and keep unrelated sections untouched.
+  const parallel = randomUUID(), untouched = randomUUID();
+  const extra = [randomUUID(),randomUUID(),randomUUID()];
+  await query("reset role");
+  for (const [id,section] of [[parallel,"B"],[untouched,"C"]]) {
+    await query(`insert into classes(id,tenant_id,academic_year_id,academic_level_id,section,code)
+      values($1,$2,$3,$4,$5,$6)`,[id,schools[0],nextYear,level,section,"Next-"+section]);
+  }
+  await asStaff(0);
+  for (const [i,id] of extra.entries()) {
+    await query(`insert into students(id,tenant_id,parent_id,student_code,first_name,last_name,
+      date_of_birth,gender,class_id,grade_level_code)
+      select $1,tenant_id,parent_id,$2,'Test','Test','2015-01-01',$3,$4,'1ap' from students where id=$5`,
+      [id,"S532-"+i,["male","female",null][i],i===1 ? untouched : nextClass,child]);
+  }
+  const roster = async () => (await query(`select s.id,s.class_id,s.grade_level_code,s.gender,c.academic_year_id
+    from students s join classes c on c.id=s.class_id where s.id=any($1::uuid[]) order by s.id`,
+    [[child,...extra]])).rows;
+  const original = await roster();
+  assert.equal(original.length,4);
+  const assign = (studentId,targetClassId,gradeLevel="1ap") => ({studentId,targetClassId,gradeLevel});
+  const split = assignments => first(`select fn_finalize_class_placements(p_target_year_id=>$1,
+    p_student_assignments=>$2::jsonb,p_actor_profile_id=>current_user_profile_id()) result`,
+    [nextYear,JSON.stringify(assignments)]);
+  const moves = [assign(extra[0],parallel),assign(extra[2],parallel)];
+  for (const [invalid,code] of [[assign(child,nextClass,"2ap"),"22023"],[assign(child,sectionB),"23503"]]) {
+    await query("savepoint invalid_split");
+    await assert.rejects(split([...moves,invalid]), err => err.code===code);
+    await query("rollback to invalid_split");
+    assert.deepEqual(await roster(),original);
+  }
+  assert.equal((await split(moves)).result.assignedStudentsCount,2);
+  await asStaff(1);
+  const final = await roster();
+  assert.deepEqual(final, original.map(row => row.id===extra[0] || row.id===extra[2]
+    ? {...row,class_id:parallel} : row));
+  assert.ok(final.every(row => row.academic_year_id===nextYear && row.grade_level_code==="1ap"));
+  assert.equal(final.find(row => row.id===extra[2]).gender,null);
+  console.log("Two-section split retained grade, year, unknown gender and unchanged section. Invalid batches rolled back.");
   await query("rollback to enrollment");
   console.log("Re-enrollment retained the source class, rejected old year and wrong grade, accepted target class.");
 

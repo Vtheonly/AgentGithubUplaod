@@ -181,17 +181,35 @@ try {
   const post = async (id, reply = null) => query(
     `insert into chat_messages(id,tenant_id,channel_id,author_id,body,parent_message_id)
      values($1,$2,$3,current_user_profile_id(),'Test',$4)`, [id, schools[0], group, reply]);
+  // Count and append only the current recipient's missing receipt. Retrying a
+  // channel open must never modify an earlier receipt or mark one's own post.
+  const unseen = `where channel_id=$1 and author_id<>current_user_profile_id()
+    and not (read_by @> jsonb_build_array(jsonb_build_object('user_id',current_user_profile_id())))`;
+  const unread = async channel => (await query("select id from chat_messages " + unseen,[channel])).rowCount;
+  const mark = async channel => (await query(`update chat_messages set read_by=read_by ||
+    jsonb_build_array(jsonb_build_object('user_id',current_user_profile_id(),'read_at',clock_timestamp()))
+    ${unseen} returning id`, [channel])).rowCount;
+  const readOnce = async channel => {
+    assert.equal(await unread(channel), 1);
+    assert.equal(await mark(channel), 1);
+    assert.equal(await unread(channel), 0);
+    assert.equal(await mark(channel), 0);
+  };
   const message = randomUUID();
   await post(message);
+  assert.equal(await unread(group), 0);
   await become(worker, schools[0]);
+  await readOnce(group);
   await post(randomUUID(), message);
   const history = async () => (await query("select id from chat_messages where channel_id=$1", [group])).rowCount;
   assert.equal(await history(), 2);
   await become(manager, schools[0]);
+  await readOnce(group);
   assert.equal(await history(), 2);
   for (const [actor, school] of [[staffA, schools[0]], [families[0].adult, schools[0]], [staffB, schools[1]]]) {
     await become(actor, school);
     assert.equal(await history(), 0);
+    assert.equal(await mark(group), 0);
     await query("savepoint outsider");
     await assert.rejects(post(randomUUID()), err => err.code === "42501");
     await query("rollback to outsider");
@@ -229,11 +247,38 @@ try {
   const hello = randomUUID();
   await sendContact(hello, null);
   await become(admin, schools[0]);
-  await sendContact(randomUUID(), hello);
+  await readOnce(contact);
+  const answer = randomUUID();
+  await sendContact(answer, hello);
+
+  // Both approval and binding triggers run repeatedly after the conversation
+  // already has a reply. Preserve history, unread state and notification IDs.
+  await query("reset role");
+  const notifications = async () => (await query("select id from notifications where link_entity_type='chat_channel' and link_entity_id=$1 order by id",[contact])).rows;
+  const originalNotices = await notifications();
+  assert.equal(originalNotices.length, 2);
+  for (let repeat = 0; repeat < 3; repeat++) {
+    for (const active of [false, true]) {
+      await query("update user_profiles set status=$1 where id=$2", [active ? "active" : "pending",pair[0]]);
+      await query("update parents set is_active=$1 where auth_user_id=$2", [active,account]);
+    }
+    assert.deepEqual(await contacts(), opened);
+    assert.deepEqual(await notifications(), originalNotices);
+  }
+  await query("set local role authenticated");
+  await become(account, schools[0]);
+  assert.equal((await query("select id from open_parent_admin_channel()")).rows[0].id, contact);
+  assert.deepEqual((await query("select id,parent_message_id from chat_messages where channel_id=$1 order by parent_message_id nulls first", [contact])).rows,
+    [{id:hello,parent_message_id:null},{id:answer,parent_message_id:hello}]);
+  await readOnce(contact);
+  await become(admin, schools[0]);
+  assert.equal(await unread(contact), 0);
+  console.log("Repeated approval and rebinding preserved the same contact, reply, receipts and notifications.");
   const notice = "select target_user_id,created_by from notifications where link_entity_type='chat_channel' and link_entity_id=$1";
   assert.deepEqual((await query(notice, [contact])).rows, [{ target_user_id: pair[1], created_by: pair[0] }]);
   for (const [who, expected] of [[account,2], [families[0].adult,0]]) {
     await become(who, schools[0]);
+    assert.equal(await mark(contact), 0);
     assert.deepEqual((await query(notice, [contact])).rows,
       who === account ? [{ target_user_id: pair[0], created_by: pair[1] }] : []);
     assert.equal((await query("select id from chat_messages where channel_id=$1", [contact])).rowCount, expected);
