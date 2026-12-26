@@ -18,6 +18,7 @@
  * stores, no page-local algorithms (T-404 no-duplicate rule).
  */
 
+import { tableLabel } from "../../../shared/ui/table-label";
 import { useMemo, useState, useEffect } from "react";
 import {
   AlertTriangle,
@@ -1129,7 +1130,8 @@ export function TimetableTab({ onOpenClasses }: { onOpenClasses?: () => void } =
                                 chaque classe est validée indépendamment
                               </span>
                             </div>
-                            <div className="max-h-72 overflow-y-auto">
+                            <div role="region" aria-label={tableLabel("lessons")} tabIndex={0}
+                              className="min-w-0 max-w-full focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring max-h-72 overflow-auto">
                               <table className="w-full text-[11px]">
                                 <thead>
                                   <tr className="border-b border-border text-left text-[10px] font-medium text-muted-foreground">

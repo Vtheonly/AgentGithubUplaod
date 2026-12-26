@@ -20,6 +20,7 @@ on:
       - 'scripts/ci/offline-verification.sh'
       - 'scripts/ci/local-supabase-smoke.py'
       - 'elimtiyaz-desktop/scripts/ci/portal-delivery.mjs'
+      - 'elimtiyaz-desktop/scripts/ci/timetable-draft.*'
       - 'elimtiyaz-desktop/scripts/schema-test/portal-reimport.sh'
       - 'elimtiyaz-desktop/scripts/schema-test/hosted-finance-preflight.sql'
       - 'elimtiyaz-desktop/scripts/schema-test/t66[23]-*.mjs'

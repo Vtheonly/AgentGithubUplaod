@@ -1,6 +1,7 @@
 // ============================================================================
 // FILE: src/features/academics/class-subjects-tab.tsx
 // ============================================================================
+import { tableLabel } from "../../shared/ui/table-label";
 import { useState, useMemo } from "react";
 import { BookOpen, User, Clock, Plus, Trash2 } from "lucide-react";
 import { useRepositories } from "../../app/providers/repository-provider";
@@ -220,7 +221,8 @@ export function ClassSubjectsTab({ classId }: { classId: string }) {
             {/* SCHED-117: the promised « programme du niveau » — the level's
                 contextual curriculum, the same values the modal prefills. */}
             {levelProgram.length > 0 && (
-              <div className="rounded-md border border-border overflow-hidden">
+              <div role="region" aria-label={tableLabel("curriculum")} tabIndex={0}
+                className="min-w-0 max-w-full focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring rounded-md border border-border overflow-x-auto">
                 <div className="bg-muted/30 px-2.5 py-2 text-[11px] font-medium text-muted-foreground">
                   Programme du niveau — proposé à l’assignation
                 </div>
@@ -250,7 +252,8 @@ export function ClassSubjectsTab({ classId }: { classId: string }) {
             )}
           </div>
         ) : (
-          <div className="rounded-md border border-border overflow-hidden">
+          <div role="region" aria-label={tableLabel("subjects")} tabIndex={0}
+            className="min-w-0 max-w-full focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring rounded-md border border-border overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-muted/30 text-xs uppercase text-muted-foreground">
                 <tr>

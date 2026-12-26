@@ -34,6 +34,7 @@
  * validation feedback (the repository's canonical engine).
  */
 
+import { tableLabel } from "../../../shared/ui/table-label";
 import { useMemo } from "react";
 import { CalendarDays, Clock } from "lucide-react";
 import { cn } from "../../../shared/ui/cn";
@@ -230,7 +231,8 @@ export function TimetableGrid({
   };
 
   return (
-    <div className="overflow-x-auto">
+    <div role="region" aria-label={tableLabel("timetable")} tabIndex={0}
+      className="min-w-0 max-w-full focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring overflow-x-auto">
       <table className="w-full min-w-[720px] border-collapse text-xs">
         <thead>
           <tr>

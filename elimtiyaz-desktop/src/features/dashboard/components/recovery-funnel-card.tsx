@@ -25,6 +25,7 @@
  * canonical debt triage.
  */
 
+import { tableLabel } from "../../../shared/ui/table-label";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Filter,
@@ -664,7 +665,7 @@ export function RecoveryFunnelCard({
             ) : (
               <div
                 role="region"
-                aria-label="Suivi du recouvrement"
+                aria-label={tableLabel("collections")}
                 tabIndex={0}
                 className="overflow-x-auto rounded-lg border border-border/70 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               >

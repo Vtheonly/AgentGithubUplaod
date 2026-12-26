@@ -22,6 +22,7 @@
  *     percentages, the stacked bar, and per-record dots in the drawer.
  */
 
+import { tableLabel } from "../../../../shared/ui/table-label";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import {
   ArrowDownUp,
@@ -653,7 +654,8 @@ export function DataInspectorProvider({
             </div>
 
             {/* WHERE: the source records, each tagged with its contributor color */}
-            <div className="overflow-auto rounded-xl border border-border/70">
+            <div role="region" aria-label={tableLabel("data")} tabIndex={0}
+              className="min-w-0 max-w-full focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring overflow-auto rounded-xl border border-border/70">
               <table
                 className="w-full text-xs"
                 data-testid="inspector-records-table"

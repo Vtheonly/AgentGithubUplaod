@@ -18,6 +18,7 @@
  * Every save/reset writes a real audit entry (iteration 15 + T-588: the
  * reset is a mutation too — rule §7.6).
  */
+import { tableLabel } from "../../shared/ui/table-label";
 import { useState, useMemo, useEffect, Fragment } from "react";
 import { Shield, Check, RotateCcw, Save, Lock } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "../../shared/ui/card";
@@ -329,7 +330,8 @@ export function RbacMatrixEditor() {
           </div>
         )}
 
-        <div className="rounded-md border border-border overflow-x-auto">
+        <div role="region" aria-label={tableLabel("rights")} tabIndex={0}
+          className="min-w-0 max-w-full focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring rounded-md border border-border overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-muted/30">
               <tr>

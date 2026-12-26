@@ -20,6 +20,7 @@
  *
  * Save path unchanged: `repos.pricing.updateTuitionForGradeLevel` per row.
  */
+import { tableLabel } from "../../../shared/ui/table-label";
 import { useEffect, useState } from "react";
 import { BookOpen, Save, Sparkles, CheckCircle2, AlertCircle } from "lucide-react";
 import { useRepositories } from "../../../app/providers/repository-provider";
@@ -116,7 +117,7 @@ export function TuitionCard() {
       <CardContent className="p-0">
         <div
           role="region"
-          aria-label="Tarifs de scolarité"
+          aria-label={tableLabel("tuition")}
           tabIndex={0}
           className="overflow-x-auto focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         >

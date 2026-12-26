@@ -11,6 +11,7 @@
  * module (CRM, Financials, Academics, etc.) where each tab is a separate
  * component file.
  */
+import { tableLabel } from "../../shared/ui/table-label";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -573,7 +574,8 @@ function AuditDiffDrawer({
             table with the old values in red and the new values in green) */}
         {rows.length > 0 ? (
           <div className="rounded-md border border-border/70 overflow-hidden">
-            <div className="max-h-[40vh] overflow-y-auto">
+            <div role="region" aria-label={tableLabel("changes")} tabIndex={0}
+              className="min-w-0 max-w-full focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring max-h-[40vh] overflow-auto">
               <table
                 data-testid="audit-diff-table"
                 className="w-full text-xs border-collapse"

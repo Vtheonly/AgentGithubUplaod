@@ -3,6 +3,7 @@
  *
  * Visual DAG editor with live state synchronization and execution monitor.
  */
+import { tableLabel } from "../../shared/ui/table-label";
 import { useState, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -741,7 +742,8 @@ function RunsTab() {
           {runs.length} exécution(s)
         </span>
       </div>
-      <div className="flex-1 overflow-y-auto">
+      <div role="region" aria-label={tableLabel("workflows")} tabIndex={0}
+        className="min-w-0 max-w-full focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring flex-1 overflow-auto">
         <table className="w-full text-sm">
           <thead className="sticky top-0 bg-card border-b border-border text-xs text-muted-foreground uppercase tracking-wide">
             <tr>

@@ -8,6 +8,7 @@
  * Scolarité, Transport, Cantine, Uniformes, Thérapie, Clubs.
  */
 
+import { tableLabel } from "../../shared/ui/table-label";
 import { Layers } from "lucide-react";
 import {
   Card,
@@ -39,7 +40,7 @@ export function CrossServiceMatrix({ services, onFilterService }: Props) {
       </CardHeader>
 
       <CardContent className="min-w-0 p-3">
-        <div role="region" aria-label="Recouvrement par prestation" tabIndex={0} className="overflow-x-auto focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+        <div role="region" aria-label={tableLabel("services")} tabIndex={0} className="overflow-x-auto focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
         <table className="w-full min-w-[42rem] border-collapse text-xs leading-5 tabular-nums [&_th]:whitespace-nowrap">
           <thead className="bg-muted/50">
             <tr className="border-b border-border/60 text-muted-foreground text-left">

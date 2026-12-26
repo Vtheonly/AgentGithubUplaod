@@ -25,6 +25,7 @@
  *      promotion outcome). Read-only by construction — no edit affordances
  *      are rendered for archived years (append-only rule).
  */
+import { tableLabel } from "../../../shared/ui/table-label";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -361,7 +362,7 @@ export function AcademicTab({
             </p>
           ) : (
             <>
-              <div role="region" aria-label="Notes du trimestre" tabIndex={0} className="rounded-md border border-border overflow-x-auto focus-visible:ring-2 focus-visible:ring-ring mb-3">
+              <div role="region" aria-label={tableLabel("term")} tabIndex={0} className="rounded-md border border-border overflow-x-auto focus-visible:ring-2 focus-visible:ring-ring mb-3">
                 <table className="w-full min-w-[28rem] tabular-nums [&_th]:font-medium [&_tbody_tr:hover]:bg-muted/40 text-sm">
                   <thead className="bg-muted/30 text-xs uppercase text-muted-foreground">
                     <tr>
@@ -548,7 +549,7 @@ function HistoryYearItem({
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mb-1.5">
                   {t} — Bulletin
                 </p>
-                <div role="region" aria-label="Historique des notes" tabIndex={0} className="rounded-md border border-border overflow-x-auto focus-visible:ring-2 focus-visible:ring-ring">
+                <div role="region" aria-label={tableLabel("marks")} tabIndex={0} className="rounded-md border border-border overflow-x-auto focus-visible:ring-2 focus-visible:ring-ring">
                   <table className="w-full min-w-[28rem] tabular-nums [&_th]:font-medium [&_tbody_tr:hover]:bg-muted/40 text-xs">
                     <thead className="bg-muted/30 uppercase text-muted-foreground">
                       <tr>

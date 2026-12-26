@@ -14,6 +14,7 @@
  *      - REJECT: Marks absence unexcused (payroll deduction flag), updates status to `rejected`.
  */
 
+import { tableLabel } from "../../../shared/ui/table-label";
 import { useState, useMemo } from "react";
 import {
   Calendar,
@@ -468,7 +469,8 @@ export function StaffAttendanceCenter() {
               Aucune absence enregistrée. L'assiduité est exemplaire !
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <div role="region" aria-label={tableLabel("attendance")} tabIndex={0}
+              className="min-w-0 max-w-full focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring overflow-x-auto">
               <table className="w-full text-xs">
                 <thead className="bg-muted/30 text-muted-foreground border-b border-border text-left">
                   <tr>

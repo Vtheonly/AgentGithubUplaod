@@ -23,6 +23,7 @@
  * Built on UnifiedModal so the visual language matches every other modal
  * in the application.
  */
+import { tableLabel } from "../../shared/ui/table-label";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Upload, FileSpreadsheet, CheckCircle2, AlertTriangle,
@@ -1110,7 +1111,7 @@ export function ExcelImportModal({
                   <summary className="cursor-pointer select-none">
                     Situation par famille — {conflictReport.families.length} groupe(s) concerné(s)
                   </summary>
-                  <div role="region" aria-label="Montants par famille" tabIndex={0}
+                  <div role="region" aria-label={tableLabel("familyTotals")} tabIndex={0}
                     className="mt-2 max-h-56 max-w-full overflow-auto rounded-sm border border-border/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
                     <table className="w-full border-collapse text-xs leading-5 tabular-nums [&_tbody_tr]:border-t [&_tbody_tr]:border-border/60 [&_tbody_tr:hover]:bg-muted/40 [&_th]:whitespace-nowrap [&_th]:font-medium">
                       <thead className="sticky top-0 bg-background">
@@ -1168,7 +1169,7 @@ export function ExcelImportModal({
 
           {/* Per-sheet stats */}
           {previewCtx.sheetResults.length > 0 && (
-            <div role="region" aria-label="Lignes par feuille" tabIndex={0}
+            <div role="region" aria-label={tableLabel("sheets")} tabIndex={0}
               className="max-w-full overflow-auto rounded-sm border border-border/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
               <table className="w-full border-collapse text-xs leading-5 tabular-nums [&_tbody_tr]:border-t [&_tbody_tr]:border-border/60 [&_tbody_tr:hover]:bg-muted/40 [&_th]:whitespace-nowrap [&_th]:font-medium">
                 <thead className="bg-muted/50 text-muted-foreground">

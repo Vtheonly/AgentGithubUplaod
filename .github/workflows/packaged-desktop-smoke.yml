@@ -7,6 +7,7 @@ on:
       - '.github/workflows/packaged-desktop-smoke.yml'
       - 'scripts/ci/packaged-desktop-smoke.mjs'
       - 'scripts/ci/school-transfer.mjs'
+      - 'scripts/ci/table-reachability.mjs'
       - 'elimtiyaz-desktop/src/infrastructure/offline/**'
       - 'elimtiyaz-desktop/src/features/auth/offline-school.tsx'
       - 'elimtiyaz-desktop/src/features/auth/school-records.tsx'
@@ -16,7 +17,7 @@ permissions:
 jobs:
   packaged-windows:
     runs-on: windows-2022
-    timeout-minutes: 20
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: elimtiyaz-desktop
@@ -40,6 +41,10 @@ jobs:
             git -C "$bare" archive --prefix="$tree/" "$GITHUB_SHA:$tree" | tar -xf -
           done
           test -f elimtiyaz-desktop/package-lock.json
+          # The first version to store EI2L vaults. Rebuild from pinned source.
+          prior=9dc6272842b505d6322abfa972cf87a0f52e5efd
+          git -C "$bare" -c http.extraheader="AUTHORIZATION: basic $auth" fetch -q --depth=1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$prior"
+          git -C "$bare" archive --prefix=previous/ "$prior:elimtiyaz-desktop" | tar -xf -
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -58,6 +63,27 @@ jobs:
           npx --no-install electron-builder --win dir --publish never
       - name: Verify the packaged sign-in form without logging in
         run: node ../scripts/ci/packaged-desktop-smoke.mjs
+      - name: Install rc.1 and record a payment while disconnected
+        shell: pwsh
+        working-directory: previous
+        env:
+          VITE_USE_SUPABASE: 'true'
+          VITE_SUPABASE_URL: http://127.0.0.1:54321
+          VITE_SUPABASE_ANON_KEY: offline-evaluation-no-project
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          npm ci --no-audit --no-fund
+          npx --no-install vite build
+          npx --no-install tsc -p electron/tsconfig.json
+          npx --no-install electron-builder --win nsis --x64 --publish never
+          $destination = Join-Path $env:RUNNER_TEMP 'ei-installed'
+          $setup = Get-Item release/*-win-x64-setup.exe
+          $install = Start-Process -FilePath $setup.FullName -ArgumentList "/S /D=$destination" -PassThru -Wait
+          if ($install.ExitCode -ne 0) { throw 'Prior installation failed' }
+          Set-Location ../elimtiyaz-desktop
+          node ../scripts/ci/school-transfer.mjs "$destination/El-Imtiyaz Desktop.exe" prepare
       # Fresh artifacts for offline evaluation only. Never publish a release,
       # bind a hosted project, or repack the disposable ASAR above.
       - name: Build offline evaluation installer and portable app
@@ -73,6 +99,15 @@ jobs:
           npx --no-install vite build
           npx --no-install electron-builder --win nsis portable --x64 --publish never
           node ../scripts/ci/school-transfer.mjs
+          $destination = Join-Path $env:RUNNER_TEMP 'ei-installed'
+          $setup = Get-Item release/*-win-x64-setup.exe
+          $install = Start-Process -FilePath $setup.FullName -ArgumentList "/S /D=$destination" -PassThru -Wait
+          if ($install.ExitCode -ne 0) { throw 'Update installation failed' }
+          $installed = Join-Path $destination 'resources/app.asar'
+          if ((Get-FileHash $installed).Hash -ne (Get-FileHash release/win-unpacked/resources/app.asar).Hash) {
+            throw 'The installed application did not update'
+          }
+          node ../scripts/ci/school-transfer.mjs "$destination/El-Imtiyaz Desktop.exe" verify
           $files = @(Get-ChildItem release/*-win-x64-*.exe -File)
           if ($files.Count -ne 2) { throw 'Expected installer and portable executable' }
           $files | Get-FileHash -Algorithm SHA256 | ForEach-Object {

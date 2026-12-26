@@ -39,6 +39,7 @@
  * card stays a PURE props consumer (the T-511 census pin): the page
  * passes the observed review stream and the save handler down.
  */
+import { tableLabel } from "../../shared/ui/table-label";
 import { useMemo, useRef, useState } from "react";
 import {
   Webhook,
@@ -622,7 +623,7 @@ export function WebhookDiagnosticsCard({
               Aucun constat ne correspond aux filtres. Modifiez la recherche ou les catégories pour élargir la sélection.
             </div>
           ) : (
-            <div role="region" aria-label="Résultats de la vérification" tabIndex={0} className="max-h-[560px] overflow-auto focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+            <div role="region" aria-label={tableLabel("checks")} tabIndex={0} className="max-h-[560px] overflow-auto focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
               <table className="w-full min-w-[36rem] tabular-nums text-xs [&_tbody+tbody>tr:first-child]:border-t [&_tbody+tbody>tr:first-child]:border-border/40">
                 <thead className="bg-muted/30 text-muted-foreground sticky top-0 bg-surface-panel z-10">
                   <tr className="border-b border-border/60">

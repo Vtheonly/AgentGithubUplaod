@@ -1,6 +1,7 @@
 // ============================================================================
 // FILE: src/features/academics/class-grades-tab.tsx
 // ============================================================================
+import { tableLabel } from "../../shared/ui/table-label";
 import { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { GraduationCap, Plus, BookOpen } from "lucide-react";
@@ -175,7 +176,8 @@ export function ClassGradesTab({ classId }: { classId: string }) {
               </div>
             </div>
 
-            <div className="rounded-md border border-border overflow-hidden">
+            <div role="region" aria-label={tableLabel("grades")} tabIndex={0}
+              className="min-w-0 max-w-full focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring rounded-md border border-border overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="bg-muted/30 text-xs uppercase text-muted-foreground">
                   <tr>

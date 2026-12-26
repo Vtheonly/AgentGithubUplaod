@@ -22,6 +22,7 @@
  *
  * Built with the same shadcn-style primitives as every other tab.
  */
+import { tableLabel } from "../../shared/ui/table-label";
 import { useEffect, useState } from "react";
 import { SchoolButton } from "../auth/school-button";
 import { DirectoryButton } from "../auth/offline-directory";
@@ -334,7 +335,8 @@ function SessionSyncTab() {
               File d'attente vide. Les nouvelles données importées depuis Excel apparaîtront ici.
             </p>
           ) : (
-            <div className="rounded-md border border-border overflow-hidden">
+            <div role="region" aria-label={tableLabel("sync")} tabIndex={0}
+              className="min-w-0 max-w-full focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring rounded-md border border-border overflow-x-auto">
               <table className="w-full text-xs">
                 <thead className="bg-muted/30 text-muted-foreground">
                   <tr>

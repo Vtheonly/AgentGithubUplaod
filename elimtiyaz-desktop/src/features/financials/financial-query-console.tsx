@@ -12,6 +12,7 @@
  *     launch an instant AI audit in Copilot!
  */
 
+import { tableLabel } from "../../shared/ui/table-label";
 import { fr } from "@/i18n/fr";
 import { useState, useMemo } from "react";
 import {
@@ -287,7 +288,7 @@ export function FinancialQueryConsole({
               Aucun dossier ne correspond à ce filtre.
             </div>
           ) : (
-            <div role="region" aria-label="Diagnostic des familles" tabIndex={0} className="max-h-[380px] overflow-auto focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+            <div role="region" aria-label={tableLabel("families")} tabIndex={0} className="max-h-[380px] overflow-auto focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
               <table className="w-full min-w-[42rem] border-collapse text-xs leading-5 tabular-nums [&_th]:whitespace-nowrap">
                 <thead className="text-muted-foreground sticky top-0 bg-surface-panel z-10">
                   <tr className="border-b border-border/60">

@@ -18,6 +18,7 @@
  * (`/financials?tab=diagnostic`) and the Statistics analytics view
  * (`/?tab=analytics`) — the two sibling views over the same derivation.
  */
+import { tableLabel } from "../../../shared/ui/table-label";
 import { useMemo, useState } from "react";
 import { useNavigate, useInRouterContext } from "react-router-dom";
 import {
@@ -161,7 +162,8 @@ export function UpcomingPersonnelPayments() {
       </CardHeader>
 
       <CardContent className="p-0">
-        <div className="overflow-x-auto">
+        <div role="region" aria-label={tableLabel("upcoming")} tabIndex={0}
+          className="min-w-0 max-w-full focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring overflow-x-auto">
           <table className="w-full text-xs [&_tbody+tbody>tr:first-child]:border-t [&_tbody+tbody>tr:first-child]:border-border/40">
             <thead className="bg-muted/30 text-muted-foreground border-b border-border text-left">
               <tr>
@@ -383,7 +385,8 @@ function BreakdownRow({ wave }: { wave: PayrollWave }) {
             Détail des obligations de paie — {periodLabelFr(wave.period)} (
             {wave.personnelCount} employés)
           </div>
-          <div className="max-h-72 overflow-y-auto">
+          <div role="region" aria-label={tableLabel("details")} tabIndex={0}
+            className="min-w-0 max-w-full focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring max-h-72 overflow-auto">
             <table className="w-full text-xs">
               <thead className="bg-muted/20 text-muted-foreground text-left">
                 <tr>

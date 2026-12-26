@@ -7,6 +7,7 @@
  * actions (open / continue / inspect). Creating a cycle surfaces the NEXT
  * academic year as the primary source (the year being completed).
  */
+import { tableLabel } from "../../../shared/ui/table-label";
 import { nextSchoolYearCode } from "../../../domain/calc/academics/school-year";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { GraduationCap, Plus, RefreshCcw, RotateCcw, CheckCircle2, XCircle, Eye, Users } from "lucide-react";
@@ -161,7 +162,8 @@ export function PromotionCyclesTab() {
       </Card>
 
       <Card>
-        <CardContent className="p-0">
+        <CardContent role="region" aria-label={tableLabel("cycles")} tabIndex={0}
+          className="overflow-x-auto min-w-0 max-w-full focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring p-0">
           {loading ? (
             <p className="p-6 text-center text-sm text-muted-foreground">Chargement des cycles…</p>
           ) : cycles.length === 0 ? (

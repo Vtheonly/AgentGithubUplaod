@@ -11,6 +11,7 @@
  *   4. Review Mode: Final pre-commit breakdown and atomic execution.
  */
 
+import { tableLabel } from "../../../shared/ui/table-label";
 import { useState, useMemo, useEffect } from "react";
 import {
   GraduationCap,
@@ -547,7 +548,8 @@ export function ClassPlacementStudioModal({
         {/* VIEW 2: GLOBAL TABLE MATRIX */}
         {viewMode === "matrix" && (
           <div className="border rounded-lg overflow-hidden flex-1 flex flex-col bg-card">
-            <div className="overflow-x-auto flex-1">
+            <div role="region" aria-label={tableLabel("placement")} tabIndex={0}
+              className="min-w-0 max-w-full focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring overflow-x-auto flex-1">
               <table className="w-full text-xs">
                 <thead className="bg-muted/30 text-muted-foreground border-b border-border text-left sticky top-0 bg-card z-10">
                   <tr>

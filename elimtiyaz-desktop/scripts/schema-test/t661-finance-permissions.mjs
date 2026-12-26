@@ -13,7 +13,7 @@ async function check(expectedFailures) {
 
 try {
   // Only 0001 self-registers. Simulate CLI registration for applied files here.
-  await check(["migration_versions_0001_to_0034"]);
+  await check(["migration_versions_0001_to_0035"]);
   for (const file of chainFiles.slice(1)) {
     await db.query("insert into supabase_migrations.schema_migrations(version) values ($1)", [file.slice(0, 4)]);
   }

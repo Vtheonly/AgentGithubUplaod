@@ -9,6 +9,7 @@
  * that personnel with `ViewWorkflowRuns` permission can see. Full management
  * lives in the dedicated /workflow page.
  */
+import { tableLabel } from "../../shared/ui/table-label";
 import { useState } from "react";
 import { Activity } from "lucide-react";
 import { useRepositories } from "../../app/providers/repository-provider";
@@ -56,7 +57,8 @@ export function WorkflowMonitorTab() {
           Lecture seule — gestion complète sur la page Automatisations
         </span>
       </div>
-      <div className="flex-1 overflow-y-auto">
+      <div role="region" aria-label={tableLabel("runs")} tabIndex={0}
+        className="min-w-0 max-w-full focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring flex-1 overflow-auto">
         <table className="w-full text-sm">
           <thead className="sticky top-0 bg-card border-b border-border text-xs text-muted-foreground uppercase tracking-wide">
             <tr>

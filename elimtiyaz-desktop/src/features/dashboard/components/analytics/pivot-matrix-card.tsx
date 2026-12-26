@@ -2,6 +2,7 @@
 // FILE: elimtiyaz-desktop/src/features/dashboard/components/analytics/pivot-matrix-card.tsx
 // ============================================================================
 
+import { tableLabel } from "../../../../shared/ui/table-label";
 import { useState, useMemo, type ReactNode } from "react";
 import { Layers, ArrowUpDown } from "lucide-react";
 import {
@@ -118,7 +119,7 @@ export function PivotMatrixCard({
 
       <CardContent
         role="region"
-        aria-label="Effectifs et reste à payer"
+        aria-label={tableLabel("counts")}
         tabIndex={0}
         className="p-0 flex-1 overflow-x-auto focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       >

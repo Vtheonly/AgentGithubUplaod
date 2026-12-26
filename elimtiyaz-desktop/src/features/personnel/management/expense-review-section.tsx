@@ -24,6 +24,7 @@
  * Every mutation goes through the SAME repository the Finance drawer uses —
  * approve/reject here is the identical canonical write (no parallel logic).
  */
+import { tableLabel } from "../../../shared/ui/table-label";
 import { useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -203,7 +204,8 @@ export function ExpenseReviewSection() {
                 Aucune dépense en attente — toutes les demandes ont été traitées.
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <div role="region" aria-label={tableLabel("expenses")} tabIndex={0}
+                className="min-w-0 max-w-full focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring overflow-x-auto">
                 <table className="w-full text-xs">
                   <thead className="bg-muted/30 text-muted-foreground border-b border-border text-left">
                     <tr>
@@ -339,7 +341,8 @@ export function ExpenseReviewSection() {
               dépense avec ses justificatifs.
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <div role="region" aria-label={tableLabel("expenseDetail")} tabIndex={0}
+              className="min-w-0 max-w-full focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring overflow-x-auto">
               <table className="w-full text-xs">
                 <thead className="bg-muted/30 text-muted-foreground border-b border-border text-left">
                   <tr>

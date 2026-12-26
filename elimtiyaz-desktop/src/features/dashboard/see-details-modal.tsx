@@ -12,6 +12,7 @@
 // derivation is byte-identical to the pre-restructure implementation.
 // ============================================================================
 
+import { tableLabel } from "../../shared/ui/table-label";
 import { useTranslation } from "react-i18next";
 import { useMemo } from "react";
 import {
@@ -454,7 +455,8 @@ export function SeeDetailsModal({
                   {payments.length} transactions
                 </Badge>
               </CardHeader>
-              <CardContent className="p-0">
+              <CardContent role="region" aria-label={tableLabel("recent")} tabIndex={0}
+                className="overflow-x-auto min-w-0 max-w-full focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring p-0">
                 {recentPayments.length === 0 ? (
                   <div className="px-4 py-8 text-center text-xs text-muted-foreground">
                     Aucun versement n'a été enregistré pour cette période.
@@ -728,7 +730,8 @@ export function SeeDetailsModal({
                       Ventilation des impayés selon l'âge du retard
                     </CardDescription>
                   </CardHeader>
-                  <CardContent className="p-0">
+                  <CardContent role="region" aria-label={tableLabel("aging")} tabIndex={0}
+                    className="overflow-x-auto min-w-0 max-w-full focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring p-0">
                     <table className="w-full text-xs">
                       <thead className="bg-muted/30 text-left text-muted-foreground">
                         <tr className="border-b border-border/60">
@@ -788,7 +791,8 @@ export function SeeDetailsModal({
                       Dossiers nécessitant une relance active de trésorerie
                     </CardDescription>
                   </CardHeader>
-                  <CardContent className="p-0">
+                  <CardContent role="region" aria-label={tableLabel("debtors")} tabIndex={0}
+                    className="overflow-x-auto min-w-0 max-w-full focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring p-0">
                     {data.topDebtors.length === 0 ? (
                       <p className="py-8 text-center text-xs text-muted-foreground">
                         Aucun dossier débiteur enregistré.

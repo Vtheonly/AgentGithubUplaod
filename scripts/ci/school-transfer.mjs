@@ -1,8 +1,9 @@
 // Exercise the built UI. Only the opening snapshot is injected, in a fresh
 // test profile. The two workstations exchange actual files through the UI.
 import assert from "node:assert/strict";
+import { checkTables } from "./table-reachability.mjs";
 import { spawn } from "node:child_process";
-import { mkdtemp, readFile, mkdir, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile, mkdir, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -10,7 +11,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 const fixture = JSON.parse(await readFile("src/tests/_helpers/synthetic-school.json", "utf8"));
 const windows = process.platform === "win32";
-const app = windows ? resolve("release/win-unpacked/El-Imtiyaz Desktop.exe") : process.argv[2];
+const upgrade = process.argv[3];
+const app = windows ? (upgrade ? process.argv[2] : resolve("release/win-unpacked/El-Imtiyaz Desktop.exe")) : process.argv[2];
 const root = await mkdtemp(resolve(tmpdir(), "ei-transfer-"));
 const archive = resolve(root, "files");
 const a = resolve(root, "a"), b = resolve(root, "b");
@@ -120,6 +122,7 @@ async function workstation(profile, run) {
     await until(() => evaluate(() => !document.querySelector('input[name="local-code"]') &&
       !document.body.innerText.includes("Synthétique")), "lock");
     if (verifyLanguages) {
+      await checkTables(evaluate, request);
       console.log("Checking packaged languages");
       await request("Page.enable");
       for (const [locale, label, dir, font] of [["en", "Offline database", "ltr", "Inter"],
@@ -178,7 +181,36 @@ async function seed(data) {
   });
 }
 
+async function upgradeCheck(mode) {
+  assert(["prepare", "verify"].includes(mode));
+  const profile = resolve(process.env.RUNNER_TEMP, "ei-version-upgrade");
+  const publicKey = resolve(profile,"before.txt");
+  if (mode === "prepare") await mkdir(profile);
+  await workstation(profile, async p => {
+    if (mode === "prepare") {
+      await p.evaluate(seed,fixture);
+      await writeFile(publicKey,p.code,{flag:"wx"});
+    } else {
+      assert.equal(p.code,await readFile(publicKey,"utf8"));
+    }
+    await p.button("Ouvrir la base");
+    await p.choose();
+    if (mode === "prepare") {
+      await p.fill("operator","Trial");
+      await p.fill("cash","50");
+      await p.button("Enregistrer un versement provisoire");
+    }
+    await p.waitText("150,00");
+    await p.waitText("200,00");
+    await p.waitText("Opérations locales 1");
+  });
+  console.log(mode === "prepare" ? "Stored an offline payment before updating." :
+    "Updated app reopened the same vault, pairing key, payment and both balances.");
+}
+
 try {
+  if (upgrade) await upgradeCheck(upgrade);
+  else {
   let first, second, outgoing, back;
   console.log("Opening offline profile");
   await workstation(b, async p => { second = p.code; });
@@ -225,6 +257,7 @@ try {
     return true;
   });
   console.log("Offline A to B to A passed: two profiles, five launches, old replay, durable provisional cash and confirmed balance.");
+  }
 } finally {
   await rm(root, { recursive: true, force: true, maxRetries: 8, retryDelay: 300 });
 }

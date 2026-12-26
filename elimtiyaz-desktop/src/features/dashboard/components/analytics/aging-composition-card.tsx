@@ -2,6 +2,7 @@
 // FILE: elimtiyaz-desktop/src/features/dashboard/components/analytics/aging-composition-card.tsx
 // ============================================================================
 
+import { tableLabel } from "../../../../shared/ui/table-label";
 import { useMemo, useState, type ReactNode } from "react";
 import { Hourglass } from "lucide-react";
 import { InfoTip } from "./info-tip";
@@ -104,7 +105,7 @@ export function AgingCompositionCard({
 
             <div
               role="region"
-              aria-label="Ancienneté des impayés"
+              aria-label={tableLabel("arrears")}
               tabIndex={0}
               className="overflow-x-auto focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             >

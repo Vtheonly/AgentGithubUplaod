@@ -1,3 +1,4 @@
+import { tableLabel } from "../../shared/ui/table-label";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
@@ -560,7 +561,8 @@ export function GradeEntryScreen({
 
       <div className="flex-1 overflow-y-auto px-6 pb-20">
         <Card>
-          <CardContent className="p-0">
+          <CardContent role="region" aria-label={tableLabel("gradeEntry")} tabIndex={0}
+            className="overflow-x-auto min-w-0 max-w-full focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring p-0">
             <table className="w-full text-sm">
               <thead className="sticky top-0 bg-popover border-b border-border z-10">
                 <tr className="text-left text-[10px] uppercase tracking-wide text-muted-foreground">

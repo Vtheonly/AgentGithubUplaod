@@ -7,6 +7,7 @@
 // FILE: elimtiyaz-desktop/src/features/dashboard/components/analytics/executive-cards.tsx
 // ============================================================================
 
+import { tableLabel } from "../../../../shared/ui/table-label";
 import { useMemo, type ReactNode } from "react";
 import {
   Waves,
@@ -108,7 +109,7 @@ export function FamilyConcentrationCard({
       ) : (
         <div
           role="region"
-          aria-label="Reste à payer par famille"
+          aria-label={tableLabel("remaining")}
           tabIndex={0}
           className="overflow-x-auto focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         >

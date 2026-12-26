@@ -17,6 +17,7 @@
 //      preserved evidence (backup/sync/audit untouched — ADR-027).
 // ============================================================================
 
+import { tableLabel } from "../../shared/ui/table-label";
 import { useState } from "react";
 import {
   AlertTriangle,
@@ -104,7 +105,8 @@ function CountsTable({ verdict }: { verdict: PurgeVerdict }) {
     );
   }
   return (
-    <div className="max-h-56 overflow-y-auto rounded-md border">
+    <div role="region" aria-label={tableLabel("affected")} tabIndex={0}
+      className="min-w-0 max-w-full focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring max-h-56 overflow-auto rounded-md border">
       <table className="w-full text-xs">
         <tbody>
           {rows.map(([key, n]) => (

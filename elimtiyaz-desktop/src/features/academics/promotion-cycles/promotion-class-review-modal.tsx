@@ -12,6 +12,7 @@
  * path). The server's [NOTES_INCOMPLETES] two-phase ack surfaces as the
  * task-mandated blocking warning.
  */
+import { tableLabel } from "../../../shared/ui/table-label";
 import { useEffect, useMemo, useState } from "react";
 import { GraduationCap, AlertTriangle, Users } from "lucide-react";
 import { UnifiedModal } from "../../../shared/ui/unified-modal";
@@ -266,7 +267,8 @@ export function PromotionClassReviewModal({
         )}
 
         {/* The decision table. */}
-        <div className="rounded-lg border border-border overflow-hidden max-h-[45vh] overflow-y-auto">
+        <div role="region" aria-label={tableLabel("approval")} tabIndex={0}
+          className="min-w-0 max-w-full focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring rounded-lg border border-border max-h-[45vh] overflow-auto">
           <table className="w-full text-xs">
             <thead className="bg-muted/50 sticky top-0">
               <tr className="text-left text-muted-foreground">

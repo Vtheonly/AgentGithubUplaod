@@ -21,6 +21,7 @@
  * Honest-empty contract (§15.49): with no config rows (fresh tenant) the
  * bar says so plainly — the sibling cards keep rendering the seed grid.
  */
+import { tableLabel } from "../../../shared/ui/table-label";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import { CalendarRange, CheckCircle2, Copy, Eye, History, Plus, ShieldAlert } from "lucide-react";
@@ -254,7 +255,7 @@ export function PricingYearConfigBar() {
                 </summary>
                 <div
                   role="region"
-                  aria-label="Aperçu des tarifs de scolarité"
+                  aria-label={tableLabel("rates")}
                   tabIndex={0}
                   className="mt-2 max-h-56 overflow-auto rounded border bg-background focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 >

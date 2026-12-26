@@ -8,6 +8,7 @@
  * what is missing otherwise. The class-formation handoff (Constitution des
  * classes) is the downstream step after completion.
  */
+import { tableLabel } from "../../../shared/ui/table-label";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -205,7 +206,8 @@ export function PromotionCycleDetail({
       </Card>
 
       <Card>
-        <CardContent className="p-0">
+        <CardContent role="region" aria-label={tableLabel("cycle")} tabIndex={0}
+          className="overflow-x-auto min-w-0 max-w-full focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring p-0">
           {loading ? (
             <p className="p-6 text-center text-sm text-muted-foreground">Chargement des classes…</p>
           ) : classes.length === 0 ? (

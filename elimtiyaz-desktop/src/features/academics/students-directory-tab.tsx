@@ -25,6 +25,7 @@
  *     selected (the StudentActionsMenu's "Ouvrir dans Pédagogie" target).
  */
 
+import { tableLabel } from "../../shared/ui/table-label";
 import { useMemo, useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useRepositories } from "../../app/providers/repository-provider";
@@ -279,7 +280,8 @@ export function StudentsDirectoryTab({
         />
       ) : (
         <div className="rounded-lg border border-border overflow-hidden">
-          <div className="overflow-x-auto">
+          <div role="region" aria-label={tableLabel("students")} tabIndex={0}
+            className="min-w-0 max-w-full focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-muted/50 text-xs text-muted-foreground">
                 <tr>

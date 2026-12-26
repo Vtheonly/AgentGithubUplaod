@@ -2,6 +2,7 @@
 // FILE: elimtiyaz-desktop/src/features/dashboard/components/analytics/operational-query-console.tsx
 // ============================================================================
 
+import { tableLabel } from "../../../../shared/ui/table-label";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import {
@@ -855,7 +856,7 @@ function Student360Modal({
           >
             <div
               role="region"
-              aria-label="Notes et évaluations"
+              aria-label={tableLabel("assessments")}
               tabIndex={studentAssessments.length > 0 ? 0 : undefined}
               className="max-h-52 overflow-auto focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             >
@@ -1289,7 +1290,7 @@ export function OperationalQueryConsole({
             ) : (
               <div
                 role="region"
-                aria-label="Dossiers des élèves"
+                aria-label={tableLabel("records")}
                 tabIndex={0}
                 className="max-h-[380px] overflow-auto focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               >

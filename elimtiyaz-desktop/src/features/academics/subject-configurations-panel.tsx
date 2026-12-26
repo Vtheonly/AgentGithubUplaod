@@ -10,6 +10,7 @@
 //
 // Non-retroactivity (ADR-018 §3): editing a configuration affects FUTURE
 // entries; archived years keep their rows untouched.
+import { tableLabel } from "../../shared/ui/table-label";
 import { useMemo, useState } from "react";
 import { Settings2, Plus, Info } from "lucide-react";
 import { z } from "zod";
@@ -246,7 +247,8 @@ export function SubjectConfigurationsPanel() {
         saisie (non-rétroactif).
       </p>
       <div className="rounded-lg border border-border overflow-hidden">
-        <div className="overflow-x-auto">
+        <div role="region" aria-label={tableLabel("settings")} tabIndex={0}
+          className="min-w-0 max-w-full focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring overflow-x-auto">
           <table className="w-full text-xs">
             <thead className="bg-muted/50">
               <tr className="text-left text-[10px] uppercase tracking-wide text-muted-foreground">

@@ -10,6 +10,7 @@
  *   - Worker responds directly to the clarification inquiry.
  */
 
+import { tableLabel } from "../../../shared/ui/table-label";
 import { useState, useMemo } from "react";
 import {
   Send,
@@ -286,7 +287,8 @@ export function RequestsManagement() {
               Aucune demande enregistrée.
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <div role="region" aria-label={tableLabel("requests")} tabIndex={0}
+              className="min-w-0 max-w-full focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring overflow-x-auto">
               <table className="w-full text-xs">
                 <thead className="bg-muted/30 text-muted-foreground border-b border-border text-left">
                   <tr>

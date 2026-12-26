@@ -18,6 +18,7 @@
  *
  * All UI text is in French per project convention.
  */
+import { tableLabel } from "../../shared/ui/table-label";
 import { useState, useEffect } from "react";
 import {
   Database,
@@ -1016,7 +1017,8 @@ export function BackupTab() {
               icon={<Database className="size-7 text-muted-foreground" />}
             />
           ) : (
-            <div className="overflow-x-auto">
+            <div role="region" aria-label={tableLabel("backups")} tabIndex={0}
+              className="min-w-0 max-w-full focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-border text-start text-xs text-muted-foreground">
