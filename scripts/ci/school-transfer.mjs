@@ -181,6 +181,42 @@ async function seed(data) {
   });
 }
 
+async function openDrafts(p) {
+  await until(() => p.evaluate(() => {
+    const details = document.querySelector('input[name="parent"]')?.closest("details");
+    if (!details || !details.querySelector("summary")) return false;
+    if (!details.open) details.querySelector("summary").click();
+    return details.open;
+  }), "local registrations");
+}
+
+async function checkDraft(p) {
+  await openDrafts(p);
+  await p.waitText("Foyer Test · 0550000002 · Test A, Test B");
+  await p.waitText("Opérations locales 2");
+  await p.waitText("150,00");
+  await p.waitText("200,00");
+}
+
+async function createDraft(p) {
+  await openDrafts(p);
+  await p.fill("parent", "Foyer Test");
+  await p.fill("phone", "0550000002");
+  await p.button("Ajouter un élève");
+  for (const [index, name] of ["Test A", "Test B"].entries()) {
+    await p.fill("name" + index, name);
+    await p.fill("birth" + index, "2019-10-0" + (index + 1));
+    assert.equal(await p.evaluate(i => {
+      const select = document.querySelector('select[name="group' + i + '"]');
+      select.selectedIndex = 1;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      return select.selectedOptions[0]?.textContent;
+    }, index), "2026-2027 · Groupe A");
+  }
+  await p.button("Conserver la préinscription sans facturation");
+  await checkDraft(p);
+}
+
 async function upgradeCheck(mode) {
   assert(["prepare", "verify"].includes(mode));
   const profile = resolve(process.env.RUNNER_TEMP, "ei-version-upgrade");
@@ -234,15 +270,21 @@ try {
     await p.fill("cash", "50");
     await p.button("Enregistrer un versement provisoire");
     await p.waitText("150,00");
+    await p.button("Télécharger le justificatif provisoire");
+    const note = await until(async () => (await readdir(archive)).find(f => f.endsWith(".txt")), "provisional note");
+    const receipt = await readFile(resolve(archive,note),"utf8");
+    assert(receipt.startsWith("JUSTIFICATIF PROVISOIRE — NE VAUT PAS REÇU OFFICIEL"));
+    assert(receipt.includes("PROV-") && receipt.includes("50,00"));
+    await createDraft(p);
   });
   console.log("Opening offline profile");
   await workstation(b, async p => {
     assert.equal(p.code, second);
     await p.button("Ouvrir la base");
     await p.choose();
-    await p.waitText("150,00");
+    await checkDraft(p);
     await p.receive(first, outgoing, false);
-    await p.waitText("150,00");
+    await checkDraft(p);
     back = await p.send(first);
   });
   console.log("Opening offline profile");
@@ -251,12 +293,10 @@ try {
     await p.button("Ouvrir la base");
     await p.choose();
     await p.receive(second, back, false);
-    await p.waitText("150,00");
-    await p.waitText("200,00");
-    await p.waitText("Opérations locales 1");
+    await checkDraft(p);
     return true;
   });
-  console.log("Offline A to B to A passed: two profiles, five launches, old replay, durable provisional cash and confirmed balance.");
+  console.log("Offline A to B to A passed: two profiles, five launches, old replay, durable provisional cash, note, two-pupil draft and confirmed balance.");
   }
 } finally {
   await rm(root, { recursive: true, force: true, maxRetries: 8, retryDelay: 300 });
