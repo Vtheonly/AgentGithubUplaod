@@ -145,6 +145,7 @@ function makeStubDetector(online: boolean) {
 }
 
 interface MakeServiceOpts {
+  origin?: () => { project: string; device: string };
   tenant?: string;
   actor?: string;
   online?: boolean;
@@ -161,6 +162,7 @@ function makeService(opts: MakeServiceOpts = {}) {
   };
   const pushCalls: SyncQueueEntry[] = [];
   const service = new SyncService({
+    origin: opts.origin,
     tenantId: () => identity.tenant,
     actorId: () => identity.actor,
     isSupabaseConfigured: () => true,
@@ -673,5 +675,47 @@ describe("T-662 — account changes while work is in flight", () => {
       makeEntry(), makeEntry({ payload: { invalid: () => 42 } }),
     ])).rejects.toThrow();
     expect(await store.listAll()).toHaveLength(0);
+  });
+});
+
+describe("production outbox ownership", () => {
+  it("keeps jobs from different devices, projects and unknown origins isolated", async () => {
+    const origin = { project: "school.example", device: "A" };
+    const { service, pushCalls } = makeService({ origin: () => ({ ...origin }) });
+    await service.start();
+    try {
+      const store = getSyncQueueStore();
+      await store.add(makeEntry({ id: "legacy" }));
+      const mine = await service.enqueue({ entity: "parent", operation: "insert", payload: { name: "Test" }, isMock: false });
+      origin.device = "B";
+      await service.syncNow();
+      expect(await service.listEntries()).toHaveLength(0);
+      origin.device = "A";
+      origin.project = "other.example";
+      await service.syncNow();
+      expect(pushCalls).toHaveLength(0);
+      origin.project = "school.example";
+      await service.syncNow();
+      expect(pushCalls.map(e => e.id)).toEqual([mine]);
+      expect((await store.get("legacy"))?.status).toBe("pending");
+    } finally { service.stop(); }
+  });
+
+  it("refuses unscoped or non-durable real writes", async () => {
+    const { service, identity } = makeService({ origin: () => ({ project: "school.example", device: "C" }) });
+    const enqueue = () => service.enqueue({ entity: "parent", operation: "insert", payload: {}, isMock: false });
+    await expect(enqueue()).rejects.toThrow();
+    await service.start();
+    try {
+      identity.actor = "system";
+      await expect(enqueue()).rejects.toThrow();
+      identity.actor = "user-1";
+      identity.tenant = "default";
+      await expect(enqueue()).rejects.toThrow();
+      identity.tenant = TENANT_A;
+      vi.spyOn(getSyncQueueStore(), "isUsingFallback").mockReturnValue(true);
+      await expect(enqueue()).rejects.toThrow();
+      expect(await getSyncQueueStore().listAll()).toHaveLength(0);
+    } finally { service.stop(); }
   });
 });

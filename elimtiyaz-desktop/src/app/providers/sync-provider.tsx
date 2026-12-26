@@ -24,7 +24,8 @@ import {
   _resetSyncServiceForTests,
 } from "../../infrastructure/sync/sync-service";
 import type { SyncQueueEntry, SyncStatusSnapshot } from "../../infrastructure/sync/sync-types";
-import { isSupabaseConfigured } from "../../infrastructure/supabase/backend-access";
+import { deviceId } from "../../infrastructure/offline/workstation";
+import { isSupabaseConfigured, describeSupabaseConnection } from "../../infrastructure/supabase/backend-access";
 import { useAuth } from "../../app/providers/auth-provider";
 import { useRepositories } from "../../app/providers/repository-provider";
 import { conflictGuard } from "../../infrastructure/sync/conflict-detector";
@@ -121,6 +122,9 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     return initialiseSyncService({
       tenantId: () => sessionRef.current?.tenantId ?? "default",
       actorId: () => sessionRef.current?.userId ?? "system",
+      origin: isSupabaseConfigured() ? () => ({
+        project: describeSupabaseConnection().url ?? "", device: deviceId(),
+      }) : undefined,
       isSupabaseConfigured: () => isSupabaseConfigured(),
       isMockMode: () => !isSupabaseConfigured(),
       push: defaultPushHandler,

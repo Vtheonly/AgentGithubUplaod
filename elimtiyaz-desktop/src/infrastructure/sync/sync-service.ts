@@ -99,8 +99,8 @@ export class SyncService {
    * T-593 batch seam stays OPTIONAL (undefined = the per-item pipeline —
    * version-skew / pre-0005 DBs).
    */
-  private readonly opts: Required<Omit<SyncServiceOptions, "conflictGuard" | "onConflictDetected" | "onConflictResolved" | "pushBatch">> &
-    Pick<SyncServiceOptions, "conflictGuard" | "onConflictDetected" | "onConflictResolved" | "pushBatch">;
+  private readonly opts: Required<Omit<SyncServiceOptions, "origin" | "conflictGuard" | "onConflictDetected" | "onConflictResolved" | "pushBatch">> &
+    Pick<SyncServiceOptions, "origin" | "conflictGuard" | "onConflictDetected" | "onConflictResolved" | "pushBatch">;
   private readonly store = getSyncQueueStore();
   private readonly detector: OnlineDetector;
   private snapshot: SyncStatusSnapshot;
@@ -185,11 +185,13 @@ export class SyncService {
     /** T-298 (OFFLINE-400): the server-row snapshot at edit start (3-way base). */
     basePayload?: Record<string, unknown> | null;
   }): Promise<string> {
+    const origin = this.writeOrigin(input.isMock);
     const id = generateId();
     const now = new Date().toISOString();
     const entry: SyncQueueEntry = {
       id,
       queuedAt: now,
+      origin,
       lastAttemptAt: null,
       entity: input.entity,
       operation: input.operation,
@@ -252,11 +254,13 @@ export class SyncService {
     // IndexedDB transaction. Generating IDs + timestamps here (not in
     // a loop inside the store) keeps the store's `addBatch` pure.
     const now = new Date().toISOString();
+    const origin = this.writeOrigin(inputs.every(item => item.isMock));
     const entries: SyncQueueEntry[] = inputs.map((input) => {
       const id = generateId();
       return {
         id,
         queuedAt: now,
+        origin,
         lastAttemptAt: null,
         entity: input.entity,
         operation: input.operation,
@@ -502,7 +506,10 @@ export class SyncService {
 
   // The legacy device-wide timestamp has no trustworthy owner.
   private lastSyncKey(): string {
-    return LAST_SYNC_STORAGE_KEY + "." + JSON.stringify([this.opts.tenantId(), this.opts.actorId()]);
+    const suffix = [this.opts.tenantId(), this.opts.actorId()];
+    const origin = this.origin();
+    if (origin) suffix.push(origin.project, origin.device);
+    return LAST_SYNC_STORAGE_KEY + "." + JSON.stringify(suffix);
   }
 
   // The generation also distinguishes sign-out and re-login by the same
@@ -511,11 +518,35 @@ export class SyncService {
     const epoch = this.sessionEpoch;
     const actor = this.opts.actorId();
     const tenant = this.opts.tenantId();
+    const origin = this.origin();
     return () => epoch === this.sessionEpoch &&
+      (!this.opts.origin || (!!origin && this.origin()?.project === origin.project && this.origin()?.device === origin.device)) &&
       actor === this.opts.actorId() && tenant === this.opts.tenantId();
   }
 
+  private origin() {
+    try { return this.opts.origin?.(); } catch { return undefined; }
+  }
+
+  private writeOrigin(mock: boolean) {
+    const origin = this.origin();
+    if (!mock && this.opts.origin && (!origin?.project || !origin.device || !this.storageReady ||
+        this.store.isUsingFallback() || !isUuidString(this.opts.tenantId()) ||
+        !this.opts.actorId() || this.opts.actorId() === "system")) {
+      throw Error("Enregistrement hors ligne impossible. Vérifiez la session et le stockage.");
+    }
+    return origin;
+  }
+
   private isEntryVisibleToCurrentSession(entry: SyncQueueEntry): boolean {
+    // Keep legacy jobs for recovery. Never silently retarget to a new backend.
+    if (this.opts.origin || entry.origin) {
+      const here = this.origin();
+      return !!here?.project && !!here.device && entry.origin?.project === here.project &&
+        entry.origin.device === here.device && isUuidString(entry.tenantId) &&
+        entry.tenantId === this.opts.tenantId() && !!entry.actorId && entry.actorId !== "system" &&
+        entry.actorId === this.opts.actorId();
+    }
     const tenant = this.opts.tenantId();
     return !!entry.actorId && entry.actorId === this.opts.actorId() &&
       !!entry.tenantId && (entry.tenantId === tenant ||

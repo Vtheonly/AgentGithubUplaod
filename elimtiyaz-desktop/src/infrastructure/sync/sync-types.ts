@@ -75,6 +75,7 @@ export interface SyncQueueEntry {
   readonly id: string;
   /** When the entry was queued (ISO timestamp). */
   readonly queuedAt: string;
+  readonly origin?: { project: string; device: string };
   /** When the entry was last attempted (ISO timestamp, or null). */
   lastAttemptAt: string | null;
   /** Entity kind — drives which repository + table is targeted. */
@@ -166,6 +167,8 @@ export type SyncBatchPushHandler = (entries: SyncQueueEntry[], isCurrent?: () =>
 
 /** Options for constructing a SyncService. */
 export interface SyncServiceOptions {
+  /** Real backends require a traceable project and device. */
+  origin?: () => { project: string; device: string };
   /** Tenant ID — stamped onto every queued entry. */
   tenantId: () => string;
   /** Actor ID — stamped onto every queued entry. */

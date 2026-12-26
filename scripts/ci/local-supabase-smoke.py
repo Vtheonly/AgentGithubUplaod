@@ -961,11 +961,13 @@ def check_receipt_table(page, *, browser_downloads):
             row.focus()
             page.keyboard.press("Tab")
             expect(pdf).to_be_focused()
-            pdf.scroll_into_view_if_needed()
+            # Scroll and measure the same attached button even if a live
+            # subscription replaces the row between separate DOM calls.
             assert pdf.evaluate("""el => {
+                el.scrollIntoView({block:"nearest", inline:"nearest", behavior:"instant"});
                 const b = el.getBoundingClientRect();
                 const r = el.closest('[role=region]').getBoundingClientRect();
-                return b.height >= 30 && b.left >= r.left && b.right <= r.right + 1;
+                return el.isConnected && b.height >= 30 && b.left >= r.left && b.right <= r.right + 1;
             }"""), "receipt PDF unreachable"
         if browser_downloads:
             check_pdf_download(page, pdf)

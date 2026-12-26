@@ -181,7 +181,7 @@ class IndexedDBQueueStore {
   // through a batch (e.g. an uncloneable value).
   private txn(mode: IDBTransactionMode, fn: (os: IDBObjectStore) => void): Promise<void> {
     return new Promise((resolve, reject) => {
-      const txn = this.db!.transaction(STORE_NAME, mode);
+      const txn = this.db!.transaction(STORE_NAME, mode, { durability: "strict" });
       txn.oncomplete = () => resolve();
       txn.onabort = () => reject(txn.error ?? new Error("Transaction de synchronisation annulée."));
       try {
