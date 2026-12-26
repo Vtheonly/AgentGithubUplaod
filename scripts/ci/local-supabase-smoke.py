@@ -1354,8 +1354,17 @@ def check_packaged_schedule_and_placement(page, sql):
     page.get_by_role("tab", name="Niveaux & Classes").first.click()
     page.get_by_role("button",name="Constitution des Classes & Répartition").first.click()
     studio = page.get_by_role("dialog").last
-    expect(studio).to_contain_text("2027-2028",timeout=30000)
+    try:
+        expect(studio).to_contain_text("2027-2028",timeout=30000)
+    except AssertionError:
+        print("Placement diagnostic. Dialogs", page.get_by_role("dialog").count(),
+              "missing school year", studio.get_by_text("Année scolaire manquante",exact=True).count(),
+              "selectors", studio.get_by_role("combobox").count(),flush=True)
+        raise
+    print("Class studio selected the correct successor year", flush=True)
     expect(studio.get_by_text("Non renseigné",exact=True)).to_have_count(2,timeout=30000)
+    expect(studio.get_by_role("button",name="Confirmer la Répartition (0)")).to_be_disabled()
+    print("Unassigned pupils visible and empty finalization refused",flush=True)
     studio.get_by_text("Créer ou diviser des sections",exact=True).click()
     studio.get_by_role("button",name="Répartir les élèves en réserve").click()
     halves = studio.get_by_role("button",name=re.compile(r"^Diviser .* en deux \(3\)"))
@@ -1531,6 +1540,7 @@ on v.code=s.student_code where s.tenant_id=:'tenant';
             page.get_by_role("button",name="Constitution des Classes & Répartition").first.click()
             studio = page.get_by_role("dialog").last
             expect(studio.get_by_role("button",name="Confirmer la Répartition (6)")).to_be_enabled(timeout=30000)
+            expect(studio).to_contain_text("2027-2028")
             assert placement_signature(sql) == saved
             print("The restarted package reloaded six assignments and the SQL roster stayed identical.",flush=True)
 

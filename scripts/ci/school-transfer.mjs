@@ -100,13 +100,17 @@ async function workstation(profile, run) {
       assert(value.startsWith("EI2.") && !value.includes("Synthétique"));
       return file;
     }
-    async function receive(peer, file, install) {
+    async function receive(peer, file, install, expectRefusal = false) {
       await fill("peer-code", peer);
       const { root } = await request("DOM.getDocument");
       const { nodeId } = await request("DOM.querySelector", { nodeId: root.nodeId, selector: 'input[accept=".eibase"]' });
       await request("DOM.setFileInputFiles", { nodeId, files: [file] });
       await button(install ? "Installer la copie" : "Rapprocher sans remplacer");
-      await waitText("Enregistrement local confirmé");
+      if (expectRefusal) {
+        await waitText("Opération non confirmée.");
+        assert(await evaluate(() => !document.body.innerText.includes("Synthétique") &&
+          !!document.querySelector('input[name="local-alias"]')));
+      } else await waitText("Enregistrement local confirmé");
     }
     async function choose() {
       await waitText("Synthétique");
@@ -314,7 +318,9 @@ try {
   console.log("Offline A to B to A passed: old replay, durable provisional cash, note, two-pupil draft and confirmed balance.");
   await workstation(c, async p => {
     assert.equal(p.code, third);
+    await p.receive(first, outgoing, true, true);
     await p.receive(first, independent, true);
+    console.log("The third PC rejected the second PC's file and then installed its own.");
     await p.choose();
     await p.fill("operator", "Another operator");
     await p.fill("cash", "50");
