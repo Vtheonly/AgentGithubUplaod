@@ -59,13 +59,13 @@ import { TooltipHint } from "../../../../shared/ui/tooltip";
 const WAVE_TITLES: Record<number, { title: string; subtitle: string }> = {
   1: {
     title: "Tranche 1 (T1)",
-    subtitle: "1er versement de rentrée (Septembre)",
+    subtitle: "1er versement de rentrée",
   },
   2: {
     title: "Tranche 2 (T2)",
-    subtitle: "Versement de mi-parcours (Décembre)",
+    subtitle: "Versement de mi-parcours",
   },
-  3: { title: "Tranche 3 (T3)", subtitle: "Versement de clôture (Mars)" },
+  3: { title: "Tranche 3 (T3)", subtitle: "Versement de clôture" },
 };
 
 export function WaveVelocityCard({
@@ -215,7 +215,7 @@ export function WaveVelocityCard({
                         />
                         Échéance : {dueRangeLabel}
                         {!isComplete &&
-                          (isOverdue
+                          (isOverdue && daysLate > 0
                             ? ` — ${daysLate} j de retard`
                             : daysLate < 0
                               ? ` — dans ${-daysLate} j`

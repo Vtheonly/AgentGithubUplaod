@@ -144,7 +144,7 @@ const PAYMENT_STATUS_TONE: Record<string, "success" | "warning" | "danger" | "ne
 export interface TrancheWave {
   readonly index: 1 | 2 | 3;
   readonly label: string;
-  /** Due-window hint from the canonical schedule (display-only). */
+  /** Describes the available dates without assuming the standard schedule. */
   readonly hint: string;
   /**
    * T-435 (UI-317): the wave's DERIVED earliest due date across every
@@ -204,11 +204,7 @@ export interface TrancheWave {
 // due at signup but is NOT a tranche (it renders in the échéancier, never
 // in the wave strip). The old "Tranche 4 (Juin)" card was the deleted BON
 // receipt template's phantom — removed.
-const TRANCHE_WAVE_META: ReadonlyArray<{ index: 1 | 2 | 3; label: string; hint: string }> = [
-  { index: 1, label: "Tranche 1 (Septembre)", hint: "échéance 15 sep" },
-  { index: 2, label: "Tranche 2 (Décembre)", hint: "échéance 15 déc" },
-  { index: 3, label: "Tranche 3 (Mars)", hint: "échéance 15 mars" },
-];
+const TRANCHE_INDICES = [1, 2, 3] as const;
 
 /* T-507 (UI-338): this surface's config scope — the strip's « En retard »
  * verdicts consume ONLY the configured grace period (the compact-modal
@@ -262,7 +258,7 @@ export function deriveTrancheWaves(
     .filter((w) => w.remainingTotal > 0)
     .map((w) => w.wave)
     .sort((a, b) => a - b)[0];
-  return TRANCHE_WAVE_META.map(({ index, label, hint }) => {
+  return TRANCHE_INDICES.map((index) => {
     // T-447: `pct` is the canonical PARITY-001 rate (round, never
     // clamped) — the previous Math.min(100, …) silently capped
     // over-covered waves and made the strip disagree with the
@@ -273,7 +269,8 @@ export function deriveTrancheWaves(
     const tuition = w.perCategory.find((c) => c.category === "tuition");
     const tuitionPct = tuition && tuition.dueTotal > 0 ? Math.round((tuition.paidTotal / tuition.dueTotal) * 100) : null;
     return {
-      index, label, hint,
+      index, label: `Tranche ${index}`,
+      hint: w.dueDateMin === null ? "Échéance non renseignée" : "Échéances des versements affichés",
       dueDate: w.dueDateMin !== null ? new Date(w.dueDateMin).toISOString() : null,
       dueDateMax: w.dueDateMax !== null ? new Date(w.dueDateMax).toISOString() : null,
       daysLate: w.firstOwingDue === null ? 0 : daysBetweenFloor(new Date(w.firstOwingDue).toISOString(), nowEpochMs),
@@ -337,12 +334,12 @@ export function TrancheWaveHeader({
         // sums — the wave's due-date RANGE (single date on the official
         // schedule; min → max when the per-row échéance editor or a custom
         // schedule moved rows off it) + the days late / days remaining.
-        // The static schedule hint stays ONLY as the fallback line when no
+        // Use a neutral placeholder when no
         // row carries a parseable date — a hardcoded hint can silently lie
         // after the data drifts; the derived range never can.
         const dueRangeLabel = formatDueDateRange(w.dueDate, w.dueDateMax);
         const daysLate = w.daysLate;
-        const claimsLateness = w.isOverdue && w.remaining > 0;
+        const claimsLateness = w.isOverdue && w.remaining > 0 && daysLate > 0;
         const dueLineTone = claimsLateness ? "text-status-danger" : "text-muted-foreground";
         return (
         <div

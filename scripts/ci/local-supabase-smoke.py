@@ -82,6 +82,20 @@ with activated as (
 insert into role_assignments(tenant_id,user_profile_id,role_id)
 select p.tenant_id,p.id,r.id from activated p cross join roles r where r.code='super_admin';
 """)
+        if school == tenants[0]:
+            sql = workbook_reader(school, recipient)
+            root = Path(__file__).resolve().parents[2] / "elimtiyaz-desktop"
+            sql((root / "scripts/ci/timetable-draft.sql").read_text(encoding="utf-8"))
+            profile = sql("select id from user_profiles where auth_user_id=:'uid';")
+            result = subprocess.run(
+                ["node", "--import=tsx", "scripts/ci/timetable-draft.mjs"], cwd=root, text=True,
+                capture_output=True, timeout=90, input=json.dumps(dict(tenant=school, anon=anon,
+                    token=sign_in(request, anon, recipient), profile=profile)))
+            if result.returncode or result.stdout.strip() != "PASS":
+                if re.fullmatch(r"Failed local [a-z ]+", result.stdout.strip()):
+                    print(result.stdout.strip(), flush=True)
+                raise RuntimeError("Local timetable probe failed")
+            print("Authenticated draft move kept 135/136. Collision, interrupted read and publication refused.", flush=True)
     for i, tenant in enumerate([tenants[0], tenants[0], tenants[1]]):
         account = create_account(request, service)
         parent, child, section = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()

@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
+import { readFileSync } from "node:fs";
 
 const db = new Client({ host: "127.0.0.1", port: 55499, user: "postgres", database: "postgres" });
 const query = (sql, args) => db.query(sql, args);
@@ -222,6 +223,16 @@ try {
   await query("rollback to enrollment");
   console.log("Re-enrollment retained the source class, rejected old year and wrong grade, accepted target class.");
 
+  await query("savepoint schedule");
+  await query("reset role");
+  await query("insert into subjects(tenant_id,code,name_fr) values($1,'test','Test')",[schools[0]]);
+  const fixture = readFileSync(new URL("../ci/timetable-draft.sql",import.meta.url),"utf8");
+  await query(fixture.replaceAll(":'tenant'", "'" + schools[0] + "'"));
+  await asStaff(0);
+  assert.equal((await first("select count(*)::int n from timetable_entries")).n,135);
+  assert.equal((await first("select sum(weekly_hours)::int n from class_subjects")).n,136);
+  await query("rollback to schedule");
+  console.log("Authenticated 135/136 fixture ready.");
   const old = await begin();
   assert.ok(old);
   const digest = "a".repeat(64);

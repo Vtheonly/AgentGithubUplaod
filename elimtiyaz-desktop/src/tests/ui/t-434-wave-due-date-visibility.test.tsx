@@ -198,3 +198,25 @@ it("UI-322 measures lateness from the first owing row at the same historical ins
     expect(screen.getByTestId(id).textContent).toContain("— 10 j de retard");
   }
 });
+
+it.each([0, 1, 4, 5])("uses the configured four-day grace on both cards at day %d", (elapsed) => {
+  const thresholds = { gracePeriodDays: 4 };
+  const now = Date.parse("2026-11-10T12:00:00Z") + elapsed * DAY;
+  const rows = [
+    mk({ parentId: "old", dueDate: "2026-10-03T12:00:00Z", amountPaid: 100_000, status: "paid" }),
+    mk({ parentId: "current", category: "transport", dueDate: "2026-11-10T12:00:00Z", amountPaid: 1_000 }),
+  ];
+  render(<WaveVelocityCard waves={deriveStatisticsWaves(rows, now, thresholds)}
+    pooled={derivePooledTrancheWaves(rows, now, thresholds)}
+    nonWave={deriveNonWaveSummary(rows, now, thresholds)} nowEpochMs={now} />);
+  const strip = deriveFinanceStrip(rows, now, thresholds);
+  render(<TrancheWaveHeader waves={strip} basisLabel="toutes catégories confondues" showTuitionBreakdown />);
+  for (const id of ["wave-due-1", "strip-due-1"]) {
+    const text = screen.getByTestId(id).textContent ?? "";
+    expect(text).toContain("→");
+    expect(text).not.toContain("0 j de retard");
+    if (elapsed > 4) expect(text).toContain("5 j de retard");
+    else expect(text).not.toContain("de retard");
+  }
+  expect(strip[0].label + strip[0].hint).not.toMatch(/sept/i);
+});

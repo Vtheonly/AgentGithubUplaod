@@ -191,7 +191,7 @@ describe("T-435 (UI-317) — the Finance strip DERIVES its échéance from the r
     expect(line).not.toContain("échéance 15 sep");
   });
 
-  it("the static hint stays ONLY as the no-parseable-date fallback", () => {
+  it("missing dates are explicit and never guessed from a default schedule", () => {
     const strip = deriveFinanceStrip([
       mk({ parentId: "p1", dueDate: "not-a-date", trancheNumber: 1 }),
     ]);
@@ -199,7 +199,7 @@ describe("T-435 (UI-317) — the Finance strip DERIVES its échéance from the r
       <TrancheWaveHeader waves={strip} basisLabel="toutes catégories confondues" showTuitionBreakdown />,
     );
     const line = (screen.getByTestId("strip-due-1").textContent ?? "").trim();
-    expect(line).toBe("échéance 15 sep");
+    expect(line).toBe("Échéance non renseignée");
   });
 
   it("a future wave renders 'dans N j' and a CLOSED wave never claims lateness", () => {

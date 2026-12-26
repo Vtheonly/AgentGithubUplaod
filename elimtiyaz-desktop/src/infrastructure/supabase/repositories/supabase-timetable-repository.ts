@@ -1161,11 +1161,12 @@ export class SupabaseTimetableRepository implements TimetableRepository {
         Errors.validation(res?.message ?? "La publication a échoué."),
       );
     }
-    const { data: row } = await this.client
+    const { data: row, error: readError } = await this.client
       .from("timetable_versions")
       .select("*")
       .eq("id", versionId)
       .maybeSingle();
+    if (readError) return Err(supabaseErrorToAppError(readError));
     if (!row) return Err(Errors.notFound("TimetableVersion", versionId));
     const version = mapVersionRow(row);
     await this.refreshVersions(version.academicYearId);
@@ -1260,11 +1261,12 @@ export class SupabaseTimetableRepository implements TimetableRepository {
   private async loadProblemForCopy(
     versionId: string,
   ): Promise<Result<{ source: TimetableVersion; entries: TimetableScheduleEntry[] }>> {
-    const { data: row } = await this.client
+    const { data: row, error: readError } = await this.client
       .from("timetable_versions")
       .select("*")
       .eq("id", versionId)
       .maybeSingle();
+    if (readError) return Err(supabaseErrorToAppError(readError));
     if (!row) return Err(Errors.notFound("TimetableVersion", versionId));
     const source = mapVersionRow(row);
     const { data: entryRows } = await this.client
@@ -1291,19 +1293,21 @@ export class SupabaseTimetableRepository implements TimetableRepository {
     input: MoveTimetableEntryInput,
     actor: ActorContext,
   ): Promise<Result<TimetableScheduleEntry>> {
-    const { data: row } = await this.client
+    const { data: row, error: entryError } = await this.client
       .from("timetable_entries")
       .select("*")
       .eq("id", entryId)
       .maybeSingle();
+    if (entryError) return Err(supabaseErrorToAppError(entryError));
     if (!row) return Err(Errors.notFound("TimetableEntry", entryId));
     const before = mapEntryRow(row);
 
-    const { data: versionRow } = await this.client
+    const { data: versionRow, error: versionError } = await this.client
       .from("timetable_versions")
       .select("id, academic_year_id, status")
       .eq("id", before.versionId)
       .maybeSingle();
+    if (versionError) return Err(supabaseErrorToAppError(versionError));
     if (!versionRow) return Err(Errors.notFound("TimetableVersion", before.versionId));
     if (versionRow.status === "published" || versionRow.status === "archived") {
       return Err(
