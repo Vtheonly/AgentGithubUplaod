@@ -1,3 +1,4 @@
+import { WorkbookBoundary } from "./workbook-boundary";
 // ============================================================================
 // FILE: elimtiyaz-desktop/src/app/app-shell.tsx
 // ============================================================================
@@ -39,6 +40,10 @@ import { PersonNavigationProvider } from "../shared/navigation/person-navigation
 import { TenantThemeHydrator } from "./tenant-theme-hydrator";
 
 export function AppShell() {
+  return <WorkbookBoundary><ReadyShell /></WorkbookBoundary>;
+}
+
+function ReadyShell() {
   const repos = useRepositories();
   const { session } = useAuth();
   const location = useLocation();

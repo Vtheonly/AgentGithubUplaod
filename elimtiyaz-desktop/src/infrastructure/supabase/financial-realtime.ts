@@ -511,6 +511,7 @@ export async function startFinancialRealtime(): Promise<void> {
       if (refreshTimer) clearTimeout(refreshTimer);
       refreshTimer = setTimeout(() => {
         refreshTimer = null;
+        if (typeof window !== "undefined") window.dispatchEvent(new Event("workbook-refresh"));
         void refreshAll();
       }, REFRESH_DEBOUNCE_MS);
     };

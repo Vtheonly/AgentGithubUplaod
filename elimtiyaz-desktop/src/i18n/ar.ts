@@ -5,6 +5,17 @@
  * strings is provided for now to verify RTL layout works end-to-end.
  */
 export const ar = {
+  workstation: {
+    pending: "استيراد غير مكتمل",
+    reload: "يجب تحديث البيانات",
+    unavailable: "تعذر التحقق من البيانات",
+    message: "الملفات والمبالغ على الخادم غير متاحة. تم تعليق المستندات والتقارير مؤقتًا.",
+    resume: "استئناف استيراد Excel",
+    refresh: "تحديث الملفات",
+    retry: "إعادة التحقق",
+    database: "قاعدة البيانات المحلية",
+    exit: "تسجيل الخروج",
+  },
   app: {
     name: "الإمتياز",
     tagline: "منصة إدارة المؤسسات التربوية",

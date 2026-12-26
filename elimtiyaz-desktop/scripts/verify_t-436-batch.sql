@@ -32,6 +32,22 @@ begin
       and due_date='2027-08-20' and amount_due=54500) then
     raise exception 'Moving the due date changed a frozen year';
   end if;
+  if (public.workstation_state()->>'actor')::uuid is distinct from profile
+     or (public.workstation_state()->>'school')::uuid is distinct from school
+     or jsonb_array_length(public.workstation_snapshot()->'installments') <> 2 then
+    raise exception 'Snapshot owner or rows incorrect';
+  end if;
+  reset role;
+  insert into public.workbook_progress(tenant_id,attempt,digest) values(school,gen_random_uuid(),repeat('1',64));
+  set local role authenticated;
+  if (public.workstation_state()->>'ready')::boolean is not false then
+    raise exception 'Pending generation visible';
+  end if;
+  begin
+    perform public.workstation_snapshot();
+    raise exception 'Pending export allowed';
+  exception when sqlstate '55000' then null;
+  end;
   reset role;
 end $verify$;
 rollback;

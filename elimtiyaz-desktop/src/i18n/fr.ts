@@ -2,6 +2,17 @@
  * French translation strings — the platform's primary language.
  */
 export const fr = {
+  workstation: {
+    pending: "Import inachevé",
+    reload: "Données à actualiser",
+    unavailable: "Vérification impossible",
+    message: "Les dossiers et les montants en ligne sont indisponibles. Les documents et les rapports sont suspendus.",
+    resume: "Reprendre l’import Excel",
+    refresh: "Actualiser les dossiers",
+    retry: "Vérifier à nouveau",
+    database: "Base hors ligne",
+    exit: "Se déconnecter",
+  },
   app: {
     name: "El-Imtiyaz",
     tagline: "Plateforme de gestion scolaire",

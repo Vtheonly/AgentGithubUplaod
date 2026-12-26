@@ -6,6 +6,17 @@
  * Regenerating is NOT idempotent over manual edits — edit by hand.
  */
 export const en = {
+  workstation: {
+    pending: "Unfinished import",
+    reload: "Refresh required",
+    unavailable: "Unable to verify data",
+    message: "Online records and financial amounts are unavailable. Documents and reports are on hold.",
+    resume: "Resume Excel import",
+    refresh: "Refresh records",
+    retry: "Check again",
+    database: "Offline database",
+    exit: "Sign out",
+  },
   app: {
     name: "El-Imtiyaz",
     tagline: "School Management Platform"

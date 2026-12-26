@@ -663,10 +663,16 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
             page.locator("input[type=password]").fill(account[2])
             page.get_by_text("Se connecter", exact=True).click()
             diag("sign-in complete")
-            page.get_by_text("Élèves & Parents", exact=True).first.click()
-            page.get_by_text("Inscription groupée", exact=True).first.click()
+            if recovery:
+                expect(page.locator('[data-workbook-state="pending"]')).to_be_visible()
+                expect(page.get_by_text("Finances", exact=True)).to_have_count(0)
+                expect(page.locator("table, [role=grid]")).to_have_count(0)
+                page.get_by_role("button", name="Reprendre l’import Excel", exact=True).click()
+            else:
+                page.get_by_text("Élèves & Parents", exact=True).first.click()
+                page.get_by_text("Inscription groupée", exact=True).first.click()
+                page.get_by_role("button", name="Import Excel", exact=True).first.click()
             diag("registration navigation complete")
-            page.get_by_role("button", name="Import Excel", exact=True).first.click()
             page.locator("input[type=file]").set_input_files(workbook)
             commit = page.get_by_role("button", name=re.compile(r"^Importer \("))
             commit.wait_for(timeout=90000)
@@ -768,6 +774,18 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
                 ctx.close()
 
     assert workbook_signature(sql) == "", "interruption tenant was not empty"
+    reader = None
+    if crash_table == "installments":
+        reader = browser.new_context(service_workers="block")
+        reader.add_init_script("localStorage.setItem('el-imtiyaz.local-config', JSON.stringify(" + json.dumps(config) + "))")
+        reader.route("**/*", lambda route: local_only(route, False))
+        warm = reader.new_page()
+        warm.goto(origin)
+        warm.locator("input[type=email]").fill(account[1])
+        warm.locator("input[type=password]").fill(account[2])
+        warm.get_by_text("Se connecter", exact=True).click()
+        warm.get_by_text("Finances", exact=True).first.click()
+        warm.locator("main").first.wait_for()
     if crash_table:
         print("Isolated browser termination after first batch", table, flush=True)
         writer = browser.browser_type.launch(channel="chrome", args=[
@@ -817,6 +835,13 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
             assert int(observed["installments"].split("|")[1]) == 500, "first durable installment batch not isolated"
             assert observed["installments"] != reference["installments"], "interruption did not leave a partial stream"
             print("Controlled interruption: one durable batch, four reconciled streams, no false success", flush=True)
+        if reader:
+            for event in ("focus", "online"):
+                warm.evaluate("event => window.dispatchEvent(new Event(event))", event)
+                expect(warm.locator('[data-workbook-state="pending"]')).to_be_visible()
+                expect(warm.locator("table, [role=grid], [role=dialog]")).to_have_count(0)
+                expect(warm.get_by_text("Finances", exact=True)).to_have_count(0)
+            print("Warm finance reader withheld after interruption and reconnect", flush=True)
         diag("interrupted stream state recorded")
     except Exception as exc:
         failure_dump("interrupted state verification", exc)
@@ -835,6 +860,14 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
         except Exception as exc:
             failure_dump("fresh workstation recovery attempt " + str(turn), exc)
             raise
+    if reader:
+        warm.evaluate("window.dispatchEvent(new Event('online'))")
+        warm.get_by_role("button", name="Actualiser les dossiers").click()
+        warm.get_by_text("Finances", exact=True).first.click()
+        expect(warm.locator("[data-workbook-state]")).to_have_count(0)
+        check_receipt_table(warm, browser_downloads=False)
+        reader.close()
+        print("Ordinary reader reopened receipts after recovery", flush=True)
     print("Interrupted workbook recovered and identical retry preserved all five streams", flush=True)
 
 
@@ -1093,6 +1126,16 @@ select (select count(*) from public.parents where tenant_id=:'tenant' and delete
         signatures.append(workbook_signature(sql))
         done.click()
         expect(done).not_to_be_visible()
+        # A completed generation invalidates every previously seeded cache.
+        # Do not navigate away until the final writer has released admission.
+        import time
+        deadline = time.monotonic() + 30
+        while sql("select count(*) from workbook_admission where tenant_id=:'tenant' and expires_at>clock_timestamp();") != "0":
+            assert time.monotonic() < deadline
+            page.wait_for_timeout(200)
+        page.reload()
+        page.get_by_text("Élèves & Parents", exact=True).first.click()
+        page.get_by_text("Inscription groupée", exact=True).first.click()
     assert snapshots[0] == snapshots[1], "workbook repeat changed counts or totals"
     assert signatures[0] == signatures[1], "workbook repeat changed business stream signatures"
     print("Authenticated workbook import and repeat stable across five SQL counts and four sums", flush=True)

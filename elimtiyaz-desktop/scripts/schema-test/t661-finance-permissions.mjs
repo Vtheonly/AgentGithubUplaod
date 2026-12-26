@@ -13,7 +13,7 @@ async function check(expectedFailures) {
 
 try {
   // Only 0001 self-registers. Simulate CLI registration for applied files here.
-  await check(["migration_versions_0001_to_0033"]);
+  await check(["migration_versions_0001_to_0034"]);
   for (const file of chainFiles.slice(1)) {
     await db.query("insert into supabase_migrations.schema_migrations(version) values ($1)", [file.slice(0, 4)]);
   }
@@ -21,6 +21,8 @@ try {
   await db.exec(await readFile(new URL("../verify_t-436-batch.sql", import.meta.url), "utf8"));
   await db.exec("set role anon");
   for (const query of [
+    "select public.workstation_state()",
+    "select public.workstation_snapshot()",
     "select * from public.read_payments_collection()",
     "select * from public.payments",
     "select * from public.installments",

@@ -23,7 +23,7 @@
  * Built on UnifiedModal so the visual language matches every other modal
  * in the application.
  */
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Upload, FileSpreadsheet, CheckCircle2, AlertTriangle,
   Loader2, FileUp, X, Download, FileJson, FileText,
@@ -114,6 +114,9 @@ export function ExcelImportModal({
   const toast = useToast();
   const { session } = useAuth();
   const sync = useSyncActions();
+  useEffect(() => {
+    if (open) return () => { window.dispatchEvent(new Event("workbook-closed")); };
+  }, [open]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const engineRef = useRef<ImportEngine | null>(null);
   /** T-438: whether the memoized engine carries an ER matcher (see getEngine). */
@@ -786,6 +789,7 @@ export function ExcelImportModal({
           "Changer" button did nothing. */}
       <input
         ref={fileInputRef}
+        data-workbook-dialog={open || undefined}
         id="excel-import-file-input"
         type="file"
         accept=".xlsx,.xlsm"
