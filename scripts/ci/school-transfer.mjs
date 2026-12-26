@@ -48,14 +48,19 @@ async function workstation(profile, run) {
     ws = new WebSocket(target.webSocketDebuggerUrl);
     await new Promise((ok, fail) => { ws.onopen = ok; ws.onerror = fail; });
     let sequence = 0;
+    let pageReady;
     const request = (method, params = {}) => new Promise((ok, fail) => {
       const id = ++sequence;
       const timer = setTimeout(() => fail(Error("Renderer timeout " + method)), 15000);
       ws.onmessage = event => {
         const msg = JSON.parse(event.data);
+        if (msg.method === "Page.loadEventFired") pageReady?.();
         if (msg.id !== id) return;
         clearTimeout(timer);
-        if (msg.error || msg.result?.exceptionDetails) fail(Error("Failed renderer action " + method + " #" + id));
+        if (msg.error || msg.result?.exceptionDetails) {
+          const kind = msg.result?.exceptionDetails?.exception?.className ?? msg.error?.code;
+          fail(Error("Failed renderer action " + method + " #" + id + " (" + kind + ")"));
+        }
         else ok(msg.result);
       };
       ws.send(JSON.stringify({ method, id, params }));
@@ -69,11 +74,13 @@ async function workstation(profile, run) {
       if (button) button.click();
       return !!button;
     }, label), "button " + label);
-    const fill = (name, value) => evaluate(([name,value]) => {
+    const fill = (name, value) => until(() => evaluate(([name,value]) => {
       const input = document.querySelector('input[name="' + name + '"]');
+      if (!input || input.matches(":disabled")) return false;
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, value);
       input.dispatchEvent(new Event("input", { bubbles: true }));
-    }, [name, value]);
+      return true;
+    }, [name, value]), "enabled field " + name);
     const waitText = text => until(() => evaluate(txt => document.body.innerText.includes(txt), text), "screen " + text);
     await request("Page.setDownloadBehavior", { behavior: "allow", downloadPath: archive });
     await button("Base hors ligne");
@@ -113,10 +120,18 @@ async function workstation(profile, run) {
     await until(() => evaluate(() => !document.querySelector('input[name="local-code"]') &&
       !document.body.innerText.includes("Synthétique")), "lock");
     if (verifyLanguages) {
+      console.log("Checking packaged languages");
+      await request("Page.enable");
       for (const [locale, label, dir, font] of [["en", "Offline database", "ltr", "Inter"],
         ["ar", "قاعدة البيانات المحلية", "rtl", "IBM Plex Sans Arabic"]]) {
         await evaluate(value => localStorage.setItem("el-imtiyaz:prefs", JSON.stringify({ locale: value })), locale);
+        // Electron may acknowledge the reload while it is still destroying
+        // the previous JS context. Do not evaluate inside the old document.
+        let loaded = false;
+        pageReady = () => { loaded = true; };
         await request("Page.reload");
+        await until(() => loaded, "reloaded " + locale);
+        pageReady = undefined;
         await waitText(label);
         assert(await evaluate(async ([locale, label, dir, font]) => {
           const faces = await document.fonts.load('14px "' + font + '"', label);
@@ -165,16 +180,20 @@ async function seed(data) {
 
 try {
   let first, second, outgoing, back;
+  console.log("Opening offline profile");
   await workstation(b, async p => { second = p.code; });
+  console.log("Opening offline profile");
   await workstation(a, async p => {
     first = p.code;
     assert.notEqual(first, second);
+    console.log("Installing initial database");
     await p.evaluate(seed, fixture);
     await p.button("Ouvrir la base");
     await p.choose();
     await p.waitText("200,00");
     outgoing = await p.send(second);
   });
+  console.log("Opening offline profile");
   await workstation(b, async p => {
     assert.equal(p.code, second);
     await p.receive(first, outgoing, true);
@@ -184,6 +203,7 @@ try {
     await p.button("Enregistrer un versement provisoire");
     await p.waitText("150,00");
   });
+  console.log("Opening offline profile");
   await workstation(b, async p => {
     assert.equal(p.code, second);
     await p.button("Ouvrir la base");
@@ -193,6 +213,7 @@ try {
     await p.waitText("150,00");
     back = await p.send(first);
   });
+  console.log("Opening offline profile");
   await workstation(a, async p => {
     assert.equal(p.code, first);
     await p.button("Ouvrir la base");
