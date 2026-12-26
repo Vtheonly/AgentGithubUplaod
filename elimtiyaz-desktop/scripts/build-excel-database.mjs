@@ -5,6 +5,8 @@ import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { resolve, dirname, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import ExcelJS from "exceljs";
+import { validateDatabase } from "../src/infrastructure/offline/school-database";
+import { exportSchool, stationCode } from "../src/infrastructure/offline/school-file";
 import { bootAndApply } from "./schema-test/local-pg.mjs";
 import { ImportEngine } from "../src/infrastructure/excel/import-engine/index";
 import { RepositoryStorageAdapter } from "../src/infrastructure/excel/import-engine/storage/repository-adapter";
@@ -25,7 +27,10 @@ const input = resolve(dirname(fileURLToPath(import.meta.url)), "../../Excel");
 const output = process.argv[2];
 if (output && !relative(resolve(input, ".."), resolve(output)).startsWith(".." + sep))
   throw Error("Choose a private output directory outside the repository");
-if (!output || process.argv.length !== 3) throw Error("Specify a new private output directory");
+const recipientFile = process.argv[3] === "--recipient" && process.argv.length === 5 ? process.argv[4] : null;
+if (!output || (process.argv.length !== 3 && !recipientFile)) throw Error("Specify a new private output directory and optionally --recipient <public-code.txt>");
+const recipient = recipientFile ? (await readFile(recipientFile, "utf8")).trim() : null;
+if (recipientFile && !/^[A-Za-z0-9+/]{87}=$/.test(recipient)) throw Error("Invalid workstation code");
 await mkdir(output, { mode: 0o700 });
 const { db, chainFiles } = await bootAndApply();
 const query = (sql, args = []) => db.query(sql, args);
@@ -162,6 +167,20 @@ async function edition(name, label) {
   return { engine, parents, students, year };
 }
 const current = await edition(primary, "El-Imtiyaz");
+// Read as the current school's authenticated actor, before switching to
+// the comparison edition. Never put database dumps or logins on the PC.
+let transfer = null;
+if (recipient) {
+  const base = (await rows("select public.workstation_snapshot() as snapshot"))[0].snapshot;
+  const data = validateDatabase({ version: 2, project: "local://excel/" + base.school, base, events: [], held: [] });
+  const totals = manifest.editions["El-Imtiyaz"];
+  for (const [stream,table] of Object.entries({ families:"parents", students:"students", ledger:"ledger_entries",
+    payments:"payments", installments:"installments" })) {
+    assert.equal(data.base[stream].length,totals[table], "Incomplete current edition " + stream);
+  }
+  const keys = await crypto.subtle.generateKey({ name:"ECDH", namedCurve:"P-256" },false,["deriveBits"]);
+  transfer = { file: await exportSchool(data,{keys,peer:recipient}), sender: await stationCode(keys) };
+}
 const records = [];
 const off = current.engine.on("sheet:row", ({ row, rowIndex, sheet }) => {
   if (/^ETAT/i.test(sheet) && (row.nom !== undefined || row.nem !== undefined))
@@ -237,3 +256,9 @@ await writeFile(resolve(output, "manifest.json"), JSON.stringify(manifest, null,
 });
 await writeFile(resolve(output, "chevauchements.csv"), csv, { flag: "wx", mode: 0o600 });
 await db.close();
+if (transfer) {
+  // Release only after the comparison and every payment check succeeded.
+  await writeFile(resolve(output, "expediteur.txt"), transfer.sender + "\n", { flag: "wx", mode: 0o600 });
+  await writeFile(resolve(output, "ecole.eibase"), transfer.file, { flag: "wx", mode: 0o600 });
+  console.log("Offline rehearsal ready for one recipient. Verify expediteur.txt separately.");
+}
