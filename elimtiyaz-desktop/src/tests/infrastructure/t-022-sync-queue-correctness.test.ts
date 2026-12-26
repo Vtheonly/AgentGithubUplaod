@@ -28,6 +28,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { SyncQueueEntry } from "../../infrastructure/sync/sync-types";
+// Load the dispatcher with the suite. Only the SDK client is selected per
+// test, so a cold transform cannot consume the first RPC assertion's budget.
+import { defaultPushHandler } from "../../infrastructure/sync/default-push-handler";
 
 const SRC = join(__dirname, "../../");
 const PROVIDER = join(SRC, "app/providers/sync-provider.tsx");
@@ -88,19 +91,18 @@ function entry(entity: SyncQueueEntry["entity"], payload: Record<string, unknown
 // (T-552: the surface is `supabase/backend-access` now; the doMock path
 // follows the module the code actually imports — the supabase-client
 // re-export seam.)
-async function loadHandler(client: SupabaseClient) {
+function handlerFor(client: SupabaseClient) {
   vi.doMock("../../infrastructure/supabase/backend-access", () => ({
     getSupabaseClient: () => client,
     isSupabaseConfigured: () => true,
   }));
-  const mod = await import("../../infrastructure/sync/default-push-handler");
-  return mod.defaultPushHandler;
+  return defaultPushHandler;
 }
 
 describe("T-022 — SYNC-100: all 15 entity kinds handled or explicitly rejected", () => {
   it("installment pushes through upsert_installment_from_import (migration 0037)", async () => {
     const { client, rpcCalls, tableCalls } = makeClient();
-    const handler = await loadHandler(client);
+    const handler = handlerFor(client);
     await handler(
       entry("installment", {
         parentId: "p-1",
@@ -125,7 +127,7 @@ describe("T-022 — SYNC-100: all 15 entity kinds handled or explicitly rejected
 
   it("attendance pushes through upsert_attendance_from_import (migration 0041)", async () => {
     const { client, rpcCalls } = makeClient();
-    const handler = await loadHandler(client);
+    const handler = handlerFor(client);
     await handler(
       entry("attendance", { studentId: "s-1", recordDate: "2026-09-01", status: "late", session: "morning" }),
     );
@@ -137,7 +139,7 @@ describe("T-022 — SYNC-100: all 15 entity kinds handled or explicitly rejected
 
   it("grade pushes through upsert_assessment_from_import (migration 0041)", async () => {
     const { client, rpcCalls } = makeClient();
-    const handler = await loadHandler(client);
+    const handler = handlerFor(client);
     await handler(
       entry("grade", {
         studentId: "s-1",
@@ -156,7 +158,7 @@ describe("T-022 — SYNC-100: all 15 entity kinds handled or explicitly rejected
 
   it("homework upserts the canonical homework table (Android parity)", async () => {
     const { client, tableCalls } = makeClient();
-    const handler = await loadHandler(client);
+    const handler = handlerFor(client);
     await handler(
       entry("homework", {
         id: "hw-1",
@@ -178,7 +180,7 @@ describe("T-022 — SYNC-100: all 15 entity kinds handled or explicitly rejected
 
   it("homework without id/classId/subjectId fails loud (validation)", async () => {
     const { client } = makeClient();
-    const handler = await loadHandler(client);
+    const handler = handlerFor(client);
     await expect(handler(entry("homework", { title: "x" }))).rejects.toThrow(
       /id, classId and subjectId are required/,
     );
@@ -186,7 +188,7 @@ describe("T-022 — SYNC-100: all 15 entity kinds handled or explicitly rejected
 
   it("an UNSUPPORTED kind rejects instead of silently 'syncing' (expense example)", async () => {
     const { client, rpcCalls } = makeClient();
-    const handler = await loadHandler(client);
+    const handler = handlerFor(client);
     await expect(handler(entry("expense", { amount: 500 }))).rejects.toThrow(
       /no canonical push path for entity kind "expense"/,
     );
@@ -206,7 +208,7 @@ describe("T-022 — SYNC-100: all 15 entity kinds handled or explicitly rejected
 describe("T-022 — SYNC-101: the sync_queue upsert no longer clobbers audit history", () => {
   it("the audit-trail upsert uses onConflict id + ignoreDuplicates", async () => {
     const { client, tableCalls } = makeClient();
-    const handler = await loadHandler(client);
+    const handler = handlerFor(client);
     await handler(entry("parent", { code: "PAR-2026-AAAA", firstName: "A", lastName: "B" }));
     const queueWrite = tableCalls.find((c) => c.table === "sync_queue");
     expect(queueWrite).toBeDefined();
@@ -217,7 +219,7 @@ describe("T-022 — SYNC-101: the sync_queue upsert no longer clobbers audit his
 describe("T-022 — SYNC-102: queue is session-scoped", () => {
   it("stops after queue admission when the original session ends before the entity write", async () => {
     const { client, rpcCalls, tableCalls } = makeClient();
-    const handler = await loadHandler(client);
+    const handler = handlerFor(client);
     await expect(handler(entry("payment", {}), () => tableCalls.length === 0)).rejects.toThrow(/session/);
     expect(tableCalls).toHaveLength(1);
     expect(rpcCalls).toHaveLength(0);
@@ -225,7 +227,7 @@ describe("T-022 — SYNC-102: queue is session-scoped", () => {
 
   it("cancels stale workbook requests before calling the batch RPC", async () => {
     const { client, rpcCalls, tableCalls } = makeClient();
-    const handler = await loadHandler(client);
+    const handler = handlerFor(client);
     await expect(handler({ ...entry("parent", {}), importRunId: "run" }, () => false)).rejects.toThrow(/session/);
     expect(tableCalls).toHaveLength(0);
     expect(rpcCalls).toHaveLength(0);
