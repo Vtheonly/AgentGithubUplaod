@@ -171,6 +171,10 @@ export function buildRegistrationBillingWires(
       { includeRegistration },
     );
 
+    if (!Number.isFinite(plan.remise) || plan.remise > plan.scolarite) {
+      throw new Error("La remise dépasse les frais de scolarité. Vérifiez le montant.");
+    }
+
     // ── The per-student FI (era A / unfolded worlds; the workbook's per-row
     // R-column model — PER STUDENT, never a flat family fee) ──
     if (includeRegistration && !plan.fiFoldedIntoFirstTranche && plan.fi > 0) {
@@ -221,6 +225,9 @@ export function buildRegistrationBillingWires(
           : [...plan.tuitionTranches];
       const dues = sInput.paymentPlan === "full_annual" ? [due1] : [due1, due2, due3];
       for (let t = 0; t < amounts.length; t++) {
+        // A waived tranche has no debt. Keep later source IDs and dates in
+        // their original slots. PostgreSQL disallows zero ledger entries.
+        if (amounts[t] === 0) continue;
         const e = createChargeEntry({
           tenantId,
           parentId: parentCode, // placeholder token — the RPC fills the uuid + account_id

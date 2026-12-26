@@ -1037,19 +1037,18 @@ describeOrSkip("Real Excel import + re-import against the LOCAL OFFLINE PostgreS
   });
 
   it("TOTALS PARITY: the canonical TS engine ↔ the SQL compute_parent_summary RPC (desktop = backend)", async () => {
-    // Sample parents across the corpus.
-    const { rows: sample } = await client.query(
+    // Check the full active cohort, including families with no payments.
+    const { rows: families } = await client.query(
       `select p.id from parents p
        where p.tenant_id = $1 and p.deleted_at is null
-       order by p.created_at asc
-       limit 25`,
+       order by p.id`,
       [tenantId],
     );
-    expect(sample.length).toBeGreaterThan(0);
+    expect(families).toHaveLength(741);
     const portalSource = path.resolve(REPO_ROOT, "../../elimtiyaz-website/src/lib/canonical/portal-derive.ts");
     const portal = fs.existsSync(portalSource) ? await import(/* @vite-ignore */ portalSource) : null;
     if (!portal) console.info("Portal parity NOT RUN: sibling elimtiyaz-website checkout is unavailable; TS/SQL checks still run.");
-    for (const p of sample) {
+    for (const p of families) {
       // The SQL canonical summary.
       const { rows } = await client.query(`select * from compute_parent_summary($1, now())`, [p.id]);
       const sql = rows[0];
@@ -1083,7 +1082,7 @@ describeOrSkip("Real Excel import + re-import against the LOCAL OFFLINE PostgreS
       expect(Math.abs((ts.totalPaid ?? 0) - Number(sql.total_paid))).toBeLessThanOrEqual(c);
       expect(Math.abs((ts.totalOutstanding ?? 0) - Number(sql.total_outstanding))).toBeLessThanOrEqual(c);
     }
-    console.info(`Exact financial parity: SQL/Desktop ${sample.length} families; Website ${portal ? sample.length : "NOT RUN"}.`);
+    console.info(`Exact financial parity: SQL/Desktop ${families.length} families; Website ${portal ? families.length : "NOT RUN"}.`);
   }, IMPORT_TIMEOUT);
 
   // Full RPC census is expensive on PGlite. Native Supabase CI also checks it.

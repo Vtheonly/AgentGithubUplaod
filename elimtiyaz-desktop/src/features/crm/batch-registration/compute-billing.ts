@@ -80,7 +80,7 @@ export function computeBilling(input: BillingInput): Billing {
             code: "negotiated_remise",
             label: "Remise négociée",
             amount: -plan.remise,
-            reason: "Remise négociée (saisie manuelle — déduite de la première tranche)",
+            reason: "Remise négociée (déduite des tranches de scolarité dans l’ordre)",
           }]
         : []),
       ...line.discounts.map((d) => ({

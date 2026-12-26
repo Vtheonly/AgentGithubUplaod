@@ -54,6 +54,7 @@ import type { PaymentPlan } from "../../model/payment";
 import type { PricingConfig } from "../../model/pricing";
 import type { TransportDestination } from "../../model/parent";
 import {
+  applyTuitionReduction,
   REAL_FI_BY_GRADE,
   REAL_FI_AUTISTE,
   REAL_TUITION_BY_GRADE,
@@ -80,7 +81,7 @@ export interface DevisGradeRow {
   /**
    * The three tuition tranche stickers. Era A: TUITION-ONLY stickers
    * (Σ = scolarité; the FI is a separate tranche). Era B: FI-FOLDED stickers
-   * (Σ = FI + scolarité). The remise lands on the FIRST sticker only.
+   * (Σ = FI + scolarité). The remise starts on the first tuition sticker.
    */
   readonly tranches: readonly [number, number, number];
 }
@@ -260,7 +261,7 @@ export interface DevisStudentPlan {
   readonly remiseAppliedToDevis: number;
   /** FI + scolarité + transport − remiseAppliedToDevis (the workbook column L). */
   readonly devis: number;
-  /** The three tuition tranches AFTER the remise on the first (clamped ≥ 0). */
+  /** Net tranches in payment order (ADR-041). */
   readonly tuitionTranches: readonly [number, number, number];
   /** Era B: the FI is inside the first tranche (no separate FI line). */
   readonly fiFoldedIntoFirstTranche: boolean;
@@ -343,13 +344,7 @@ export function computeStudentDevisPlan(
   const remiseAppliedToDevis = chargeStickerPrice ? 0 : remise;
   const devis = fi + scolarite + transport - remiseAppliedToDevis;
 
-  // ── The remise lands on the FIRST tranche only (clamped ≥ 0 — a remise
-  // exceeding the sticker can never mint a negative charge) ──
-  const tuitionTranches: readonly [number, number, number] = [
-    Math.max(0, tranches[0] - remise),
-    tranches[1],
-    tranches[2],
-  ];
+  const tuitionTranches = applyTuitionReduction(tranches, remise, fiFolded ? fi : 0);
 
   return {
     fi,

@@ -108,11 +108,8 @@ export interface YearServiceGroup {
 /**
  * One coverage line — WHAT one payment settled (T-442 / UI-323): an
  * allocation row of the canonical waterfall (ADR-002), presented on the
- * year the payment was MADE in. The target year is the ALLOCATED
- * CHARGE's attributed year (INV-18c — the year whose debt was settled,
- * resolved through the installment exactly like the cross-year
- * settlement derivation; the allocation.academicYearId precedence
- * question is DATA-056 M2, deliberately untouched here).
+ * year the payment was MADE in. The frozen allocation year precedes
+ * the allocated charge's attribution (INV-18d).
  */
 export interface PaymentCoverageLine {
   readonly installmentId: string;
@@ -615,6 +612,16 @@ export function computeParentYearHistory(input: YearHistoryInput): ParentYearHis
     allocationsByPayment.set(a.paymentId, list);
   }
 
+  // DATA-056. Allocation and charge are independent facts. The charge
+  // may have moved since collection. Never infer a cross-family target.
+  const byYearId = new Map(years.filter(y => y.id).map(y => [y.id, y]));
+  function settlementYear(a: PaymentAllocation): AcademicYearAttribution | undefined {
+    const charge = a.installmentId ? chargeAttributions.get(a.installmentId) : undefined;
+    if (!charge) return undefined;
+    const frozen = a.academicYearId ? byYearId.get(a.academicYearId) : undefined;
+    return frozen ? { code: frozen.code, id: frozen.id ?? null, source: "persisted" } : charge;
+  }
+
   // ── Group charges by attributed year ──
   const chargesByYear = new Map<string, Installment[]>();
   for (const ins of parentInstallments) {
@@ -635,11 +642,7 @@ export function computeParentYearHistory(input: YearHistoryInput): ParentYearHis
           id: null,
           source: "payment_date",
         };
-    // T-442 (UI-323): the payment's COVERAGE — its allocation rows, one
-    // line per settled charge, with the target year resolved through the
-    // allocated installment's attributed year (INV-18c — the same
-    // resolution the cross-year settlement derivation applies; the
-    // allocation.academicYearId precedence is DATA-056 M2, untouched).
+    // Use the same frozen settlement evidence as the receiving year.
     // CALC-003 (T-439) classification: a bounced/refunded/cancelled
     // payment's retained allocation rows are NOT coverage (not funds);
     // a legacy payment with NO allocation records gets the honest
@@ -650,7 +653,7 @@ export function computeParentYearHistory(input: YearHistoryInput): ParentYearHis
       for (const a of allocationsByPayment.get(sourcePayment.id) ?? []) {
         if (fundClass === "none") break; // bounced/refunded/cancelled — not funds
         if (!a.installmentId) continue;
-        const chargeAttr = chargeAttributions.get(a.installmentId);
+        const chargeAttr = settlementYear(a);
         if (!chargeAttr) continue; // not one of this family's charges — no honest target year
         coveredCharges.push({
           installmentId: a.installmentId,
@@ -681,7 +684,7 @@ export function computeParentYearHistory(input: YearHistoryInput): ParentYearHis
   const settlementsReceivedByYear = new Map<string, CrossYearSettlementItem[]>();
   for (const a of parentAllocations) {
     if (!a.installmentId) continue;
-    const chargeAttr = chargeAttributions.get(a.installmentId);
+    const chargeAttr = settlementYear(a);
     if (!chargeAttr) continue;
     const paymentAttr = a.paymentId ? paymentAttributions.get(a.paymentId) : undefined;
     if (!paymentAttr) continue;
@@ -716,7 +719,8 @@ export function computeParentYearHistory(input: YearHistoryInput): ParentYearHis
   // ── The ordered year codes (charges + payments; unknown codes by start) ──
   const allYearCodes = new Set<string>([
     ...chargesByYear.keys(),
-    ...[...paymentsMadeByYear.keys()],
+    ...paymentsMadeByYear.keys(),
+    ...settlementsReceivedByYear.keys(),
   ]);
   const orderedCodes = [...allYearCodes].sort((a, b) => {
     const sa = yearMetaOf(a, years).start;

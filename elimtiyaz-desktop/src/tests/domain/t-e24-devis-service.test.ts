@@ -227,8 +227,8 @@ describe("E2.4 — A. era A: the engine reproduces the #4-wiring arithmetic exac
       { gradeLevel: "1ap", remise: 200_000 },
       ERA_2026_2027_BASIS,
     );
-    expect(plan.tuitionTranches[0]).toBe(0);
-    expect(plan.tuitionTranches[1]).toBe(65_500);
+    expect(plan.tuitionTranches).toEqual([0, 0, 20_000]);
+    expect(plan.devis).toBe(45_000);
   });
 });
 

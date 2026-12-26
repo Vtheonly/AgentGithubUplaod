@@ -291,7 +291,7 @@ export interface SchoolDevisResult {
   readonly remise: number;
   /** FI + scolarité + transport − remise (the workbook's column L). */
   readonly devis: number;
-  /** Tranches: [V2, 2V, v3] with the remise fully deducted from V2. */
+  /** Net tuition in payment order. */
   readonly tuitionTranches: readonly [number, number, number];
   /** Transport tranches [T1, T2, T3] (fixed per town). */
   readonly transportTranches: readonly [number, number, number];
@@ -303,8 +303,7 @@ export interface SchoolDevisResult {
  *   devis = FI + scolarité + transport − remise
  *
  * with the tranche schedule:
- *   - V2 = V2_sticker − remise   (the remise lands on tranche 2 ONLY)
- *   - 2V = v3 = fixed stickers
+ *   - Reduce V2 first, then 2V, then v3 (ADR-041).
  *
  * ⚠ STICKER-PRICE CASE (CALC-001 special): the workbook carries two rows
  * (SEDIKI ISHAK l5, SEDIKI YAKOUB l6) where the REMISE is recorded in J but
@@ -318,21 +317,21 @@ export function computeSchoolDevis(
 ): SchoolDevisResult {
   const schedule = REAL_TUITION_BY_GRADE[input.gradeLevel];
   const fi = REAL_FI_BY_GRADE[input.gradeLevel];
-  const remise = input.remise ?? 0;
+  const remise = Math.max(0, input.remise ?? 0);
   const includeTransport = input.includeTransport ?? true;
   const transportSchedule = includeTransport && input.transportDestination
     ? REAL_TRANSPORT_MATRIX[input.transportDestination]
     : null;
   const transport = transportSchedule ? transportSchedule[0] : 0;
   const devis = fi + schedule.scolarite + transport - (chargeStickerPrice ? 0 : remise);
-  const v2 = Math.max(0, schedule.v2 - remise);
+  const tuitionTranches = applyTuitionReduction([schedule.v2, schedule.tranche3, schedule.tranche4], remise);
   return {
     fi,
     scolarite: schedule.scolarite,
     transport,
     remise,
     devis,
-    tuitionTranches: [v2, schedule.tranche3, schedule.tranche4],
+    tuitionTranches,
     transportTranches: transportSchedule
       ? [transportSchedule[1], transportSchedule[2], transportSchedule[3]]
       : [0, 0, 0],
@@ -352,4 +351,17 @@ export function realFiForGrade(gradeLevel: GradeLevel, isAutisteTrack = false): 
 export function realScolariteForGrade(gradeLevel: GradeLevel, isAutisteTrack = false): number {
   if (isAutisteTrack) return REAL_TUITION_AUTISTE.scolarite;
   return REAL_TUITION_BY_GRADE[gradeLevel].scolarite;
+}
+
+/** ADR-041. No discount on the registration component of a folded first bill. */
+export function applyTuitionReduction(
+  stickers: readonly [number, number, number], reduction: number, foldedFee = 0,
+): [number, number, number] {
+  let left = Math.max(0, reduction);
+  const net = (amount: number, protectedFee = 0) => {
+    const used = Math.min(left, Math.max(0, amount - protectedFee));
+    left -= used;
+    return amount - used;
+  };
+  return [net(stickers[0], foldedFee), net(stickers[1]), net(stickers[2])];
 }

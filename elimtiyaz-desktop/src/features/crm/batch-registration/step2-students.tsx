@@ -252,7 +252,7 @@ export function Step2({
             {/* CALC-001 — the sticker-price case (SEDIKI rows in the workbook). */}
             <FormField
               label="Devis au prix affiché"
-              hint="Le devis annuel reste au plein tarif. La remise réduit la première tranche."
+              hint="Le devis annuel reste au plein tarif. La remise réduit les tranches de scolarité dans l’ordre."
             >
               <Select
                 value={s.chargeStickerPrice ? "sticker" : "apply"}

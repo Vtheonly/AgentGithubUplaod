@@ -65,7 +65,7 @@ gate desktop-session-vitest env VITE_USE_SUPABASE=true VITE_SUPABASE_URL=http://
   src/tests/infrastructure/t-022-sync-queue-correctness.test.ts \
   src/tests/infrastructure/t-171-sync-recovery.test.ts
 gate desktop-vitest npx --no-install vitest run --maxWorkers=2 --minWorkers=1
-if grep -Eq 'Exact financial parity: SQL/Desktop [0-9]+ families; Website [0-9]+\.' "$logs/desktop-vitest"; then
+if grep -Eq 'Exact financial parity: SQL/Desktop 741 families; Website 741\.' "$logs/desktop-vitest"; then
   echo "Sibling Website parity output present"
 else
   echo "::error::Required sibling Website parity output absent"

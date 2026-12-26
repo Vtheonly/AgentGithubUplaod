@@ -142,6 +142,10 @@ export function ReEnrollModal({
 
   async function submit(): Promise<void> {
     if (!candidate) return;
+    if (per && per.remise > per.tuition) {
+      toast.showError("Remise excessive", "La remise dépasse les frais de scolarité. Vérifiez le montant.");
+      return;
+    }
     if (classId && !levelClasses.some(c => c.id === classId)) {
       toast.showError("Classe indisponible", "Choisissez une classe de l’année cible.");
       return;
@@ -340,7 +344,7 @@ export function ReEnrollModal({
                 </SelectContent>
               </Select>
             </FormField>
-            <FormField label="Remise négociée (DZD)" hint="Déduite de la première tranche">
+            <FormField label="Remise négociée (DZD)" hint="Déduite des tranches de scolarité dans l’ordre">
               <Input
                 value={remise}
                 onChange={(e) => setRemise(e.target.value.replace(/[^0-9]/g, ""))}

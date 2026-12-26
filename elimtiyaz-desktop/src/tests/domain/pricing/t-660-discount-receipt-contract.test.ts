@@ -21,6 +21,7 @@ import {
   computeStudentDevisPlan,
   resolveDevisPricingBasis,
 } from "../../../domain/calc/pricing/devis";
+import { computeSchoolDevis } from "../../../domain/calc/pricing/school-price-matrix";
 import { evaluateAllSystemDiscounts } from "../../../domain/calc/pricing/discount-engine";
 import { generateAccountStatementPdf } from "../../../infrastructure/receipt-pdf/account-statement";
 import { generatePaymentReceiptPdf } from "../../../infrastructure/receipt-pdf/payment-receipt";
@@ -93,6 +94,29 @@ describe("T-660 negotiated reduction — the 100 000 + 5 000 controlled example"
     expect(plan.tuitionTranches[0]).toBe(84_000);
     expect(plan.tuitionTranches[1]).toBe(65_500);
     expect(plan.tuitionTranches[2]).toBe(65_500);
+  });
+
+  it.each([
+    [89_000, [0, 65_500, 65_500]],
+    [100_000, [0, 54_500, 65_500]],
+    [154_500, [0, 0, 65_500]],
+    [155_000, [0, 0, 65_000]],
+    [220_000, [0, 0, 0]],
+  ] as const)("applies %i in tuition order, keeping registration separate", (remise, expected) => {
+    const input = { gradeLevel: "1ap" as const, remise };
+    for (const plan of [computeStudentDevisPlan(input, BASIS), computeSchoolDevis(input)]) {
+      expect(plan.tuitionTranches).toEqual(expected);
+      expect(plan.fi).toBe(25_000);
+      expect(plan.devis).toBe(245_000 - remise);
+      expect(plan.tuitionTranches.reduce((a, b) => a + b, plan.fi)).toBe(plan.devis);
+    }
+  });
+
+  it("protects the fee even inside a folded first installment", () => {
+    const plan = computeStudentDevisPlan({ gradeLevel: "1ap", remise: 100_000 }, resolveDevisPricingBasis(2027));
+    expect(plan.fiFoldedIntoFirstTranche).toBe(true);
+    expect(plan.tuitionTranches).toEqual([25_000, 46_500, 73_500]);
+    expect(plan.devis).toBe(145_000);
   });
 
   it("clamps a reduction larger than the first tranche instead of minting a negative charge", () => {

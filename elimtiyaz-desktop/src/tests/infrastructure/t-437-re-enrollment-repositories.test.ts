@@ -407,6 +407,17 @@ describe("T-437 B — the shared billing-wire builder (INV-25a)", () => {
     parentTransportDestination: null,
   };
 
+  it("keeps the tuition order, fee, dates and positive ledger charges after a large reduction", () => {
+    const student = { ...sharedInput.students[0], gradeLevel: "1ap" as const, remise: 100_000 };
+    const input = { ...sharedInput, students: [student], year: 2026 };
+    const { ledgerWire, installmentWire } = buildRegistrationBillingWires(input);
+    expect(installmentWire.map(i => [i.tranche_number, i.amount_due])).toEqual([[0, 25_000], [2, 54_500], [3, 65_500]]);
+    expect(ledgerWire.map(l => l.amount)).toEqual([25_000, 54_500, 65_500]);
+    expect(installmentWire[1].source_id).toMatch(/:T2$/);
+    expect(installmentWire[1].due_date).toMatch(/-12-/);
+    expect(() => buildRegistrationBillingWires({ ...input, students: [{ ...student, remise: 220_001 }] })).toThrow(/remise/);
+  });
+
   it("B1: the batch shape keeps the historical tokens (reg-/bare — the T-397/T-398 pins)", () => {
     const { ledgerWire, installmentWire } = buildRegistrationBillingWires(sharedInput);
     // E2.4/era B (year 2097 → the newest known basis): the FI is folded

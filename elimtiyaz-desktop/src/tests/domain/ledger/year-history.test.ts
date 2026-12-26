@@ -718,3 +718,24 @@ describe("T-436 — computeDebtAgingAnalysis consumes the persisted attribution 
     expect(a.originAcademicYear).toBe("2025-2026");
   });
 });
+
+describe("DATA-056 frozen allocation year", () => {
+  it.each([
+    ["ay-2024", "2024-2025"],
+    [null, "2025-2026"],
+    ["unknown", "2025-2026"],
+  ])("uses the same settlement year in both directions for %s", (academicYearId, expected) => {
+    const history = computeParentYearHistory({
+      parentId: "p-1", academicYears: YEARS, now: NOW,
+      installments: [makeInstallment({ id: "ins", amountDue: 10_000, amountPaid: 10_000, dueDate: "2026-02-01" })],
+      payments: [makePayment({ id: "funds", amount: 10_000, academicYearId: "ay-2026" })],
+      ledgerEntries: [makeEntry({ sourceId: "funds", at: NOW.toISOString() })],
+      allocations: [makeAllocation({ paymentId: "funds", installmentId: "ins", academicYearId, allocatedAmount: 10_000 })],
+    });
+    const target = history.years.find(y => y.academicYear === expected);
+    expect(target?.settlementsReceivedFromLaterYearsTotal).toBe(10_000);
+    const lines = history.years.flatMap(y => y.paymentsMadeInYear.flatMap(p => p.coveredCharges));
+    expect(lines.map(line => line.targetYear)).toEqual([expected]);
+    expect(history.years.flatMap(y => y.settlementsReceivedFromLaterYears)).toHaveLength(1);
+  });
+});

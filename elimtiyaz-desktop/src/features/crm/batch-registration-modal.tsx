@@ -212,6 +212,9 @@ export function BatchRegistrationModal({
   }
 
   function validateStep2(): string | null {
+    if (billing.perStudent.some(s => s.remise > s.tuition)) {
+      return "La remise dépasse les frais de scolarité. Vérifiez le montant.";
+    }
     const e: Record<string, string> = {};
     students.forEach((s, i) => {
       if (!s.firstName.trim()) e[`stu_${i}_firstName`] = "Prénom requis";
