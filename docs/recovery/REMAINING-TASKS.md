@@ -1,3 +1,7 @@
+## Session 116 · 26 December 2026 · Current priorities
+
+See the [session 116 report](../../Investigation%20Archive/Session%20Reports/session-116-report.md), [next task](session/next-task.md) and [release checklist](RELEASE-GATES.md). For R-3, retain the passing three-stop recovery and sign-out regressions. Test every ordinary finance view during an interrupted import and protect the complete outbox during backup and restore. The [five-profile replay drill](evidence/session-116/README.md) covers a workbook batch accepted by SQL before the workstation loses its reply. Physical workstation, independent local account, full offline finance and peer synchronization checks remain open. Production stays on hold. Older entries below retain their original dates and evidence.
+
 ## Session 114 · 24 December 2026 · Production hold
 
 [Current agent assignment and release checklist](AGENT-START.md). Start with T-661 recovery after termination at 500 installments, then sign-out queue loss. T-599 and T-601 remain partial. Desktop must work without a dedicated school server. Keep Website on remote Supabase. Documentation only in session 114. Earlier instructions below are historical wherever priorities differ.

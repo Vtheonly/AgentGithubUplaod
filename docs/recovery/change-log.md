@@ -1,3 +1,16 @@
+## Session 116 · 26 December 2026 · Workbook recovery and shared workstations
+
+- 23904bf5 protects offline directory drafts and server publication with explicit confirmation and fixes narrow layouts.
+- 85cb0a4c separates authorized finance read outcomes, verifies admission release and cleans up the held route after writer death. CI emits failure annotations only for failed gates.
+- cd78a66f scopes settings and recovery to the current account and school, checks the session across requests and commits successful chunks separately. CI exercises the queue with loopback configuration and a repeatable shuffled order.
+- a229f60b tests the signed-out offline directory in the disposable Windows package. The [restart drill](evidence/session-116/README.md) covers actual browser death between SQL commit and local acknowledgement.
+
+See the [session 116 report](../../Investigation%20Archive/Session%20Reports/session-116-report.md) for exact results. Website dc461947, database migrations 0001–0032, access policies and hosted state stayed unchanged.
+
+## Session 115 · 25–26 December 2026 · Sign-out and diagnostics
+
+dc10dc87, 8230dc09, 9f834060 and 53e0a0e0 preserved queued work across sign-out and added ownership tests. b952c33e, 338cbfb7, 64cf46df and 8b9a7e13 added and repaired the recovery diagnostics. c35f237f recorded the report and handoff. The T-662 registry entry and archive log were recovered in session 116.
+
 ## Session 113 · 24 December 2026 · T-599 / T-601 partial · T-595 TESTED locally
 
 Desktop 2a122c2 adds an encrypted directory with offline file setup, authorized download and manual conflict resolution. Chromium restart and two-profile replay passed. Website dc46194 coalesces bursts and backs off restricted REST GETs. Desktop 102 focused tests and Website 785 passed. Keep the portal remote. No dedicated LAN server. Production remains on hold for T-661 recovery, local finance, account isolation and packaged checks. See Investigation Archive/Handoffs/handoff-session-113.md.

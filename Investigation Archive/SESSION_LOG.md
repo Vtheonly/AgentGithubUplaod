@@ -1,3 +1,11 @@
+## Session 116 · 26 December 2026 · Recovery and sign-out verification
+
+Desktop 23904bf5, 85cb0a4c, cd78a66f and a229f60b. Fixed the directory regressions, isolated finance review, verified crash recovery and scoped queue operations across account changes. Website dc461947 was unchanged. [Report](Session%20Reports/session-116-report.md) · [Handoff](Handoffs/handoff-session-116.md) · [Recovery CI](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/51869273952) · [Queue CI](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/51870450557) · [Windows](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/51870646500). Production remains on hold.
+
+## Session 115 · 25–26 December 2026 · T-662 preservation and T-661 diagnostics
+
+dc10dc87 through 53e0a0e0 preserved the sign-out queue. The original run recorded 37/37 sync and 190/190 focused checks. b952c33e, 338cbfb7, 64cf46df and 8b9a7e13 instrumented the interruption cases. c35f237f published the [report](Session%20Reports/session-115-report.md) and [handoff](Handoffs/handoff-session-115.md). Session 116 read the resulting job logs and restored the missing registry and log entries.
+
 ## Session 114 · 24 December 2026 · Production hold
 
 [Current agent assignment and release checklist](../docs/recovery/AGENT-START.md). Start with T-661 recovery after termination at 500 installments, then sign-out queue loss. T-599 and T-601 remain partial. Desktop must work without a dedicated school server. Keep Website on remote Supabase. Documentation only in session 114. Earlier instructions below are historical wherever priorities differ.

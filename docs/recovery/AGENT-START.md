@@ -1,6 +1,6 @@
 # El-Imtiyaz · Start here before the next change
 
-**24 December 2026 · Production on hold.** First action for the next engineer — reproduce the interrupted installment recovery in [work item 1](OFFLINE-WORK.md#1-recover-an-interrupted-workbook). If the required stack is unavailable, instrument the failing path, preserve the failing test, then work on the independent queue-loss case in item 2. Record which evidence is missing.
+**26 December 2026 · Production on hold.** Read the [session 116 report](../../Investigation%20Archive/Session%20Reports/session-116-report.md) and [handoff](../../Investigation%20Archive/Handoffs/handoff-session-116.md). Continue [work item 1](OFFLINE-WORK.md#1-recover-an-interrupted-workbook) with ordinary cached finance views during and after pending recovery. Then test [outbox backup and restore](OFFLINE-WORK.md#2-preserve-queued-work-across-sign-out-and-restore). Keep the working recovery and sign-out checks in place.
 
 ## Copy this assignment into a fresh agent session
 
@@ -16,12 +16,12 @@
 
 | Evidence | What it supports | What remains open |
 |---|---|---|
-| Desktop 2a122c2, handoff 371e293 | Encrypted directory in IndexedDB. Authorized roster download or encrypted file setup, address and profession proposals, manual exchange and per-field publication. Two Chromium contexts converged after a conflict and replay. | [Directory guide](offline-directory.md). The password unlocks the entire copy. No verified sender, general offline login, full local backend, automatic peer transport or financial posting. |
-| Desktop 5fd9ebd | A failed comparison stops a drain. Recognized quota refusal pauses automatic queue retries for 15 minutes. | Sign-out loss, process restart, other network paths, partial batch commits and receipt recovery still need proof. |
-| Website dc46194 | Hosted Supabase remains the backend. A 500-event test produced two invalidations for one subscription. Restricted REST GETs back off for 15 minutes. | Production bytes, concurrent clients, reconnect, non-GET RPC traffic and stale indicators remain unmeasured. |
-| Desktop b8d83f3 · [CI 51567112052](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/51567112052) | Migration 0032 tightened finance access. Offline job passed. Local Supabase job failed in the workbook termination case. | No passing replacement established by this handoff. Check both job conclusions on the actual candidate. |
+| Desktop 23904bf5 · [Windows a229f60b](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/51870646500) | Encrypted directory setup, explicit draft and publication decisions, narrow screens and locking. The disposable ASAR opened local setup before login and returned to sign-in. | [Directory guide](offline-directory.md). An unlocked copy exposes the complete directory. Independent account setup, verified sender, full offline posting and automatic peer transfer remain open. |
+| Desktop 85cb0a4c · [Recovery](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/51869273952) | Both jobs passed. Two retries preserved all five business streams in all five interruption cases. Authorized read outcomes are separate from ordinary finance health. | Complete the per-view unavailability, reconnect and independent school checks. Preserve the 0032 access restrictions. |
+| Desktop cd78a66f · [Queue](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/51870450557) | Both jobs passed. Sign-out preserves pending work. Settings and queue actions follow actor and school. The [five-profile drill](evidence/session-116/README.md) verified lost-reply replay for synthetic workbook parent inserts. | Verify protected restore, backend and device scoping, non-workbook operations and physical workstations. |
+| Website dc461947 | Hosted Supabase remains the backend. A 500-event test produced two invalidations for one subscription. Restricted REST GETs back off for 15 minutes. | Production bytes, concurrent clients, reconnect, non-GET RPC traffic and stale indicators remain unmeasured. |
 
-Session 113 recorded 102 focused Desktop tests and 785 Website tests passed with one Website skip. These counts are historical. Never use them as results for a newer tree. Session 114 is documentation only.
+Use counts from the appropriate commit in the session report. The archive records earlier failures and the first 37/37 and 190/190 sign-out results separately.
 
 ## Working agreement for every agent
 

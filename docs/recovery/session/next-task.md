@@ -1,3 +1,11 @@
+## Session 116 · 26 December 2026 · Production hold
+
+Read [the current assignment](../AGENT-START.md), [session 116](../../../Investigation%20Archive/Session%20Reports/session-116-report.md) and the [handoff](../../../Investigation%20Archive/Handoffs/handoff-session-116.md). The historical T-661 instrumentation and T-662 sign-out records are on main. Keep the original retry checks and the [five-profile restart case](../evidence/session-116/README.md).
+
+1. Finish the pending-workbook read checks in [item 1](../OFFLINE-WORK.md#1-recover-an-interrupted-workbook). Hold the first acknowledged installment batch in a disposable school. Open ordinary cached dashboard, PDF, receipt and report views during the hold and after reconnect. Assert an unavailable state during review, correct totals after release and independent access in a second school.
+2. Continue [item 2](../OFFLINE-WORK.md#2-preserve-queued-work-across-sign-out-and-restore) with a protected outbox restore test. Start at `src/infrastructure/backup` and `src/infrastructure/sync/sync-queue-store.ts`. Restore an older **disposable** archive to another profile with newer edits. Prove pending payloads survive and ambiguous generations require review. Retain server, actor, tenant and device boundaries.
+3. Keep the broader offline database, login, finance and multi-PC requirements open. Use the original workbooks to build the new school database. Preserve the hosted Website and keep production on hold.
+
 ## Session 114 · 24 December 2026 · Production hold
 
 [Current agent assignment and release checklist](../AGENT-START.md). Start with T-661 recovery after termination at 500 installments, then sign-out queue loss. T-599 and T-601 remain partial. Desktop must work without a dedicated school server. Keep Website on remote Supabase. Documentation only in session 114. Earlier instructions below are historical wherever priorities differ.

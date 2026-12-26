@@ -1,3 +1,11 @@
+## Session 116 · 26 December 2026 · Production hold
+
+[Session report](../../../Investigation%20Archive/Session%20Reports/session-116-report.md) · [Current priorities](next-task.md) · [Release gates](../RELEASE-GATES.md)
+
+Desktop 23904bf5 corrected the offline directory. Both CI jobs passed on 85cb0a4c for interrupted recovery and on cd78a66f for the queue fixes. a229f60b verified signed-out directory access in a disposable Windows build. The sequential [five-profile simulation](../evidence/session-116/README.md) recovered 255 unique synthetic records after losing five replies.
+
+Website dc461947 and schema 0001–0032 stayed unchanged. The school database rehearsal rebuilt all three workbook inputs into a private disposable database. Comparison records remained separate. Production and hosted configuration were untouched. The testing status applies only to the scenarios recorded in the report.
+
 ## Session 114 · 24 December 2026 · Production hold
 
 [Current agent assignment and release checklist](../AGENT-START.md). Start with T-661 recovery after termination at 500 installments, then sign-out queue loss. T-599 and T-601 remain partial. Desktop must work without a dedicated school server. Keep Website on remote Supabase. Documentation only in session 114. Earlier instructions below are historical wherever priorities differ.

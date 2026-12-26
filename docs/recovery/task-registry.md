@@ -1,3 +1,20 @@
+## Session 116 · 26 December 2026 · TESTED within the recorded scope
+
+| Work | Result | Evidence |
+|---|---|---|
+| T-599 · T-205 / UI-300 · DUP-034 | The offline directory uses the shared confirmation dialog. Cancel keeps the draft. Publication waits for consent. Narrow layouts have an explicit single column. | 23904bf5, 60 focused tests and an encrypted Chromium import at four widths. Packaged Windows sign-in and locked directory setup passed on a229f60b in [51870646500](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/51870646500). |
+| T-661 / T-640 · TEST-511 | Isolated authorized review and writer reads from ordinary finance health. Preserved both five-stream retry comparisons. Verified exactly one completed checkpoint and a released admission after recovery. | 85cb0a4c, 241 focused tests and both jobs in [51869273952](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/51869273952). The historical timeout remains unattributed. |
+| T-662 · SYNC-102 / T-593 | Settings, timestamps, conflicts, clear and retry follow actor and school. A session change stops subsequent requests. Acknowledged chunks commit individually. IndexedDB aborts propagate to the caller. | cd78a66f, 349 focused tests, 53 shuffled checks under loopback flags and the [five-profile replay drill](evidence/session-116/README.md). Both jobs passed in [51870450557](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/51870450557). |
+
+See the [session 116 report](../../Investigation%20Archive/Session%20Reports/session-116-report.md) for commands, exact candidate results and remaining limits. These are updates to existing tasks. Full offline operation, protected backup of the outbox and physical workstation acceptance remain open. Production stays on hold.
+
+## Session 115 · T-662 · Sign-out queue preservation · TESTED · 25 December 2026
+
+- dc10dc87 removed the destructive sign-out clear and wired session refresh. 8230dc09 scoped the status counts, conflict decisions, retry, discard and drain to the current operator. This supersedes the older SYNC-102 instruction to clear every user's queue.
+- 9f834060 updated the T-022 assertions. 53e0a0e0 added eight regressions covering sign-out, loss of connection, same-owner restart, other users, foreign conflicts, legacy tenants, the system actor and session changes.
+- The original tree recorded 37/37 sync tests, including 8/8 T-662, 12/12 T-022 and 17/17 T-171, plus 190/190 focused checks and a clean Desktop type check. Session 116 verified the four commits in main. The historical totals belong to that tree only.
+- [Session 115 report](../../Investigation%20Archive/Session%20Reports/session-115-report.md) and [handoff](../../Investigation%20Archive/Handoffs/handoff-session-115.md) were published in c35f237f. The missing registry and log entries are restored here.
+
 ## Session 113 · 24 December 2026 · T-599 / T-601 partial · T-595 TESTED locally
 
 Desktop 2a122c2 adds an encrypted directory with offline file setup, authorized download and manual conflict resolution. Chromium restart and two-profile replay passed. Website dc46194 coalesces bursts and backs off restricted REST GETs. Desktop 102 focused tests and Website 785 passed. Keep the portal remote. No dedicated LAN server. Production remains on hold for T-661 recovery, local finance, account isolation and packaged checks. See Investigation Archive/Handoffs/handoff-session-113.md.
