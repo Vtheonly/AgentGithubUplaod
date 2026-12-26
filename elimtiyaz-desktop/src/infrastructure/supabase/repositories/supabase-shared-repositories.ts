@@ -690,7 +690,15 @@ function finishSeed<R>(
   source: string,
   cache: SubjectBehavior<R>,
   outcome: SeedReadOutcome<R>,
+  isolatedHealth?: Map<string, boolean>,
 ): void {
+  // A workbook reviewer can read a pending generation while the ordinary
+  // finance screen is correctly blocked. Neither result describes the other.
+  if (isolatedHealth) {
+    isolatedHealth.set(source, outcome.ok);
+    if (outcome.ok) cache.set(outcome.rows);
+    return;
+  }
   if (outcome.ok) {
     cache.set(outcome.rows);
     markSeedHealthy(source);
@@ -2429,7 +2437,10 @@ export class SupabasePaymentRepository implements PaymentRepository {
   private readonly allocationsCache = new SubjectBehavior<readonly PaymentAllocation[]>([]);
   private readonly allocationsFreshness = new CacheFreshness();
 
-  constructor(private readonly client: SupabaseClient) {}
+  constructor(
+    private readonly client: SupabaseClient,
+    private readonly isolatedHealth?: Map<string, boolean>,
+  ) {}
 
   private async seed(): Promise<void> {
     if (!this.freshness.shouldReseed()) return;
@@ -2490,7 +2501,7 @@ export class SupabasePaymentRepository implements PaymentRepository {
       });
       return sortByRawColumn(rows, "collected_at", false).map(mapPaymentRow);
     });
-    finishSeed("payments", this.cache, outcome);
+    finishSeed("payments", this.cache, outcome, this.isolatedHealth);
   }
 
   /**
@@ -2613,7 +2624,7 @@ export class SupabasePaymentRepository implements PaymentRepository {
         academicYearId: r.academic_year_id ?? null,
       })) as readonly PaymentAllocation[];
     });
-    finishSeed("allocations", this.allocationsCache, outcome);
+    finishSeed("allocations", this.allocationsCache, outcome, this.isolatedHealth);
   }
 
   async collect(input: CollectPaymentInput, collectedBy: string): Promise<Result<Payment>> {
@@ -3226,7 +3237,10 @@ export class SupabaseLedgerRepository implements LedgerRepository {
   // T-592 (E7A-3): the incremental delta cursor — lives with the cache.
   private readonly deltaCursor = new TableDeltaCursor("ledger_entries");
 
-  constructor(private readonly client: SupabaseClient) {}
+  constructor(
+    private readonly client: SupabaseClient,
+    private readonly isolatedHealth?: Map<string, boolean>,
+  ) {}
 
   private async seed(): Promise<void> {
     if (!this.freshness.shouldReseed()) return;
@@ -3284,7 +3298,7 @@ export class SupabaseLedgerRepository implements LedgerRepository {
       });
       return sortByRawColumn(rows, "entry_date", false).map(mapLedgerRow);
     });
-    finishSeed("ledger", this.cache, outcome);
+    finishSeed("ledger", this.cache, outcome, this.isolatedHealth);
   }
 
   /**
@@ -3924,7 +3938,10 @@ export class SupabaseInstallmentRepository implements InstallmentRepository {
    */
   private yearWindows: { id: string; start: number; end: number }[] | null = null;
 
-  constructor(private readonly client: SupabaseClient) {}
+  constructor(
+    private readonly client: SupabaseClient,
+    private readonly isolatedHealth?: Map<string, boolean>,
+  ) {}
 
   /**
    * T-439 (DATA-055): the PUBLIC import-facing resolver — the same INV-14
@@ -4029,7 +4046,7 @@ export class SupabaseInstallmentRepository implements InstallmentRepository {
       });
       return sortByRawColumn(rows, "due_date", true).map(mapInstallmentRow);
     });
-    finishSeed("installments", this.cache, outcome);
+    finishSeed("installments", this.cache, outcome, this.isolatedHealth);
   }
 
   /**

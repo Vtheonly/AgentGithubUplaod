@@ -265,9 +265,10 @@ export function ExcelImportModal({
   }
 
   async function snapshot(period?: string | null, review: WorkbookCheckpoint | null = checkpoint) {
-    const finance = workbookReviewFinance(review) ?? repos;
+    const isolated = workbookReviewFinance(review);
+    const finance = isolated ?? repos;
     const started = Date.now();
-    const sources = ["parents", "students", "payments", "installments"];
+    const sources = isolated ? ["parents", "students"] : ["parents", "students", "payments", "installments"];
     await Promise.all([repos.parents.refresh?.(), repos.students.refresh?.(),
       finance.payments.refresh?.(), finance.installments.refresh?.()]);
     const [parents, students] = await Promise.all([repos.parents.search(""), repos.students.search("")]);
@@ -275,7 +276,9 @@ export function ExcelImportModal({
       getSeedDiagnostics().some(d => d.at >= started && sources.includes(d.source)) ||
       sources.some(source => getSeedHealth(source)?.state === "degraded")
     );
-    if (!parents.ok || !students.ok || failed) throw new Error("Données indisponibles");
+    if (!parents.ok || !students.ok || failed || (isolated && !isolated.snapshotReady())) {
+      throw new Error("Données indisponibles");
+    }
     const payments = finance.payments.observe().get();
     const installments = finance.installments.observe().get();
     const anchor = period ? etatPeriodAnchorDate(period) : new Date();

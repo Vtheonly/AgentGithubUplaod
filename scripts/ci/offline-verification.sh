@@ -23,23 +23,24 @@ gate() {
   printf '%s exit=%d\n' "$label" "$rc"
   if [[ "$label" == *vitest* ]]; then
     # Only aggregate counts and tracked suite paths, never case names or messages.
-    python - "$logs/$label" <<'PY'
+    python - "$logs/$label" "$rc" <<'PY'
 import re, sys, subprocess
 s = re.sub(r'\x1b\[[0-9;]*m', '', open(sys.argv[1], errors='replace').read())
 tracked = set(subprocess.check_output(["git", "ls-files"], text=True).splitlines())
+gate_failed = int(sys.argv[2]) != 0
 emitted = 0
 for line in s.splitlines():
     failed = re.match(r'^\s*FAIL\s+([a-zA-Z0-9_./-]+\.test\.tsx?)(?:\s|$)', line)
     if failed and failed[1] in tracked:
         print("Failing suite", failed[1])
-        if emitted < 8:
+        if gate_failed and emitted < 8:
             # Public check-run annotation: suite path only, same redaction
             # discipline as the log line above it.
             print("::error title=offline-verification::failing suite " + failed[1])
             emitted += 1
     if re.fullmatch(r'\s*(?:Test Files|Tests)\s+(?:\d+\s+(?:failed|passed|skipped)(?:\s+\|\s+)?)+\s*(?:\(\d+\))?\s*', line):
         print(line.strip())
-        if emitted < 8:
+        if gate_failed and emitted < 8:
             print("::error title=offline-verification::vitest " + line.strip())
             emitted += 1
 PY

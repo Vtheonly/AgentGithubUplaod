@@ -522,6 +522,7 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
                   supabase_use_supabase=True)
     import time
     held = []
+    crash_routes = []
     table = crash_table or "installments"
     assert table in ("ledger_entries", "payments", "installments")
     attempted = 0
@@ -562,7 +563,8 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
         try:
             admission_state = sql("""select count(*) || '|' ||
                          count(*) filter (where expires_at > clock_timestamp()) || '|' ||
-                         coalesce(max(attempt), 0)
+                         count(attempt) || '|' ||
+                         count(*) filter (where actor=:'uid')
                          from workbook_admission where tenant_id=:'tenant';""")
             progress_state = sql(f"""select count(*) || '|' ||
                          count(*) filter (where completed_at is not null) || '|' ||
@@ -570,7 +572,7 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
                          from workbook_progress where tenant_id=:'tenant';""")
             parts.append("admission=" + admission_state)
             parts.append("progress=" + progress_state)
-            print("[T661-DIAG] admission total|active|max_attempt:", admission_state, flush=True)
+            print("[T661-DIAG] admission total|active|assigned|own:", admission_state, flush=True)
             print("[T661-DIAG] progress total|completed|table_writes:", progress_state, flush=True)
         except Exception:
             parts.append("admission=unavailable")
@@ -611,9 +613,23 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
                 blocked += 1
                 if crash_table:
                     # Keep the second request pending until the process dies.
+                    # Retain it so the controller can settle Playwright's route task.
+                    crash_routes.append(route)
                     return
                 return route.abort("failed")
         route.continue_()
+
+    def wait_for_release(page):
+        # The terminal UI is rendered before the writer's finally block ends.
+        # Closing its context immediately can cancel end_workbook_import.
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline:
+            if sql("""select count(*) from workbook_admission where tenant_id=:'tenant'
+                      and attempt is null and actor is null and expires_at is null;""") == "1":
+                diag("admission released")
+                return
+            page.wait_for_timeout(100)
+        raise AssertionError("Workbook writer did not release admission")
 
     def run_import(interrupt=False, recovery=False, writer=None):
         ctx = (writer or browser).new_context(service_workers="block", viewport={"width": 1600, "height": 1000})
@@ -624,6 +640,23 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
             page = ctx.new_page()
             diag_pages.append(page)
             page.set_default_timeout(30000)
+            # Record fixed endpoint names and status only, never payloads or URLs.
+            milestones = {
+                "/rest/v1/rpc/begin_workbook_import": "admission",
+                "/rest/v1/rpc/track_workbook": "checkpoint tracking",
+                "/rest/v1/" + table: "first batch",
+                "/rest/v1/rpc/complete_workbook": "checkpoint completion",
+                "/rest/v1/rpc/end_workbook_import": "release",
+            }
+
+            def observe(response):
+                if response.request.method != "POST":
+                    return
+                label = milestones.pop(urllib.parse.urlsplit(response.url).path, None)
+                if label:
+                    diag(f"{label} HTTP {response.status}")
+
+            page.on("response", observe)
             diag("sign-in start")
             page.goto(origin)
             page.locator("input[type=email]").fill(account[1])
@@ -665,12 +698,7 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
                 expect(page.get_by_text("Import réussi", exact=True)).not_to_be_visible()
                 assert attempted == 1 and blocked == 0
                 diag("cancellation observed")
-                for _ in range(60):
-                    if sql("select count(*) from workbook_admission where tenant_id=:'tenant' and attempt is null;") == "1":
-                        break
-                    page.wait_for_timeout(250)
-                else:
-                    raise AssertionError("Cancelled writer did not release admission")
+                wait_for_release(page)
                 print("Clerk cancellation preserved the batch and released admission", flush=True)
                 return
             if writer:
@@ -699,7 +727,11 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
                 finally:
                     os.close(descriptor)
                 assert browser.is_connected() and not writer.is_connected()
-                diag("writer process terminated")
+                # Only after the browser is gone. No response can reach the
+                # writer, so this cannot turn a crash into a handled error.
+                assert len(crash_routes) == 1
+                crash_routes.pop().abort()
+                diag("writer process terminated and route settled")
                 return
             if interrupt:
                 expect(page.get_by_text(re.compile(r"Import interrompu|Import partiel")).first).to_be_visible(
@@ -708,8 +740,25 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
                 assert attempted > 1 and blocked > 0, "installment failure was not injected"
                 diag("interruption observed")
             else:
-                expect(page.get_by_role("button", name="Terminé", exact=True)).to_be_visible(timeout=600000)
+                done = page.get_by_role("button", name="Terminé", exact=True)
+                # These are terminal refusals, not the review checkbox. Fail
+                # immediately with a fixed reason instead of a generic timeout.
+                failures = {
+                    "Les données ont changé": "stale preview",
+                    "Vérification impossible": "verification failed",
+                    "Un import est déjà en cours": "admission busy",
+                    "Import interrompu · Vérifiez les opérations déjà enregistrées": "interrupted",
+                }
+                terminal = done
+                for title in failures:
+                    terminal = terminal.or_(page.get_by_text(title, exact=True))
+                expect(terminal.first).to_be_visible(timeout=600000)
+                for title, reason in failures.items():
+                    if page.get_by_text(title, exact=True).first.is_visible():
+                        raise AssertionError("Workbook refused: " + reason)
+                expect(done).to_be_visible()
                 expect(page.get_by_text("Import réussi", exact=True)).to_be_visible()
+            wait_for_release(page)
         except Exception as exc:
             failure_dump(("recovery run" if recovery else "interrupt run")
                          + (" with writer termination" if writer else ""), exc)
@@ -777,7 +826,8 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
         print("Fresh workstation recovery attempt", turn, flush=True)
         try:
             run_import(recovery=turn == 1)
-            assert sql("select count(*) from workbook_progress where tenant_id=:'tenant' and completed_at is not null;") == "1"
+            assert sql("""select count(*) || '|' || count(completed_at)
+                       from workbook_progress where tenant_id=:'tenant';""") == "1|1", "expected one completed checkpoint"
             actual = workbook_signature(sql)
             report_race_signatures(expected, actual)
             assert actual == expected, "fresh workstation recovery differs from sequential control"

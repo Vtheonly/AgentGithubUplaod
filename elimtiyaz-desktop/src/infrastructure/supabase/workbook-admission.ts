@@ -6,10 +6,12 @@ import {
 
 // Never seed the normal finance caches from an unfinished workbook.
 function isolatedFinance(client: ReturnType<typeof getSupabaseClient>) {
+  const health = new Map<string, boolean>();
   return {
-    payments: new SupabasePaymentRepository(client),
-    installments: new SupabaseInstallmentRepository(client),
-    ledger: new SupabaseLedgerRepository(client),
+    payments: new SupabasePaymentRepository(client, health),
+    installments: new SupabaseInstallmentRepository(client, health),
+    ledger: new SupabaseLedgerRepository(client, health),
+    snapshotReady: () => health.get("payments") === true && health.get("installments") === true,
   };
 }
 

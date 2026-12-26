@@ -120,3 +120,61 @@ it("keeps review credentials and financial caches separate from ordinary reads",
   await client.from("payments").select("amount");
   expect(requests).toEqual(["reviewed", "reviewed", null]);
 });
+
+it("never lets a successful review clear a blocked ordinary finance read or vice versa", async () => {
+  const {
+    SupabasePaymentRepository, SupabaseInstallmentRepository, getSeedHealth, getSeedDiagnostics,
+    __resetSeedHealthForTests, __resetSeedDiagnosticsForTests, __setSeedRetryBackoffForTests,
+  } = await import("../../infrastructure/supabase/repositories/supabase-shared-repositories");
+  const key = "el-imtiyaz.session";
+  const prior = localStorage.getItem(key);
+  localStorage.setItem(key, JSON.stringify({ tenantId: "school", userId: "staff" }));
+  __setSeedRetryBackoffForTests([]);
+  __resetSeedHealthForTests();
+  __resetSeedDiagnosticsForTests();
+  try {
+    let denied = "ordinary";
+    const client = createClient("http://127.0.0.1:54321", "local", {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { fetch: async (_, init) => {
+        const scope = new Headers(init?.headers).get("x-workbook-review") ?? "ordinary";
+        return scope === denied
+          ? Response.json({ code: "55000", message: "unavailable" }, { status: 400 })
+          : Response.json([]);
+      } },
+    });
+    getClient.mockReturnValue(client);
+    const review = workbookReviewFinance({
+      digest: "a".repeat(64), generation: "review", incomplete: true, otherPending: false,
+    })!;
+    const normal = [new SupabasePaymentRepository(client), new SupabaseInstallmentRepository(client)];
+    const refreshNormal = () => Promise.all(normal.map(r => r.refresh()));
+    const refreshReview = () => Promise.all([review.payments.refresh(), review.installments.refresh()]);
+    const health = () => ["payments", "installments"].map(source => getSeedHealth(source)?.state);
+
+    await refreshNormal();
+    expect(health()).toEqual(["degraded", "degraded"]);
+    await refreshReview();
+    expect(health()).toEqual(["degraded", "degraded"]);
+    expect(review.snapshotReady()).toBe(true);
+    await refreshNormal();
+    expect(review.snapshotReady()).toBe(true);
+
+    denied = "review";
+    await refreshNormal();
+    expect(health()).toEqual(["ok", "ok"]);
+    const before = getSeedDiagnostics().length;
+    await refreshReview();
+    expect(review.snapshotReady()).toBe(false);
+    expect(health()).toEqual(["ok", "ok"]);
+    expect(getSeedDiagnostics()).toHaveLength(before);
+    await refreshNormal();
+    expect(review.snapshotReady()).toBe(false);
+  } finally {
+    if (prior === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, prior);
+    __setSeedRetryBackoffForTests([1000, 3000]);
+    __resetSeedHealthForTests();
+    __resetSeedDiagnosticsForTests();
+  }
+});
