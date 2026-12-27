@@ -1034,6 +1034,37 @@ def workbook_reader(tenant, account):
     return sql
 
 
+def packaged_purge(page, sql, tenant, baseline):
+    """Only the disposable package, an isolated CI stack and its freshly seeded test school."""
+    from playwright.sync_api import expect
+    import time
+
+    if (os.environ.get("GITHUB_ACTIONS") != "true"
+            or not page.url.startswith("file:") or "/app.asar/dist/index.html" not in page.url
+            or page.evaluate("JSON.parse(localStorage.getItem('el-imtiyaz.local-config')).supabase_url") != "http://localhost:54321"
+            or page.evaluate("JSON.parse(localStorage.getItem('el-imtiyaz.session')).tenantId") != tenant
+            or sql("select count(*) from tenants where id=:'tenant' and slug='ci-book-' || :'tenant';") != "1"):
+        raise RuntimeError("Purge restricted to this run's disposable workbook fixture")
+    page.locator('nav a[href$="/settings"]').first.click()
+    preview = page.get_by_role("button", name="Prévisualiser (aucune suppression)", exact=True)
+    execute = page.get_by_role("button", name="Purger définitivement", exact=True)
+    expect(execute).to_be_disabled()
+    preview.click()
+    page.locator("#purge-confirm-phrase").fill("PURGER")
+    expect(execute).to_be_enabled(timeout=60000)
+    assert workbook_signature(sql) == baseline, "Preview changed the workbook"
+    execute.click()
+    confirm = page.get_by_role("button", name="Oui, purger définitivement", exact=True)
+    started = time.monotonic()
+    confirm.click()
+    page.get_by_text(re.compile("^Purge exécutée")).first.wait_for(timeout=120000)
+    print("Packaged purge seconds", round(time.monotonic()-started, 2), flush=True)
+    for table in ("parents", "students", "ledger_entries", "payments", "installments"):
+        assert sql(f"select count(*) from public.{table} where tenant_id=:'tenant';") == "0", table
+    assert sql("select count(*) from academic_years where tenant_id=:'tenant' and is_current;") == "1"
+    assert sql("select count(*) from user_profiles where tenant_id=:'tenant' and auth_user_id=:'uid';") == "1"
+
+
 def workbook_acceptance(context, account, tenant, origin, workbook, request, anon, service_key,
                         race_against=None, recovery_against=None, packaged_page=None, crash_table=None, cancel=False):
     # Mirror T-626's isolated tenant and administrator. Neither the browser
@@ -1077,7 +1108,9 @@ values (:'tenant','{start-1}-{start}','{start-1}-{start}','{start-1}-09-01','{st
     page.get_by_text("Inscription groupée", exact=True).first.click()
     snapshots = []
     signatures = []
-    for turn in (1, 2, 3):
+    import time
+    for turn in ((0, 1, 2, 3) if packaged_page is not None else (1, 2, 3)):
+        started = time.monotonic()
         print(f"Workbook preview {turn}", flush=True)
         page.get_by_role("button", name="Import Excel", exact=True).first.click()
         page.locator("input[type=file]").set_input_files(workbook)
@@ -1119,6 +1152,7 @@ select count(*) from public.parents where tenant_id=:'tenant' and email='concurr
             historical_preview_race(page, workbook, start, sql, request, anon, account)
             check_receipt_table(page, browser_downloads=packaged_page is None)
             break
+        reviewed = time.monotonic()
         commit.click()
         print(f"Workbook commit {turn}", flush=True)
         done = page.get_by_role("button", name="Terminé", exact=True)
@@ -1138,8 +1172,18 @@ select (select count(*) from public.parents where tenant_id=:'tenant' and delete
         counts = list(map(int, summary[:5]))
         print("Workbook tenant counts (parents, students, ledger, payments, installments)", counts, flush=True)
         assert min(counts) > 0 and counts[1] >= 1100 and counts[2] > 1000 and all(summary[5:])
-        snapshots.append(summary)
-        signatures.append(workbook_signature(sql))
+        signature = workbook_signature(sql)
+        finished = time.monotonic()
+        print("Workbook timing", "package" if packaged_page is not None else "renderer",
+              turn, "preview", round(reviewed-started, 2), "commit and SQL readback",
+              round(finished-reviewed, 2), "total", round(finished-started, 2), flush=True)
+        if turn == 0:
+            original = (summary, signature)
+        else:
+            if packaged_page is not None:
+                assert original == (summary, signature), "Post-purge import changed financial or roster data"
+            snapshots.append(summary)
+            signatures.append(signature)
         done.click()
         expect(done).not_to_be_visible()
         # A completed generation invalidates every previously seeded cache.
@@ -1149,9 +1193,26 @@ select (select count(*) from public.parents where tenant_id=:'tenant' and delete
         while sql("select count(*) from workbook_admission where tenant_id=:'tenant' and expires_at>clock_timestamp();") != "0":
             assert time.monotonic() < deadline
             page.wait_for_timeout(200)
+        if turn == 0:
+            packaged_purge(page, sql, tenant, signature)
+        # The purge card requests F5 to discard cached data before rebuilding.
         page.reload()
         page.get_by_text("Élèves & Parents", exact=True).first.click()
         page.get_by_text("Inscription groupée", exact=True).first.click()
+        if packaged_page is not None and turn == 2:
+            # The previous edition covers the same year. Inspect it without approving
+            # any uncertain matches or combining two versions of the same receipts.
+            started = time.monotonic()
+            page.get_by_role("button", name="Import Excel", exact=True).first.click()
+            page.locator("input[type=file]").set_input_files(workbook.with_name("Suivis clients  2026_2027.xlsx"))
+            overlap = page.locator("summary").filter(has_text="paiement(s) déjà compté(s)").first
+            overlap.wait_for(timeout=120000)
+            count = int(overlap.inner_text().split()[0])
+            assert count > 0 and workbook_signature(sql) == signature
+            print("Comparison preview overlaps", count, "seconds", round(time.monotonic()-started, 2), flush=True)
+            page.reload()
+            page.get_by_text("Élèves & Parents", exact=True).first.click()
+            page.get_by_text("Inscription groupée", exact=True).first.click()
     assert snapshots[0] == snapshots[1], "workbook repeat changed counts or totals"
     assert signatures[0] == signatures[1], "workbook repeat changed business stream signatures"
     print("Authenticated workbook import and repeat stable across five SQL counts and four sums", flush=True)
