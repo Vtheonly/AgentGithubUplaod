@@ -38,6 +38,34 @@ begin
     raise exception 'Snapshot owner or rows incorrect';
   end if;
   reset role;
+  -- M4. Real bounce records target entry_number, imported reversals can
+  -- target the UUID and older rows can use the dedicated FK.
+  insert into public.ledger_entries(tenant_id,parent_id,entry_number,account_id,entry_type,amount,at)
+  select school,p.id,'pay-'||v.n,'tuition','payment',-100*v.n,
+      '2027-10-01'::timestamptz + v.n * interval '1 day'
+  from public.parents p cross join generate_series(1,4) v(n) where p.tenant_id=school;
+  insert into public.ledger_entries(tenant_id,parent_id,entry_number,account_id,entry_type,amount,
+      reverses_id,reverses_entry_id,description,at)
+  select school,e.parent_id,'undo-'||e.entry_number,'tuition','reversal',-e.amount,
+    case e.entry_number when 'pay-2' then e.entry_number when 'pay-3' then e.id::text end,
+    case when e.entry_number='pay-4' then e.id end,'Local correction','2027-10-09'
+  from public.ledger_entries e where e.tenant_id=school and e.entry_number in ('pay-2','pay-3','pay-4');
+  if (select entry_date from public.ledger_entries where tenant_id=school and entry_number='pay-1')
+      is distinct from '2027-10-02'::timestamptz then
+    raise exception 'Implicit current timestamp overwrote an effective payment date';
+  end if;
+  if not exists (select from public.compute_debt_aging_rows(school,'2028-01-01')
+      where subsequent_year_payment_count=1 and subsequent_year_payment_total=100
+      and last_payment_at='2027-10-02'::timestamptz and outstanding_amount=120000) then
+    raise exception 'Aging still counts a reversal or uses the import date';
+  end if;
+  set local role authenticated;
+  if (select count(*) from jsonb_array_elements(public.workstation_snapshot()->'ledger') u
+      join public.ledger_entries src on src.id::text=u->>'reverses_id' and src.tenant_id=school
+      where u->>'entry_type'='reversal' and src.entry_type='payment') <> 3 then
+    raise exception 'Offline snapshot lost a reversal link';
+  end if;
+  reset role;
   insert into public.workbook_progress(tenant_id,attempt,digest) values(school,gen_random_uuid(),repeat('1',64));
   set local role authenticated;
   if (public.workstation_state()->>'ready')::boolean is not false then

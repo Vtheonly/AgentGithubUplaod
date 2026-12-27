@@ -840,6 +840,7 @@ describe("T-575 M — the migrations layout lane + deriveTargetRef", () => {
       "0034_workstation_snapshot.sql",
       "0035_placement_year_and_level.sql",
       "0036_workstation_class_names.sql",
+      "0037_aging_reversal_references.sql",
     ]);
 
     expect(evaluateMigrationsLayout(["0002_next.sql"]).ok).toBe(false); // the baseline is missing

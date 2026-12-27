@@ -1183,9 +1183,26 @@ export function mapPaymentRow(r: PaymentRow): Payment {
   };
 }
 
+// Resolve only after all pages (including prior delta state) are present.
+// The bounce RPC writes entry_number, imports can write the ledger UUID.
+// Keep the UUID as the stable identity for updates and display consumers.
+export function resolveLedgerReferences(rows: LedgerEntry[]): LedgerEntry[] {
+  if (!rows.some(r => r.reversesId)) return rows;
+  const key = (row: LedgerEntry, ref: string) => JSON.stringify([row.tenantId, row.parentId, ref]);
+  const keys = new Map<string, string>();
+  for (const row of rows) if (row.entryNumber) keys.set(key(row, row.entryNumber), row.id);
+  for (const row of rows) keys.set(key(row, row.id), row.id);
+  return rows.map(row => {
+    if (!row.reversesId) return row;
+    const id = keys.get(key(row, row.reversesId));
+    return id && id !== row.reversesId ? { ...row, reversesId: id } : row;
+  });
+}
+
 export function mapLedgerRow(r: LedgerEntryRow): LedgerEntry {
   return {
     id: r.id,
+    entryNumber: r.entry_number,
     tenantId: r.tenant_id,
     accountId: r.account_id,
     parentId: r.parent_id,
@@ -3298,7 +3315,8 @@ export class SupabaseLedgerRepository implements LedgerRepository {
       });
       return sortByRawColumn(rows, "entry_date", false).map(mapLedgerRow);
     });
-    finishSeed("ledger", this.cache, outcome, this.isolatedHealth);
+    finishSeed("ledger", this.cache, outcome.ok
+      ? { ...outcome, rows: resolveLedgerReferences(outcome.rows) } : outcome, this.isolatedHealth);
   }
 
   /**
@@ -5477,7 +5495,7 @@ export class SupabaseDebtRepository implements DebtRepository {
           error: error as { message: string } | null,
         };
       });
-      const entries = (ledgerRows as LedgerEntryRow[]).map(mapLedgerRow);
+      const entries = resolveLedgerReferences((ledgerRows as LedgerEntryRow[]).map(mapLedgerRow));
       // T-164 (the "Aucune tranche" root cause): load the family's REAL
       // installment rows. The previous implementation hardcoded
       // `installments: []`, so every Supabase-mode consumer of the profile

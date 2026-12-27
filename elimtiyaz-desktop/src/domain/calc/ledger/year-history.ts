@@ -731,6 +731,7 @@ export function computeParentYearHistory(input: YearHistoryInput): ParentYearHis
   // ── Build the per-year records ──
   const records: AcademicYearFinancialRecord[] = [];
   let priorYearEndOutstanding = 0;
+  let priorCharges: readonly Installment[] = [];
   for (let i = 0; i < orderedCodes.length; i += 1) {
     const code = orderedCodes[i];
     const meta = yearMetaOf(code, years);
@@ -762,11 +763,11 @@ export function computeParentYearHistory(input: YearHistoryInput): ParentYearHis
 
       // Current settlement (the stored truth at the caller's clock).
       // INV-4: uncleared funds (amountPending) are NOT a settlement —
-      // a pending-only charge stays "outstanding" until clearance.
+      // even fully covered charges may still await clearance.
       const remaining = installmentRemaining(ins);
       let settlement: YearChargeItem["settlement"];
       let settledAt: string | null = ins.paidDate ?? null;
-      if (remaining <= YEAR_HISTORY_EPSILON_DZD && (ins.amountPaid > 0 || ins.amountDue <= YEAR_HISTORY_EPSILON_DZD)) {
+      if (ins.amountDue - ins.amountPaid <= YEAR_HISTORY_EPSILON_DZD) {
         settlement = "fully_paid";
         // The exact completing moment when the allocation records exist:
         // the LAST in-window allocation's payment date.
@@ -776,7 +777,7 @@ export function computeParentYearHistory(input: YearHistoryInput): ParentYearHis
               const p = a.paymentId ? paymentById.get(a.paymentId) : undefined;
               // T-439 (CALC-003): a bounced/refunded/cancelled
               // payment's allocation is not a completing moment.
-              if (allocationFundClass(p) === "none") return Number.NaN;
+              if (allocationFundClass(p) !== "paid") return Number.NaN;
               return p ? new Date(p.collectedAt).getTime() : new Date(a.createdAt).getTime();
             })
             .filter((t) => Number.isFinite(t))
@@ -785,13 +786,13 @@ export function computeParentYearHistory(input: YearHistoryInput): ParentYearHis
             settledAt = new Date(times[times.length - 1]).toISOString();
           }
         }
-      } else if (ins.amountPaid > 0) {
-        settlement = "partially_paid";
-      } else if (ins.amountPending > 0) {
+      } else if (ins.amountPending > 0 && (remaining <= YEAR_HISTORY_EPSILON_DZD || ins.amountPaid <= 0)) {
         // INV-4: uncleared non-cash funds are committed but NOT a
         // settlement — the charge awaits clearance (the DB's own
         // `pending_clearance` status vocabulary).
         settlement = "pending_clearance";
+      } else if (ins.amountPaid > 0) {
+        settlement = "partially_paid";
       } else {
         settlement = "outstanding";
       }
@@ -915,9 +916,19 @@ export function computeParentYearHistory(input: YearHistoryInput): ParentYearHis
       balanceEvolution: events,
     });
 
-    // Carry forward (the owner's cross-year chain): this year's unpaid
-    // balance at ITS year end becomes the next year's carried-in debt.
-    priorYearEndOutstanding = stillOwedAtEnd ? yearEndOutstanding : 0;
+    // INV-20: keep the last charge cohort across payments-only years.
+    // Re-evaluate those obligations at the gap's close, never deduct the
+    // full receipt. Some money may be unallocated or apply elsewhere.
+    if (yearCharges.length > 0) {
+      priorCharges = yearCharges;
+      priorYearEndOutstanding = stillOwedAtEnd ? yearEndOutstanding : 0;
+    } else if (priorYearEndOutstanding > 0) {
+      const carried = priorCharges.reduce((total, ins) => {
+        const asOf = paidUpToClock(ins, yearClock, allocationsByInstallment.get(ins.id) ?? [], paymentById);
+        return total + Math.max(0, ins.amountDue - asOf.paid - asOf.pending);
+      }, 0);
+      priorYearEndOutstanding = carried > YEAR_HISTORY_EPSILON_DZD ? carried : 0;
+    }
   }
 
   const totalOutstandingNow = parentInstallments.reduce((s, ins) => s + installmentRemaining(ins), 0);

@@ -71,7 +71,8 @@ export type LedgerSourceType =
  * are new `reversal` entries that reference the original via `reversesId`.
  */
 export interface LedgerEntry {
-  /** Globally unique, monotonic — `led-{YYYYMMDD}-{seq}`. */
+  /** Stable database key. Older reversal writers refer to the printed entry number. */
+  readonly entryNumber?: string;
   readonly id: string;
   readonly tenantId: string;
   /** Derived account ID — see module docstring. */

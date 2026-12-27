@@ -739,3 +739,45 @@ describe("DATA-056 frozen allocation year", () => {
     expect(history.years.flatMap(y => y.settlementsReceivedFromLaterYears)).toHaveLength(1);
   });
 });
+
+describe("DATA-056 · payments-only years and mixed coverage", () => {
+  it.each([
+    ["paid", 30_000], ["unpaid", 40_000], ["pending_clearance", 30_000],
+  ] as const)("carries only the remaining older debt through a %s gap allocation", (status, expected) => {
+    const old = makeInstallment({ id: "prior", dueDate: "2024-12-01", amountDue: 40_000,
+      amountPaid: status === "paid" ? 10_000 : 0, amountPending: status === "pending_clearance" ? 10_000 : 0 });
+    const next = makeInstallment({ dueDate: "2026-10-01", amountDue: 90_000 });
+    const history = computeParentYearHistory({
+      parentId: "p-1", academicYears: YEARS, now: NOW, installments: [old, next],
+      payments: [makePayment({ id: "gap", amount: 15_000, status })],
+      ledgerEntries: [makeEntry({ sourceId: "gap", amount: -15_000, at: "2025-11-01T10:00:00.000Z" })],
+      allocations: [makeAllocation({ paymentId: "gap", installmentId: old.id, allocatedAmount: 10_000 })],
+    });
+    expect(history.years.map(y => y.yearEndOutstanding)).toEqual([40_000, 0, 90_000]);
+    expect(history.years.map(y => y.carriedForwardFromPriorYear)).toEqual([0, 40_000, expected]);
+    expect(history.years[2].balanceEvolution[0].runningOutstanding).toBe(90_000 + expected);
+  });
+
+  it("does not infer a cross-year settlement from an unrelated receipt", () => {
+    const history = computeParentYearHistory({
+      parentId: "p-1", academicYears: YEARS, now: NOW, payments: [],
+      installments: [makeInstallment({ dueDate: "2024-11-15", amountDue: 40_000 }),
+        makeInstallment({ dueDate: "2026-10-01", amountDue: 90_000 })],
+      ledgerEntries: [makeEntry({ amount: -40_000, at: "2025-11-01T10:00:00.000Z" })],
+    });
+    expect(history.years[2].carriedForwardFromPriorYear).toBe(40_000);
+  });
+
+  it.each([
+    [30_000, 10_000, "pending_clearance"],
+    [30_000, 5_000, "partially_paid"],
+    [40_000, 0, "fully_paid"],
+  ])("classifies %i cleared plus %i pending without manufacturing a payment date", (amountPaid, amountPending, settlement) => {
+    const h = computeParentYearHistory({
+      parentId: "p-1", academicYears: YEARS, now: NOW, payments: [], ledgerEntries: [],
+      installments: [makeInstallment({ amountDue: 40_000, amountPaid, amountPending, paidDate: "2025-11-01" })],
+    });
+    expect(h.years[0].charges[0]).toMatchObject({ settlement, settledAt: settlement === "fully_paid" ? "2025-11-01" : null,
+      remaining: 40_000 - amountPaid - amountPending });
+  });
+});
