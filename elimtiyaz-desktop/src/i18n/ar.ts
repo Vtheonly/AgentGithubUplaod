@@ -53,6 +53,10 @@ export const ar = {
     records: "ملفات التلاميذ",
     counts: "أعداد التلاميذ والمبالغ المتبقية",
   },
+  reEnrollmentErrors: {
+    discount: "التخفيض أكبر من مصاريف الدراسة. تحقّق من المبلغ.",
+    section: "اختر قسمًا للسنة الدراسية المستهدفة.",
+  },
   placementGender: {
     male: "ذكر",
     female: "أنثى",

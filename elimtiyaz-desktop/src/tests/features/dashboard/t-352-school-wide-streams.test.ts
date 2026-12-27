@@ -109,6 +109,7 @@ function makeClient(data: Row[] = []) {
         return q;
       };
       q.order = chain;
+      q.limit = chain;
       q.then = (resolve: unknown) =>
         Promise.resolve({ data, error: null }).then(resolve as never);
       return q;

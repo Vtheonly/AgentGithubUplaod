@@ -69,7 +69,7 @@ export function mapPermissionCodes(codes: string[]): ReadonlySet<Permission> {
 export class SupabaseAuthRepository implements AuthRepository {
   constructor(
     private readonly client: SupabaseClient,
-    private readonly onSignIn?: () => void,
+    private readonly onSignIn?: (session: Session) => void,
   ) {}
 
   async signIn(email: string, password: string): Promise<Result<Session>> {
@@ -82,7 +82,7 @@ export class SupabaseAuthRepository implements AuthRepository {
     }
 
     const session = await this.buildSession(data.user, data.session);
-    if (session.ok) this.onSignIn?.();
+    if (session.ok) this.onSignIn?.(session.value);
     return session;
   }
 

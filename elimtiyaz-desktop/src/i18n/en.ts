@@ -54,6 +54,10 @@ export const en = {
     records: "Student records",
     counts: "Enrolment and outstanding amounts",
   },
+  reEnrollmentErrors: {
+    discount: "The discount exceeds tuition. Check the amount.",
+    section: "Choose a class in the target school year.",
+  },
   placementGender: {
     male: "Boy",
     female: "Girl",

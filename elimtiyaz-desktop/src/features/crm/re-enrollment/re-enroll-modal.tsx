@@ -21,6 +21,7 @@ import { useToast } from "../../../app/providers/toast-provider";
 import { useAuth } from "../../../app/providers/auth-provider";
 import { useObservable } from "../../../shared/hooks/use-observable";
 import { Wizard, type WizardStep } from "../../../shared/ui/wizard";
+import { useTranslation } from "react-i18next";
 import { Badge } from "../../../shared/ui/badge";
 import { FormField } from "../../../shared/ui/form-field";
 import { Input } from "../../../shared/ui/input";
@@ -62,6 +63,7 @@ export function ReEnrollModal({
 }) {
   const repos = useRepositories();
   const toast = useToast();
+  const { t } = useTranslation();
   const { session } = useAuth();
   const pricing = useObservable(() => repos.pricing.observe(), []);
   const classes = useObservable(() => repos.classes.observe(), []);
@@ -142,13 +144,13 @@ export function ReEnrollModal({
 
   async function submit(): Promise<void> {
     if (!candidate) return;
+    // Wizard closes on a fulfilled promise. Reject validation errors so
+    // the operator can correct the same draft without starting over.
     if (per && per.remise > per.tuition) {
-      toast.showError("Remise excessive", "La remise dépasse les frais de scolarité. Vérifiez le montant.");
-      return;
+      throw new Error(t("reEnrollmentErrors.discount"));
     }
     if (classId && !levelClasses.some(c => c.id === classId)) {
-      toast.showError("Classe indisponible", "Choisissez une classe de l’année cible.");
-      return;
+      throw new Error(t("reEnrollmentErrors.section"));
     }
     setSubmitting(true);
     try {

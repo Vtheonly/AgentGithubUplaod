@@ -1384,6 +1384,89 @@ def check_packaged_schedule_and_placement(page, sql):
     return signature
 
 
+def verify_packaged_reenrollment(pw, dist, config, path, account, tenant):
+    """Exercise the real wizard against a separate local school with one returning student."""
+    from playwright.sync_api import expect
+    sql = workbook_reader(tenant, account)
+    sql("""
+insert into academic_years(tenant_id,code,label,start_date,end_date,term_structure,is_current,is_archived)
+values(:'tenant','2025-2026','2025-2026','2025-09-01','2026-06-30','trimester',false,false);
+insert into classes(tenant_id,academic_year_id,academic_level_id,section,code,name)
+select y.tenant_id,y.id,l.id,'B','OLD-1AP-B','Ancienne section' from academic_years y
+ join academic_levels l on l.tenant_id=y.tenant_id where y.tenant_id=:'tenant' and y.code='2025-2026';
+insert into students(tenant_id,parent_id,student_code,first_name,last_name,date_of_birth,grade_level_code,grade_level_id,gender)
+select p.tenant_id,p.id,'U7','Test','Reprise','2019-04-01','1ap',l.id,null
+from parents p join academic_levels l on p.tenant_id=l.tenant_id where p.tenant_id=:'tenant';
+insert into student_academic_histories(tenant_id,student_id,academic_year,cycle,grade_code,grade_year,class_id,gpa,decision)
+select s.tenant_id,s.id,'2025-2026','primaire','1ap',1,c.id,8,'repeated' from students s
+ join classes c on c.tenant_id=s.tenant_id and c.code='OLD-1AP-B' where s.tenant_id=:'tenant' and s.student_code='U7';
+""")
+
+    def saved():
+        return sql("""
+select s.grade_level_code,c.code,y.code,re.status,re.source_class_name,
+ (select string_agg(i.tranche_number::text||'='||i.amount_due::int,',' order by i.tranche_number)
+ from installments i where i.student_id=s.id and i.tenant_id=s.tenant_id and i.academic_year_id=y.id),
+ (select count(*) from installments i where i.student_id=s.id),
+ (select sum(amount)::int from ledger_entries where student_id=s.id and tenant_id=s.tenant_id),
+ (select count(*) from ledger_entries where student_id=s.id and amount<=0)
+from students s join classes c on c.id=s.class_id and c.tenant_id=s.tenant_id join academic_years y on y.id=c.academic_year_id
+join re_enrollments re on re.student_id=s.id and re.target_class_id=s.class_id
+where s.tenant_id=:'tenant' and s.student_code='U7' and s.gender is null;
+""")
+
+    def open_list(page):
+        login = page.locator("input[type=email]").first
+        crm = page.locator('nav a[href$="/crm"]').first
+        login.or_(crm).first.wait_for(timeout=45000)
+        if login.is_visible():
+            login.fill(account[1])
+            page.locator("input[type=password]").fill(account[2])
+            page.get_by_text("Se connecter", exact=True).click()
+        crm.click(timeout=45000)
+        page.get_by_role("tab", name=re.compile("^Réinscription")).click()
+        tab = page.get_by_role("tabpanel", name=re.compile("^Réinscription"))
+        years = tab.get_by_role("combobox")
+        years.first.click()
+        page.get_by_role("option", name=re.compile("^2025-2026")).click()
+        years.nth(1).click()
+        page.get_by_role("option", name="2026-2027", exact=True).click()
+        return tab
+
+    print("Checking packaged re-enrollment into a code-only class", flush=True)
+    with package_window(pw, dist, config, path) as page:
+        tab = open_list(page)
+        tab.get_by_role("button", name="Générer / Rafraîchir la liste").click()
+        row = tab.locator("tbody tr[tabindex]").filter(has_text="Test Reprise")
+        expect(row).to_have_count(1, timeout=30000)
+        row.press("Enter")
+        wizard = page.get_by_role("dialog", name=re.compile("^Réinscrire "))
+        expect(wizard).to_contain_text("Ancienne section")
+        wizard.get_by_role("combobox").nth(1).click()
+        expect(page.get_by_role("option", name="Ancienne section")).to_have_count(0)
+        page.get_by_role("option", name="1AP-A", exact=True).click()
+        wizard.get_by_role("button", name="Suivant", exact=True).click()
+        reduction = wizard.get_by_placeholder("ex. 5000", exact=True)
+        reduction.fill("220001")
+        wizard.get_by_role("button", name="Terminer").click()
+        expect(wizard).to_contain_text("La remise dépasse les frais de scolarité")
+        expect(reduction).to_have_value("220001")
+        assert not saved()
+        print("Excess reduction preserved the draft, correcting to 100000", flush=True)
+        reduction.fill("100000")
+        total = wizard.get_by_text("Total 2026-2027", exact=True).locator("..")
+        expect(total).to_contain_text(re.compile(r"145\s*000"))
+        wizard.get_by_role("button", name="Terminer").click()
+        expect(page.get_by_text("Réinscription enregistrée", exact=True).first).to_be_visible(timeout=30000)
+        expected = "1ap|1AP-A|2026-2027|re_enrolled|Ancienne section|0=25000,2=54500,3=65500|3|145000|0"
+        assert saved() == expected
+    with package_window(pw, dist, config, path) as page:
+        tab = open_list(page)
+        expect(tab.locator("tbody tr").filter(has_text="Test Reprise")).to_have_count(1, timeout=30000)
+        assert saved() == expected
+    print("Re-enrollment restart passed, source class kept, target confirmed. FI 25000 and tuition 0/54500/65500 equal the 145000 quote and ledger.", flush=True)
+
+
 def verify_school_switch(pw, dist, config, request, service):
     """One ASAR profile, two synthetic schools and three accounts."""
     import tempfile
@@ -1543,6 +1626,7 @@ on v.code=s.student_code where s.tenant_id=:'tenant';
             expect(studio).to_contain_text("2027-2028")
             assert placement_signature(sql) == saved
             print("The restarted package reloaded six assignments and the SQL roster stayed identical.",flush=True)
+        verify_packaged_reenrollment(pw, dist, config, Path(folder) / "renewal", accounts[1][0], accounts[1][1])
 
 
 def verify_package(pw, dist, config, workbook, request, anon, service_key):

@@ -50,6 +50,10 @@ export const fr = {
     records: "Dossiers des élèves",
     counts: "Effectifs et reste à payer",
   },
+  reEnrollmentErrors: {
+    discount: "La remise dépasse les frais de scolarité. Vérifiez le montant.",
+    section: "Choisissez une classe de l’année cible.",
+  },
   placementGender: {
     male: "Garçon",
     female: "Fille",

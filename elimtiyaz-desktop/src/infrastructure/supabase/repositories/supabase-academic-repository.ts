@@ -6,7 +6,7 @@ import { AuditActions } from "../../../core/audit-actions";
 import { supabaseErrorToAppError } from "../supabase-client";
 import { logAutoReleveSideEffect } from "./auto-releve-bridge";
 import { SubjectBehavior } from "../../mock/subject-behavior";
-import { getTenantId, isUuid, getActorId, getActorName, mapStudentRow } from "./supabase-shared-repositories";
+import { getTenantId, isUuid, getActorId, getActorName, mapStudentRow, paginateKeyset } from "./supabase-shared-repositories";
 import type { StudentRow } from "../types";
 import type {
   PromotionCycle,
@@ -344,8 +344,9 @@ export class SupabaseClassRepository implements ClassRepository {
    * view (Niveaux & Classes) reflects the created sections immediately,
    * instead of waiting for the CROSS-104 TTL/focus policy.
    */
-  async refresh(): Promise<void> {
+  async refresh(tenantId = getTenantId()): Promise<void> {
     const request = ++this.sequence;
+    if (!tenantId) return;
     try {
       const [{ data, error }, enrolled] = await Promise.all([
         this.client
@@ -356,10 +357,11 @@ export class SupabaseClassRepository implements ClassRepository {
             academic_years!inner(code, label), academic_levels(grade_code)
           `,
           )
+          .eq("tenant_id", tenantId)
           .eq("is_active", true)
           .order("code", { ascending: true }),
         // enrolledCount is derived from the students table (the classes table
-        // has no enrolled_count column) — one histogram query per refresh.
+        // has no enrolled_count column) — walk every page before publishing a count.
         // DATA-064 (T-532, GitHub issue #32 §6): the ONE counting rule —
         // every student currently assigned (class_id NOT NULL), soft-deleted
         // rows excluded EXPLICITLY (RLS already filters them for staff, but
@@ -367,19 +369,19 @@ export class SupabaseClassRepository implements ClassRepository {
         // filter — the class-detail roster (observeByClass) lists exactly
         // these rows with per-row status chips, so the card count and the
         // roster length can never disagree.
-        this.client
-          .from("students")
-          .select("class_id")
-          .not("class_id", "is", null)
-          .is("deleted_at", null),
+        paginateKeyset<{ id: string; class_id: string }>(async last => {
+          const query = this.client.from("students").select("id, class_id")
+            .eq("tenant_id", tenantId).not("class_id", "is", null).is("deleted_at", null)
+            .order("id", { ascending: true }).limit(1000);
+          return await (last ? query.gt("id", last) : query);
+        }),
       ] as const);
 
       if (request !== this.sequence) return;
       if (error) throw error;
-      if (enrolled.error) throw enrolled.error;
 
       this.enrolledByClass = new Map<string, number>();
-      for (const row of (enrolled.data ?? []) as { class_id: string | null }[]) {
+      for (const row of enrolled) {
         if (row.class_id) {
           this.enrolledByClass.set(
             row.class_id,
@@ -394,7 +396,7 @@ export class SupabaseClassRepository implements ClassRepository {
         );
       }
     } catch {
-      // Silently degrade to the current cache — the UI shows "no classes".
+      // Keep the last complete roster if any page fails.
     }
   }
 
@@ -1112,66 +1114,36 @@ export class SupabaseGradeRepository implements GradeRepository {
 export class SupabaseAttendanceRepository implements AttendanceRepository {
   constructor(private readonly client: SupabaseClient) {}
 
-  observeByClass(
-    classId: string,
-    date: string,
-  ): Observable<AttendanceRecord[]> {
+  private readAttendance(from: string, to: string, scope?: { field: "class_id" | "student_id"; id: string }) {
     const sub = new SubjectBehavior<AttendanceRecord[]>([]);
-    const fetchAttendance = async () => {
-      const { data } = await this.client
-        .from("attendance_records")
-        .select("*")
-        .eq("class_id", classId)
-        .eq("record_date", date);
-
-      if (data) sub.set(data.map(mapAttendanceRow));
-    };
-    fetchAttendance();
+    const tenant = getTenantId();
+    void paginateKeyset<{ id: string; record_date: string }>(async last => {
+      let query = this.client.from("attendance_records").select("*")
+        .eq("tenant_id", tenant ?? "").gte("record_date", from).lte("record_date", to)
+        .order("id", { ascending: true }).limit(1000);
+      if (scope) query = query.eq(scope.field, scope.id);
+      return await (last ? query.gt("id", last) : query);
+    }).then(rows => {
+      if (getTenantId() !== tenant) return;
+      rows.sort((a,b) => b.record_date.localeCompare(a.record_date));
+      sub.set(rows.map(mapAttendanceRow));
+    }).catch(() => {
+      // Do not publish the first pages as a complete register.
+      console.warn("Lecture des présences interrompue.");
+    });
     return sub;
   }
 
-  observeByClassRange(
-    classId: string,
-    from: string,
-    to: string,
-  ): Observable<AttendanceRecord[]> {
-    // FIX (7-day claim): range query used by the class attendance tab —
-    // previously the tab claimed "7 derniers jours" but only queried today.
-    const sub = new SubjectBehavior<AttendanceRecord[]>([]);
-    const fetchRange = async () => {
-      const { data } = await this.client
-        .from("attendance_records")
-        .select("*")
-        .eq("class_id", classId)
-        .gte("record_date", from)
-        .lte("record_date", to)
-        .order("record_date", { ascending: false });
-
-      if (data) sub.set(data.map(mapAttendanceRow));
-    };
-    fetchRange();
-    return sub;
+  observeByClass(classId: string, date: string): Observable<AttendanceRecord[]> {
+    return this.readAttendance(date, date, { field: "class_id", id: classId });
   }
 
-  observeByStudent(
-    studentId: string,
-    fromDate: string,
-    toDate: string,
-  ): Observable<AttendanceRecord[]> {
-    const sub = new SubjectBehavior<AttendanceRecord[]>([]);
-    const fetchStudentAttendance = async () => {
-      const { data } = await this.client
-        .from("attendance_records")
-        .select("*")
-        .eq("student_id", studentId)
-        .gte("record_date", fromDate)
-        .lte("record_date", toDate)
-        .order("record_date", { ascending: false });
+  observeByClassRange(classId: string, from: string, to: string): Observable<AttendanceRecord[]> {
+    return this.readAttendance(from, to, { field: "class_id", id: classId });
+  }
 
-      if (data) sub.set(data.map(mapAttendanceRow));
-    };
-    fetchStudentAttendance();
-    return sub;
+  observeByStudent(studentId: string, fromDate: string, toDate: string): Observable<AttendanceRecord[]> {
+    return this.readAttendance(fromDate, toDate, { field: "student_id", id: studentId });
   }
 
   /**
@@ -1184,20 +1156,7 @@ export class SupabaseAttendanceRepository implements AttendanceRepository {
    * methods.
    */
   observeAll(from: string, to: string): Observable<AttendanceRecord[]> {
-    const sub = new SubjectBehavior<AttendanceRecord[]>([]);
-    const fetchAllAttendance = async () => {
-      const { data } = await this.client
-        .from("attendance_records")
-        .select("*")
-        .eq("tenant_id", getTenantId() ?? "")
-        .gte("record_date", from)
-        .lte("record_date", to)
-        .order("record_date", { ascending: false });
-
-      if (data) sub.set(data.map(mapAttendanceRow));
-    };
-    fetchAllAttendance();
-    return sub;
+    return this.readAttendance(from, to);
   }
 
   /**
@@ -1347,6 +1306,31 @@ export class SupabaseAttendanceRepository implements AttendanceRepository {
     return Ok(data.map(mapAttendanceRow));
   }
 
+  // Keep the policy distinction between workflow triggers (unexcused)
+  // and the parent alert (both types). Page records within bounded ID
+  // batches so a long term neither truncates counts nor overflows the URL.
+  private async absenceRows(ids: string[], start: string, now: Date, includeExcused: boolean) {
+    const tenant = getTenantId();
+    const candidates = [...new Set(ids.filter(isUuid))];
+    const result: { id: string; student_id: string }[] = [];
+    for (let offset = 0; offset < candidates.length; offset += 100) {
+      const batch = candidates.slice(offset, offset + 100);
+      const rows = await paginateKeyset<{ id: string; student_id: string }>(async last => {
+        if (!tenant || getTenantId() !== tenant) throw new Error("Établissement indisponible.");
+        let query = this.client.from("attendance_records").select("id, student_id")
+          .eq("tenant_id", tenant).in("student_id", batch)
+          .gte("record_date", start).lte("record_date", now.toISOString().slice(0, 10))
+          .order("id", { ascending: true }).limit(1000);
+        query = includeExcused ? query.in("status", ["absent_excused", "absent_unexcused"])
+          : query.in("status", ["absent_unexcused"]);
+        return await (last ? query.gt("id", last) : query);
+      });
+      result.push(...rows);
+    }
+    if (getTenantId() !== tenant) throw new Error("Établissement indisponible.");
+    return result;
+  }
+
   /**
    * T-314: threshold re-check + workflow dispatch for the students that
    * just became absent. PRIVATE — called after a successful roll-call
@@ -1364,22 +1348,7 @@ export class SupabaseAttendanceRepository implements AttendanceRepository {
       const now = new Date();
       const window = currentTermWindow(now);
       const windowStart = window.start.toISOString().slice(0, 10);
-      const { data: countRows } = await this.client
-        .from("attendance_records")
-        .select("student_id, status")
-        .in("student_id", absentStudentIds)
-        // T-498: "absent" was NOT a valid attendance status (the 0004 CHECK
-        // allows present/absent_excused/absent_unexcused/late — it matched
-        // ZERO rows, dead weight in the filter). Removed WITHOUT changing
-        // the effective semantics (this dispatch stays unexcused-only).
-        // The excused-vs-unexcused scoping divergence between this
-        // workflow trigger (unexcused) and alertAbsences (both) is
-        // registered as an open business-rule question — not silently
-        // changed here.
-        .in("status", ["absent_unexcused"])
-        .gte("record_date", windowStart)
-        .lte("record_date", now.toISOString().slice(0, 10));
-      if (!countRows) return;
+      const countRows = await this.absenceRows(absentStudentIds, windowStart, now, false);
       const counts = new Map<string, number>();
       for (const row of countRows as { student_id: string }[]) {
         counts.set(row.student_id, (counts.get(row.student_id) ?? 0) + 1);
@@ -1437,14 +1406,8 @@ export class SupabaseAttendanceRepository implements AttendanceRepository {
       const window = currentTermWindow(now);
       const windowStart = window.start.toISOString().slice(0, 10);
       // Count current-term absences per candidate student (LATE excluded).
-      const { data, error } = await this.client
-        .from("attendance_records")
-        .select("student_id, status")
-        .in("student_id", studentIds.filter(isUuid))
-        .in("status", ["absent_excused", "absent_unexcused"])
-        .gte("record_date", windowStart)
-        .lte("record_date", now.toISOString().slice(0, 10));
-      if (!error && data) {
+      const data = await this.absenceRows(studentIds, windowStart, now, true).catch(() => null);
+      if (data) {
         const counts = new Map<string, number>();
         for (const row of data as { student_id: string }[]) {
           counts.set(row.student_id, (counts.get(row.student_id) ?? 0) + 1);

@@ -188,8 +188,8 @@ export function getSupabaseRepositories(): Repositories {
   // Repository construction can precede a password login. Anonymous RLS
   // legitimately returned an empty catalogue. Refresh once with the user's
   // session, independently of token renewals and the finance polling loop.
-  const auth = new SupabaseAuthRepository(client, () => {
-    void Promise.allSettled([academicYears.refresh(), academicLevels.refresh(), classes.refresh()]);
+  const auth = new SupabaseAuthRepository(client, session => {
+    void Promise.allSettled([academicYears.refresh(), academicLevels.refresh(), classes.refresh(session.tenantId)]);
   });
   const subjects = new SupabaseSubjectRepository(client);
   const grades = new SupabaseGradeRepository(client);

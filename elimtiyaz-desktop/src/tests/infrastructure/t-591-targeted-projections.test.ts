@@ -34,6 +34,9 @@ const {
   SupabaseDebtRepository,
   SupabaseStudentRepository,
 } = await import("../../infrastructure/supabase/repositories/supabase-shared-repositories");
+const { SupabaseAttendanceRepository, SupabaseClassRepository } = await import(
+  "../../infrastructure/supabase/repositories/supabase-academic-repository"
+);
 const { SupabasePersonnelRepository } = await import(
   "../../infrastructure/supabase/repositories/supabase-personnel-repository"
 );
@@ -484,6 +487,35 @@ describe("T-591 — C. collectDebtors → read_debt_summary_collection (BUG-060)
 // ============================================================
 
 describe("T-591 — D. The per-site keyset conversions", () => {
+  it("counts every assigned student and attendance after page 1, scoped to the school", async () => {
+    const records = Array.from({length: 1501}, (_, n) => ({
+      id: String(n).padStart(5, "0"), student_id: String(n), class_id: n < 1000 ? "a" : "b",
+      tenant_id: TENANT, record_date: n === 1500 ? "2026-10-20" : "2026-10-19",
+    }));
+    const otherSchool = { ...records[0], id: "20000", tenant_id: "other" };
+    const {client,calls} = makeClient({tables: {
+      classes: ["a","b"].map(id => ({ id, tenant_id: TENANT, code:id, name:id, is_active:true,
+        grade_code: "1ap", academic_years: { code:"2026-2027" } })),
+      students: [...records, otherSchool, { ...records[0], id:"30000", deleted_at:"2026-10-19" }],
+      attendance_records: [...records, otherSchool],
+    }});
+    const classes = new SupabaseClassRepository(client as never);
+    await classes.refresh();
+    expect(classes.observe().get().map(c => c.enrolledCount)).toEqual([1000,501]);
+    const rows = new SupabaseAttendanceRepository(client as never).observeAll("2026-10-01","2026-10-31");
+    await new Promise(r => setTimeout(r, 20));
+    expect(rows.get()).toHaveLength(1501);
+    expect(rows.get()[0].date).toBe("2026-10-20");
+    for (const table of ["students","attendance_records"]) {
+      const reads = calls.filter(c => c.table === table);
+      expect(reads.length).toBeGreaterThanOrEqual(2);
+      expect(reads.at(-1)?.filters).toContainEqual({col:"id",op:"gt",value:"00999"});
+      for (const call of reads) {
+        expect(call.filters).toContainEqual({col:"tenant_id",op:"eq",value:TENANT});
+        expect(call.filters).toContainEqual({col:"__limit",value:1000});
+      }
+    }
+  });
   it("the debt profile: observeProfile walks the ledger + installments through tenant+parent-scoped keyset pages", async () => {
     const { client, calls } = makeClient({
       rpc: {},
@@ -708,7 +740,17 @@ describe("T-591 — E. The unbounded-read lint guard", () => {
     const packageJson = readFileSync(join(REPO_ROOT, "elimtiyaz-desktop/package.json"), "utf8");
     expect(packageJson).toContain("check:unbounded-reads");
     const allowlist = JSON.parse(readFileSync(join(REPO_ROOT, "elimtiyaz-desktop/scripts/unbounded-reads-allowlist.json"), "utf8"));
-    expect(allowlist.entries.length).toBeGreaterThanOrEqual(9);
+    // T-532: all four former academic exceptions are paginated now.
+    // Pin the remaining individual sites instead of requiring a minimum
+    // number of exceptions, which prevented retiring obsolete entries.
+    expect(allowlist.entries.map((e: {file: string;table: string}) =>
+      [e.file.split("/").at(-1), e.table])).toEqual([
+      ["supabase-calendar-repository.ts", "calendar_events"],
+      ["supabase-calendar-repository.ts", "calendar_events"],
+      ["supabase-dashboard-repository.ts", "attendance_records"],
+      ["supabase-dashboard-repository.ts", "students"],
+      ["supabase-overdue-alert-generator.ts", "notifications"],
+    ]);
     for (const e of allowlist.entries) {
       expect(typeof e.reason).toBe("string");
       expect(e.reason.length).toBeGreaterThan(20);

@@ -240,8 +240,8 @@ describe("T-313 — createClass carries tenant_id (ACAD-104)", () => {
     const client = { from: (table: string) => {
       const q = {
         select: () => q, eq: () => q, not: () => q,
-        is: async () => ({ data: [] }),
-        order: async () => ({ data: table === "classes" ? [row] : [] }),
+        is: () => q, limit: async () => ({ data: [] }),
+        order: () => table === "classes" ? Promise.resolve({ data: [row] }) : q,
       };
       return q;
     } } as unknown as SupabaseClient;

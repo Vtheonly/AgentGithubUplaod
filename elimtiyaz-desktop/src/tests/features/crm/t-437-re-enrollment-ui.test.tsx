@@ -210,6 +210,24 @@ describe("T-437 UI — the pre-filled ReEnrollModal (issue #18 §5)", () => {
     expect(screen.getByText(/n'a pas encore finalisé/i)).toBeInTheDocument();
   });
 
+  it("keeps an excessive negotiated reduction open for correction without confirming", async () => {
+    const candidate = makeCandidate({ expectedGradeLevelCode: "1ap", targetAcademicYear: "2026-2027" });
+    const { fireEvent } = await import("@testing-library/react");
+    const onOpenChange = vi.fn();
+    const onReEnrolled = vi.fn();
+    renderWithProviders(<ReEnrollModal open onOpenChange={onOpenChange} onReEnrolled={onReEnrolled} candidate={candidate} />);
+    fireEvent.click(screen.getByRole("button", { name: /Suivant/i }));
+    const amount = await screen.findByPlaceholderText("ex. 5000");
+    fireEvent.change(amount, { target: { value: "220001" } });
+    fireEvent.click(screen.getByRole("button", { name: /Terminer/i }));
+    expect(await screen.findByText(/La remise dépasse les frais de scolarité/)).toBeInTheDocument();
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(onReEnrolled).not.toHaveBeenCalled();
+    expect(amount).toHaveValue("220001");
+    fireEvent.change(amount, { target: { value: "100000" } });
+    expect(screen.getByText(/Total 2026-2027/).parentElement?.textContent?.replace(/\s/g, "")).toContain("145000");
+  });
+
   it("states the old-debt separation on the billing step", async () => {
     const candidate = makeCandidate();
     const { fireEvent } = await import("@testing-library/react");
