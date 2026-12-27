@@ -116,3 +116,22 @@ done
 ```
 
 The progress callback throws after 500 committed rows in the selected stream. A separate importer recovers and repeats. This exercises durable SQL writes and fresh repository instances, without simulating process termination or a backup restore.
+
+### Workbook changes and historical periods
+
+Run from `elimtiyaz-desktop` with Python 3.10 or later, lxml, the desktop dependencies and the sibling website checkout. The generator reads both original workbooks under `Excel/` and refuses an existing output directory or a destination inside the repository. The disposable copies contain school records. Keep them and the test log private.
+
+```bash
+(
+  set -eu
+  unset LOCAL_PG_REUSE
+  umask 077
+  scratch=$(mktemp -d)
+  trap 'rm -rf -- "$scratch"' EXIT
+  export ETAT_VARIANTS="$scratch/cases" ETAT_FIXED_CENSUS=1 ETAT_ORIGIN_CENSUS=1
+  python3 scripts/schema-test/workbook-variants.py "$ETAT_VARIANTS"
+  node node_modules/vitest/vitest.mjs run src/tests/integration/real-excel-import-local-pg.test.ts --minWorkers=1 --maxWorkers=1
+)
+```
+
+Check that all 21 cases run. The suite validates the original financial totals, the oldest open obligations, historical periods, invalid rows and repeated imports. Confirm that the output includes the website comparison before claiming three-way parity.
