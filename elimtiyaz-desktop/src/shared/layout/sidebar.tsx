@@ -96,6 +96,7 @@ export function Sidebar() {
                           collapsed && "justify-center px-0",
                         )}
                         title={collapsed ? label : undefined}
+                        aria-label={collapsed ? label : undefined}
                       >
                         <item.icon className="h-4 w-4 shrink-0" />
                         {!collapsed && <span className="truncate">{label}</span>}
@@ -117,7 +118,8 @@ export function Sidebar() {
         type="button"
         onClick={() => setCollapsed((c) => !c)}
         className="flex h-10 items-center justify-center border-t border-border text-muted-foreground hover:bg-accent/10 hover:text-foreground transition-colors"
-        aria-label={collapsed ? "Déplier" : "Replier"}
+        aria-expanded={!collapsed}
+        aria-label={t(collapsed ? "nav.expand" : "nav.collapse")}
       >
         {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
       </button>

@@ -138,6 +138,8 @@ export const ar = {
     invalidCredentials: "بيانات الدخول غير صحيحة.",
   },
   nav: {
+    expand: "توسيع القائمة",
+    collapse: "طي القائمة",
     dashboard: "لوحة التحكم",
     crm: "التلاميذ والأولياء",
     academics: "التربية",

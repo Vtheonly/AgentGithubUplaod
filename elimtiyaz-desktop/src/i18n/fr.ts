@@ -135,6 +135,8 @@ export const fr = {
     invalidCredentials: "Identifiants invalides.",
   },
   nav: {
+    expand: "Déplier le menu",
+    collapse: "Replier le menu",
     dashboard: "Tableau de bord",
     crm: "Élèves & Parents",
     academics: "Pédagogie",

@@ -1384,6 +1384,40 @@ def check_packaged_schedule_and_placement(page, sql):
     return signature
 
 
+def check_packaged_menus(page):
+    """Exercise actual nav links and language controls with an authenticated administrator."""
+    from playwright.sync_api import expect
+    nav = page.locator("aside nav")
+    links = nav.get_by_role("link")
+    locales = [
+        ("Changer de langue", "English", "en", "ltr", "Inter", "Collapse menu", "Expand menu",
+         ["Dashboard", "Students & Parents", "Academics", "Finances", "Staff", "Automations", "Settings"]),
+        ("Change language", "العربية", "ar", "rtl", "IBM Plex Sans Arabic", "طي القائمة", "توسيع القائمة",
+         ["لوحة التحكم", "التلاميذ والأولياء", "التربية", "المالية", "الموظفون", "الأتمتة", "الإعدادات"]),
+        ("تغيير اللغة", "Français", "fr", "ltr", "Inter", "Replier le menu", "Déplier le menu",
+         ["Tableau de bord", "Élèves & Parents", "Pédagogie", "Finances", "Personnel", "Automatisations", "Paramètres"]),
+    ]
+    expect(links).to_have_count(7)
+    destinations = links.evaluate_all("items => items.map(a => a.getAttribute('href'))")
+    for switch, name, locale, direction, font, collapse, expand, labels in locales:
+        print("Checking signed-in menu", locale, flush=True)
+        page.get_by_role("button", name=switch, exact=True).click()
+        page.get_by_role("menuitem", name=re.compile(name)).click()
+        expect(page.locator("html")).to_have_attribute("lang", locale)
+        expect(page.locator("html")).to_have_attribute("dir", direction)
+        expect(links).to_have_text(labels)
+        assert nav.evaluate("""async (node, font) => {
+          const faces = await document.fonts.load('14px "' + font + '"', node.textContent)
+          return faces.length > 0 && faces.every(f => f.status === 'loaded')
+        }""", font)
+        page.get_by_role("button", name=collapse, exact=True).click()
+        for index, label in enumerate(labels):
+            expect(nav.get_by_role("link", name=label, exact=True)).to_have_attribute("href", destinations[index])
+        page.get_by_role("button", name=expand, exact=True).click()
+        expect(links).to_have_text(labels)
+    print("Three signed-in locales, seven destinations, expanded and collapsed names, RTL and fonts passed", flush=True)
+
+
 def verify_packaged_reenrollment(pw, dist, config, path, account, tenant):
     """Exercise the real wizard against a separate local school with one returning student."""
     from playwright.sync_api import expect
@@ -1534,6 +1568,8 @@ select p.tenant_id,p.id,r.id from activated p cross join roles r where r.code='w
             for i,(actor, school, label) in enumerate(accounts):
                 print("Checking packaged school", i + 1, flush=True)
                 enter(actor)
+                if i == 0:
+                    check_packaged_menus(page)
                 page.locator('nav a[href$="/settings"]').first.click()
                 page.get_by_role("tab",name="Synchronisation").first.click()
                 page.get_by_role("button",name="Base hors ligne",exact=True).click()

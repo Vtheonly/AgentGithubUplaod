@@ -139,6 +139,8 @@ export const en = {
     invalidCredentials: "Invalid credentials."
   },
   nav: {
+    expand: "Expand menu",
+    collapse: "Collapse menu",
     dashboard: "Dashboard",
     crm: "Students & Parents",
     academics: "Academics",

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render } from "@testing-library/react";
+import { fireEvent, render, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { Role } from "../../core/rbac/roles";
 import { Permission, DEFAULT_ROLE_PERMISSIONS } from "../../core/rbac/permissions";
@@ -68,6 +68,20 @@ describe("Desktop staff access", () => {
     expect(read).toHaveBeenCalledTimes(2);
     clearRecentSearches(admin);
   });
+  it("keeps the translated link name visible to assistive technology in both sidebar states", () => {
+    session = actor(Role.Worker, new Set());
+    const { container } = render(<MemoryRouter><Sidebar /></MemoryRouter>);
+    const nav = within(container);
+    const toggle = nav.getByRole("button", { name: "nav.collapse" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(toggle);
+    expect(nav.getByRole("link", { name: "nav.personnel" }).getAttribute("href")).toBe("/personnel");
+    expect(nav.getByRole("button", { name: "nav.expand" }).getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(toggle);
+    expect(nav.getByRole("link", { name: "nav.personnel" }).textContent).toBe("nav.personnel");
+    expect(container.querySelectorAll("nav a")).toHaveLength(1);
+  });
+
   it("retains all seven sections for an administrator", () => {
     session = actor(Role.SuperAdmin);
     const { container } = render(<MemoryRouter><Sidebar /></MemoryRouter>);
