@@ -89,7 +89,8 @@ const strictTier4 = has("--strict-tier4");
 
 // ─── utilities ─────────────────────────────────────────────────────────────
 
-const TSX = ["npx", "tsx"];
+// Load the pinned local transformer without starting a CLI IPC server.
+const TSX = [process.execPath, "--import=tsx"];
 function run(cmd, args, opts = {}) {
   const r = spawnSync(cmd, args, {
     cwd: DESKTOP_ROOT,

@@ -181,6 +181,7 @@ function saveWindowState(win: BrowserWindow): void {
 function createWindow(): void {
   const restored = loadWindowState();
   mainWindow = new BrowserWindow({
+    icon: path.join(isDev ? path.join(__dirname, "..", "public") : RENDERER_DIST, "intro-logo.png"),
     width: restored?.width ?? DEFAULT_WINDOW_WIDTH,
     height: restored?.height ?? DEFAULT_WINDOW_HEIGHT,
     ...(restored?.x !== undefined && restored?.y !== undefined ? { x: restored.x, y: restored.y } : {}),

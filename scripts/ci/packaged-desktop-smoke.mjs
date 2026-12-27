@@ -25,6 +25,10 @@ async function checkSignedOutDesktop() {
     document.body.innerText.includes("Se connecter");
   if (location.protocol !== "file:" || !location.pathname.includes("app.asar/dist/index.html") ||
       !signInReady()) return false;
+  const logo = document.querySelector("img.brand-particle-fallback");
+  const icon = document.querySelector("link[rel=icon]");
+  if (!logo?.complete || logo.naturalWidth !== 512 || logo.naturalHeight !== 512 ||
+      !icon || icon.href !== logo.src) return false;
   const open = button("Annuaire hors ligne");
   if (!open) return false;
   open.click();

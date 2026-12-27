@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
     paths:
+      - 'elimtiyaz-desktop/index.html'
+      - 'elimtiyaz-desktop/public/intro-logo.png'
+      - 'elimtiyaz-desktop/resources/icon.ico'
+      - 'elimtiyaz-desktop/electron/**'
       - '.github/workflows/packaged-desktop-smoke.yml'
       - 'scripts/ci/packaged-desktop-smoke.mjs'
       - 'scripts/ci/school-transfer.mjs'

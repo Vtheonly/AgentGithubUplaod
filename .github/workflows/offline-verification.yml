@@ -3,8 +3,13 @@ name: Offline verification and local Supabase readiness
 on:
   workflow_dispatch:
   push:
-    branches: [main, session-100-historical-identity]
+    branches: [main]
     paths:
+      - 'elimtiyaz-desktop/resources/icon.ico'
+      - 'elimtiyaz-desktop/src/tests/infrastructure/desktop-branding.test.ts'
+      - 'elimtiyaz-desktop/scripts/run-unified-tests.mjs'
+      - 'elimtiyaz-desktop/index.html'
+      - 'elimtiyaz-desktop/public/intro-logo.png'
       - 'elimtiyaz-desktop/src/tests/infrastructure/workflow-event-bridge.test.ts'
       - 'elimtiyaz-desktop/src/domain/calc/academics/**'
       - 'elimtiyaz-desktop/src/infrastructure/offline/**'
