@@ -1039,13 +1039,17 @@ def packaged_purge(page, sql, tenant, baseline):
     from playwright.sync_api import expect
     import time
 
+    # Start from the persisted session, clear any import dialogs and open the
+    # general settings route. All purge actions use the rendered controls.
+    page.reload()
+    page.get_by_text("Élèves & Parents", exact=True).first.wait_for(timeout=45000)
+    page.evaluate("location.hash = '#/settings'")
     if (os.environ.get("GITHUB_ACTIONS") != "true"
             or not page.url.startswith("file:") or "/app.asar/dist/index.html" not in page.url
             or page.evaluate("JSON.parse(localStorage.getItem('el-imtiyaz.local-config')).supabase_url") != "http://localhost:54321"
             or page.evaluate("JSON.parse(localStorage.getItem('el-imtiyaz.session')).tenantId") != tenant
             or sql("select count(*) from tenants where id=:'tenant' and slug='ci-book-' || :'tenant';") != "1"):
         raise RuntimeError("Purge restricted to this run's disposable workbook fixture")
-    page.locator('nav a[href$="/settings"]').first.click()
     preview = page.get_by_role("button", name="Prévisualiser (aucune suppression)", exact=True)
     execute = page.get_by_role("button", name="Purger définitivement", exact=True)
     expect(execute).to_be_disabled()
@@ -2017,6 +2021,8 @@ values (:'first', :'tenant', :'parent', 'CI90-A', 'CI90', 53211, 'cash', 'paid',
         importer.route("**/*", lambda route: route.continue_() if route.request.url.startswith(
             (origin + "/", "http://localhost:54321/")) else route.abort())
         workbook = dist.parents[1] / "Excel" / "2027-2026.xlsx"
+        if "--package" in sys.argv:
+            verify_package(pw, dist, config, workbook, request, anon, service_key)
         expected = workbook_acceptance(importer, create_account(request, service_key), str(uuid.uuid4()),
                                        origin, workbook, request, anon, service_key)
         importer.close()
@@ -2042,8 +2048,6 @@ values (:'first', :'tenant', :'parent', 'CI90-A', 'CI90', 53211, 'cash', 'paid',
             finally:
                 scenario_context.close()
         browser.close()
-        if "--package" in sys.argv:
-            verify_package(pw, dist, config, workbook, request, anon, service_key)
         server.shutdown()
         assert not failed_cases, "one or more mandatory workbook acceptance cases failed"
     token = sign_in(request, anon, account)
