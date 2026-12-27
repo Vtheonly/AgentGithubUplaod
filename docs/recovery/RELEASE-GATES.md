@@ -1,6 +1,6 @@
 ## Session 117 · 27 December 2026 · Production hold
 
-[Twelve acceptance groups](REMAINING-TASKS.md) · [Verification report](../../Investigation%20Archive/Session%20Reports/session-117-report.md) · [Windows instructions](windows-hors-ligne.md)
+[Twelve acceptance groups](REMAINING-TASKS.md) · [Verification report](session-117-report.md) · [Windows instructions](windows-hors-ligne.md)
 
 The current Windows evaluation supports manual encrypted exchange during an outage. Preserve the completed recovery checks. The next priorities are independent offline authorization, conflict adjudication and idempotent posting. Use disposable fixtures and no production credentials. Android navigation was authorized and tested. Older instructions below are historical where superseded.
 

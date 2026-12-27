@@ -1,6 +1,6 @@
 ## Session 117 · 27 December 2026 · Production hold
 
-[Twelve acceptance groups](REMAINING-TASKS.md) · [Verification report](../../Investigation%20Archive/Session%20Reports/session-117-report.md) · [Windows instructions](windows-hors-ligne.md)
+[Twelve acceptance groups](REMAINING-TASKS.md) · [Verification report](session-117-report.md) · [Windows instructions](windows-hors-ligne.md)
 
 The current Windows evaluation supports manual encrypted exchange during an outage. Preserve the completed recovery checks. The next priorities are independent offline authorization, conflict adjudication and idempotent posting. Use disposable fixtures and no production credentials. Android navigation was authorized and tested. Older instructions below are historical where superseded.
 
@@ -19,7 +19,7 @@ Read [the current baseline](AGENT-START.md) first. This is a proposed execution 
 
 ## 2. Preserve queued work across sign-out and restore
 
-**P0 · T-661 / T-662 · Sign-out preservation tested, full outbox protection still open.** Sign-out now preserves the durable queue. In cd78a66f, Settings and the resolver share the current operator and school scope. Session changes stop subsequent requests. Each acknowledged batch commits separately. Keep the [restart drill](evidence/session-116/README.md) and `src/tests/infrastructure/t-662-signout-queue-preservation.test.tsx`. Continue in `src/infrastructure/backup` and `src/infrastructure/sync`.
+**P0 · T-661 / T-662 · Sign-out preservation tested, full outbox protection still open.** Sign-out now preserves the durable queue. In cd78a66f, Settings and the resolver share the current operator and school scope. Session changes stop subsequent requests. Each acknowledged batch commits separately. Keep the [restart drill](https://github.com/Vtheonly/AgentGithubUplaod/tree/1160780ddbde00b8672928ed8594c1be74ffb7ef/docs/recovery/evidence/session-116/README.md) and `src/tests/infrastructure/t-662-signout-queue-preservation.test.tsx`. Continue in `src/infrastructure/backup` and `src/infrastructure/sync`.
 
 - Scope durable mutations and caches by backend identity, school, user and device. Persist an operation ID, original revision, payload, dependencies, attempts, status and acknowledgement. Clear visible state and lock private storage on logout. Preserve outstanding work for the authorized owner. Quarantine ambiguous legacy entries for review. Explicitly test the existing placeholder-tenant and system-actor branches.
 - Make the business mutation and outbox entry atomic. Reject a success toast on storage failure, memory fallback, disk full or interrupted commit. Revalidate account and tenant after awaits and before every batch. Keep failed, pending and conflicted entries recoverable. Avoid retrying already committed chunks after a later failure.
@@ -67,7 +67,7 @@ Use the [full inventory and decision list](REMAINING-TASKS.md). Record evidence 
 
 | Work | Acceptance still required |
 |---|---|
-| T-659 UI-364 | Run the [46-table inventory](evidence/session-108/custom-tables.md) in packaged Desktop. Verify long names, large amounts, keyboard reachability, focus return, horizontal access and PDF controls at narrow widths. Record each table separately. |
+| T-659 UI-364 | Run the [46-table inventory](https://github.com/Vtheonly/AgentGithubUplaod/tree/1160780ddbde00b8672928ed8594c1be74ffb7ef/docs/recovery/evidence/session-108/custom-tables.md) in packaged Desktop. Verify long names, large amounts, keyboard reachability, focus return, horizontal access and PDF controls at narrow widths. Record each table separately. |
 | T-406 CHAT-100 | Repeated activation produces one channel. Verify history, unread state, replies and outsider denial in Manager and portal. |
 | T-532 ACAD-515/516 and T-408 SCHED-108 | Check re-enrollment, section split and exact rosters after restart. Exercise the 135/136 draft, harmless moves, collision rejection, failed validation reads and publication. |
 | T-542 / T-543 / DATA-021 | Switch accounts and schools in packaged Desktop. Verify search, restricted directories, financial caches, therapies and clubs. Reject missing school context. |

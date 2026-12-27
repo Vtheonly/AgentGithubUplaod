@@ -93,3 +93,11 @@ elimtiyaz-desktop/test-reports/
 # T-625 local offline Supabase harness runtime state (pid/port; never commit)
 elimtiyaz-desktop/scripts/schema-test/.local-pg.json
 elimtiyaz-desktop/scripts/schema-test/.local-pg-*.json
+
+# Local exports, historical bundles and workbook analysis output
+/.smartexport/
+/deliverables/
+/Excel/**/*.csv
+/Excel/*.json
+/Excel/*.xlsx
+/package-lock.json

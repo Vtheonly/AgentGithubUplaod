@@ -60,4 +60,4 @@ Les chemins Desktop ci-dessus sont relatifs à `elimtiyaz-desktop`. Les libellé
 
 Ces conventions servent aux prochains écrans. Les modifications de cette session portent surtout sur les finances, les familles et les rôles. Les autres rapprochements sont des décisions de vocabulaire, pas une fusion des modèles.
 
-Voir [l’index par fichier](../recovery/evidence/session-92/terminology.tsv) et le [rapport de vérification](../../Investigation%20Archive/Session%20Reports/session-92-report.md).
+Voir [l’index par fichier](https://github.com/Vtheonly/AgentGithubUplaod/tree/1160780ddbde00b8672928ed8594c1be74ffb7ef/docs/recovery/evidence/session-92/terminology.tsv) et le [rapport de vérification](https://github.com/Vtheonly/AgentGithubUplaod/tree/1160780ddbde00b8672928ed8594c1be74ffb7ef/Investigation%20Archive/Session%20Reports/session-92-report.md).
