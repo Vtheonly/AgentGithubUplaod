@@ -1,8 +1,16 @@
+# Fresh database from all Excel sources
+
+**Keep the live school intact during rehearsal.** Build a separate candidate and verify it before considering a cutover. The Desktop purge removes student and family data. It preserves staff and academic settings. Excel cannot recover edits made only in the app.
+
+Do not commit both financial workbooks to one school. In a disposable local test on 27 December 2026, both import orders failed during installment reconciliation. With the current workbook first, the failed second import left 239 additional payments. If a mixed import fails, stop and inspect the persisted records before retrying. Discard a disposable mixed candidate and rebuild it from clean inputs.
+
+Use `2027-2026.xlsx` for the operating ledger. Keep `Suivis clients  2026_2027.xlsx` separate for comparison and check changed amounts against receipts. The Arabic register is preserved as source rows only. Review student identities separately.
+
 ## First disconnected workstation
 
 See the [Windows guide](windows-hors-ligne.md). Add `--recipient <file>` to the builder command below. Transfer only `ecole.eibase` and verify the sender code separately. Keep the database dump, originals and comparison report private.
 
-# Fresh database from all Excel sources
+## Build and inspect a candidate
 
 Session 110 supersedes the older-database restore path for the new school database. All source data comes from the Excel directory. No previous database credentials or records are needed. Keep the generated directory outside the Git checkout.
 
