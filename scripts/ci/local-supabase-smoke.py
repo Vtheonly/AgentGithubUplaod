@@ -334,6 +334,14 @@ def t661_annotation(message):
     print("::error title=T-661 diagnostics::" + safe[:480], flush=True)
 
 
+def confirm_fixture_cells(page):
+    # Disposable test schools only. Confirm the known earlier cells to
+    # exercise replay, never silently accept a new disputed row in CI.
+    for checkbox in page.locator("[data-cell-confirm]").all():
+        assert checkbox.get_attribute("data-row") in {"746", "771", "1090"}
+        checkbox.check()
+
+
 def workbook_first_import_race(browser, account, tenant, origin, workbook, request, anon,
                                service_key, sql, expected):
     # Independent storage, separate authenticated staff and a previously empty
@@ -453,6 +461,7 @@ select p.id,p.tenant_id,r.id from activated p cross join public.roles r where r.
             page.locator("input[type=file]").set_input_files(workbook)
             commit = page.get_by_role("button", name=re.compile(r"^Importer \("))
             commit.wait_for(timeout=90000)
+            confirm_fixture_cells(page)
             ack = page.get_by_role("checkbox", name=re.compile("J'ai examiné"))
             if ack.is_visible():
                 ack.check()
@@ -497,6 +506,7 @@ select p.id,p.tenant_id,r.id from activated p cross join public.roles r where r.
         page.locator("input[type=file]").set_input_files(workbook)
         commit = page.get_by_role("button", name=re.compile(r"^Importer \("))
         commit.wait_for(timeout=90000)
+        confirm_fixture_cells(page)
         ack = page.get_by_role("checkbox", name=re.compile("J'ai examiné"))
         if ack.is_visible():
             ack.check()
@@ -691,6 +701,7 @@ def workbook_interrupted_import(browser, account, origin, workbook, anon, sql, e
             commit = page.get_by_role("button", name=re.compile(r"^Importer \("))
             commit.wait_for(timeout=90000)
             diag("preview ready")
+            confirm_fixture_cells(page)
             ack = page.get_by_role("checkbox", name=re.compile("J'ai examiné"))
             if ack.is_visible():
                 ack.check()
@@ -910,6 +921,7 @@ def historical_preview_race(page, workbook, start, sql, request, anon, account):
     label = "Enregistrer pour " + period
     review = page.get_by_role("button", name=label, exact=True)
     review.wait_for(timeout=90000)
+    confirm_fixture_cells(page)
     ack = page.get_by_role("checkbox", name=re.compile("J'ai examiné"))
     if ack.is_visible():
         ack.check()
@@ -1138,6 +1150,7 @@ values (:'tenant','{start-1}-{start}','{start-1}-{start}','{start-1}-09-01','{st
                 if viewport:
                     page.set_viewport_size(viewport)
         # Exercise the UI acknowledgement in this throwaway fixture only.
+        confirm_fixture_cells(page)
         ack = page.get_by_role("checkbox", name=re.compile("J'ai examiné"))
         if ack.is_visible():
             ack.check()
@@ -1212,7 +1225,22 @@ select (select count(*) from public.parents where tenant_id=:'tenant' and delete
             overlap = page.locator("summary").filter(has_text="paiement(s) déjà compté(s)").first
             overlap.wait_for(timeout=120000)
             count = int(overlap.inner_text().split()[0])
-            assert count > 0 and workbook_signature(sql) == signature
+            assert count == 652 and workbook_signature(sql) == signature
+            expect(page.get_by_role("button", name=re.compile(r"^Importer \("))).to_be_disabled()
+            page.locator("summary").filter(has_text="Journal des imports").first.click()
+            selector = page.get_by_label("Classeur à examiner", exact=True)
+            expect(selector.locator("option")).to_have_count(5)
+            page.get_by_label("Filtrer les alertes", exact=True).select_option("changed")
+            expect(page.get_by_text(re.compile(r"455 alertes affichées"))).to_be_visible()
+            page.get_by_label("Décision", exact=True).select_option("À vérifier")
+            save = page.get_by_role("button", name="Enregistrer la décision", exact=True)
+            expect(save).to_be_disabled()
+            page.get_by_label("Justification", exact=True).fill("Contrôle CI sans correction")
+            save.click()
+            expect(page.get_by_text("Décision enregistrée.", exact=True)).to_be_visible(timeout=30000)
+            assert workbook_signature(sql) == signature
+            assert sql("select count(*) from payment_conflict_reviews where tenant_id=:'tenant' and origin='import' and resolution='deferred' and finding_key like 'excel:%';") == "1"
+            print("Mixed edition blocked and human audit recorded without ledger changes", flush=True)
             print("Comparison preview overlaps", count, "seconds", round(time.monotonic()-started, 2), flush=True)
             page.reload()
             page.get_by_text("Élèves & Parents", exact=True).first.click()
@@ -1850,6 +1878,7 @@ from parents where id='{parent}' and tenant_id=:'tenant' and deleted_at is null;
             page.locator("input[type=file]").set_input_files(workbook)
             commit = page.get_by_role("button", name=re.compile(r"^Importer \("))
             commit.wait_for(timeout=90000)
+            confirm_fixture_cells(page)
             ack = page.get_by_role("checkbox", name=re.compile("J'ai examiné"))
             if ack.is_visible():
                 ack.check()

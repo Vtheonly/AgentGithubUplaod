@@ -1,4 +1,3 @@
-import { classifyReconciliationAmount } from "./reconciliation/commit-reconciliation";
 import { etatKey, etatReceipt } from "../../../domain/calc/payment/etat-key";
 /**
  * Import payment-conflict preview — T-638 / FIN-115 / ADR-038.
@@ -78,6 +77,12 @@ export interface ImportPaymentFinding {
   readonly incomingAmount: number | null;
   readonly existingAmount: number | null;
   readonly requiresReview: boolean;
+  readonly sheet?: string;
+  readonly fieldLabel?: string;
+  readonly paymentId?: string;
+  readonly otherRow?: number;
+  readonly otherSheet?: string;
+  readonly block?: "identity" | "changed" | "missing";
 }
 
 /** One obligation group's current → incoming → projected situation. */
@@ -117,7 +122,21 @@ export interface PaymentOverlap {
   readonly changed: boolean;
 }
 
+export interface ImportConfirmation {
+  id: string;
+  sheet?: string;
+  row: number;
+  student: string;
+  label: string;
+  retained?: number;
+  alternative?: number;
+  earlierRow?: number;
+}
+
 export interface ImportPaymentConflictReport {
+  readonly confirmations: readonly ImportConfirmation[];
+  readonly suspended: boolean;
+  readonly cells: readonly { sheet?: string; row: number; student: string; field: string; value: number }[];
   /** One entry per payment the commit skips, never one per candidate pair. */
   readonly overlaps: readonly PaymentOverlap[];
   readonly sourceFile: string;
@@ -136,7 +155,7 @@ export interface ImportPaymentConflictReport {
 
 export interface AnalyzeImportPaymentConflictsParams {
   /** The dry-run's coerced ETAT rows with their 1-based row indexes. */
-  readonly records: ReadonlyArray<{ record: ImportRecord; rowIndex: number }>;
+  readonly records: ReadonlyArray<{ record: ImportRecord; rowIndex: number; sheet?: string }>;
   /** The CURRENT parents snapshot (repos.parents.search("")). */
   readonly parents: readonly Parent[];
   /** The CURRENT students snapshot. */
@@ -154,6 +173,7 @@ export interface AnalyzeImportPaymentConflictsParams {
 }
 
 interface RowProjection {
+  readonly sheet?: string;
   readonly rowIndex: number;
   readonly record: ImportRecord;
   readonly parent: Parent | null;
@@ -189,25 +209,61 @@ export function analyzeImportPaymentConflicts(
 
   // ── Project every row into payment subjects ────────────────────────
   // Empty database: two rows can target one child before any SQL id
-  // exists. Require an exact contact/family AND full student identity.
+  // exists. Match the writer’s placeholder-family fallback as a proposal only.
   // Keep these temporary references local to this analysis.
+  const confirmations: ImportConfirmation[] = [];
+  const cells: ImportPaymentConflictReport["cells"][number][] = [];
   const pendingStudents = new Map<string, string>();
   const projections: RowProjection[] = [];
-  for (const { record, rowIndex } of params.records) {
+  const findings: ImportPaymentFinding[] = [];
+  const registered = new Map(params.existingPayments.filter(p => p.receiptNumber.startsWith("IMP-"))
+    .map(p => [etatKey(p.receiptNumber, p.importAcademicYearId), p]));
+  const incomingKeys = new Set<string>();
+  const missing = new Map<string, ImportPaymentFinding>();
+  for (const { record, rowIndex, sheet } of params.records) {
+    const rowKey = sheet ? JSON.stringify([sheet, rowIndex]) : String(rowIndex);
     const parentInput = buildEtatParentInput(record);
-    const parent = resolveEtatParentSnapshot(parentInput, params.parents);
+    const candidate = resolveEtatParentSnapshot(parentInput, params.parents);
+    // A contact shared across families, conflicting phone/email, or two
+    // equally plausible names must never be settled by array order.
+    const byPhone = parentInput.phone && parentInput.phone !== "(inconnu)";
+    const contacts = params.parents.filter(p => (byPhone && p.phone === parentInput.phone) ||
+      (parentInput.email && p.email === parentInput.email));
+    const ambiguousParent = contacts.length > 1 || (contacts.length === 0 && candidate &&
+      resolveEtatParentSnapshot(parentInput, params.parents.filter(p => p.id !== candidate.id)));
     const studentInput = buildEtatStudentInput(record);
-    const student = parent
-      ? findEtatStudentInFamily(studentsByParent.get(parent.id) ?? [], studentInput)
-      : null;
+    // A unique phone and a matching child can corroborate a proposed
+    // family despite a shared email. Require explicit human confirmation.
+    const corroborated = !!(ambiguousParent && candidate && byPhone && candidate.phone === parentInput.phone &&
+      contacts.filter(p => p.phone === parentInput.phone).length === 1 &&
+      contacts.filter(p => findEtatStudentInFamily(studentsByParent.get(p.id) ?? [], studentInput)).length === 1 &&
+      findEtatStudentInFamily(studentsByParent.get(candidate.id) ?? [], studentInput));
+    const parent = ambiguousParent && !corroborated ? null : candidate;
+    const children = parent ? studentsByParent.get(parent.id) ?? [] : [];
+    const child = findEtatStudentInFamily(children, studentInput);
+    const ambiguousChild = child && findEtatStudentInFamily(children.filter(c => c.id !== child.id), studentInput);
+    const student = ambiguousChild ? null : child;
     const studentLabel =
       (record.nom as string | undefined)?.trim() || studentInput.displayName || null;
     const studentNameKey = normalizeStudentNameKey(studentLabel);
+    if (ambiguousParent || ambiguousChild) findings.push({
+      id: `identity:${rowKey}`, class: "insufficient_information", block: "identity", rowIndex, sheet,
+      parentLabel: parentInput.displayName ?? parentInput.lastName, studentLabel,
+      reason: ambiguousParent ? "Plusieurs familles correspondent. Vérifiez les coordonnées." :
+        "Plusieurs élèves de la famille correspondent. Vérifiez leur identité.",
+      incomingAmount: null, existingAmount: null, matchingEvidence: [], differingEvidence: [],
+      missingEvidence: ["Identité unique"], requiresReview: true,
+    });
+    if (corroborated && student && parent) confirmations.push({
+      id: `identity:${rowKey}`, sheet, row: rowIndex, student: studentLabel ?? "—",
+      label: `Le courriel correspond à une autre famille. Je confirme le rattachement par téléphone et élève à ${parentDisplayName(parent)}.`,
+    });
     let projectedId = student?.id ?? null;
     const contact = parent?.id ?? (parentInput.phone !== "(inconnu)" ? parentInput.phone : parentInput.email);
-    if (!projectedId && contact && studentInput.displayName) {
-      const identity = JSON.stringify([parent ? "stored" : "contact", contact, studentInput.displayName]);
-      projectedId = pendingStudents.get(identity) ?? `preview-${rowIndex}`;
+    if (!projectedId && !ambiguousParent && !ambiguousChild && studentInput.displayName) {
+      const identity = JSON.stringify([parent ? "stored" : contact ? "contact" : "placeholder",
+        contact ?? [parentInput.firstName, parentInput.lastName], studentInput.firstName, studentInput.lastName]);
+      projectedId = pendingStudents.get(identity) ?? `preview-${rowKey}`;
       pendingStudents.set(identity, projectedId);
     }
 
@@ -234,10 +290,24 @@ export function analyzeImportPaymentConflicts(
 
     const subjects: PaymentConflictSubject[] = [];
     for (const spec of specs) {
-      if (spec.amount <= 0) continue;
+
       const sourceKey = projectedId ? etatReceipt(projectedId, spec.field, params.importAcademicYearId) : null;
+      if (spec.amount <= 0) {
+        const stored = sourceKey && student ? registered.get(sourceKey) : undefined;
+        if (sourceKey && stored && stored.amount > 0) missing.set(sourceKey, {
+          id: `missing:${rowKey}:${spec.field}`, class: "insufficient_information", block: "missing",
+          rowIndex, sheet, studentLabel, paymentId: stored.id, fieldLabel: spec.description,
+          parentLabel: parentInput.displayName ?? parentInput.lastName,
+          reason: "Paiement enregistré absent ou nul dans cette rubrique. Vérifiez le reçu.",
+          existingAmount: stored.amount, incomingAmount: null, requiresReview: true,
+          matchingEvidence: [], differingEvidence: [], missingEvidence: [spec.description],
+        });
+        continue;
+      }
+      cells.push({ sheet, row: rowIndex, student: studentLabel ?? "—", field: spec.field, value: spec.amount });
+      if (sourceKey) incomingKeys.add(sourceKey);
       subjects.push({
-        key: `imp-row${rowIndex}-${spec.field}`,
+        key: `imp-row${rowKey}-${spec.field}`,
         origin: "import",
         parentId: parent ? parent.id : null,
         studentId: projectedId,
@@ -260,6 +330,7 @@ export function analyzeImportPaymentConflicts(
       });
     }
     projections.push({
+      sheet,
       rowIndex,
       record,
       parent,
@@ -304,7 +375,7 @@ export function analyzeImportPaymentConflicts(
     thresholds,
   });
 
-  const findings: ImportPaymentFinding[] = [];
+  for (const [key, gap] of missing) if (!incomingKeys.has(key)) findings.push(gap);
   const existingMatchKeys = new Set<string>();
   const implicatedIncoming = new Set<string>();
   const rowBySubjectKey = new Map<string, RowProjection>();
@@ -334,18 +405,23 @@ export function analyzeImportPaymentConflicts(
       cf.class === "confirmed_duplicate" &&
       otherSide.origin === "application" &&
       sourceKeyMatch &&
-      amountMatch
+      amountMatch && incomingSide.amount === otherSide.amount
     ) {
       existingMatchKeys.add(incomingSide.key);
       continue;
     }
 
-    if (cf.class === "distinct") continue; // resolved by evidence — no review needed
+    if (cf.class === "distinct" && !sourceKeyMatch) continue; // resolved by evidence — no review needed
 
     implicatedIncoming.add(incomingSide.key);
+    if (otherSide.origin === "import") implicatedIncoming.add(otherSide.key);
     findings.push({
-      id: cf.id,
-      class: cf.class,
+      id: cf.id, sheet: row?.sheet, fieldLabel: incomingSide.label ?? undefined,
+      paymentId: otherSide.origin === "application" ? otherSide.key.slice(4) : undefined,
+      otherRow: rowBySubjectKey.get(otherSide.key)?.rowIndex,
+      otherSheet: rowBySubjectKey.get(otherSide.key)?.sheet,
+      block: sourceKeyMatch && incomingSide.amount !== otherSide.amount ? "changed" : undefined,
+      class: sourceKeyMatch && incomingSide.amount !== otherSide.amount ? "conflicting_information" : cf.class,
       rowIndex: row ? row.rowIndex : null,
       parentLabel: row ? row.parentLabel : incomingSide.parentId ?? "—",
       studentLabel: row ? row.studentLabel : null,
@@ -358,8 +434,8 @@ export function analyzeImportPaymentConflicts(
       differingEvidence: cf.differingEvidence,
       missingEvidence: cf.missingEvidence,
       incomingAmount: incomingSide.amount,
-      existingAmount: existingAmountBySubjectKey.get(otherSide.key) ?? (sourceKeyMatch ? otherSide.amount : null),
-      requiresReview: cf.requiresReview,
+      existingAmount: existingAmountBySubjectKey.get(otherSide.key) ?? otherSide.amount,
+      requiresReview: cf.requiresReview || (sourceKeyMatch && incomingSide.amount !== otherSide.amount),
     });
   }
 
@@ -372,9 +448,9 @@ export function analyzeImportPaymentConflicts(
       const familyStudentCount = (studentsByParent.get(p.parent.id) ?? []).length;
       if (familyStudentCount > 0) {
         findings.push({
-          id: `conflict:insufficient_information:row${p.rowIndex}:unattributed`,
+          id: `conflict:insufficient_information:row${JSON.stringify([p.sheet,p.rowIndex])}:unattributed`,
           class: "insufficient_information",
-          rowIndex: p.rowIndex,
+          rowIndex: p.rowIndex, sheet: p.sheet,
           parentLabel: p.parentLabel,
           studentLabel: p.studentLabel,
           reason:
@@ -403,7 +479,7 @@ export function analyzeImportPaymentConflicts(
       rowIndex: row ? row.rowIndex : null,
       parentLabel: row ? row.parentLabel : op.subject.parentId ?? "—",
       studentLabel: row ? row.studentLabel : null,
-      reason: op.reason,
+      reason: op.reason, sheet: row?.sheet, fieldLabel: op.subject.label ?? undefined,
       matchingEvidence: [],
       differingEvidence: [],
       missingEvidence: [],
@@ -426,15 +502,32 @@ export function analyzeImportPaymentConflicts(
   for (const payment of existingSubjects) {
     if (payment.sourceKey) retained.set(payment.sourceKey, payment);
   }
+  // A conflicting edition cannot be posted by acknowledging a summary.
+  // Only an earlier occurrence of that same cell in this very workbook
+  // can be confirmed, and only when it agrees with the stored receipt.
+  const firstInFile = new Map<string, PaymentConflictSubject>();
+  let suspended = findings.some(f => f.block === "missing" ||
+    (f.block === "identity" && !confirmations.some(c => c.id === f.id)));
   const overlaps: PaymentOverlap[] = [];
   const additions = incomingSubjects.filter(payment => {
     if (!payment.sourceKey) return true;
+    const earlier = firstInFile.get(payment.sourceKey);
+    if (!earlier) firstInFile.set(payment.sourceKey, payment);
     const first = retained.get(payment.sourceKey);
     if (!first) {
       retained.set(payment.sourceKey, payment);
       return true;
     }
     const row = rowBySubjectKey.get(payment.key)!;
+    if (first.amount !== payment.amount) {
+      if (!earlier || earlier.amount !== first.amount) suspended = true;
+      else confirmations.push({
+        id: payment.key, sheet: row.sheet, row: row.rowIndex,
+        earlierRow: rowBySubjectKey.get(earlier.key)?.rowIndex,
+        student: row.studentLabel ?? row.parentLabel, label: payment.label ?? "Paiement",
+        retained: first.amount, alternative: payment.amount,
+      });
+    }
     overlaps.push({
       rowIndex: row.rowIndex,
       previousRow: rowBySubjectKey.get(first.key)?.rowIndex ?? null,
@@ -442,7 +535,7 @@ export function analyzeImportPaymentConflicts(
       label: payment.label ?? "Paiement",
       incoming: payment.amount,
       retained: first.amount,
-      changed: classifyReconciliationAmount(payment.amount, first.amount) === "existing_conflict",
+      changed: payment.amount !== first.amount,
     });
     return false;
   });
@@ -524,7 +617,7 @@ export function analyzeImportPaymentConflicts(
   const newPayments = additions.filter(payment => !implicatedIncoming.has(payment.key)).length;
 
   return {
-    sourceFile: params.sourceFile,
+    sourceFile: params.sourceFile, confirmations, suspended, cells,
     overlaps,
     summary: {
       rows: params.records.length,
@@ -564,12 +657,19 @@ export function importCommitGate(
   rowsRead: number,
   acknowledged: boolean,
   historicalPeriod?: string | null,
+  confirmed: ReadonlySet<string> = new Set(),
 ): { readonly canCommit: boolean; readonly reason: string | null } {
   if (rowsRead <= 0) {
     return { canCommit: false, reason: "Aucune ligne à importer." };
   }
   if (historicalPeriod && !report) {
     return { canCommit: false, reason: "Vérifiez les paiements de cette année avant de confirmer." };
+  }
+  if (report?.suspended) {
+    return { canCommit: false, reason: "Import suspendu. Vérifiez les identités et les reçus dans le journal, corrigez la source puis rechargez le fichier. Une décision ne modifie aucun paiement." };
+  }
+  if (report?.confirmations.some(c => !confirmed.has(c.id))) {
+    return { canCommit: false, reason: "Vérifiez chaque rapprochement avant de continuer." };
   }
   if (report !== null && report.summary.requiresReview > 0 && !acknowledged) {
     return {

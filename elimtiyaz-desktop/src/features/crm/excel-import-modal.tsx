@@ -23,6 +23,8 @@
  * Built on UnifiedModal so the visual language matches every other modal
  * in the application.
  */
+import { ImportJournalPanel } from "./import-journal-panel";
+import { startJournal, recordJournal, type JournalRun } from "../../infrastructure/excel/import-engine/import-journal";
 import { tableLabel } from "../../shared/ui/table-label";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -34,7 +36,7 @@ import { useToast } from "../../app/providers/toast-provider";
 import { useAuth } from "../../app/providers/auth-provider";
 import { useSyncActions } from "../../app/providers/sync-provider";
 import { workbookReviewFinance, readWorkbookCheckpoint, reserveWorkbook, type WorkbookCheckpoint, type WorkbookReservation } from "../../infrastructure/supabase/workbook-admission";
-import { isSupabaseConfigured, useSupabase } from "../../infrastructure/supabase/backend-access";
+import { isSupabaseConfigured, useSupabase, supabaseUrl } from "../../infrastructure/supabase/backend-access";
 import {
   pauseFinancialRealtime,
   resumeFinancialRealtime,
@@ -115,6 +117,9 @@ export function ExcelImportModal({
   const toast = useToast();
   const { session } = useAuth();
   const sync = useSyncActions();
+  const scope = session?.tenantId ? JSON.stringify([supabaseUrl, session.tenantId, session.userId]) : "";
+  const [journal, setJournal] = useState<JournalRun>();
+  const [confirmed, setConfirmed] = useState<Set<string>>(new Set());
   useEffect(() => {
     if (open) return () => { window.dispatchEvent(new Event("workbook-closed")); };
   }, [open]);
@@ -177,6 +182,8 @@ export function ExcelImportModal({
     setHistoricalConfirm(null);
     setCheckpoint(null);
     setRecoveryReviewed(false);
+    setJournal(undefined);
+    setConfirmed(new Set());
     reviewedVersion.current = null;
     setStage("select");
     setFileName(null);
@@ -303,6 +310,7 @@ export function ExcelImportModal({
     engineRef.current = null;
     setInspection("Lecture du fichier…");
     setParsing(true);
+    let entry: JournalRun | undefined;
     setAlert(null);
     try {
       // Read the bytes ONCE here and stash them in component state so the
@@ -311,6 +319,8 @@ export function ExcelImportModal({
       // plain serializable memory that survives any React re-render.
       if (!/\.xls[xm]$/i.test(file.name) || !file.size) throw new Error("Choisissez un classeur Excel .xlsx ou .xlsm non vide.");
       const buf = new Uint8Array(await file.arrayBuffer());
+      try { entry = await startJournal(scope, file.name, buf); }
+      catch { throw Error("Journal local indisponible. Aucun import autorisé."); }
       setFileBytes(buf);
       setFileName(file.name);
 
@@ -322,11 +332,11 @@ export function ExcelImportModal({
       // them ALWAYS — the preview must show the payment conflicts before
       // anything is committed.
       const erEnabled = isExperimentalEnabled(EXPERIMENTAL_ER_PMAE_KEY);
-      const collectedRows: Array<{ record: ImportRecord; rowIndex: number }> = [];
+      const collectedRows: Array<{ record: ImportRecord; rowIndex: number; sheet: string }> = [];
       const collectRow = (payload: { sheet: string; row: ImportRecord; rowIndex: number; action: string }) => {
         // ETAT rows carry the family identity fields (NOM / NEM).
         if (payload.row && (payload.row.nom !== undefined || payload.row.nem !== undefined)) {
-          collectedRows.push({ record: payload.row, rowIndex: payload.rowIndex });
+          collectedRows.push({ record: payload.row, rowIndex: payload.rowIndex, sheet: payload.sheet });
         }
       };
       const stopCollecting = engine.on("sheet:row", collectRow);
@@ -338,9 +348,13 @@ export function ExcelImportModal({
         dryRun: true,
         source: { user: session?.email ?? "unknown" },
       }).finally(() => { stopCollecting(); stopProgress(); });
+      entry = { ...entry, previewId: ctx.runId, rows: ctx.stats.rowsRead, errors: ctx.errors.length };
+      const issues = [...ctx.errors, ...ctx.warnings].map(i => ({ sheet: i.sheet ?? "", rowIndex: i.rowIndex ?? 0, message: i.message }));
       setPreviewCtx(ctx);
       setErRows(collectedRows);
       if (ctx.errors.length || !ctx.stats.rowsImported) {
+        await recordJournal({ ...entry, status: "Refusé" }, { issues, report: null });
+        setJournal({ ...entry, status: "Refusé" });
         setStage("preview");
         setAlert({ tone: "error", title: "Import bloqué",
           description: "Vérifiez les feuilles, les colonnes et les lignes signalées avant de réessayer." });
@@ -348,17 +362,21 @@ export function ExcelImportModal({
       }
       const current = useSupabase ? await readWorkbookCheckpoint(ctx.fileChecksum) : null;
       setCheckpoint(current);
+      let report: ImportPaymentConflictReport | null = null;
       if (collectedRows.length) {
         setInspection("Comparaison des familles et des paiements…");
         try {
           const data = await snapshot(ctx.historicalPreview, current);
-          setConflictReport(analyzeImportPaymentConflicts({
+          report = analyzeImportPaymentConflicts({
             records: collectedRows, parents: data.parents, students: data.students,
             now: data.anchor, importAcademicYearId: data.year, existingPayments: data.payments, installments: data.installments, sourceFile: file.name,
-          }));
+          });
+          setConflictReport(report);
+          entry = { ...entry, year: data.year, version: data.version };
           reviewedVersion.current = data.version;
         } catch (error) {
           if (ctx.historicalPreview) {
+            await recordJournal({ ...entry, status: "Refusé" }, { issues, report: null });
             setStage("preview");
             setAlert({ tone: "warning", title: "Lecture seule",
               description: error instanceof Error && error.message.startsWith("L’année scolaire")
@@ -370,6 +388,10 @@ export function ExcelImportModal({
         }
       }
 
+      entry = { ...entry, status: importCommitGate(report, ctx.stats.rowsRead, true, ctx.historicalPreview).canCommit ? "Aperçu" : "Suspendu" };
+      try { await recordJournal(entry, { report, issues }); }
+      catch { throw Error("Journal local indisponible. Aucun import autorisé."); }
+      setJournal(entry);
       // T-438: the ER-PMAE analysis — the dedicated review/confirmation flow
       // (identity-rules §7.2). Proposals are PERSISTED for review; NOTHING is
       // bound yet (INV-50).
@@ -403,10 +425,12 @@ export function ExcelImportModal({
         description: "Vérifiez les montants et les avertissements avant de confirmer.",
       });
     } catch (e) {
+      if (entry) await recordJournal({ ...entry, status: "Refusé" }).catch(() => undefined);
+      setJournal(undefined);
       setAlert({
         tone: "error",
         title: "Échec de la lecture",
-        description: e instanceof Error && /^(Colonnes ETAT|L’année|Choisissez|Comparaison)/.test(e.message)
+        description: e instanceof Error && /^(Journal local|Colonnes ETAT|L’année|Choisissez|Comparaison)/.test(e.message)
           ? e.message : "Classeur illisible. Vérifiez le format Excel et ouvrez le fichier pour contrôler son contenu.",
       });
     } finally {
@@ -480,7 +504,7 @@ export function ExcelImportModal({
     reservation?: WorkbookReservation,
     historicalPeriod?: string,
   ) {
-    if (!session || !previewCtx) return;
+    if (!session || !previewCtx || !journal || journal.scope !== scope) return;
     if (reviewedVersion.current) {
       setCommitProgress({ phase: "importing", current: 0, total: 0, label: "Vérification des modifications récentes…" });
       const latest = await snapshot(historicalPeriod).catch(() => null);
@@ -508,6 +532,7 @@ export function ExcelImportModal({
             after: {
               sourceFile: conflictReport.sourceFile,
               summary: conflictReport.summary,
+              digest: journal.digest, journalId: journal.id, confirmations: [...confirmed],
               findingKeys: conflictReport.findings.map((f) => f.id),
             },
           },
@@ -564,6 +589,8 @@ export function ExcelImportModal({
         activeWriter.current = reservation;
         setCanStop(true);
       }
+      if (!journal || journal.scope !== scope || journal.digest !== previewCtx.fileChecksum) throw Error("Rechargez le fichier.");
+      await recordJournal({ ...journal, confirmed: [...confirmed], status: "En cours" });
       const ctx = await engine.importFile(fileBytes, fileName, {
         checkEtat: true,
         dryRun: false,
@@ -639,6 +666,8 @@ export function ExcelImportModal({
         throw new Error("Des lignes n’ont pas été enregistrées. Rechargez le fichier et vérifiez l’aperçu.");
       }
       if (reservation && !skipErrors.length) await reservation.complete();
+      await recordJournal({ ...journal, confirmed: [...confirmed], commitId: ctx.runId,
+        status: skipErrors.length || ctx.errors.length || ctx.stats.rowsRejected ? "Partiel" : "Importé" });
       setCommitProgress({ phase: "done", current: ctx.stats.rowsRead, total: ctx.stats.rowsRead, label: "Import terminé" });
       setStage("done");
 
@@ -662,6 +691,7 @@ export function ExcelImportModal({
       if (!reservation) await drainSyncQueue();
       return skipErrors.length === 0;
     } catch (e) {
+      if (journal) await recordJournal({ ...journal, confirmed: [...confirmed], status: "Interrompu" }).catch(() => undefined);
       reset();
       setAlert({
         tone: "error",
@@ -742,9 +772,9 @@ export function ExcelImportModal({
   const showFooter = stage === "preview" || stage === "done";
   const totalRows = previewCtx?.stats.rowsRead ?? 0;
   const totalErrors = previewCtx?.errors.length ?? 0;
-  const canCommit = (!useSupabase || (!!checkpoint && (!checkpoint.incomplete || recoveryReviewed))) &&
+  const canCommit = journal?.scope === scope && journal?.previewId === previewCtx?.runId && (!useSupabase || (!!checkpoint && (!checkpoint.incomplete || recoveryReviewed))) &&
     !parsing && !erBusy && !totalErrors && !!previewCtx?.stats.rowsImported &&
-    importCommitGate(conflictReport, totalRows, conflictAcknowledged, previewCtx.historicalPreview).canCommit;
+    importCommitGate(conflictReport, totalRows, conflictAcknowledged, previewCtx.historicalPreview, confirmed).canCommit;
 
   return (
     <>
@@ -805,6 +835,8 @@ export function ExcelImportModal({
         }}
       />
 
+      {open && !parsing && session && scope && (stage === "select" || stage === "preview") &&
+        <ImportJournalPanel key={scope + (journal?.id ?? "")} scope={scope} session={session} current={journal?.id} />}
       {/* Stage: select file */}
       {stage === "select" && (
         <div className="space-y-4">
@@ -839,6 +871,22 @@ export function ExcelImportModal({
       {/* Stage: preview */}
       {stage === "preview" && previewCtx && (
         <div className="space-y-4">
+          {conflictReport?.suspended && <p role="alert" className="text-sm text-status-warning">
+            {importCommitGate(conflictReport, totalRows, true).reason}
+          </p>}
+          {conflictReport && !conflictReport.suspended && conflictReport.confirmations.map(c =>
+            <label key={c.id} className="flex items-start gap-2 border p-2 text-sm">
+              <input type="checkbox" data-cell-confirm data-row={c.row} checked={confirmed.has(c.id)}
+                onChange={event => {
+                  const next = new Set(confirmed);
+                  if (event.target.checked) next.add(c.id); else next.delete(c.id);
+                  setConfirmed(next);
+                }} />
+              <span>{c.sheet} · Ligne {c.row} · {c.student} · {c.label}
+                {c.retained != null && c.alternative != null &&
+                  ` · Je confirme le montant de la ligne ${c.earlierRow} (${formatDzd(c.retained)}). La ligne ${c.row} (${formatDzd(c.alternative)}) ne sera pas ajoutée pour cette rubrique.`}
+              </span>
+            </label>)}
           {checkpoint?.otherPending && (
             <p className="text-sm text-status-warning">Un autre fichier reste à vérifier après un import interrompu.</p>
           )}
@@ -1148,7 +1196,7 @@ export function ExcelImportModal({
                 </details>
               )}
 
-              {conflictReport.summary.requiresReview > 0 && (
+              {!conflictReport.suspended && conflictReport.summary.requiresReview > 0 && (
                 <label className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-background p-2 cursor-pointer">
                   <input
                     type="checkbox"
@@ -1158,9 +1206,8 @@ export function ExcelImportModal({
                   />
                   <span className="text-xs">
                     J'ai examiné les {conflictReport.summary.requiresReview} avertissement(s)
-                    financier(s) ci-dessus. Les paiements concernés seront importés tels quels :
-                    aucun doublon ne sera fusionné ni supprimé automatiquement — la vérification et
-                    la régularisation se font après l'import dans l'audit financier.
+                    financier(s) ci-dessus. Cette case ne tranche aucune alerte. En cas de désaccord,
+                    consignez votre décision dans le journal puis corrigez la source avant de la recharger.
                   </span>
                 </label>
               )}

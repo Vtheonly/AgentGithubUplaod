@@ -476,14 +476,53 @@ describe("T-638 import preview — the commit gate", () => {
     expect(report.summary.requiresReview).toBeGreaterThan(0);
     const closed = importCommitGate(report, 5, false);
     expect(closed.canCommit).toBe(false);
-    expect(closed.reason).toContain("avertissement(s) financier(s)");
-    // Acknowledged → open:
-    expect(importCommitGate(report, 5, true).canCommit).toBe(true);
+    expect(closed.reason).toContain("Import suspendu");
+    // Acknowledging a changed recorded amount cannot authorize it.
+    expect(importCommitGate(report, 5, true).canCommit).toBe(false);
     expect(importCommitGate(report, 5, false, "2025–2026").canCommit).toBe(false);
-    expect(importCommitGate(report, 5, true, "2025–2026").canCommit).toBe(true);
+    expect(importCommitGate(report, 5, true, "2025–2026").canCommit).toBe(false);
   });
 
   it("zero rows always closes the gate regardless of the acknowledgment", () => {
     expect(importCommitGate(null, 0, true).canCommit).toBe(false);
+  });
+});
+
+describe("Evidence preserved for human review", () => {
+  const saved = makePayment({ receiptNumber: "IMP-s-1-V2", amount: 89000 });
+  const record = makeRecord({ v2: 89000 });
+  it.each([0, 1, 88999, 89001, 100000])("never treats %i as an exact 89000 receipt", v2 => {
+    const report = analyze({ records: [{ record: { ...record, v2 }, rowIndex: 2 }], existingPayments: [saved] });
+    expect(report.summary.existingMatches).toBe(0);
+    expect(report.findings.some(f => f.block === (v2 ? "changed" : "missing") && f.paymentId === saved.id)).toBe(true);
+    expect(importCommitGate(report, 1, true).canCommit).toBe(false);
+  });
+  it("requires a separate decision per conflicting cell and preserves sheet provenance", () => {
+    const records = ["A","B"].map((sheet,i) => ({ sheet, rowIndex: 2, record: { ...record, v2: 89000+i*5000, fi: 10000+i*5000 } }));
+    const report = analyze({ records, parents: [], students: [] });
+    expect(report.cells.map(c => c.sheet)).toEqual(["A","A","B","B"]);
+    expect(report.confirmations).toHaveLength(2);
+    expect(new Set(report.findings.map(f => f.id)).size).toBe(report.findings.length);
+    const accepted = new Set([report.confirmations[0].id]);
+    expect(importCommitGate(report, 2, true, null, accepted).canCommit).toBe(false);
+    accepted.add(report.confirmations[1].id);
+    expect(importCommitGate(report, 2, true, null, accepted).canCommit).toBe(true);
+    const drifted = analyze({ records, existingPayments: [{ ...saved, amount: 100000 }] });
+    expect(importCommitGate(drifted, 2, true, null, accepted).canCommit).toBe(false);
+  });
+  it("refuses equally plausible family or child matches regardless of ordering", () => {
+    const parents = [makeParent(), makeParent({ id: "other" })];
+    const children = [makeStudent(), makeStudent({ id: "other" })];
+    for (const inputs of [{ parents }, { parents: [...parents].reverse() }, { students: children }, { students: [...children].reverse() }]) {
+      const report = analyze({ ...inputs, records: [{ record, rowIndex: 4 }], existingPayments: [saved] });
+      expect(report.findings.some(f => f.block === "identity")).toBe(true);
+      expect(report.overlaps).toHaveLength(0);
+      expect(report.suspended).toBe(true);
+    }
+  });
+  it("does not flag a cell as missing if supplied by another row of the same child", () => {
+    const report = analyze({ records: [{ record: makeRecord(), rowIndex: 2 }, { record, rowIndex: 3 }], existingPayments: [saved] });
+    expect(report.findings.some(f => f.block === "missing")).toBe(false);
+    expect(report.summary.existingMatches).toBe(1);
   });
 });
