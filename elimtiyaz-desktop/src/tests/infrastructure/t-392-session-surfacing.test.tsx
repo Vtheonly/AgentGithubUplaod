@@ -135,8 +135,8 @@ describe("T-392 / AUTH-302 — auth-provider session eviction", () => {
 
     const { hook } = renderAuthHarness(auth);
 
-    await waitFor(() => expect(hook.result.current.isLoading).toBe(false));
-    expect(hook.result.current.session).toBeNull();
+    await waitFor(() => expect(hook.result.current.session).toBeNull());
+    expect(hook.result.current.isLoading).toBe(false);
     expect(localStorage.getItem(SESSION_KEY)).toBeNull();
   });
 
@@ -146,8 +146,8 @@ describe("T-392 / AUTH-302 — auth-provider session eviction", () => {
     auth.nextRefresh = Err(Errors.unauthorized("Invalid Refresh Token: Already Used"));
 
     const { hook } = renderAuthHarness(auth);
-    await waitFor(() => expect(hook.result.current.isLoading).toBe(false));
-    expect(hook.result.current.session).toBeNull();
+    await waitFor(() => expect(hook.result.current.session).toBeNull());
+    expect(hook.result.current.isLoading).toBe(false);
   });
 
   it("KEEPS the time-valid domain session when the startup refresh fails NETWORK-CLASS (offline start)", async () => {
@@ -185,14 +185,43 @@ describe("T-392 / AUTH-302 — auth-provider session eviction", () => {
     await waitFor(() => expect(hook.result.current.session?.displayName).toBe("Refreshed Agent"));
   });
 
+  it("discards a startup refresh that finishes after sign-out", async () => {
+    const stored = makeStoredSession();
+    persistStoredSession(stored);
+    const auth = new ControlledAuthRepository();
+    let complete!: (value: Result<Session | null>) => void;
+    auth.refreshSession = () => new Promise(resolve => { complete = resolve; });
+    const { hook } = renderAuthHarness(auth);
+    await act(async () => { await hook.result.current.signOut(); });
+    await act(async () => { complete(Ok(stored)); });
+    expect(hook.result.current.session).toBeNull();
+    expect(localStorage.getItem(SESSION_KEY)).toBeNull();
+  });
+
+  it("does not overwrite the next operator with a late permission refresh", async () => {
+    const auth = new ControlledAuthRepository();
+    const { hook } = renderAuthHarness(auth);
+    await act(async () => { await hook.result.current.signIn("first@example.test", "test"); });
+    let complete!: (value: Result<Session | null>) => void;
+    auth.refreshSession = () => new Promise(resolve => { complete = resolve; });
+    const pending = hook.result.current.refreshPermissions();
+    await act(async () => { await hook.result.current.signOut(); });
+    auth.signIn = async () => Ok({ ...makeStoredSession(), userId: "second" });
+    await act(async () => { await hook.result.current.signIn("second@example.test", "test"); });
+    await act(async () => { complete(Ok(makeStoredSession())); });
+    expect(await pending).toBe(false);
+    expect(hook.result.current.session?.userId).toBe("second");
+    expect(JSON.parse(localStorage.getItem(SESSION_KEY)!).userId).toBe("second");
+  });
+
   it("sign-in still works after an eviction (the honest re-login path)", async () => {
     persistStoredSession(makeStoredSession());
     const auth = new ControlledAuthRepository();
     auth.nextRefresh = Err(Errors.unauthorized("No active session to refresh"));
 
     const { hook } = renderAuthHarness(auth);
-    await waitFor(() => expect(hook.result.current.isLoading).toBe(false));
-    expect(hook.result.current.session).toBeNull();
+    await waitFor(() => expect(hook.result.current.session).toBeNull());
+    expect(hook.result.current.isLoading).toBe(false);
 
     auth.nextRefresh = Ok(null);
     let signInResult: { ok: boolean } | undefined;

@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
     paths:
+      - 'elimtiyaz-desktop/src/app/providers/auth-provider.tsx'
       - 'elimtiyaz-desktop/index.html'
       - 'elimtiyaz-desktop/public/intro-logo.png'
       - 'elimtiyaz-desktop/resources/icon.ico'

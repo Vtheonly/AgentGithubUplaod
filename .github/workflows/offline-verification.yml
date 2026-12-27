@@ -5,6 +5,9 @@ on:
   push:
     branches: [main]
     paths:
+      - 'docs/recovery/unknowns.md'
+      - 'elimtiyaz-desktop/src/tests/security/csp-policy.test.ts'
+      - 'elimtiyaz-desktop/src/tests/infrastructure/t-392-session-surfacing.test.tsx'
       - 'elimtiyaz-desktop/resources/icon.ico'
       - 'elimtiyaz-desktop/src/tests/infrastructure/desktop-branding.test.ts'
       - 'elimtiyaz-desktop/scripts/run-unified-tests.mjs'

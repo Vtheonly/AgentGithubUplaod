@@ -78,4 +78,12 @@ describe("DESK-CSP-202 — renderer CSP policy", () => {
     // The app connects to a USER-CONFIGURED Supabase project (arbitrary host, TLS-only).
     expect(csp).toContain("connect-src 'self' https: wss:");
   });
+
+  it("allows the local Supabase HTTP and realtime ports without opening other hosts", () => {
+    const sources = metaContent().match(/connect-src ([^;]+)/)?.[1].split(/\s+/) ?? [];
+    expect(sources.filter((s) => /^(?:http|ws):/.test(s)).sort()).toEqual([
+      "http://127.0.0.1:54321", "http://localhost:*",
+      "ws://127.0.0.1:54321", "ws://localhost:*",
+    ]);
+  });
 });

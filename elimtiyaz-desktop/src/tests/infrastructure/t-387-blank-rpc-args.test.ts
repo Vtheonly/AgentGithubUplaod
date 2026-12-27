@@ -30,6 +30,16 @@ import { join } from "node:path";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { SyncQueueEntry } from "../../infrastructure/sync/sync-types";
 
+import { defaultPushHandler } from "../../infrastructure/sync/default-push-handler";
+
+// Install the mock before importing the handler so cold imports under load
+// cannot leak a real client into the next case.
+const clientForTest = vi.hoisted(() => vi.fn<() => SupabaseClient>());
+vi.mock("../../infrastructure/supabase/backend-access", () => ({
+  getSupabaseClient: clientForTest,
+  isSupabaseConfigured: () => true,
+}));
+
 const SRC = join(__dirname, "../../");
 const HANDLER_SRC = readFileSync(
   join(SRC, "infrastructure/sync/default-push-handler.ts"),
@@ -91,13 +101,9 @@ function entry(entity: SyncQueueEntry["entity"], payload: Record<string, unknown
   };
 }
 
-async function loadHandler(client: SupabaseClient) {
-  vi.doMock("../../infrastructure/supabase/backend-access", () => ({
-    getSupabaseClient: () => client,
-    isSupabaseConfigured: () => true,
-  }));
-  const mod = await import("../../infrastructure/sync/default-push-handler");
-  return mod.defaultPushHandler;
+function loadHandler(client: SupabaseClient) {
+  clientForTest.mockReturnValue(client);
+  return defaultPushHandler;
 }
 
 // ---------------------------------------------------------------------------
@@ -107,7 +113,7 @@ async function loadHandler(client: SupabaseClient) {
 describe("T-387 — SYNC-300: blank strings never reach typed RPC params", () => {
   it("A1: student classId \"\" → p_class_id null (the live 22P02 repro)", async () => {
     const { client, rpcCalls } = makeClient();
-    const handler = await loadHandler(client);
+    const handler = loadHandler(client);
     await handler(
       entry("student", {
         code: "ELV-T385-A1",
@@ -127,7 +133,7 @@ describe("T-387 — SYNC-300: blank strings never reach typed RPC params", () =>
 
   it("A2: student classId mock id (\"cls-003\") → p_class_id null (isUuid guard)", async () => {
     const { client, rpcCalls } = makeClient();
-    const handler = await loadHandler(client);
+    const handler = loadHandler(client);
     await handler(
       entry("student", {
         code: "ELV-T385-A2",
@@ -143,7 +149,7 @@ describe("T-387 — SYNC-300: blank strings never reach typed RPC params", () =>
 
   it("A3: student classId VALID uuid → passed through unchanged", async () => {
     const { client, rpcCalls } = makeClient();
-    const handler = await loadHandler(client);
+    const handler = loadHandler(client);
     await handler(
       entry("student", {
         code: "ELV-T385-A3",
@@ -159,7 +165,7 @@ describe("T-387 — SYNC-300: blank strings never reach typed RPC params", () =>
 
   it("A4: student birthDate \"\" → p_date_of_birth null (22007 class)", async () => {
     const { client, rpcCalls } = makeClient();
-    const handler = await loadHandler(client);
+    const handler = loadHandler(client);
     await handler(
       entry("student", {
         code: "ELV-T385-A4",
@@ -175,7 +181,7 @@ describe("T-387 — SYNC-300: blank strings never reach typed RPC params", () =>
 
   it("A5: student birthDate whitespace-only → null; real date preserved", async () => {
     const { client, rpcCalls } = makeClient();
-    const handler = await loadHandler(client);
+    const handler = loadHandler(client);
     await handler(
       entry("student", {
         code: "ELV-T385-A5",
@@ -209,7 +215,7 @@ describe("T-387 — SYNC-300: blank strings never reach typed RPC params", () =>
 
   it("B1: attendance classId \"\" + recordedBy mock id + recordDate \"\" → all null", async () => {
     const { client, rpcCalls } = makeClient();
-    const handler = await loadHandler(client);
+    const handler = loadHandler(client);
     await handler(
       entry("attendance", {
         studentId: "4a55abe0-4c49-48ec-8f78-8b1c2804e26e",
@@ -232,7 +238,7 @@ describe("T-387 — SYNC-300: blank strings never reach typed RPC params", () =>
 
   it("C1: installment dueDate \"\" + paidDate \"\" → nulls", async () => {
     const { client, rpcCalls } = makeClient();
-    const handler = await loadHandler(client);
+    const handler = loadHandler(client);
     await handler(
       entry("installment", {
         parentId: PARENT_ID,
@@ -255,7 +261,7 @@ describe("T-387 — SYNC-300: blank strings never reach typed RPC params", () =>
 
   it("D1: payment collectedAt \"\" + collectedBy mock id → nulls", async () => {
     const { client, rpcCalls } = makeClient();
-    const handler = await loadHandler(client);
+    const handler = loadHandler(client);
     await handler(
       entry("payment", {
         parentId: PARENT_ID,
@@ -276,7 +282,7 @@ describe("T-387 — SYNC-300: blank strings never reach typed RPC params", () =>
 
   it("E1: ledger_entry at \"\" → p_at null", async () => {
     const { client, rpcCalls } = makeClient();
-    const handler = await loadHandler(client);
+    const handler = loadHandler(client);
     await handler(
       entry("ledger_entry", {
         parentId: PARENT_ID,
@@ -296,7 +302,7 @@ describe("T-387 — SYNC-300: blank strings never reach typed RPC params", () =>
 
   it("F1: grade classId \"\" + mock actorId → p_class_id/p_entered_by null", async () => {
     const { client, rpcCalls } = makeClient();
-    const handler = await loadHandler(client);
+    const handler = loadHandler(client);
     await handler(
       entry("grade", {
         studentId: "4a55abe0-4c49-48ec-8f78-8b1c2804e26e",

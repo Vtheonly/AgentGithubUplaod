@@ -24,6 +24,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -86,6 +87,8 @@ function ensureSuperAdminPermissions(s: Session): Session {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const repos = useRepositories();
+  // A response belongs to the account that started the request.
+  const accountVersion = useRef(0);
 
   const [session, setSession] = useState<Session | null>(() => {
     const s = loadSession();
@@ -97,8 +100,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return !!(s && isExpired(s));
   });
 
+  const endSession = useCallback(() => {
+    ++accountVersion.current;
+    clearSession();
+    setSession(null);
+    setIsLoading(false);
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
+    const version = accountVersion.current;
+    const current = () => !cancelled && version === accountVersion.current;
 
     async function initSession() {
       const stored = loadSession();
@@ -114,7 +126,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // server on every startup (not only when expired) also evicts
         // sessions whose profile was suspended since the last visit.
         const res = await repos.auth.refreshSession();
-        if (!cancelled) {
+        if (current()) {
           if (res.ok && res.value) {
             const s = ensureSuperAdminPermissions(res.value);
             setSession(s);
@@ -139,24 +151,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 "Evicting the stored session: the Supabase session could not be restored",
                 { code: res.error.code },
               );
-              clearSession();
-              setSession(null);
+              endSession();
             }
           } else if (isExpired(stored)) {
             // Ok(null) — the repository has no session to report (mock
             // mode's refreshSession contract). Previous behaviour kept.
-            clearSession();
-            setSession(null);
+            endSession();
           }
         }
       } catch (err) {
         logger.warn("Failed to refresh session on startup", { err });
-        if (!cancelled && isExpired(stored)) {
-          clearSession();
-          setSession(null);
+        if (current() && isExpired(stored)) {
+          endSession();
         }
       } finally {
-        if (!cancelled) setIsLoading(false);
+        if (current()) setIsLoading(false);
       }
     }
 
@@ -165,10 +174,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [repos.auth]);
+  }, [repos.auth, endSession]);
 
   useEffect(() => {
     if (!session) return;
+    const version = accountVersion.current;
+    let cancelled = false;
     const msUntilRefresh = Math.max(
       10_000,
       session.expiresAt - Date.now() - 120_000,
@@ -176,7 +187,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const timer = setTimeout(async () => {
       try {
         const res = await repos.auth.refreshSession();
-        if (res.ok && res.value) {
+        if (!cancelled && version === accountVersion.current && res.ok && res.value) {
           const s = ensureSuperAdminPermissions(res.value);
           setSession(s);
           persistSession(s);
@@ -186,14 +197,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     }, msUntilRefresh);
 
-    return () => clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [session, repos.auth]);
 
   const signIn = useCallback(
     async (email: string, password: string) => {
+      const version = ++accountVersion.current;
       setIsLoading(true);
       try {
         const result = await repos.auth.signIn(email, password);
+        if (version !== accountVersion.current) {
+          return { ok: false as const, error: "Cette tentative de connexion a expiré." };
+        }
         if (result.ok) {
           const s = ensureSuperAdminPermissions(result.value);
           setSession(s);
@@ -202,19 +220,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
         return { ok: false as const, error: result.error.userMessage };
       } finally {
-        setIsLoading(false);
+        if (version === accountVersion.current) setIsLoading(false);
       }
     },
     [repos],
   );
 
   const signOut = useCallback(async () => {
+    const version = ++accountVersion.current;
     try {
       await repos.auth.signOut();
     } catch {
       /* ignore */
     }
 
+    if (version !== accountVersion.current) return;
     // T-662 (SYNC-102 supersession): the durable queue SURVIVES sign-out.
     // The old whole-queue clear (removed) destroyed every operator's
     // outstanding offline work at the logout click (enqueue → network
@@ -223,16 +243,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // the clear guarded against is closed by the owner-scoped view,
     // actions and drain gates in SyncService, and the SyncProvider
     // re-scopes the visible snapshot on every session change.
-    clearSession();
-    setSession(null);
+    endSession();
     // Drop the process-wide roster caches, outstanding subscriptions and
     // delta cursors before the next user signs in. Durable work stays on disk.
     if (useSupabase) window.location.reload();
-  }, [repos]);
+  }, [repos, endSession]);
 
   const switchTenant = useCallback(
     (tenantId: string) => {
       if (!session || !tenantId) return;
+      ++accountVersion.current;
       const next: Session = { ...session, tenantId };
       setSession(next);
       persistSession(next);
@@ -282,6 +302,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         };
       }
 
+      const version = accountVersion.current;
       const result = await repos.auth.changePassword(
         currentPassword,
         newPassword,
@@ -305,15 +326,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         note: "Self-service password change — all sessions revoked (global signOut)",
       });
 
-      clearSession();
-      setSession(null);
+      if (version === accountVersion.current) endSession();
 
       logger.info("Password changed; sessions revoked", {
         userId: session.userId,
       });
       return { ok: true as const };
     },
-    [repos, session],
+    [repos, session, endSession],
   );
 
   // T-588 (BUG-017): the live post-save permission refresh. Deliberately
@@ -321,9 +341,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // changes apply at the next natural refresh) — this is a UX nicety, not
   // an enforcement path.
   const refreshPermissions = useCallback(async (): Promise<boolean> => {
+    const version = accountVersion.current;
     try {
       const res = await repos.auth.refreshSession();
-      if (res.ok && res.value) {
+      if (version === accountVersion.current && res.ok && res.value) {
         const next = ensureSuperAdminPermissions(res.value);
         setSession(next);
         persistSession(next);
