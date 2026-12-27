@@ -1,6 +1,8 @@
 # El-Imtiyaz · Start here before the next change
 
-**26 December 2026 · Production on hold.** Read the [session 116 report](../../Investigation%20Archive/Session%20Reports/session-116-report.md) and [handoff](../../Investigation%20Archive/Handoffs/handoff-session-116.md). Continue [work item 1](OFFLINE-WORK.md#1-recover-an-interrupted-workbook) with ordinary cached finance views during and after pending recovery. Then test [outbox backup and restore](OFFLINE-WORK.md#2-preserve-queued-work-across-sign-out-and-restore). Keep the working recovery and sign-out checks in place.
+[Twelve acceptance groups](REMAINING-TASKS.md) · [Verification report](../../Investigation%20Archive/Session%20Reports/session-117-report.md) · [Windows instructions](windows-hors-ligne.md)
+
+**27 December 2026 · Production on hold.** Read the [handoff](../../Investigation%20Archive/Handoffs/handoff-session-117.md). Begin with local identity and recovery of quarantined changes. Keep server-authoritative receipts. The owner authorized the Android navigation change.
 
 ## Copy this assignment into a fresh agent session
 
@@ -12,7 +14,7 @@
 2. [Latest task notes](session/next-task.md), [state](session/SESSION-STATE.md), [handoffs](../../Investigation%20Archive/Handoffs), [task registry](task-registry.md), [problem registry](problem-registry.md). Search by task and problem ID. A historical IN_PROGRESS heading alone is insufficient evidence.
 3. [Ordered implementation work](OFFLINE-WORK.md), [remaining cross-product work](REMAINING-TASKS.md), then [test and release gates](RELEASE-GATES.md). The numbered work items below are sequencing aids, not new registry IDs.
 
-## Known baseline to verify on arrival
+## Historical baseline before session 117
 
 | Evidence | What it supports | What remains open |
 |---|---|---|

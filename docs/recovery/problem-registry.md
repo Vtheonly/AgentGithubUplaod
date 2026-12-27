@@ -1,3 +1,13 @@
+## Session 117 · 27 December 2026 · Production hold
+
+[Twelve acceptance groups](REMAINING-TASKS.md) · [Verification report](../../Investigation%20Archive/Session%20Reports/session-117-report.md) · [Windows instructions](windows-hors-ligne.md)
+
+- DATA-056. In a gap year, unpaid balances fell to zero. Replaying the last charge cohort now uses actual allocations. Mixed full coverage of 30,000 cleared and 10,000 pending now awaits clearance. Desktop resolves reversal references after paging. Migration 0037 respects school-year codes, checks the live and legacy reversal fields and prevents default entry timestamps from replacing explicit dates. The portal companion remains separate from main.
+- SPREAD-100. ADR-041 resolves the missing 11,000 DA by applying the remainder to subsequent tuition installments. Historical anomalies still require evidence.
+- T-661 / SYNC-102. Ordinary finance readers now withhold incomplete imports through reconnect. Archived pending changes remain separate from executable jobs.
+- ACAD-515/516 and T-591. Code-only sections, stale anonymous reads and unknown gender required separate corrections. A 1,501-pupil test exposed counts of 1,000 and 0. Roster and attendance now page across all rows. Four obsolete read exceptions were removed.
+- CHAT-100, SCHED-108, SEC-120, UI-351, UI-328, DATA-021 and UI-322. Retain the activation, publication, role-switch, scoped charge and unpaid-date regressions. See the linked matrix for remaining scope.
+
 ## Session 116 · 26 December 2026 · Reproduced and tested
 
 - **SYNC-102 / T-662.** Sign-out must preserve durable work. Previous whole-store deletion advice is superseded. Settings still bypassed the scoped service, a legacy tenant could be reassigned before checking its owner and late asynchronous work could run after an account change. cd78a66f scopes the UI, recovery and request boundaries. Unknown owners stay on disk and cannot be claimed by another operator. Old device-wide sync times cannot be attributed to the next account.

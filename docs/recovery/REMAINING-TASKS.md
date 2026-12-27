@@ -1,3 +1,28 @@
+# Twelve reviewed groups · 27 December 2026
+
+[Session 117 evidence](../../Investigation%20Archive/Session%20Reports/session-117-report.md) · [Windows transfer and update guide](windows-hors-ligne.md) · [Release gates](RELEASE-GATES.md)
+
+**Production remains on hold.** This matrix supersedes the older scope and Android restriction below. The duplication sweep remains excluded.
+
+| Work | Verified result | Remaining boundary |
+|---|---|---|
+| 1 · T-661 / T-640 | Five interruptions recovered. The warm finance reader withheld incomplete data after reconnect. Protected transfers keep both outbox revisions, deletions and newer provisional work. | Prove recovery after physical power loss and controlled acceptance across changed cloud generations. |
+| 2 · T-660 / T-421 | SQL, Desktop and Website matched for 741 families. All 634 origins matched. Ordered tuition discounts and rejected drafts were checked in the packaged client. | Genuine historical backup, 137 date findings, signed terms for L647/L954 and the L708/J709 and L973/J974 references. |
+| 3 · T-659 | 46 JSX table regions with stress rows passed keyboard and focus checks at 800 and 1024 pixels. Payment and receipt tables and PDF controls were tested live in the package. | Check every remaining screen with its own data and dialogs. |
+| 4 · T-406 | Repeated activation and binding kept one contact, original replies, notifications and per-user unread state. Unauthorized access was refused. | Retain live operator walkthrough for rollout. |
+| 5 · T-543 | Android and Desktop staff retain Mon espace without directory access. | Verify on the school device. |
+| 6 · T-465 | Activité and Audit have different destinations. Android tests cover roles and restricted routes. | Emulator evidence only. |
+| 7 · T-408 | A valid move preserved a 135/136 draft and 134 siblings. Collision, interrupted validation read and incomplete publication were refused. | Keep this regression in authenticated CI. |
+| 8 · T-436 | Frozen allocation years, batch stamps, gap years, uncleared funds, reversal references and descriptive year labels checked. | Portal candidate awaits separate release. No historical rewrite. |
+| 9 · T-532 | Code-only classes, six pupils split 1/2/3, two unspecified genders, re-enrollment and restart matched SQL. Roster and attendance tests cover 1,501 pupils. | Verify against the authorized class list. |
+| 10 · T-542 / T-543 / DATA-021 | Three accounts and two schools on one profile. Search, recent results and directory access stay scoped. Charge builders refuse missing schools. | Repeat under school permissions before rollout. |
+| 11 · T-434 / T-435 | Both cards use actual unpaid dates. Tests cover grace boundaries, settled rows, missing dates and zero-day wording. | Retain mixed schedules in regression tests. |
+| 12 · T-388 | Seven menu destinations in French, English and Arabic passed expanded and collapsed checks with RTL and font loading. Translation keys match. | Classify 4,912 scanner findings in 211 files. Keep French PDF and Excel exceptions. |
+
+[Offline boundaries](../decisions/ADR-042-offline-school-transfer.md) cover local storage, manual transfer and the authority of the server. Independent offline roles, automatic exchange and authoritative posting are still open.
+
+## Historical records
+
 ## Session 116 · 26 December 2026 · Current priorities
 
 See the [session 116 report](../../Investigation%20Archive/Session%20Reports/session-116-report.md), [next task](session/next-task.md) and [release checklist](RELEASE-GATES.md). For R-3, retain the passing three-stop recovery and sign-out regressions. Test every ordinary finance view during an interrupted import and protect the complete outbox during backup and restore. The [five-profile replay drill](evidence/session-116/README.md) covers a workbook batch accepted by SQL before the workstation loses its reply. Physical workstation, independent local account, full offline finance and peer synchronization checks remain open. Production stays on hold. Older entries below retain their original dates and evidence.
@@ -35,10 +60,9 @@ See the [session 116 report](../../Investigation%20Archive/Session%20Reports/ses
 - Unverified or uncertain — T-046 migration discipline device execution, T-047 performanceReviews inheritance without confirmed consumer, T-423 ACAD-511 missing histories (never fabricate), OPS-312 transient read monitoring after T-504, OPS-315 rule numbering, Android DATA-022 year fallback and TEST-309 fixture consolidation. Recheck later closure evidence for T-093/094, T-344–346, T-449, T-541, T-546/547 and T-637. Registry headings and prose do not reliably denote current status.
 - Deferred or decision dependent — T-405 DATA-020 overdue versus total outstanding, T-502 NOTIF-107 recipient readback design, T-421 SPREAD-100 matrix equivalence, T-073 ACAD-102 co-teaching, T-077 DRIFT-003 restart, T-075 GRADE-100 acknowledgement, T-487 BKUP-509 backup format. Operational evidence needed for T-076 SEC-003 rotation, T-086 DATA-006 onboarding, T-525 DATA-063 actual class assignments. D-3 maps T-038 NOTIF-100/104, T-045 DUP-005, T-059 CROSS-005/ARCH-003, T-067 DEAD-016, T-070 DEAD-200 and T-072 WEAK-100.
 
-## Discount evidence
+## Discount decision · 27 December 2026
 
-
-Generated receipt text shows net totals and no separate discount line. For 245,000 DA less 100,000, the first 89,000 tranche reaches zero and 11,000 remains unapplied. Decide whether to reject excess or redistribute it and in what order. Confirm sticker versus net display, receipt itemization, transport and custom rules. No financial changes.
+[ADR-041](../decisions/ADR-041-tuition-reduction-order.md) supersedes the carry-forward question in D-1 below. The owner chose ordered application to later tuition installments. For a 245,000 DA sticker and 100,000 DA reduction, the 25,000 DA registration fee plus tuition of 0, 54,500 and 65,500 DA give 145,000 DA. Reductions above all tuition require review. Historical receipts stay unchanged.
 
 ## D. Owner-decision items (NOT counted as engineering tasks; each needs the owner's word before implementation)
 

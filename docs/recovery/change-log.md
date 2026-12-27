@@ -1,3 +1,12 @@
+## Session 117 · 27 December 2026 · Production hold
+
+[Twelve acceptance groups](REMAINING-TASKS.md) · [Verification report](../../Investigation%20Archive/Session%20Reports/session-117-report.md) · [Windows instructions](windows-hors-ligne.md)
+
+- fc13dda and cbdddb3 implement ordered reductions, registration years, gap-year history, pending coverage and reversal handling. Schema 0033–0037 is append-only.
+- a2332bb, 8320d1e and bed91de protect pending readers, queue scope and encrypted workstation transfers. a337399, 9dc6272 and 10d2508 add local startup, Windows packaging and Excel preparation. 62f9741, 7bd71a9 and d7f74ab cover notes, drafts, competing payments and wrong recipients.
+- c4979cd, 2166bba, 63e71ac, 5611af3 and 5f2c0f7 cover contact continuity, timetable moves, due dates, placement, re-enrollment, roster sizes and attendance.
+- 5aa971c, c39bc98, 6bc1f3e and 14a7f32 cover keyboard access, staff search, locale controls and protected outbox restore. Android 2367189 fixes self-service navigation. Portal e70f7df is a separate review commit. No hosted deployment.
+
 ## Session 116 · 26 December 2026 · Workbook recovery and shared workstations
 
 - 23904bf5 protects offline directory drafts and server publication with explicit confirmation and fixes narrow layouts.

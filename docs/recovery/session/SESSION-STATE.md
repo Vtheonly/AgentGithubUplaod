@@ -1,3 +1,9 @@
+## Session 117 · 27 December 2026 · Production hold
+
+[Report](../../../Investigation%20Archive/Session%20Reports/session-117-report.md) · [Handoff](../../../Investigation%20Archive/Handoffs/handoff-session-117.md) · [Twelve groups](../REMAINING-TASKS.md)
+
+Desktop cbdddb3, Website main dc46194 with review commit e70f7df, Android 2367189. Windows upgrade and five simulated profiles passed. Start with controlled adjudication of isolated outbox revisions and disconnected authorization. Preserve provisional receipts and never replay an archived payload automatically.
+
 ## Session 116 · 26 December 2026 · Production hold
 
 [Session report](../../../Investigation%20Archive/Session%20Reports/session-116-report.md) · [Current priorities](next-task.md) · [Release gates](../RELEASE-GATES.md)

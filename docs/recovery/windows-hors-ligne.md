@@ -1,5 +1,7 @@
 # El-Imtiyaz sur Windows · Essai hors ligne
 
+[Archive Windows 1.4.0-rc.7](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/52052154986/artifacts/17953416305) · Révision `cbdddb382e6db5d6e5f90dba4960c20184a319fa`
+
 **Version d’évaluation x64. Utiliser des données d’essai.** L’application contient son moteur local. Aucun serveur local, compte Supabase, Node.js ou outil de développement n’est nécessaire pour ouvrir une copie déjà préparée. Le portail des parents reste en ligne. Cette version d’essai pointe par défaut vers l’ordinateur local et ne comporte aucun accès à un projet hébergé de l’école.
 
 ## Installer et vérifier une mise à jour
@@ -27,7 +29,7 @@ L’application ne peut pas retrouver le mot de passe oublié ou la clé privée
 
 ## Quand aucun poste ne possède encore la base
 
-- **Copie depuis un serveur d’essai compatible.** Avec un compte super administrateur, ouvrez **Paramètres → Synchronisation → Base hors ligne**. Choisissez un nom inédit et un mot de passe local, puis **Créer une copie depuis le serveur**. La capture exige les migrations jusqu’à 0036 et un import terminé. Pour le premier poste de travail, utilisez ensuite la même procédure d’ouverture locale.
+- **Copie depuis un serveur d’essai compatible.** Avec un compte super administrateur, ouvrez **Paramètres → Synchronisation → Base hors ligne**. Choisissez un nom inédit et un mot de passe local, puis **Créer une copie depuis le serveur**. La capture exige les migrations jusqu’à 0037 et un import terminé. Pour le premier poste de travail, utilisez ensuite la même procédure d’ouverture locale.
 - **Création locale depuis les fichiers Excel d’origine.** Un responsable technique prépare la copie pour le code public du premier poste. Depuis `elimtiyaz-desktop`, après installation des dépendances verrouillées sur la machine de préparation, utilisez un répertoire privé neuf hors du dépôt. Le code public doit être dans un fichier texte UTF-8. Les fichiers de préparation restent privés.
 
 ```powershell

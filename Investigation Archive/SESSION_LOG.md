@@ -1,3 +1,7 @@
+## Session 117 · 27 December 2026
+
+[Report](Session%20Reports/session-117-report.md) · [Handoff](Handoffs/handoff-session-117.md). Windows rc.7 and 37 migrations verified in isolation. Production on hold.
+
 ## Session 116 · 26 December 2026 · Recovery and sign-out verification
 
 Desktop 23904bf5, 85cb0a4c, cd78a66f and a229f60b. Fixed the directory regressions, isolated finance review, verified crash recovery and scoped queue operations across account changes. Website dc461947 was unchanged. [Report](Session%20Reports/session-116-report.md) · [Handoff](Handoffs/handoff-session-116.md) · [Recovery CI](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/51869273952) · [Queue CI](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/51870450557) · [Windows](https://github.com/Vtheonly/AgentGithubUplaod/actions/runs/51870646500). Production remains on hold.

@@ -1,3 +1,7 @@
+## First disconnected workstation
+
+See the [Windows guide](windows-hors-ligne.md). Add `--recipient <file>` to the builder command below. Transfer only `ecole.eibase` and verify the sender code separately. Keep the database dump, originals and comparison report private.
+
 # Fresh database from all Excel sources
 
 Session 110 supersedes the older-database restore path for the new school database. All source data comes from the Excel directory. No previous database credentials or records are needed. Keep the generated directory outside the Git checkout.

@@ -1,3 +1,13 @@
+## Session 117 · 27 December 2026 · Production hold
+
+[Twelve acceptance groups](REMAINING-TASKS.md) · [Verification report](../../Investigation%20Archive/Session%20Reports/session-117-report.md) · [Windows instructions](windows-hors-ligne.md)
+
+- T-661 / T-640 / T-662 · TESTED within the recovery scenarios. Quarantine stale generations. Maintain server, device, actor and school boundaries.
+- T-599 / T-601 / T-615 · IN_PROGRESS. Encrypted school copies, manual reconciliation, provisional cash and sibling drafts work within the evaluation scope. Independent accounts, adjudication, full posting and automatic transfer remain open.
+- T-660 / T-436 / T-421 · TESTED in scope. Preserve ordered reductions, frozen years, mixed pending status, reversal references and effective dates. Historical records and terms remain open.
+- T-406, T-408, T-434 / T-435, T-532, T-542 / T-543, T-465 and T-591 · TESTED at the boundaries documented in the report. The owner authorized the Android navigation correction. Preserve directory restrictions.
+- T-659 and T-388 · PARTIAL. Keyboard checks cover 46 table containers. Language checks cover the three signed-in navigation menus. Finish the route inventory and literal review. No duplication sweep.
+
 ## Session 116 · 26 December 2026 · TESTED within the recorded scope
 
 | Work | Result | Evidence |

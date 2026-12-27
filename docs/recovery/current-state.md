@@ -1,3 +1,9 @@
+## Session 117 · 27 December 2026 · Production hold
+
+[Twelve acceptance groups](REMAINING-TASKS.md) · [Verification report](../../Investigation%20Archive/Session%20Reports/session-117-report.md) · [Windows instructions](windows-hors-ligne.md)
+
+The current Windows evaluation supports manual encrypted exchange during an outage. Preserve the completed recovery checks. The next priorities are independent offline authorization, conflict adjudication and idempotent posting. Use disposable fixtures and no production credentials. Android navigation was authorized and tested. Older instructions below are historical where superseded.
+
 # Current State — Project Snapshot (2026-10-14, 179th session — T-533 + T-534 RESOLVED-TESTED on the measured ladder · T-535 the owner's lost-credential recovery RESOLVED-VERIFIED-LIVE · the test baseline moved to 5,247/0/5 across 320 files): the deferred-verification debt from the 176th-178th sessions is paid — both dashboard mandates verified on a fully-executed ladder, the T-533 dead-prop residue cleaned, and the three lost staff passwords re-set at the owner's direction (values in chat only, the owner-pinned admin credential never touched).
 
 > **The 179th session's summaries are in `docs/recovery/next-task.md` (head) and `docs/recovery/change-log.md` (the two T-533/T-534 + T-535 entries). The live credential evidence: `docs/operations/credentials.md` §1 (the 2026-10-14 census + the T-535 reset-event paragraph).**
