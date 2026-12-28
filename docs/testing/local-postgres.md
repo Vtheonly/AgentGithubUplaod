@@ -27,7 +27,7 @@ node scripts/schema-test/local-pg.mjs start --fresh --port 5433 &
 
 # 3. Connect with anything that speaks PostgreSQL
 #    postgresql://postgres@127.0.0.1:5433/postgres
-npx tsx financial-tests/equivalence/backend/backend_runner.ts
+npx tsx src/tests/equivalence/backend/backend_runner.ts
 npx vitest run src/tests/integration/real-excel-import-local-pg.test.ts
 
 # 4. Stop
@@ -52,13 +52,13 @@ node scripts/schema-test/local-pg.mjs start --fresh --port 5433 &
 npx vitest run src/tests/integration/real-excel-import-local-pg.test.ts
 
 # 2. The 320-scenario cross-platform backend equivalence runner:
-npx tsx financial-tests/equivalence/backend/backend_runner.ts \
+npx tsx src/tests/equivalence/backend/backend_runner.ts \
   --host 127.0.0.1 --port 5433 --user postgres --database postgres
 #    → 282 passed / 38 skipped (app-layer) / 0 errored
 
 # 3. The sync round-trip (Android-style push ↔ canonical state ↔ pull):
 EQ_SKIP_PROVISION=1 EQ_HOST=127.0.0.1 EQ_PORT=5433 \
-  npx tsx financial-tests/equivalence/integration/sync_round_trip.ts
+  npx tsx src/tests/equivalence/integration/sync_round_trip.ts
 #    → 21/21
 
 # 4. The import-parity probe (one import + the name-by-name diff against

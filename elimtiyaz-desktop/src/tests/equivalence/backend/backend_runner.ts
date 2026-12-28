@@ -25,7 +25,7 @@
  *     reason, and excluded from the pass/fail totals.
  *
  * Usage:
- *   npx tsx financial-tests/equivalence/backend/backend_runner.ts \
+ *   npx tsx src/tests/equivalence/backend/backend_runner.ts \
  *     [scenariosDir] [outputDir] [--database elimtiyaz] [--host /tmp] \
  *     [--port 5433] [--user postgres]
  */

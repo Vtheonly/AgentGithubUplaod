@@ -108,7 +108,7 @@ Verified:
 - cd elimtiyaz-desktop && npm run typecheck && npm run lint — both pass
 - npm test (vitest) — 214 passed, incl. 12 new regression tests with
   fallback-removed assertions
-- equivalence suite (financial-tests/equivalence) — green
+- equivalence suite (src/tests/equivalence) — green
 
 Preserved:
 Canonical RPC path unchanged; mock-mode behaviour unchanged.

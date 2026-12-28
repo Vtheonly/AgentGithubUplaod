@@ -14,7 +14,7 @@
  *      reverses_id into the SERVER UUID space so reversal pairing survives
  *      the round-trip.
  *
- * Run:  npx tsx financial-tests/equivalence/integration/sync_round_trip.ts
+ * Run:  npx tsx src/tests/equivalence/integration/sync_round_trip.ts
  */
 import { Client } from "pg";
 import { execSync } from "node:child_process";
@@ -51,8 +51,8 @@ async function main() {
   // repo-relative paths instead of a previous sandbox's absolute ones.
   if (process.env.EQ_SKIP_PROVISION !== "1") {
     console.log("-- Provisioning fresh database with migrations (legacy path) --");
-    const migrationsDir = path.resolve(__dirname, "../../supabase/migrations");
-    const applyScript = path.resolve(__dirname, "../../../scripts/apply_migrations.js");
+    const migrationsDir = path.resolve(__dirname, "../../../../supabase/migrations");
+    const applyScript = path.resolve(__dirname, "../../../../scripts/apply_migrations.js");
     if (!fs.existsSync(applyScript)) {
       throw new Error(
         `apply_migrations.js not found at ${applyScript} — run against the local ` +
@@ -62,7 +62,7 @@ async function main() {
     }
     execSync(`node ${applyScript} ${migrationsDir} ${DB}`, {
       stdio: "pipe",
-      env: { ...process.env, NODE_PATH: path.resolve(__dirname, "../../../tools/pgclient/node_modules") },
+      env: { ...process.env, NODE_PATH: path.resolve(__dirname, "../../../../tools/pgclient/node_modules") },
     });
   }
 

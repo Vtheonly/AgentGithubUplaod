@@ -30,27 +30,27 @@ const __dirname = path.dirname(__filename);
 import {
   computeAccountBalance,
   computeParentSummary,
-} from "../../../src/domain/calc/ledger/balance";
+} from "../../../domain/calc/ledger/balance";
 import {
   allocatePaymentToInstallments,
-} from "../../../src/domain/calc/payment/waterfall-allocator";
+} from "../../../domain/calc/payment/waterfall-allocator";
 import {
   revertPaymentAllocation,
-} from "../../../src/domain/calc/payment/lifo-reversal";
+} from "../../../domain/calc/payment/lifo-reversal";
 import {
   evaluateAllSystemDiscounts,
   sumDiscounts,
-} from "../../../src/domain/calc/pricing/discount-engine";
-import { reconcileLedger } from "../../../src/domain/calc/reconcile";
+} from "../../../domain/calc/pricing/discount-engine";
+import { reconcileLedger } from "../../../domain/calc/reconcile";
 import {
   computeSubjectAverage,
   computeOverallGpa,
-} from "../../../src/domain/model/academic";
+} from "../../../domain/model/academic";
 import {
   resolveSubjectConfiguration,
   computeSubjectAverageFromRecipe,
-} from "../../../src/domain/calc/academics/subject-config";
-import { getNextGradeProgression } from "../../../src/domain/calc/academics/promotion";
+} from "../../../domain/calc/academics/subject-config";
+import { getNextGradeProgression } from "../../../domain/calc/academics/promotion";
 import {
   stableHash,
   deterministicParentCode,
@@ -96,8 +96,8 @@ import {
   crossCheckInstallmentPayments,
   crossCheckClearedBalance,
   crossCheckParentCredit,
-} from "../../../src/domain/calc/reconcile/cross-checks";
-import type { LedgerEntry } from "../../../src/domain/model/ledger";
+} from "../../../domain/calc/reconcile/cross-checks";
+import type { LedgerEntry } from "../../../domain/model/ledger";
 
 // ───────────────────────────────────────────────────────────────────────────
 // Types — mirror the canonical JSON scenario schema. Single source of truth

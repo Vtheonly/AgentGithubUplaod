@@ -24,22 +24,22 @@
  *   - A running Supabase instance with migrations 0001-0035 applied
  *     (0035 fixes the DROP signature mismatches that left divergent
  *     SQL functions callable).
- *   - SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY env vars set.
+ *   - RUN_LOCAL_RPC_TESTS=1, local SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY env vars set.
  */
 import { describe, test, expect, beforeAll } from "vitest";
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import {
   computeParentSummary,
-} from "../../../src/domain/calc/ledger/balance";
-import { buildOverdueDueDateMap } from "../../../src/domain/calc/ledger/overdue";
+} from "../../../domain/calc/ledger/balance";
+import { buildOverdueDueDateMap } from "../../../domain/calc/ledger/overdue";
 import {
   createChargeEntry,
   createPaymentEntry,
   createAdjustmentEntry,
-} from "../../../src/domain/calc/ledger/entries";
-import { deriveAccountId } from "../../../src/domain/calc/ledger/account-id";
-import { allocatePaymentToInstallments } from "../../../src/domain/calc/payment/waterfall-allocator";
-import type { LedgerEntry } from "../../../src/domain/model/ledger";
+} from "../../../domain/calc/ledger/entries";
+import { deriveAccountId } from "../../../domain/calc/ledger/account-id";
+import { allocatePaymentToInstallments } from "../../../domain/calc/payment/waterfall-allocator";
+import type { LedgerEntry } from "../../../domain/model/ledger";
 
 // ============================================================================
 // Skip the live-DB suite if no Supabase URL is configured.
@@ -47,7 +47,8 @@ import type { LedgerEntry } from "../../../src/domain/model/ledger";
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const hasSupabase = Boolean(SUPABASE_URL && SUPABASE_KEY);
+const hasSupabase = process.env.RUN_LOCAL_RPC_TESTS === "1" && Boolean(SUPABASE_KEY) &&
+  !!SUPABASE_URL && ["localhost", "127.0.0.1", "[::1]"].includes(new URL(SUPABASE_URL).hostname);
 
 const describeOrSkip = hasSupabase ? describe : describe.skip;
 
@@ -277,7 +278,7 @@ describeOrSkip("Backend RPC live-DB equivalence — collect_and_allocate_payment
     // applied. The app-side ground truth is verified by the test above
     // ("simple cash payment: charge=100k, pay=25k → outstanding=75k, paid=25k").
     //
-    // To enable: set SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY env vars
+    // To enable: set RUN_LOCAL_RPC_TESTS=1, local SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY env vars
     // and apply migrations 0001-0035 to a fresh database.
     const expectedOutstanding = 7_500_000; // 75k DZD in centimes
     const expectedPaid = 2_500_000; // 25k DZD
@@ -354,7 +355,7 @@ describe("Backend RPC equivalence — documentation", () => {
     if (!hasSupabase) {
       console.log(
         "\n⚠ Backend RPC live-DB tests SKIPPED — no Supabase instance configured.\n" +
-        "To enable: set SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY env vars\n" +
+        "To enable: set RUN_LOCAL_RPC_TESTS=1, local SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY env vars\n" +
         "and apply migrations 0001-0035 to a fresh database.\n" +
         "\n" +
         "The contract tests + app-side ground truth tests still run.\n"

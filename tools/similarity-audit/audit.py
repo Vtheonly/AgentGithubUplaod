@@ -248,7 +248,7 @@ def main():
         if not 1 <= args.batch <= 250:
             parser.error("--batch must be between 1 and 250")
         repos = [("desktop", args.desktop, ["elimtiyaz-desktop/src", "elimtiyaz-desktop/electron",
-                  "elimtiyaz-desktop/supabase", "elimtiyaz-desktop/financial-tests","elimtiyaz-desktop/scripts"])]
+                  "elimtiyaz-desktop/supabase", "elimtiyaz-desktop/src/tests/equivalence","elimtiyaz-desktop/scripts"])]
         if args.website:
             repos.append(("website", args.website, ["src","supabase","scripts"]))
         if args.android:

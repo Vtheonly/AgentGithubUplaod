@@ -10,7 +10,7 @@ Start with the [system map](architecture/system-map.md) and [source of truth](ar
 | `elimtiyaz-desktop/electron/` | Windows process, preload and connection settings |
 | `elimtiyaz-desktop/supabase/` | Active migrations and Edge Functions |
 | `elimtiyaz-desktop/scripts/` | Packaging, Excel database builder and local checks |
-| `elimtiyaz-desktop/src/tests/` and `elimtiyaz-desktop/financial-tests/` | Application tests and financial equivalence |
+| `elimtiyaz-desktop/src/tests/` and `elimtiyaz-desktop/src/tests/equivalence/` | Application tests and financial equivalence |
 | `scripts/ci/` and `.github/workflows/` | Integration and packaged desktop checks |
 | `tools/similarity-audit/` | [Code similarity analysis](testing/similarity-audit.md) |
 

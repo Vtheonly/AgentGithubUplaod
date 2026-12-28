@@ -39,9 +39,9 @@ import {
   deriveTrancheStripTotalsFor,
   emptyPooledWave,
   toAnalyticsPayment,
-} from "../financial-tests/equivalence/desktop/analytics_bridge";
+} from "../src/tests/equivalence/desktop/analytics_bridge";
 
-const SCENARIOS_DIR = path.resolve(__dirname, "../financial-tests/equivalence/scenarios");
+const SCENARIOS_DIR = path.resolve(__dirname, "../src/tests/equivalence/scenarios");
 
 function dzdToCentimes(dzd: number): number {
   return Math.round(dzd * 100);

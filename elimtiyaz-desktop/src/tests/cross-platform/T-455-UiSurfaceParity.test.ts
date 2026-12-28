@@ -54,7 +54,7 @@ import {
   derivePooledTrancheWaves,
   deriveNonWaveSummary,
   emptyPooledWave,
-} from "../../../financial-tests/equivalence/desktop/analytics_bridge";
+} from "../equivalence/desktop/analytics_bridge";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -84,7 +84,7 @@ interface UiSurfacesScenario {
 function loadUiSurfacesScenarios(): UiSurfacesScenario[] {
   const scenariosDir = path.resolve(
     __dirname,
-    "../../../financial-tests/equivalence/scenarios",
+    "../equivalence/scenarios",
   );
   const out: UiSurfacesScenario[] = [];
   for (const file of fs.readdirSync(scenariosDir)) {

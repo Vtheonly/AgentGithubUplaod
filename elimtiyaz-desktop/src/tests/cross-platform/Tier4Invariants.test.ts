@@ -30,7 +30,7 @@ import {
   PaymentCategory_fromCode,
   PaymentStatus_fromCode,
   PaymentPlan_fromCode,
-} from "../../../financial-tests/equivalence/android_mirror/kotlin_mirror_engine";
+} from "../equivalence/android_mirror/kotlin_mirror_engine";
 import {
   computeAccountBalance as computeAccountBalanceDesktop,
   computeParentSummary as computeParentSummaryDesktop,

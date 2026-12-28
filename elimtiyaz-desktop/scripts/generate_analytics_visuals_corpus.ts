@@ -26,9 +26,9 @@ import {
   deriveDemographicsFor,
   deriveYearOverYear,
   toAnalyticsPayment,
-} from "../financial-tests/equivalence/desktop/analytics_bridge";
+} from "../src/tests/equivalence/desktop/analytics_bridge";
 
-const SCENARIOS_DIR = path.resolve(__dirname, "../financial-tests/equivalence/scenarios");
+const SCENARIOS_DIR = path.resolve(__dirname, "../src/tests/equivalence/scenarios");
 
 function dzdToCentimes(dzd: number): number {
   return Math.round(dzd * 100);
@@ -156,6 +156,6 @@ for (const file of files) {
 
 console.log(`\n${updated} scenario(s) refreshed — expected values are the REAL desktop engine output.`);
 if (updated === 0) {
-  console.error("No analytics_visuals scenarios found — did the files land in financial-tests/equivalence/scenarios?");
+  console.error("No analytics_visuals scenarios found — did the files land in src/tests/equivalence/scenarios?");
   process.exit(1);
 }

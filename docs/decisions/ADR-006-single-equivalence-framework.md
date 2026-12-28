@@ -2,7 +2,7 @@
 
 ## Status
 
-**Implemented (2026-09-03, T-043 — 23rd repair session, 4 scoped passes)** — `financial-tests/equivalence/` is the
+**Implemented (2026-09-03, T-043 — 23rd repair session, 4 scoped passes)** — `src/tests/equivalence/` is the
 single framework. The three other trees and the stale mirror are deleted:
 
 - pass 1 (DUP-002): `src/test/cross-platform/_tier4/kotlin_mirror_engine.ts` deleted; all 7 consumers (6 Tier4 test
@@ -11,7 +11,7 @@ single framework. The three other trees and the stale mirror are deleted:
   every scenario lives on in the JSON corpus + both hardcoded runners).
 - pass 3 (CROSS-002): `financial-tests/cross-platform-v2/` deleted (empty scaffold — no scenario corpus,
   zero inbound references; its probe subject was resolved by migration 0040 long ago).
-- pass 4: `financial-tests/equivalence-live/` deleted (never wired to run — see DEVIATION below); the Android
+- pass 4: `src/tests/equivalence-live/` deleted (never wired to run — see DEVIATION below); the Android
 corpus access documented in `docs/testing/cross-platform.md` §2.1 (decision 4).
 
 **DEVIATION from decision 2 (recorded per the workflow):** "keep the live-DB layers concept as a runner mode
@@ -26,7 +26,7 @@ Original proposal (2026-08-29) — direction accepted, execution completed 2026-
 
 ## Context
 
-Four parallel frameworks verify the same property (desktop/Android/website/backend financial equivalence): `financial-tests/scenarios/*.yml` (8 YAML scenarios), `financial-tests/equivalence/` (45 committed JSON scenarios + runners + comparator — the most complete), `financial-tests/equivalence-live/` (live-DB layers), and `financial-tests/cross-platform-v2/`. Additionally the Android repo's `AndroidEquivalenceTest` reads the desktop repo's scenario directory, which fails on a standalone checkout (absorbed CROSS-008).
+Four parallel frameworks verify the same property (desktop/Android/website/backend financial equivalence): `financial-tests/scenarios/*.yml` (8 YAML scenarios), `src/tests/equivalence/` (45 committed JSON scenarios + runners + comparator — the most complete), `src/tests/equivalence-live/` (live-DB layers), and `financial-tests/cross-platform-v2/`. Additionally the Android repo's `AndroidEquivalenceTest` reads the desktop repo's scenario directory, which fails on a standalone checkout (absorbed CROSS-008).
 
 ## Problem
 
@@ -34,7 +34,7 @@ Each audit wave added a new framework instead of extending one (DUP-001). Four c
 
 ## Decision
 
-Consolidate into **`financial-tests/equivalence/`** as the single framework:
+Consolidate into **`src/tests/equivalence/`** as the single framework:
 
 1. Port unique scenarios from the YAML DSL and `cross-platform-v2` into the JSON corpus; then delete `scenarios/*.yml`, `equivalence-live/`, and `cross-platform-v2/`.
 2. Keep the live-DB "layers" concept as a runner mode inside the surviving framework (not a separate tree).
@@ -54,7 +54,7 @@ Consolidate into **`financial-tests/equivalence/`** as the single framework:
 
 ## Affected Components
 
-`elimtiyaz-desktop/financial-tests/**`, `src/test/cross-platform/**`, Android `AndroidEquivalenceTest`.
+`elimtiyaz-desktop/src/tests/equivalence/**`, `src/test/cross-platform/**`, Android `AndroidEquivalenceTest`.
 
 ## Related Problems
 

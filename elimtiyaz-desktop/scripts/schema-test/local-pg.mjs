@@ -8,7 +8,7 @@
  * the `create extension pgjwt` statement is skipped in-memory — pgjwt is
  * created-never-called in the chain; the charter's skip-guard), prints the
  * Rule-3 census, and serves the PostgreSQL WIRE PROTOCOL on a local TCP
- * port so the existing `pg`-Client tooling (financial-tests/equivalence
+ * port so the existing `pg`-Client tooling (src/tests/equivalence
  * runners, vitest integration tests, psql) works UNMODIFIED.
  *
  * ZERO network I/O beyond 127.0.0.1 (OPS-015/G2-safe by construction —
@@ -32,7 +32,7 @@
  * Usage (the canonical session flow):
  *   node scripts/schema-test/local-pg.mjs census
  *   node scripts/schema-test/local-pg.mjs start --fresh --port 5433 &
- *   npx tsx financial-tests/equivalence/backend/backend_runner.ts
+ *   npx tsx src/tests/equivalence/backend/backend_runner.ts
  *   npx vitest run src/tests/integration/real-excel-import-local-pg.test.ts
  *   node scripts/schema-test/local-pg.mjs stop
  */

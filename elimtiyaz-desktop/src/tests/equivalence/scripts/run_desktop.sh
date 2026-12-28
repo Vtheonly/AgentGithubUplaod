@@ -12,7 +12,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 EQUIV_DIR="$(dirname "$SCRIPT_DIR")"
-REPO_ROOT="$(cd "$EQUIV_DIR/../.." && pwd)"
+REPO_ROOT="$(cd "$EQUIV_DIR/../../.." && pwd)"
 cd "$REPO_ROOT"
 
 INCLUDE_GENERATED=true
@@ -22,18 +22,18 @@ fi
 
 # 1. Generate scenarios (deterministic — seed=42 → same scenarios every run)
 echo "─── Generating scenarios ───"
-npx tsx financial-tests/equivalence/generators/scenario_generator.ts \
+npx tsx src/tests/equivalence/generators/scenario_generator.ts \
   --count=500 --seed=42
 
 # 2. Run the desktop engine on all scenarios
 echo ""
 echo "─── Running desktop engine ───"
 if $INCLUDE_GENERATED; then
-  npx tsx financial-tests/equivalence/desktop/desktop_runner.ts --generated
+  npx tsx src/tests/equivalence/desktop/desktop_runner.ts --generated
 else
-  npx tsx financial-tests/equivalence/desktop/desktop_runner.ts
+  npx tsx src/tests/equivalence/desktop/desktop_runner.ts
 fi
 
 echo ""
 echo "─── Desktop side complete ───"
-echo "Results: financial-tests/equivalence/results/desktop/"
+echo "Results: src/tests/equivalence/results/desktop/"

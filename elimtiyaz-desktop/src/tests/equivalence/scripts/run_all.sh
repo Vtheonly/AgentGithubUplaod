@@ -39,9 +39,7 @@ bash "$SCRIPT_DIR/run_desktop.sh"
 if $WITH_ANDROID; then
   echo ""
   echo "─── Running Android side ───"
-  bash "$SCRIPT_DIR/run_android.sh" || {
-    echo "WARNING: Android side failed. Comparator will run with desktop-only results."
-  }
+  bash "$SCRIPT_DIR/run_android.sh"
 elif $SANITY; then
   # Sanity check: copy desktop results to android dir, then compare.
   # This verifies the framework itself works (desktop vs desktop copy = 100% equivalence).

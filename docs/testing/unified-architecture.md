@@ -20,7 +20,7 @@ npm test  ──►  scripts/run-unified-tests.mjs  (the ONE orchestrator)
    │     └─ _helpers/        4 files  the SHARED SUPPORT layer (setup, radix-mouse,
    │                                    finance-isolation — grows per TEST-309's census)
    │
-   ├─ Layer 2 — the equivalence TS pipeline (financial-tests/equivalence/ — the ADR-006
+   ├─ Layer 2 — the equivalence TS pipeline (src/tests/equivalence/ — the ADR-006
    │             canonical framework; corpus location pinned by the Android cross-repo
    │             contract, execution unified under npm test)
    │     ├─ 2.1 generators/scenario_generator.ts   mulberry32, seed 42 → 500 deterministic
@@ -36,7 +36,7 @@ npm test  ──►  scripts/run-unified-tests.mjs  (the ONE orchestrator)
          └─ 3.3 the live-E2E family      the owner-credential verify_t-XXX convention
 ```
 
-**Why the corpus stays at `financial-tests/equivalence/`:** the Android repo's `AndroidEquivalenceTest.kt` reads `scenarios/` IN PLACE at the fixed sibling path (ADR-006 decision 4; `docs/testing/cross-platform.md` §2.1). A physical move would break the real-Kotlin runner on the standard three-repo layout — a coverage REDUCTION the issue forbids (§32). The unification is at the ORCHESTRATION layer (one entry point, one report) and the SUPPORT layer (one shared-helpers root) — see ADR-029 for the full constraint analysis.
+**Shared financial corpus.** All 407 framework files moved under `src/tests/equivalence/`. The Kotlin tests consume the same scenarios via the sibling desktop checkout. Run both repositories at matching revisions. The backend RPC contract suite now runs in Layer 1 and requires an explicit local opt-in for database checks.
 
 **What was physically moved (Phase 2, 2026-09-27):** `src/test/` (12 files — the second Vitest root, a pure naming accident) → `src/tests/cross-platform/` + `src/tests/_helpers/setup.ts`. Depth-preserving (every relative import kept resolving); the vitest failing set stayed byte-identical to the documented baseline. `src/test/` no longer exists.
 
@@ -63,7 +63,7 @@ npm test  ──►  scripts/run-unified-tests.mjs  (the ONE orchestrator)
 | `src/test/setup.ts` | `src/tests/_helpers/setup.ts` | **moved** (extends the existing shared-support dir) | verified — the suite runs with the same setup | reviewed |
 | `src/test/` (the directory) | — | **removed** (empty after the moves) | verified | n/a |
 
-### 2.3 `financial-tests/equivalence/` — the ADR-006 canonical framework (406 files; corpus location contractual)
+### 2.3 `src/tests/equivalence/` — the ADR-006 canonical framework (406 files; corpus location contractual)
 
 | Original | New Location | Action | Status | Correctness Review |
 |---|---|---|---|---|

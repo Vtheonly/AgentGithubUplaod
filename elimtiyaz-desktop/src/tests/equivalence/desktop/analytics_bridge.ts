@@ -16,17 +16,17 @@
  * executive-statistics derivations (the replacements) are re-exported
  * below for the NEW `deriveExecutiveStats` op.
  */
-import type { Payment, PaymentCategory, PaymentMethod } from "../../../src/domain/model/payment";
+import type { Payment, PaymentCategory, PaymentMethod } from "../../../domain/model/payment";
 import {
   derivePaymentStats,
   deriveCategoryMix,
   deriveMethodMix,
   derivePareto,
   deriveAgingComposition,
-} from "../../../src/features/dashboard/components/analytics/analytics-derivations";
-import { daysBetweenFloor } from "../../../src/domain/calc/shared/dates";
-import { agingBucketFromDays } from "../../../src/domain/calc/payment/queries";
-import type { DebtByAgingBucket } from "../../../src/domain/model/operations";
+} from "../../../features/dashboard/components/analytics/analytics-derivations";
+import { daysBetweenFloor } from "../../../domain/calc/shared/dates";
+import { agingBucketFromDays } from "../../../domain/calc/payment/queries";
+import type { DebtByAgingBucket } from "../../../domain/model/operations";
 
 export { derivePaymentStats, deriveCategoryMix, deriveMethodMix, derivePareto, deriveAgingComposition };
 export { daysBetweenFloor as daysBetweenFloorFor, agingBucketFromDays as agingBucketFor };
@@ -43,7 +43,7 @@ export {
   deriveServiceYield,
   deriveEnrollmentDynamics,
   deriveTripleRiskSummary,
-} from "../../../src/features/dashboard/components/analytics/executive-statistics";
+} from "../../../features/dashboard/components/analytics/executive-statistics";
 
 // T-453 (T-447 mirror, PARITY-006 item 7): the canonical POOLED all-categories
 // T1/T2/T3 derivation + the non-wave summary, imported AND re-exported to the
@@ -55,7 +55,7 @@ import {
   derivePooledTrancheWaves,
   deriveNonWaveSummary,
   emptyPooledWave,
-} from "../../../src/domain/calc/payment/tranche-waves";
+} from "../../../domain/calc/payment/tranche-waves";
 export { derivePooledTrancheWaves, deriveNonWaveSummary, emptyPooledWave };
 
 /** CanonicalPayment (centimes) → desktop Payment (DZD) for the analytics slice. */
@@ -154,7 +154,7 @@ export function collectionRateFromTotals(annualRevenue: number, outstanding: num
 
 import {
   deriveYearOverYear,
-} from "../../../src/features/dashboard/components/analytics/analytics-derivations";
+} from "../../../features/dashboard/components/analytics/analytics-derivations";
 
 export { deriveYearOverYear };
 
@@ -364,7 +364,7 @@ export function deriveTrancheStripTotalsFor(
 
 // ── Demographics (supabase-dashboard-repository.demographics — pure body) ──
 
-import { GRADE_LEVEL_LABELS_FR } from "../../../src/domain/model/student";
+import { GRADE_LEVEL_LABELS_FR } from "../../../domain/model/student";
 
 export interface DemographicSliceBridge {
   label: string;

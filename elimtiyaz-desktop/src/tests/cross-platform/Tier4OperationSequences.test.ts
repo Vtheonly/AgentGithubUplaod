@@ -32,7 +32,7 @@ import {
   type ParentSummaryCrossCheck,
   type PaymentCrossCheck,
   type InstallmentCrossCheck,
-} from "../../../financial-tests/equivalence/android_mirror/kotlin_mirror_engine";
+} from "../equivalence/android_mirror/kotlin_mirror_engine";
 import { computeAccountBalance as computeAccountBalanceDesktop,
   computeParentSummary as computeParentSummaryDesktop,
 } from "../../domain/calc/ledger/balance";

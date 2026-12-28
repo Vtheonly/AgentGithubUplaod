@@ -20,9 +20,9 @@
  *      - LIFO reversal conservation: Σ reverts ≤ original allocation (INV-8)
  *
  * The same generator is used by the Android runner
- * (`financial-tests/equivalence/generators/scenario_generator.ts`) so both
+ * (`src/tests/equivalence/generators/scenario_generator.ts`) so both
  * platforms process the exact same scenarios. The cross-platform comparison
- * happens in `financial-tests/equivalence/comparison/comparator.ts`.
+ * happens in `src/tests/equivalence/comparison/comparator.ts`.
  */
 import { describe, test, expect } from "vitest";
 import {

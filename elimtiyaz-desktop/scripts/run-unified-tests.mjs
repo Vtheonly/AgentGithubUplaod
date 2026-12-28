@@ -66,7 +66,7 @@ import { fileURLToPath } from "node:url";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const DESKTOP_ROOT = path.resolve(__dirname, "..");
-const EQUIV = path.join(DESKTOP_ROOT, "financial-tests", "equivalence");
+const EQUIV = path.join(DESKTOP_ROOT, "src", "tests", "equivalence");
 const REPORTS_DIR = path.join(DESKTOP_ROOT, "test-reports");
 
 // ─── CLI ───────────────────────────────────────────────────────────────────
@@ -232,7 +232,7 @@ if (runLayer(2)) {
 
   // 2.1 deterministic scenario generation (issue §23: same seed → same scenarios)
   process.stdout.write("  [2.1] generating scenarios (seed=42, count=500)…\n");
-  const gen = run(TSX[0], [TSX[1], "financial-tests/equivalence/generators/scenario_generator.ts", "--count=500", "--seed=42"]);
+  const gen = run(TSX[0], [TSX[1], "src/tests/equivalence/generators/scenario_generator.ts", "--count=500", "--seed=42"]);
   eq.generator = { ok: gen.code === 0 };
   if (gen.code !== 0) {
     console.log("  ✗ generator FAILED"); console.log(gen.stderr.slice(0, 800));
@@ -247,7 +247,7 @@ if (runLayer(2)) {
   // 2.2 the desktop runner — GATING
   if (eq.generator.ok) {
     process.stdout.write("  [2.2] desktop runner (the canonical TS engine)…\n");
-    const dr = run(TSX[0], [TSX[1], "financial-tests/equivalence/desktop/desktop_runner.ts", "--generated"]);
+    const dr = run(TSX[0], [TSX[1], "src/tests/equivalence/desktop/desktop_runner.ts", "--generated"]);
     const m = (dr.stdout + dr.stderr).match(/Desktop runner: (\d+) passed, (\d+) failed, (\d+) errored \(of (\d+) total\)/);
     eq.desktopRunner = m
       ? { passed: +m[1], failed: +m[2], errored: +m[3], total: +m[4], ok: dr.code === 0 }
@@ -259,7 +259,7 @@ if (runLayer(2)) {
   // 2.3 the android-mirror runner — GATING (execution; skips are reported)
   if (eq.generator.ok) {
     process.stdout.write("  [2.3] android-mirror runner (the Kotlin-port TS engine)…\n");
-    const mr = run(TSX[0], [TSX[1], "financial-tests/equivalence/android_mirror/android_mirror_runner.ts", "--generated"]);
+    const mr = run(TSX[0], [TSX[1], "src/tests/equivalence/android_mirror/android_mirror_runner.ts", "--generated"]);
     const m = (mr.stdout + mr.stderr).match(/Android mirror runner: (\d+) passed, (\d+) failed, (\d+) errored, (\d+) skipped \(of (\d+) total\)/);
     eq.mirrorRunner = m
       ? { passed: +m[1], failed: +m[2], errored: +m[3], skipped: +m[4], total: +m[5], ok: mr.code === 0 }
@@ -272,7 +272,7 @@ if (runLayer(2)) {
   //     PARITY-005 close promotion, T-459: the mirror is CALC-001-clean)
   if (eq.generator.ok) {
     process.stdout.write("  [2.4] tier-4 comparison (desktop vs mirror)…\n");
-    const t4 = run(TSX[0], [TSX[1], "financial-tests/equivalence/comparison/tier4_comparator.ts"]);
+    const t4 = run(TSX[0], [TSX[1], "src/tests/equivalence/comparison/tier4_comparator.ts"]);
     const out = t4.stdout + t4.stderr;
     const passed = out.match(/Scenarios passed \(equivalent\): (\d+) \/ (\d+)/);
     const skipped = out.match(/Scenarios skipped [^:]*: (\d+)/);
@@ -311,7 +311,7 @@ if (runLayer(2)) {
       }
     }
     const sc = run(TSX[0], [
-      TSX[1], "financial-tests/equivalence/comparison/comparator.ts",
+      TSX[1], "src/tests/equivalence/comparison/comparator.ts",
       "--desktop-dir", path.join(EQUIV, "results", "desktop"),
       "--android-dir", tempDir,
     ]);
@@ -365,7 +365,7 @@ if (runLayer(3)) {
   env3.backend = {
     available: Boolean(pgEnv),
     reason: pgEnv
-      ? "EQUIVALENCE_BACKEND_PGURL set — run: npx tsx financial-tests/equivalence/backend/backend_runner.ts (transaction-rollback isolated)"
+      ? "EQUIVALENCE_BACKEND_PGURL set — run: npx tsx src/tests/equivalence/backend/backend_runner.ts (transaction-rollback isolated)"
       : "ENVIRONMENT-GATED: no live PostgreSQL provisioned (set EQUIVALENCE_BACKEND_PGURL or pass --database/--host/--port to the backend runner); live server verification is owned by the verify_t-XXX.sql convention (AGENTS.md §11.1, ADR-006's recorded deviation)",
   };
   console.log(`  [3.2] backend runner: ${pgEnv ? "AVAILABLE" : "ENVIRONMENT-GATED"}`);

@@ -37,5 +37,10 @@
       "@config/*": ["./src/config/*"]
     }
   },
+  // Standalone tsx programs run in the financial pipeline, outside the app build.
+  "exclude": [
+    "src/tests/equivalence/**/*_runner.ts",
+    "src/tests/equivalence/comparison/tier4_comparator.ts"
+  ],
   "include": ["src", "electron", "vite.config.ts"]
 }

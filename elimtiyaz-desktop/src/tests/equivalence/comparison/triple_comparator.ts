@@ -20,7 +20,7 @@
  *   - exit code 0 when no discrepancy, 1 otherwise.
  *
  * Usage:
- *   npx tsx financial-tests/equivalence/comparison/triple_comparator.ts
+ *   npx tsx src/tests/equivalence/comparison/triple_comparator.ts
  */
 import * as fs from "node:fs";
 import * as path from "node:path";

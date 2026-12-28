@@ -20,7 +20,7 @@
 // Scope: the desktop's own TypeScript (src/, electron/, scripts/) — the
 // trees the desktop tsconfig covers. Explicitly NOT linted:
 //   - supabase/**  — Deno Edge Functions + SQL (Deno toolchain owns lint)
-//   - financial-tests/** — equivalence frameworks run by dedicated suites
+//   - src/tests/equivalence/** — equivalence frameworks run by dedicated suites
 //   - build output (dist, dist-electron, release, coverage, node_modules)
 // ============================================================================
 import tseslint from "typescript-eslint";
@@ -36,7 +36,7 @@ export default tseslint.config(
       "release/**",
       "coverage/**",
       "supabase/**",
-      "financial-tests/**",
+      "src/tests/equivalence/**",
     ],
   },
 

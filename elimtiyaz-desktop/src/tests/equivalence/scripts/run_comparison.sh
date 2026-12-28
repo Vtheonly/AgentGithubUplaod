@@ -8,12 +8,12 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 EQUIV_DIR="$(dirname "$SCRIPT_DIR")"
-REPO_ROOT="$(cd "$EQUIV_DIR/../.." && pwd)"
+REPO_ROOT="$(cd "$EQUIV_DIR/../../.." && pwd)"
 cd "$REPO_ROOT"
 
-npx tsx financial-tests/equivalence/comparison/comparator.ts "$@"
+npx tsx src/tests/equivalence/comparison/comparator.ts "$@"
 
 echo ""
 echo "─── Comparator complete ───"
-echo "Reports: financial-tests/equivalence/reports/"
-echo "Regression cases: financial-tests/equivalence/regression/"
+echo "Reports: src/tests/equivalence/reports/"
+echo "Regression cases: src/tests/equivalence/regression/"

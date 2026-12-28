@@ -12,20 +12,18 @@ Three testing systems evolved independently inside `elimtiyaz-desktop/` (issue #
 
 1. `src/tests/` — 216 files (the main Vitest suite: domain, features, infrastructure, integration, security, RBAC, UI, AI, performance, `_helpers/`).
 2. `src/test/` — 12 files (the `cross-platform/` Tier-2/Tier-4 Vitest suites + `setup.ts`) — a **second Vitest root** discovered by the same `include` globs, purely a historical naming accident (`test` vs `tests`).
-3. `financial-tests/equivalence/` — 406 files (the ADR-006 canonical equivalence framework: 319 scenario JSONs, 69 regression artifacts, desktop/android-mirror/backend/android runners, 3 comparators, the property-based generator, shell entry points) — executed through its own `tsx` runners and shell scripts, **outside** `npm test`.
+3. `src/tests/equivalence/` — 406 files (the ADR-006 canonical equivalence framework: 319 scenario JSONs, 69 regression artifacts, desktop/android-mirror/backend/android runners, 3 comparators, the property-based generator, shell entry points) — executed through its own `tsx` runners and shell scripts, **outside** `npm test`.
 
-The fragmentation costs (registered as TEST-307): two commands must be remembered and run (`npm test` + the shell pipeline) — a session that runs only `npm test` silently skips the whole equivalence corpus; the `src/test` vs `src/tests` split forces triple `include` globs and a coverage-exclude exception; and the cross-directory imports (`src/test/cross-platform/*` → `../../../financial-tests/equivalence/android_mirror/kotlin_mirror_engine`) make the Vitest suite structurally dependent on a directory the Vitest config never declares.
+The fragmentation costs (registered as TEST-307): two commands must be remembered and run (`npm test` + the shell pipeline) — a session that runs only `npm test` silently skips the whole equivalence corpus; the `src/test` vs `src/tests` split forces triple `include` globs and a coverage-exclude exception; and the cross-directory imports (`src/test/cross-platform/*` → `../equivalence/android_mirror/kotlin_mirror_engine`) make the Vitest suite structurally dependent on a directory the Vitest config never declares.
 
-## The hard external constraint (the discovery that shaped the design)
+## Shared scenario location
 
-`financial-tests/equivalence/scenarios/` is a **cross-repo contract**: the Android repository's `AndroidEquivalenceTest.kt` reads the corpus IN PLACE at the fixed sibling path `../AgentGithubUplaod/elimtiyaz-desktop/financial-tests/equivalence/scenarios` (ADR-006 decision 4; `docs/testing/cross-platform.md` §2.1 resolution order, steps 4–5). The Android repo is not modifiable from this session. **Therefore the scenario corpus (and the framework that owns it) must keep its physical location** — moving it under a new "unified root" would break the real-Kotlin runner on the standard three-repo layout, which is the exact coverage-reduction the issue forbids (§32: "Keep Real Kotlin and Real Backend Verification").
+Desktop and Android use the same files under `elimtiyaz-desktop/src/tests/equivalence/scenarios`. Both Kotlin test classes resolve the sibling desktop checkout. Update both checkouts together.
 
 ## Decision
 
-**One architecture, one entry point, layered execution — not one physical mega-directory.**
-
-1. **One Vitest test root: `src/tests/`.** `src/test/cross-platform/*` moves to `src/tests/cross-platform/` and `src/test/setup.ts` moves to `src/tests/_helpers/setup.ts` (extending the EXISTING shared-support directory — AGENTS.md §15.45d already names `_helpers` as the one shared-helper location). `src/test/` is then deleted. The move is depth-preserving: both old and new locations sit two levels under `src/`, so every `../../../financial-tests/...` relative import keeps resolving unchanged. (Issue §10/§40 acceptance: "no permanent split between `src/test` and `src/tests`".)
-2. **The equivalence framework stays at `financial-tests/equivalence/` — its location is contractual** (see constraint above), but it is ABSORBED into the unified architecture as execution Layer 2 (below), documented as part of ONE testing system in `docs/testing/unified-architecture.md` (the architecture map + the migration manifest the issue §38 requires). This satisfies the issue's real rule — "organization based on testing responsibility, not historical evolution" — at the orchestration level, where it is true for every consumer of the tests.
+1. **One test root** under `src/tests/`, including Vitest tests, helpers and financial fixtures.
+2. **One financial framework** under `src/tests/equivalence/`. Vitest discovers the RPC contract suite and the unified runner executes the generated corpus separately.
 3. **One authoritative entry point: `npm test`** (issue §30). `npm test` invokes `scripts/run-unified-tests.mjs`, which orchestrates the layers:
    - **Layer 1 — Vitest full suite** (`src/tests/**`): unit/domain, features/UI, infrastructure, integration, performance, security/RBAC, cross-platform (Tier-2/Tier-4 + scenario corpus in-process).
    - **Layer 2 — Equivalence TS pipeline** (out-of-process, deterministic): scenario generator (seeded) → desktop runner → android-mirror runner → tier-4 comparator (desktop vs mirror, centime-exact). Produces the result artifacts + equivalence report.
@@ -50,7 +48,7 @@ The fragmentation costs (registered as TEST-307): two commands must be remembere
 
 ## Affected components
 
-`elimtiyaz-desktop/src/test/**` (moved), `elimtiyaz-desktop/src/tests/**` (absorbs), `elimtiyaz-desktop/vitest.config.ts`, `elimtiyaz-desktop/package.json` (test scripts), `elimtiyaz-desktop/scripts/run-unified-tests.mjs` (NEW), `elimtiyaz-desktop/financial-tests/equivalence/comparison/comparator.ts` (TEST-308 fix), `docs/testing/unified-architecture.md` (NEW), AGENTS.md §11, `docs/testing/strategy.md`, `docs/testing/cross-platform.md`, the registries.
+`elimtiyaz-desktop/src/test/**` (moved), `elimtiyaz-desktop/src/tests/**` (absorbs), `elimtiyaz-desktop/vitest.config.ts`, `elimtiyaz-desktop/package.json` (test scripts), `elimtiyaz-desktop/scripts/run-unified-tests.mjs` (NEW), `elimtiyaz-desktop/src/tests/equivalence/comparison/comparator.ts` (TEST-308 fix), `docs/testing/unified-architecture.md` (NEW), AGENTS.md §11, `docs/testing/strategy.md`, `docs/testing/cross-platform.md`, the registries.
 
 ## Related problems
 

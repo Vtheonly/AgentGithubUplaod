@@ -40,4 +40,4 @@ T-048
 
 ## Verification
 
-A fresh Supabase project provisioned from this chain alone passes the financial equivalence suites (`financial-tests/equivalence/`) and contains the tables/RPCs the website and Android code actually call.
+A fresh Supabase project provisioned from this chain alone passes the financial equivalence suites (`src/tests/equivalence/`) and contains the tables/RPCs the website and Android code actually call.

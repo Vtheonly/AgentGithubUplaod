@@ -8,7 +8,7 @@
  * The original 8 YAML scenario files (`financial-tests/scenarios/*.yml`) were
  * RETIRED 2026-09-03 (T-043 pass 2, ADR-006): every scenario's semantics live
  * on in BOTH surviving places — the JSON corpus
- * (`financial-tests/equivalence/scenarios/`: 001..012 mirror these cases) and
+ * (`src/tests/equivalence/scenarios/`: 001..012 mirror these cases) and
  * this runner's hardcoded set. The .yml tree was documentation-only drift-bait
  * (DEAD-004): neither this runner nor the Kotlin runner ever READ the files.
  *

@@ -1497,8 +1497,8 @@ object AndroidEquivalenceRunner {
 
     @JvmStatic
     fun main(args: Array<String>) {
-        val scenariosDir = File(args.getOrElse(0) { "financial-tests/equivalence/scenarios" })
-        val outputDir = File(args.getOrElse(1) { "financial-tests/equivalence/results/android" })
+        val scenariosDir = File(args.getOrElse(0) { "src/tests/equivalence/scenarios" })
+        val outputDir = File(args.getOrElse(1) { "src/tests/equivalence/results/android" })
         runAll(scenariosDir, outputDir)
     }
 }
