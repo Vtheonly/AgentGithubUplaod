@@ -180,6 +180,8 @@ export interface TimetableRepository {
   observeVersions(academicYearId: string): Observable<TimetableVersion[]>;
   observeEntries(versionId: string): Observable<TimetableScheduleEntry[]>;
   /** The PUBLISHED schedule of an academic year (the canonical live EDT). */
+  /** Await a complete published snapshot, including on cold start. */
+  readPublishedEntries(academicYearId: string): Promise<Result<TimetableScheduleEntry[]>>;
   observePublishedEntries(
     academicYearId: string,
   ): Observable<TimetableScheduleEntry[]>;

@@ -178,7 +178,7 @@ describe("context and stream limits", () => {
     expect(fetch).toHaveBeenCalledTimes(2);
   });
   it("marks shortened samples even when the source was complete", () => {
-    const raw = JSON.stringify({truncated:false, rows:Array(200).fill("row")});
+    const raw = JSON.stringify({ truncated: false, rows: Array(200).fill("row") });
     expect(JSON.parse(summarizeTool(raw, 550)).truncated).toBe(true);
   });
 
@@ -247,5 +247,71 @@ describe("chart fidelity", () => {
   });
   it("draws a complete ring for one nonzero slice", () => {
     expect(draw("donut", [[0, 8]]).querySelector("circle[stroke-width]")).toBeTruthy();
+  });
+});
+
+describe("Published timetable shortcuts", () => {
+  const first = {
+    academicYearId: "y",
+    versionId: "v",
+    classId: "c",
+    teacherId: "t",
+    roomId: "r",
+    day: "sunday",
+    periodIndex: 1,
+  };
+  const schedule = [
+    first,
+    { ...first },
+    { ...first, classId: "other", teacherId: null, roomId: null, day: "monday", periodIndex: 2 },
+  ];
+  const source = {
+    ...repositories,
+    academicYears: { observeAll: () => ({ get: () => [{ id: "y", code: "2026-2027", isCurrent: true }] }) },
+    timetable: { readPublishedEntries: async () => result(schedule) },
+  } as unknown as Repositories;
+  it.each([
+    ["timetable_periods", 3],
+    ["timetable_classes", 2],
+    ["timetable_teachers", 1],
+    ["timetable_rooms", 1],
+    ["timetable_missing_room", 1],
+    ["timetable_missing_teacher", 1],
+    ["timetable_teacher_clashes", 1],
+    ["timetable_room_clashes", 1],
+    ["timetable_class_clashes", 1],
+  ] as const)("reports %s for the visible published year", async (name, expected) => {
+    const data = JSON.parse(await executeSystemTool(name, {}, source));
+    expect(data.value).toBe(expected);
+    expect(data.answer).toContain("2026-2027");
+  });
+  it.each(["chart_timetable_days", "chart_timetable_slots"])(
+    "groups %s in chronological order",
+    async (name) => {
+      const data = JSON.parse(await executeSystemTool(name, {}, source));
+      expect(data.artifact.series[0].data).toEqual([2, 1]);
+      expect(data.artifact.categories).toEqual(
+        name === "chart_timetable_days" ? ["Dimanche", "Lundi"] : ["P1", "P2"],
+      );
+    },
+  );
+  it("routes all dashboard enum operations exactly and rejects unrelated tools", async () => {
+    const { dashboardSchemas } = await import("../../core/ai/tools/focused-tools");
+    for (const schema of dashboardSchemas) {
+      for (const operation of schema.function.parameters.properties.operation.enum!) {
+        expect(await executeSystemTool(schema.function.name, { operation }, repositories)).toEqual(
+          await executeSystemTool(operation, {}, repositories),
+        );
+      }
+      expect(
+        JSON.parse(
+          await executeSystemTool(
+            schema.function.name,
+            { operation: "propose_payment_reminder" },
+            repositories,
+          ),
+        ),
+      ).toHaveProperty("error");
+    }
   });
 });

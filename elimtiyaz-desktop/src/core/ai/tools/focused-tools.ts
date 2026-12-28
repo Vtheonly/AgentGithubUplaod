@@ -1,3 +1,4 @@
+import { timetableCommands, executeTimetableTool } from "./timetable-tools";
 import type { Repositories } from "../../../app/providers/repository-provider";
 import { AGING_BUCKET_LABELS_FR } from "../../../domain/model/payment";
 import type { ToolDefinition } from "../agent-types";
@@ -22,10 +23,32 @@ const plots = {
   chart_debt_by_age: "Créances par ancienneté",
   chart_debtors_by_age: "Débiteurs par ancienneté",
 } as const;
-type Name = keyof typeof metrics | keyof typeof plots;
+type Name = keyof typeof metrics | keyof typeof plots | keyof typeof timetableCommands;
+
+// Two enum schemas keep all 13 dashboard operations in the proxy budget.
+function dashboardSchema(name: string, description: string, operations: string[]): ToolDefinition {
+  return {
+    type: "function",
+    function: {
+      name,
+      description,
+      parameters: {
+        type: "object",
+        properties: { operation: { type: "string", description: "Opération exacte", enum: operations } },
+        required: ["operation"],
+      },
+    },
+  };
+}
+export const dashboardSchemas = [
+  dashboardSchema("dashboard_metric", "Indicateur global du tableau de bord", Object.keys(metrics)),
+  dashboardSchema("dashboard_chart", "Graphique du tableau de bord sans filtre", Object.keys(plots)),
+];
+
 export const FOCUSED_TOOLS: ToolDefinition[] = [
   ...Object.entries(metrics).map(([name, [, title]]) => [name, title]),
   ...Object.entries(plots),
+  ...Object.entries(timetableCommands),
 ].map(([name, description]) => ({
   type: "function",
   function: { name, description, parameters: { type: "object", properties: {} } },
@@ -79,6 +102,9 @@ export function matchFocusedRequest(input: string): Name | undefined {
     )
     .replace(/^les /, "")
     .replace(/ (?:chart|graph)$/, "");
+  for (const [name, label] of Object.entries(timetableCommands)) {
+    if (text === label.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()) return name as Name;
+  }
   return commands.find(([, pattern]) => pattern.test(text))?.[0];
 }
 
@@ -105,11 +131,23 @@ export async function executeFocusedTool(
   args: Record<string, unknown>,
   repos: Repositories,
 ): Promise<string> {
+  const group = dashboardSchemas.find((s) => s.function.name === name);
+  if (group) {
+    if (
+      Object.keys(args).length !== 1 ||
+      typeof args.operation !== "string" ||
+      !group.function.parameters.properties.operation.enum?.includes(args.operation)
+    )
+      return unavailable();
+    return executeFocusedTool(args.operation, {}, repos);
+  }
   if (Object.keys(args).length)
     return JSON.stringify({
       error: "Cet outil ne prend aucun filtre. Précisez la portée avant de continuer.",
     });
   try {
+    if (Object.hasOwn(timetableCommands, name))
+      return await executeTimetableTool(name as keyof typeof timetableCommands, repos);
     if (Object.hasOwn(metrics, name)) {
       const [key, label] = metrics[name as keyof typeof metrics];
       const result = await repos.dashboard.kpis();

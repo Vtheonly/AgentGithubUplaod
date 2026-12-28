@@ -57,7 +57,7 @@ export function TimetableEntryDialog({
   const [day, setDay] = useState<TimetableDay>(entry.day);
   const [periodIndex, setPeriodIndex] = useState<number>(entry.periodIndex);
   const [roomId, setRoomId] = useState<string>(entry.roomId ?? "");
-  const [teacherId, setTeacherId] = useState<string>(entry.teacherId ?? "");
+  const teacherId = entry.teacherId ?? "";
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -179,19 +179,8 @@ export function TimetableEntryDialog({
             </select>
           </label>
           <label className="flex flex-col gap-1 text-xs">
-            Enseignant
-            <select
-              className="rounded-md border border-border bg-background px-2 py-1.5 text-xs"
-              value={teacherId}
-              onChange={(e) => setTeacherId(e.target.value)}
-            >
-              <option value="">— Non affecté —</option>
-              {[...names.teachers.entries()].map(([id, name]) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
-            </select>
+            Enseignant du programme
+            <span className="py-2 font-medium">{names.teachers.get(teacherId) ?? "À affecter dans le programme de la classe"}</span>
           </label>
           <label className="flex flex-col gap-1 text-xs">
             Salle
@@ -200,8 +189,8 @@ export function TimetableEntryDialog({
               value={roomId}
               onChange={(e) => setRoomId(e.target.value)}
             >
-              <option value="">— Aucune —</option>
-              {rooms.map((r) => (
+              <option disabled value="">Choisir une salle</option>
+              {rooms.filter(r => r.isActive).map((r) => (
                 <option key={r.id} value={r.id}>
                   {r.code} — {r.name}
                 </option>
@@ -246,7 +235,7 @@ export function TimetableEntryDialog({
             <Button size="sm" variant="outline" className="h-8 text-xs" onClick={onClose}>
               Annuler
             </Button>
-            <Button size="sm" className="h-8 text-xs" disabled={busy} onClick={() => void save()}>
+            <Button size="sm" className="h-8 text-xs" disabled={busy || !teacherId || !roomId} onClick={() => void save()}>
               <Lock className="h-3.5 w-3.5" />
               Valider l'ajustement
             </Button>

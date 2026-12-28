@@ -340,10 +340,10 @@ describe("T-260 — system tool definitions", () => {
       "propose_batch_reminders",
       "propose_payment_plan",
       "recommend_interventions",
-      "count_students", "count_parents", "count_staff", "current_month_revenue",
-      "outstanding_balance", "past_due_amount", "chart_monthly_revenue", "chart_cumulative_revenue",
-      "chart_students_by_grade", "chart_students_by_age", "chart_students_by_gender",
-      "chart_debt_by_age", "chart_debtors_by_age",
+      "dashboard_metric", "dashboard_chart",
+      "timetable_periods", "timetable_classes", "timetable_teachers", "timetable_rooms",
+      "timetable_missing_teacher", "timetable_missing_room", "timetable_teacher_clashes",
+      "timetable_class_clashes", "timetable_room_clashes", "chart_timetable_days", "chart_timetable_slots",
     ]);
     // No accidental duplicates — the EF would forward them all.
     expect(new Set(names).size).toBe(40);

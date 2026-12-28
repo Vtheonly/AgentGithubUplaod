@@ -34,7 +34,7 @@ export interface AgentRunOptions {
 type TaskComplexity = "FAST_SEARCH" | "MODERATE_INSPECTION" | "HEAVY_REASONING";
 
 const SYSTEM_PROMPT = `Assistant scolaire El-Imtiyaz. Répondez brièvement en français sans exposer votre raisonnement.
-Utilisez l’outil de lecture le plus précis pour chaque chiffre. Les outils chart_* dessinent directement les graphiques.
+Utilisez l’outil de lecture le plus précis pour chaque chiffre. Les outils chart_* et dashboard_chart dessinent directement les graphiques. Les outils timetable_* lisent uniquement le planning publié visible de l’année courante.
 Réservez les indicateurs sans paramètres au tableau de bord global. Respectez tous les filtres.
 Recherchez les entités sans inventer d’identifiants. Présentez les montants en DZD.
 Ne fabriquez aucune valeur. Ne généralisez jamais un échantillon tronqué. Demandez une précision si nécessaire.

@@ -19,6 +19,7 @@
  */
 
 import { tableLabel } from "../../../shared/ui/table-label";
+import { ClassHandouts } from "./class-handouts";
 import { useMemo, useState, useEffect } from "react";
 import {
   AlertTriangle,
@@ -216,7 +217,7 @@ export function TimetableTab({ onOpenClasses }: { onOpenClasses?: () => void } =
             })),
           assignments: allAssignments,
           subjects,
-          teachers: personnel.map((p) => ({
+          teachers: personnel.filter(p => p.staffCategory === "teacher" && p.status === "active").map((p) => ({
             id: p.id,
             name: `${p.firstName} ${p.lastName}`.trim(),
           })),
@@ -262,6 +263,8 @@ export function TimetableTab({ onOpenClasses }: { onOpenClasses?: () => void } =
     return versions.find((v) => v.status === "published") ?? versions[0];
   }, [versions, selectedVersionId]);
 
+  const sheetSubtitle = [year.code, selectedVersion &&
+    `v${selectedVersion.versionNumber} · ${TIMETABLE_VERSION_STATUS_LABELS_FR[selectedVersion.status]}`].filter(Boolean).join(" · ");
   const draftEntries = useObservable(
     () =>
       selectedVersion
@@ -951,8 +954,13 @@ export function TimetableTab({ onOpenClasses }: { onOpenClasses?: () => void } =
                 </div>
               </div>
             ) : (
+              <>
+              {viewMode === "class" && classViewEntityId && (
+                <ClassHandouts selected={classViewEntityId} configuration={configuration}
+                  entries={entries} names={names} subtitle={sheetSubtitle} />
+              )}
               <TimetableGrid
-                subtitle={[year.code, selectedVersion && `v${selectedVersion.versionNumber} · ${TIMETABLE_VERSION_STATUS_LABELS_FR[selectedVersion.status]}`].filter(Boolean).join(" · ")}
+                subtitle={sheetSubtitle}
                 configuration={configuration}
                 entries={entries}
                 viewMode={viewMode}
@@ -966,6 +974,7 @@ export function TimetableTab({ onOpenClasses }: { onOpenClasses?: () => void } =
                 editable={editable}
                 onEntryClick={(e) => editable && setAdjustEntry(e)}
               />
+              </>
             )}
           </CardContent>
         </Card>

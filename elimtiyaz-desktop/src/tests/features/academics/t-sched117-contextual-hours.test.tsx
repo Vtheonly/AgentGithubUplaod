@@ -228,6 +228,7 @@ const PERSONNEL: Array<Record<string, unknown>> = [
     firstName: "Sarah",
     lastName: "Amrani",
     staffCategory: "teacher",
+    status: "active",
     roleId: "teacher",
   },
 ];

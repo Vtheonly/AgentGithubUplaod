@@ -54,7 +54,7 @@ import {
   slotAssignmentFromEntry,
   TIMETABLE_CONSTRAINT_KINDS,
 } from "../../../domain/model/timetable";
-import { blockingMoveViolations, validateTimetable } from "../../../domain/calc/timetable/constraints";
+import { publicationErrors, blockingMoveViolations, validateTimetable } from "../../../domain/calc/timetable/constraints";
 import {
   analyzeTimetableFeasibility,
   feasibilityErrorMessage,
@@ -204,8 +204,8 @@ export class SupabaseTimetableRepository implements TimetableRepository {
     new SubjectBehavior<Map<string, TimetableVersion[]>>(new Map());
   private readonly entriesSubject =
     new SubjectBehavior<Map<string, TimetableScheduleEntry[]>>(new Map());
-  private readonly publishedSubject =
-    new SubjectBehavior<Map<string, TimetableScheduleEntry[]>>(new Map());
+  private readonly published = new Map<string, SubjectBehavior<TimetableScheduleEntry[]>>();
+  private readonly publishedRequests = new Map<string, number>();
 
   constructor(private readonly client: SupabaseClient) {
     void this.refreshRooms();
@@ -253,20 +253,30 @@ export class SupabaseTimetableRepository implements TimetableRepository {
     const map = new Map(this.versionsSubject.get());
     map.set(academicYearId, (data ?? []).map(mapVersionRow));
     this.versionsSubject.set(map);
+    if (this.published.has(academicYearId)) await this.refreshPublished(academicYearId);
+  }
+
+  // Truncated versions can hide collisions or lose locked and carried lessons.
+  private async readEntries(versionId: string): Promise<Result<TimetableScheduleEntry[]>> {
+    try {
+      const rows = await paginateKeyset<{ id: string }>(async after => {
+        let query = this.client.from("timetable_entries").select("*")
+          .eq("version_id", versionId).order("id").limit(1000);
+        if (after) query = query.gt("id", after);
+        const { data, error } = await query;
+        return { data, error };
+      });
+      return Ok(rows.map(mapEntryRow).sort((a,b) => a.periodIndex - b.periodIndex));
+    } catch {
+      return Err(Errors.validation("Lecture de l’emploi du temps incomplète. Réessayez."));
+    }
   }
 
   private async refreshEntries(versionIds: string[]): Promise<void> {
-    if (versionIds.length === 0) return;
-    const { data } = await this.client
-      .from("timetable_entries")
-      .select("*")
-      .in("version_id", versionIds)
-      .order("period_index");
-    const map = new Map(this.entriesSubject.get());
-    for (const vid of versionIds) {
-      map.set(vid, (data ?? []).filter((r) => r.version_id === vid).map(mapEntryRow));
+    for (const versionId of versionIds) {
+      const read = await this.readEntries(versionId);
+      if (read.ok) this.entriesSubject.set(new Map(this.entriesSubject.get()).set(versionId, read.value));
     }
-    this.entriesSubject.set(map);
   }
 
   private async audit(
@@ -588,39 +598,33 @@ export class SupabaseTimetableRepository implements TimetableRepository {
     return sub;
   }
 
-  observePublishedEntries(
-    academicYearId: string,
-  ): Observable<TimetableScheduleEntry[]> {
-    const sub = new SubjectBehavior<TimetableScheduleEntry[]>(
-      this.publishedSubject.get().get(academicYearId) ?? [],
-    );
-    const refresh = async (): Promise<void> => {
-      const { data: version } = await this.client
-        .from("timetable_versions")
-        .select("id")
-        .eq("academic_year_id", academicYearId)
-        .eq("status", "published")
-        .maybeSingle();
-      if (!version) {
-        const map = new Map(this.publishedSubject.get());
-        map.set(academicYearId, []);
-        this.publishedSubject.set(map);
-        return;
-      }
-      const { data } = await this.client
-        .from("timetable_entries")
-        .select("*")
-        .eq("version_id", version.id)
-        .order("period_index");
-      const map = new Map(this.publishedSubject.get());
-      map.set(academicYearId, (data ?? []).map(mapEntryRow));
-      this.publishedSubject.set(map);
-    };
-    this.versionsSubject.subscribe(() => {
-      void refresh();
-    });
-    void refresh();
-    return sub;
+  async readPublishedEntries(academicYearId: string): Promise<Result<TimetableScheduleEntry[]>> {
+    if (!academicYearId) return Ok([]);
+    try {
+      const { data, error } = await this.client.from("timetable_versions").select("id")
+        .eq("academic_year_id", academicYearId).eq("status", "published").maybeSingle();
+      if (error) return Err(supabaseErrorToAppError(error));
+      return data ? this.readEntries(data.id) : Ok([]);
+    } catch {
+      return Err(Errors.validation("Impossible de lire la version publiée."));
+    }
+  }
+
+  private async refreshPublished(year: string): Promise<void> {
+    const request = (this.publishedRequests.get(year) ?? 0) + 1;
+    this.publishedRequests.set(year, request);
+    const result = await this.readPublishedEntries(year);
+    if (result.ok && this.publishedRequests.get(year) === request) this.published.get(year)?.set(result.value);
+  }
+
+  observePublishedEntries(academicYearId: string): Observable<TimetableScheduleEntry[]> {
+    let stream = this.published.get(academicYearId);
+    if (!stream) {
+      stream = new SubjectBehavior<TimetableScheduleEntry[]>([]);
+      this.published.set(academicYearId, stream);
+    }
+    void this.refreshPublished(academicYearId);
+    return stream;
   }
 
   // ========================================================================
@@ -672,7 +676,7 @@ export class SupabaseTimetableRepository implements TimetableRepository {
       const teacherIds = [...new Set(csRows.map(r => r.teacher_id).filter((id): id is string => typeof id === "string" && id.length > 0))];
       const [studentRows, personRows] = await Promise.all([
         classIds.length ? readAll("students", "id, class_id", { in: ["class_id", classIds], isNull: "deleted_at" }) : Promise.resolve([]),
-        teacherIds.length ? readAll("personnel", "id, first_name, last_name", { in: ["id", teacherIds], isNull: "deleted_at" }) : Promise.resolve([]),
+        teacherIds.length ? readAll("personnel", "id, first_name, last_name", { in: ["id", teacherIds], eq: [["is_active", true], ["staff_category", "teaching"]], isNull: "deleted_at" }) : Promise.resolve([]),
       ]);
       const enrolled = new Map<string, number>();
       for (const row of studentRows) if (row.class_id) enrolled.set(row.class_id, (enrolled.get(row.class_id) ?? 0) + 1);
@@ -761,67 +765,37 @@ export class SupabaseTimetableRepository implements TimetableRepository {
       if (options.fromVersionId) {
         referenceVersionId = options.fromVersionId;
       } else {
-        const { data: publishedRow } = await this.client
+        const { data: publishedRow, error: publishedError } = await this.client
           .from("timetable_versions")
           .select("id")
           .eq("academic_year_id", options.academicYearId)
           .eq("status", "published")
           .maybeSingle();
+        if (publishedError) return Err(supabaseErrorToAppError(publishedError));
         referenceVersionId = publishedRow?.id ?? null;
-      }
-      if (referenceVersionId) {
-        const { data: refRows } = await this.client
-          .from("timetable_entries")
-          .select("*")
-          .eq("version_id", referenceVersionId);
-        const selectedSet = new Set(selectedClassIds);
-        for (const r of refRows ?? []) {
-          const entry = mapEntryRow(r);
-          const slot = slotAssignmentFromEntry(entry);
-          const key = `${slot.classId}|${slot.subjectId}|${slot.day}|${slot.periodIndex}`;
-          if (selectedSet.has(slot.classId)) {
-            // Selected class: only its manual pins survive (lockedEntries).
-            continue;
-          }
-          carried.push(slot);
-          carriedFlags.set(key, {
-            isLocked: entry.isLocked,
-            source: entry.source === "manual" ? "manual" : "generated",
-          });
-        }
       }
     }
 
-    // Locked pins from the source version (manual adjustments survive).
-    let locked: TimetableSlotAssignment[] = [];
-    let preferred: TimetableSlotAssignment[] = [];
+    // One snapshot for pins, preferences and carried classes.
+    const locked: TimetableSlotAssignment[] = [];
+    const preferred: TimetableSlotAssignment[] = [];
     const lockSourceId = referenceVersionId ?? options.fromVersionId ?? null;
     if (lockSourceId) {
-      const { data: lockedRows } = await this.client
-        .from("timetable_entries")
-        .select("*")
-        .eq("version_id", lockSourceId)
-        .eq("is_locked", true);
-      const selectedSet = selectedClassIds ? new Set(selectedClassIds) : null;
-      locked = (lockedRows ?? [])
-        .map((r) => slotAssignmentFromEntry(mapEntryRow(r)))
-        // In partial mode, only the SELECTED classes' pins apply (other
-        // classes are carried wholesale, not re-pinned).
-        .filter((l) => !selectedSet || selectedSet.has(l.classId));
-      // T-441 — PREFERRED SLOTS (regeneration continuity): the source
-      // version's FULL schedule is offered to the solver as deterministic
-      // placement preferences — the regeneration keeps the previous
-      // schedule wherever it still fits around the locked pins (the
-      // owner's "N échecs on regeneration" symptom closed at the root:
-      // continuity instead of re-fragmentation). Pure hint: blocked
-      // preferred slots are skipped like any other candidate.
-      const { data: preferredRows } = await this.client
-        .from("timetable_entries")
-        .select("*")
-        .eq("version_id", lockSourceId);
-      preferred = (preferredRows ?? []).map((r) =>
-        slotAssignmentFromEntry(mapEntryRow(r)),
-      );
+      const read = await this.readEntries(lockSourceId);
+      if (!read.ok) return read;
+      const selected = selectedClassIds ? new Set(selectedClassIds) : null;
+      for (const entry of read.value) {
+        if (entry.academicYearId !== options.academicYearId) {
+          return Err(Errors.validation("La version de référence appartient à une autre année scolaire."));
+        }
+        const slot = slotAssignmentFromEntry(entry);
+        preferred.push(slot);
+        if (selected && !selected.has(slot.classId)) {
+          carried.push(slot);
+          const key = `${slot.classId}|${slot.subjectId}|${slot.day}|${slot.periodIndex}`;
+          carriedFlags.set(key, { isLocked: entry.isLocked, source: entry.source });
+        } else if (entry.isLocked) locked.push(slot);
+      }
     }
 
     const problem: TimetableProblem = {
@@ -1039,15 +1013,9 @@ export class SupabaseTimetableRepository implements TimetableRepository {
     versionId: string,
     expectedCount: number,
   ): Promise<Result<true>> {
-    const { data: persistedRows, error: loadError } = await this.client
-      .from("timetable_entries")
-      .select("*")
-      .eq("version_id", versionId)
-      .order("period_index");
-    if (loadError) return Err(supabaseErrorToAppError(loadError));
-    const slots = (persistedRows ?? []).map((r) =>
-      slotAssignmentFromEntry(mapEntryRow(r)),
-    );
+    const read = await this.readEntries(versionId);
+    if (!read.ok) return read;
+    const slots = read.value.map(slotAssignmentFromEntry);
     const errors = validatePersistedSolution(problem, slots, expectedCount);
     if (errors.length > 0) {
       return Err(Errors.validation(persistedValidationError(errors)));
@@ -1148,6 +1116,12 @@ export class SupabaseTimetableRepository implements TimetableRepository {
     versionId: string,
     actor: ActorContext,
   ): Promise<Result<TimetableVersion>> {
+    const snapshot = await this.loadProblemForCopy(versionId);
+    if (!snapshot.ok) return snapshot;
+    const problem = await this.loadProblem(snapshot.value.source.academicYearId);
+    if (!problem.ok) return problem;
+    const issues = publicationErrors(problem.value, snapshot.value.entries);
+    if (issues.length) return Err(Errors.validation(issues.slice(0,5).join(" ")));
     // The canonical RPC (0109 §7): atomic approved→published + archive.
     const { data, error } = await this.client.rpc("fn_timetable_publish", {
       p_version_id: versionId,
@@ -1269,12 +1243,9 @@ export class SupabaseTimetableRepository implements TimetableRepository {
     if (readError) return Err(supabaseErrorToAppError(readError));
     if (!row) return Err(Errors.notFound("TimetableVersion", versionId));
     const source = mapVersionRow(row);
-    const { data: entryRows } = await this.client
-      .from("timetable_entries")
-      .select("*")
-      .eq("version_id", versionId)
-      .order("period_index");
-    return Ok({ source, entries: (entryRows ?? []).map(mapEntryRow) });
+    const read = await this.readEntries(versionId);
+    if (!read.ok) return read;
+    return Ok({ source, entries: read.value });
   }
 
   // ========================================================================
@@ -1332,17 +1303,10 @@ export class SupabaseTimetableRepository implements TimetableRepository {
     );
     if (!problemResult.ok) return problemResult;
     {
-      const { data: siblings, error: readError } = await this.client
-        .from("timetable_entries")
-        .select("*")
-        .eq("version_id", before.versionId);
-      if (readError) return Err(supabaseErrorToAppError(readError));
-      if (!siblings?.some((r) => r.id === entryId)) {
-        return Err(Errors.notFound("TimetableEntry", entryId));
-      }
-      const candidate = siblings
-        .filter((r) => r.id !== entryId)
-        .map((r) => slotAssignmentFromEntry(mapEntryRow(r)));
+      const read = await this.readEntries(before.versionId);
+      if (!read.ok) return read;
+      if (!read.value.some(r => r.id === entryId)) return Err(Errors.notFound("TimetableEntry", entryId));
+      const candidate = read.value.filter(r => r.id !== entryId).map(slotAssignmentFromEntry);
       const hard = blockingMoveViolations(
         problemResult.value, candidate, slotAssignmentFromEntry(before),
         slotAssignmentFromEntry(after), versionRow.status === "draft",
@@ -1418,20 +1382,12 @@ export class SupabaseTimetableRepository implements TimetableRepository {
     const problemResult = await this.loadProblemForValidation(
       versionRow.academic_year_id,
     );
-    const period = problemResult.ok
-      ? problemResult.value.configuration.periods.find(
-          (p) => p.index === input.periodIndex,
-        )
-      : undefined;
-
-    if (problemResult.ok) {
-      const { data: siblings } = await this.client
-        .from("timetable_entries")
-        .select("*")
-        .eq("version_id", versionId);
-      const candidate = (siblings ?? []).map((r) =>
-        slotAssignmentFromEntry(mapEntryRow(r)),
-      );
+    if (!problemResult.ok) return problemResult;
+    const period = problemResult.value.configuration.periods.find(p => p.index === input.periodIndex);
+    {
+      const read = await this.readEntries(versionId);
+      if (!read.ok) return read;
+      const candidate = read.value.map(slotAssignmentFromEntry);
       candidate.push({
         classId: input.classId,
         subjectId: input.subjectId,

@@ -25,6 +25,7 @@ import type {
   TimetableProblem,
   TimetableRequirement,
   TimetableSlotAssignment,
+  TimetableScheduleEntry,
   TimetableViolation,
   TimetableViolationRefs,
 } from "../../model/timetable";
@@ -691,6 +692,14 @@ export function validateTimetable(
   violations.push(...resourceClashes(entries));
   for (const e of entries) {
     const req = requirementsByKey.get(reqKey(e.classId, e.subjectId));
+    if (!req || !e.teacherId || e.teacherId !== req.teacherId) {
+      violations.push({
+        severity: "hard", kind: "assignment_mismatch",
+        message: req ? `${req.className} · ${req.subjectName} — vérifiez l’enseignant affecté dans le programme.`
+          : "Ce cours ne figure pas dans le programme actuel de la classe.",
+        refs: { classId: e.classId, subjectId: e.subjectId, day: e.day, periodIndex: e.periodIndex },
+      });
+    }
     violations.push(...entryConstraintViolations(e, problem, indexed, roomsById, req));
   }
   violations.push(...aggregateViolations(entries, problem, indexed));
@@ -824,4 +833,19 @@ export function blockingMoveViolations(
   return validateTimetable(problem, [...siblings, after]).filter(
     (v) => v.severity === "hard" && !(unchangedCoverage && v.kind === "unmet_weekly_hours"),
   );
+}
+
+/** Recheck live inputs before replacing the published school schedule. */
+export function publicationErrors(problem: TimetableProblem, entries: readonly TimetableScheduleEntry[]): string[] {
+  const errors = validateTimetable(problem, entries).filter(v => v.severity === "hard").map(v => v.message);
+  const scheduled = new Set(entries.map(e => e.classId));
+  for (const cls of problem.classes) {
+    if (!scheduled.has(cls.id)) errors.push(`${cls.name || cls.code} — aucun cours. Complétez son programme.`);
+  }
+  const periods = new Map(problem.configuration.periods.map(p => [p.index,p]));
+  if (entries.some(e => {
+    const p = periods.get(e.periodIndex);
+    return !p || e.startMinutes !== p.startMinutes || e.endMinutes !== p.endMinutes;
+  })) errors.push("Les horaires ont changé. Régénérez cette version avant publication.");
+  return errors;
 }

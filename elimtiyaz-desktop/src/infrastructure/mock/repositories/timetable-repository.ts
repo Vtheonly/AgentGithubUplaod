@@ -45,7 +45,7 @@ import {
   parseTimetableDay,
   slotAssignmentFromEntry,
 } from "../../../domain/model/timetable";
-import { blockingMoveViolations, validateTimetable } from "../../../domain/calc/timetable/constraints";
+import { publicationErrors, blockingMoveViolations, validateTimetable } from "../../../domain/calc/timetable/constraints";
 import {
   analyzeTimetableFeasibility,
   feasibilityErrorMessage,
@@ -360,6 +360,10 @@ export class MockTimetableRepository implements TimetableRepository {
     return sub;
   }
 
+  async readPublishedEntries(academicYearId: string): Promise<Result<TimetableScheduleEntry[]>> {
+    return Ok(this.publishedEntriesOf(academicYearId));
+  }
+
   observePublishedEntries(
     academicYearId: string,
   ): Observable<TimetableScheduleEntry[]> {
@@ -416,6 +420,17 @@ export class MockTimetableRepository implements TimetableRepository {
   // Generation
   // ========================================================================
 
+  private readonly suppliedProblems = new Map<string, TimetableProblem>();
+
+  private currentProblem(year: string): TimetableProblem {
+    return this.buildProblem(year, timetableAcademicInputs({
+      classes: academicStore.classes.filter(c => c.academicYearId === year && c.isActive),
+      assignments: academicStore.classSubjects, subjects: academicStore.subjects,
+      teachers: academicStore.personnel.filter(p => p.staffCategory === "teacher" && p.status === "active")
+        .map(p => ({ id: p.id, name: `${p.firstName} ${p.lastName}`.trim() })),
+    }));
+  }
+
   async generateTimetable(
     options: GenerateTimetableOptions,
     actor: ActorContext,
@@ -433,13 +448,8 @@ export class MockTimetableRepository implements TimetableRepository {
       total: 0,
       message: "Chargement des données…",
     });
-    if (!problem) {
-      const classes = academicStore.classes.filter(c => c.academicYearId === options.academicYearId && c.isActive);
-      problem = this.buildProblem(options.academicYearId, timetableAcademicInputs({
-        classes, assignments: academicStore.classSubjects, subjects: academicStore.subjects,
-        teachers: academicStore.personnel.map(p => ({ id: p.id, name: `${p.firstName} ${p.lastName}`.trim() })),
-      }));
-    }
+    const supplied = problem;
+    problem = problem ?? this.currentProblem(options.academicYearId);
     const solver = getTimetableSolver(options.solverId ?? GREEDY_SOLVER_ID);
     if (!solver) {
       return Err(Errors.notFound("TimetableSolver", options.solverId ?? GREEDY_SOLVER_ID));
@@ -665,6 +675,7 @@ export class MockTimetableRepository implements TimetableRepository {
       return Err(Errors.validation(persistedValidationError(persistedErrors)));
     }
 
+    if (supplied) this.suppliedProblems.set(version.id, supplied);
     this.notifyVersions(options.academicYearId);
     this.notifyEntries();
     // T-409: the terminal 100% — only NOW, with the trial actually persisted
@@ -754,6 +765,9 @@ export class MockTimetableRepository implements TimetableRepository {
         ),
       );
     }
+    const problem = this.suppliedProblems.get(version.id) ?? this.currentProblem(version.academicYearId);
+    const errors = publicationErrors(problem, store.entries.filter(e => e.versionId === versionId));
+    if (errors.length) return Err(Errors.validation(errors.slice(0,5).join(" ")));
     // Archive the currently published version (the fn_timetable_publish
     // semantics, mirrored in mock mode).
     for (let i = 0; i < store.versions.length; i++) {
@@ -765,7 +779,9 @@ export class MockTimetableRepository implements TimetableRepository {
         store.versions[i] = { ...v, status: "archived", updatedAt: new Date().toISOString() };
       }
     }
-    return this.transition(versionId, "published", actor);
+    const published = await this.transition(versionId, "published", actor);
+    this.notifyEntries();
+    return published;
   }
 
   async duplicateVersionToDraft(
@@ -802,6 +818,8 @@ export class MockTimetableRepository implements TimetableRepository {
       updatedAt: now,
     };
     store.versions.push(copy);
+    const supplied = this.suppliedProblems.get(versionId);
+    if (supplied) this.suppliedProblems.set(copy.id, supplied);
     const sourceEntries = store.entries.filter((e) => e.versionId === versionId);
     for (const e of sourceEntries) {
       store.entries.push({
@@ -827,7 +845,7 @@ export class MockTimetableRepository implements TimetableRepository {
   ): TimetableProblem | null {
     // Live validation needs the SAME problem shape as generation. In mock
     // mode the UI registers the last-generated problem per year.
-    const cached = mockProblemCache.get(version.academicYearId);
+    const cached = this.suppliedProblems.get(version.id) ?? mockProblemCache.get(version.academicYearId);
     if (cached) return cached;
     if (extra?.classes && extra?.requirements) {
       return {
@@ -845,7 +863,7 @@ export class MockTimetableRepository implements TimetableRepository {
         lockedEntries: [],
       };
     }
-    return null;
+    return this.currentProblem(version.academicYearId);
   }
 
   async moveEntry(
@@ -900,7 +918,10 @@ export class MockTimetableRepository implements TimetableRepository {
       }
     }
 
-    store.entries[idx] = { ...after, isLocked: true, source: "manual" };
+    const period = problem?.configuration.periods.find(p => p.index === after.periodIndex);
+    if (!period) return Err(Errors.validation("Période inconnue."));
+    store.entries[idx] = { ...after, startMinutes: period.startMinutes, endMinutes: period.endMinutes,
+      isLocked: true, source: "manual" };
     this.notifyEntries();
     return Ok(store.entries[idx]);
   }
@@ -962,9 +983,12 @@ export class MockTimetableRepository implements TimetableRepository {
         return Err(Errors.validation(violations.map((v) => v.message).join(" ")));
       }
     }
-    store.entries.push(entry);
+    const period = problem?.configuration.periods.find(p => p.index === entry.periodIndex);
+    if (!period) return Err(Errors.validation("Période inconnue."));
+    const placed = { ...entry, startMinutes: period.startMinutes, endMinutes: period.endMinutes };
+    store.entries.push(placed);
     this.notifyEntries();
-    return Ok(entry);
+    return Ok(placed);
   }
 
   async setEntryLocked(
