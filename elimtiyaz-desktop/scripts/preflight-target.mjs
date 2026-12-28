@@ -51,10 +51,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 // ────────────────────────────────────────────────────────────────────────────
 
 export const CONSOLIDATED_BASELINE = Object.freeze({
-  // T-575 session 109. Measured using CENSUS_SQL on disposable PG17.
+  // Through 0037. Migration 0034 adds workstation_state and workstation_snapshot.
   // Keep the exact counts and order aligned with every new migration.
-  migrationCount: 32,
-  migrationVersion: "0032",
+  migrationCount: 37,
+  migrationVersion: "0037",
   publicTables: 103,
   views: 14,
   matviews: 5,
@@ -68,7 +68,7 @@ export const CONSOLIDATED_BASELINE = Object.freeze({
   buckets: 11,
   publicPolicies: 252,
   storagePolicies: 26,
-  functions: 178,
+  functions: 180,
   publicTriggers: 105,
   authMirrorTriggers: 1,
   rlsEnabledTables: 103,

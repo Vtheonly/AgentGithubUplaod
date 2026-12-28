@@ -40,7 +40,7 @@ npm test -- --maxWorkers=3
 
 - [ ] Require a reported Website comparison, including the real sibling canonical engine. A skipped sibling import invalidates parity evidence. Identify every conditional skip and run the relevant variants. Retain aggregates only. Secure or dispose of private output under the school's retention policy.
 - [ ] Run both full suites, lint, builds, financial equivalence, CI local personas and packaged smoke checks. Use the workflow's local Supabase CLI, Docker, browser and package setup for real Auth, REST, storage and realtime. Both CI jobs must pass on the candidate. Path filters may produce no run. Use the existing manual workflow trigger on the approved branch if needed. An embedded database or a green offline job alone cannot close the stack failure.
-- [ ] At the 0032 baseline require 32 ordered migrations, seven true finance preflight checks, five portal publication tables, and role/tenant denials. Check actual definitions, owners, grants, policies and columns. Update all pins and negative tests together for any append-only migration. Do not ship the PG15 compatibility projection or simulated migration registrations.
+- [ ] At the 0037 baseline require 37 ordered migrations, seven true finance preflight checks, five portal publication tables, and role/tenant denials. Check actual definitions, owners, grants, policies and columns. Update all pins and negative tests together for any append-only migration. Do not ship the PG15 compatibility projection or simulated migration registrations.
 
 ## B. Prove the data before any hosted import
 

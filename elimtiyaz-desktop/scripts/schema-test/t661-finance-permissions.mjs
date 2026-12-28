@@ -1,6 +1,7 @@
 // Disposable local database only. Exercise the same SQL used by the release operator.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { CENSUS_SQL, evaluateCensus, rowsToCensus } from "../preflight-target.mjs";
 import { bootAndApply } from "./local-pg.mjs";
 
 const sql = await readFile(new URL("./hosted-finance-preflight.sql", import.meta.url), "utf8");
@@ -18,6 +19,12 @@ try {
     await db.query("insert into supabase_migrations.schema_migrations(version) values ($1)", [file.slice(0, 4)]);
   }
   await check([]);
+  // Check the release tool against the same freshly built database as the SQL gate.
+  const catalog = {};
+  for (const [axis, query] of Object.entries(CENSUS_SQL)) {
+    catalog[axis] = (await db.query(query)).rows;
+  }
+  assert.deepEqual(evaluateCensus(rowsToCensus(catalog)).failures, []);
   await db.exec(await readFile(new URL("../verify_t-436-batch.sql", import.meta.url), "utf8"));
   await db.exec("set role anon");
   for (const query of [
