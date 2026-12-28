@@ -1,3 +1,4 @@
+import { baseline } from "../_helpers/schema";
 /**
  * T-413 — Student Approval, Enrollment & Synchronization regression suite.
  *
@@ -32,10 +33,7 @@ const EF = readFileSync(
   join(APP_ROOT, "supabase/functions/approve-signup-request/index.ts"),
   "utf8",
 );
-const MIGRATION = readFileSync(
-  join(APP_ROOT, "supabase/migrations_archive/0116_student_application_approval.sql"),
-  "utf8",
-);
+const MIGRATION = baseline;
 
 /* ------------------------------------------------------------------ */
 /* 1. The repository's student matching                                 */
@@ -221,7 +219,7 @@ describe("T-413 — migration 0116 SQL surface", () => {
   it("the student portal-access RLS uses the RECURSION-SAFE helper (the live-caught 42P17)", () => {
     expect(MIGRATION).toContain("create or replace function public.is_own_parent_via_student(");
     expect(MIGRATION).toMatch(
-      /create policy parents_student_sees_own[\s\S]{0,220}public\.is_own_parent_via_student\(parents\.id\)/,
+      /create policy parents_student_sees_own[\s\S]{0,220}is_own_parent_via_student\(id\)/,
     );
     // The direct (recursing) form must NOT come back.
     expect(MIGRATION).not.toMatch(

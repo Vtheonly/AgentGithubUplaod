@@ -1,3 +1,4 @@
+import { tableDDL } from "../_helpers/schema";
 /**
  * SupabaseTaskRepository unit tests (T-180 — T-047 port #5).
  *
@@ -512,13 +513,8 @@ describe("SupabaseTaskRepository (T-180)", () => {
     expect(wiring).toMatch(/tasks,\s*\/\/ T-180/);
   });
 
-  it("11b. source scan: migration 0074 adds BOTH display-name columns + registration", () => {
-    const mig = fs.readFileSync(
-      path.resolve(__dirname, "../../../supabase/migrations_archive/0074_tasks_display_names.sql"),
-      "utf8",
-    );
-    expect(mig).toContain("add column if not exists created_by_name text");
-    expect(mig).toContain("add column if not exists author_name text");
-    expect(mig).toContain("on conflict (version) do nothing");
+  it("11b. keeps both display names on their owning tables", () => {
+    expect(tableDDL("tasks")).toContain("created_by_name text");
+    expect(tableDDL("task_comments")).toContain("author_name text");
   });
 });

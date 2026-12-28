@@ -1,3 +1,4 @@
+import { tableDDL } from "../_helpers/schema";
 /**
  * SupabaseLeaveRequestRepository unit tests (T-178 — T-047 port #3).
  *
@@ -359,18 +360,13 @@ describe("SupabaseLeaveRequestRepository (T-178)", () => {
     expect(wiring).toMatch(/leaveRequests,\s*\/\/ T-178/);
   });
 
-  it("9b. source scan: migration 0072 widens (not narrows) the leave_type CHECK + adds reviewed_by_name", () => {
-    const mig = fs.readFileSync(
-      path.resolve(__dirname, "../../../supabase/migrations_archive/0072_leave_requests_request_kinds.sql"),
-      "utf8",
-    );
+  it("9b. source scan: leave_type covers both vocabularies and keeps reviewed_by_name", () => {
+    const mig = tableDDL("leave_requests");
     // The superset must include BOTH the legacy categories and the domain kinds.
     for (const v of ["annual", "sick", "personal", "unpaid", "maternity", "paternity", "leave", "absence", "overtime", "shift_swap", "remote"]) {
       expect(mig).toContain(`'${v}'`);
     }
-    expect(mig).toContain("add column if not exists reviewed_by_name text");
-    expect(mig).toContain("on conflict (version) do nothing");
-    // The CHECK drop is definition-matched (name-agnostic), not a blind drop.
-    expect(mig).toContain("pg_get_constraintdef(oid) ilike '%leave_type%'");
+    expect(mig).toContain("reviewed_by_name text");
+    expect(mig).toMatch(/CHECK \(leave_type = ANY/);
   });
 });

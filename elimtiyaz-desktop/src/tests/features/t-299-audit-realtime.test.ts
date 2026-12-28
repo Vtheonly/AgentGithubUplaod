@@ -1,3 +1,4 @@
+import { baseline, policyDDL } from "../_helpers/schema";
 /**
  * T-299 (OFFLINE-400) — the realtime attributed-activity broadcast suite.
  *
@@ -219,27 +220,23 @@ describe("T-299 — the toaster surface", () => {
 // 5. Migration 0085 — publication membership, NO RLS change
 // ============================================================================
 
-describe("T-299 — migration 0085 (the realtime publication)", () => {
-  const sql = readFileSync(
-    join(ROOT, "supabase/migrations_archive/0085_audit_logs_realtime_publication.sql"),
-    "utf8",
-  );
+describe("T-299 — the audit realtime publication", () => {
+  const sql = baseline;
 
   it("adds audit_logs to the supabase_realtime publication (idempotent guard)", () => {
     expect(sql).toContain("alter publication supabase_realtime add table public.audit_logs");
     expect(sql).toContain("pg_publication_tables");
   });
 
-  it("touches NO RLS policy (the security design — RLS still gates the stream)", () => {
-    expect(sql).not.toMatch(/create policy/i);
-    expect(sql).not.toMatch(/drop policy/i);
-    expect(sql).not.toMatch(/alter table[^;]*enable row level security/i);
-    expect(sql).not.toMatch(/security definer/i);
+  it("retains RLS and scoped read policies for the published table", () => {
+    expect(sql).toContain("alter table public.audit_logs enable row level security");
+    expect(policyDDL("audit_logs_select_own")).toContain("on public.audit_logs");
+    expect(policyDDL("audit_logs_select_admin")).toContain("on public.audit_logs");
   });
 
   it("needs no REPLICA IDENTITY change (append-only table — INSERT events only)", () => {
     // Guard the DDL, not prose (the header COMMENT explains why there is none).
-    expect(sql).not.toMatch(/alter table[^;]*replica identity/i);
+    expect(sql).not.toMatch(/alter table public\.audit_logs[^;]*replica identity/i);
   });
 });
 

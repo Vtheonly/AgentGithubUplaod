@@ -1,3 +1,4 @@
+import { functionDDL } from "../_helpers/schema";
 /**
  * T-504 suite (PERF-510, the 2026-10-12 boot-storm RECURRENCE) — the
  * collection-class read resilience:
@@ -28,8 +29,6 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import {
   SupabaseDebtRepository,
   callCollectionRpc,
@@ -556,42 +555,15 @@ describe("T-504 (PERF-510) — errorMessage (the [object Object] class)", () => 
 // ============================================================
 // 5. THE MIGRATION 0151 PINS (the statement-timeout headroom)
 // ============================================================
-describe("T-504 (PERF-510) — migration 0151 (the read-RPC statement-timeout headroom)", () => {
-  const migrationPath = join(
-    __dirname,
-    "../../infrastructure/../../supabase/migrations_archive/0151_read_rpc_statement_timeout_headroom.sql",
-  );
-
-  it("A: the six ALTER FUNCTION … SET statement_timeout = '30s' statements are present — and NO function body is redefined", () => {
-    const sql = readFileSync(migrationPath, "utf8");
-    const expected: Array<[string, string]> = [
-      ["read_payments_collection", "()"],
-      ["read_installments_collection", "()"],
-      ["read_ledger_entries_collection", "()"],
-      ["read_debt_summary_collection", "()"],
-      ["compute_debt_aging_summary", "(p_as_of timestamptz)"],
-      ["compute_debt_aging_rows", "(p_tenant_id uuid, p_as_of timestamptz)"],
-    ];
-    for (const [fn, args] of expected) {
-      expect(sql).toContain(`alter function public.${fn}${args} set statement_timeout = '30s'`);
-    }
-    // Pure metadata: ZERO body redefinitions in this migration (no drift
-    // risk by construction — the bodies stay whatever the chain head has).
-    expect(sql).not.toMatch(/create (or replace )?function/i);
-  });
-
-  it("B: the registration row + the live-apply script exist (the MIG-TOKENS convention)", () => {
-    const sql = readFileSync(migrationPath, "utf8");
-    expect(sql).toContain("insert into supabase_migrations.schema_migrations");
-    expect(sql).toContain("'0151'");
-    expect(sql).toContain("on conflict (version) do nothing");
-    const applyScript = readFileSync(
-      join(__dirname, "../../infrastructure/../../scripts/t504-apply-0151.py"),
-      "utf8",
-    );
-    expect(applyScript).toContain("0151_read_rpc_statement_timeout_headroom.sql");
-    expect(applyScript).toContain("SUPABASE_ACCESS_TOKEN");
-  });
+describe("T-504 — read RPC timeout defaults", () => {
+  for (const name of [
+    "read_payments_collection", "read_installments_collection", "read_ledger_entries_collection",
+    "read_debt_summary_collection", "compute_debt_aging_summary", "compute_debt_aging_rows",
+  ]) {
+    it(name + " has a 30 second statement timeout", () => {
+      expect(functionDDL(name)).toContain("SET statement_timeout TO '30s'");
+    });
+  }
 });
 
 // ============================================================

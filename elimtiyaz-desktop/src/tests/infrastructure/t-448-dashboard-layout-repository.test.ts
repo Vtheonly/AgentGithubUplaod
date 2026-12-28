@@ -1,3 +1,4 @@
+import { baseline, functionDDL, policyDDL } from "../_helpers/schema";
 /**
  * T-448 suite — the dashboard-layout repository contract (UI-326).
  *
@@ -136,10 +137,7 @@ describe("T-448 — source guards (the dedicated store's architecture)", () => {
     join(__dirname, "../../infrastructure/supabase/repositories/supabase-dashboard-layout-repository.ts"),
     "utf8",
   );
-  const MIGRATION_SRC = readFileSync(
-    join(__dirname, "../../../supabase/migrations_archive/0134_dashboard_layouts.sql"),
-    "utf8",
-  );
+  const MIGRATION_SRC = ["select", "insert", "update", "delete"].map(op => policyDDL("dashboard_layouts_" + op + "_own")).join("\n");
   const EDITOR_SRC = readFileSync(
     join(__dirname, "../../features/dashboard/dashboard-layout-editor.tsx"),
     "utf8",
@@ -161,13 +159,13 @@ describe("T-448 — source guards (the dedicated store's architecture)", () => {
     expect(SUPABASE_REPO_SRC).not.toContain("tenant_id:");
   });
 
-  it("migration 0134 self-registers in the same file as its DDL (the ARCH-016 lesson)", () => {
-    expect(MIGRATION_SRC).toContain("insert into supabase_migrations.schema_migrations");
-    expect(MIGRATION_SRC).toContain("'0134'");
+  it("creates the layout table under RLS and defines the save RPC", () => {
+    expect(baseline).toContain("alter table public.dashboard_layouts enable row level security");
+    expect(functionDDL("save_dashboard_layout")).toContain("current_user_profile_id()");
   });
 
   it("migration 0134 RLS pins every policy to the caller's own profile (user-scoped, not role-gated)", () => {
-    expect(MIGRATION_SRC).toMatch(/user_profile_id = public\.current_user_profile_id\(\)/);
+    expect(MIGRATION_SRC).toMatch(/user_profile_id = .*current_user_profile_id\(\)/);
     // The layout is a personal preference — no admin role gate on it.
     const ownPolicyCount = (MIGRATION_SRC.match(/current_user_profile_id\(\)/g) ?? []).length;
     expect(ownPolicyCount).toBeGreaterThanOrEqual(4); // select/insert/update/delete

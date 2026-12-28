@@ -1,5 +1,5 @@
 -- ============================================================================
--- verify_t-439.sql — T-439: the ER-PMAE RPC tenant guards (migration 0132)
+-- verify_t-439.sql — T-439: the ER-PMAE RPC tenant guards (migration 0001)
 -- — the live verification script
 --
 -- The convention (AGENTS.md §11.1): wrapped in BEGIN; … ROLLBACK; so it can
@@ -20,7 +20,7 @@
 --   C6  fn_er_merge_parents + fn_er_unmerge_parents: the happy cycle still
 --       works post-guard (the 0131 cast fix preserved)
 --   C7  fn_er_has_aggregation_state: honest census + the mismatch refusal
---   C8  the schema_migrations registration row (0132)
+--   C8  the schema_migrations registration row (0001)
 --   C9  the ACL: public + anon lost EXECUTE; authenticated kept it
 -- ============================================================================
 BEGIN;
@@ -172,8 +172,8 @@ begin
 
     -- ── C8: the registration row ─────────────────────────────────────────
     insert into t439_results
-    select 'C8_registration', count(*) = 1, 'schema_migrations 0132'
-      from supabase_migrations.schema_migrations where version = '0132';
+    select 'C8_registration', count(*) = 1, 'schema_migrations 0001'
+      from supabase_migrations.schema_migrations where version = '0001';
 
     -- ── C9: the ACL (public + anon revoked, authenticated kept) ──────────
     insert into t439_results

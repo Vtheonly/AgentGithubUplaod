@@ -69,6 +69,19 @@ describe("T-058 append-only migration discipline (REG-001)", () => {
     expect(runGuard(REAL_MIGRATIONS, "HEAD")).toBe(0);
   });
 
+  it("rejects moving an applied file out of the chain even when its bytes are unchanged", () => {
+    const { repo, mig, base } = makeTempRepo();
+    try {
+      mkdirSync(join(repo, "retired"));
+      git(repo, "git mv supabase/migrations/0001_init.sql retired/");
+      expect(runGuard(mig, base)).toBe(1);
+      git(repo, "git commit -qm move");
+      expect(runGuard(mig, base)).toBe(1);
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
+    }
+  });
+
   it("rejects an unstaged edit to an existing migration", () => {
     const { repo, mig, base } = makeTempRepo();
     try {

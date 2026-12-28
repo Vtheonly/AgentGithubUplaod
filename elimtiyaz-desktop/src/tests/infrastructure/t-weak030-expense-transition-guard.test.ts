@@ -1,3 +1,4 @@
+import { baseline, functionDDL } from "../_helpers/schema";
 /**
  * WEAK-030 regression suite — the expense-approval state machine + hard
  * no-self-approval are enforced at the DB LAYER (migration 0064), not only
@@ -25,7 +26,7 @@
  *   INSERT may only start at draft or pending_approval.
  *
  * This suite pins:
- *   1. migration 0064 exists in the canonical chain and encodes exactly that
+ *   1. the expense trigger in the active baseline encodes exactly that
  *      graph (every legal edge present, both terminal states unreachable);
  *   2. the NULL-approver block exists and is scoped to the ENTERING change
  *      (legacy approved rows keep their other columns editable);
@@ -42,7 +43,6 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const DESKTOP_ROOT = join(__dirname, "..", "..", "..");
-const MIGRATION = join(DESKTOP_ROOT, "supabase", "migrations_archive", "0064_expense_transition_guard.sql");
 const ADAPTER = join(DESKTOP_ROOT, "src", "infrastructure", "supabase", "repositories", "supabase-expense-repository.ts");
 
 /** The canonical DB-side graph, as (from, to) pairs of DB status values. */
@@ -66,11 +66,10 @@ const DOMAIN_TO_DB: Record<string, string> = {
 };
 
 describe("WEAK-030 — expense transition guard at the DB layer (migration 0064)", () => {
-  const sql = readFileSync(MIGRATION, "utf8");
+  const sql = functionDDL("enforce_expense_workflow_rules");
 
-  it("the migration exists in the canonical chain with a descriptive header", () => {
-    expect(sql.startsWith("-- 0064_expense_transition_guard.sql")).toBe(true);
-    expect(sql).toContain("WEAK-030");
+  it("binds the expense workflow guard once", () => {
+    expect(baseline.match(/create trigger expense_tickets_enforce_workflow /g)).toHaveLength(1);
   });
 
   it("encodes every legal edge of the canonical DB graph", () => {
@@ -118,11 +117,8 @@ describe("WEAK-030 — expense transition guard at the DB layer (migration 0064)
     expect(sql).toContain("A rejection reason is required");
   });
 
-  it("re-binds the trigger with rejected_reason in the guarded column list", () => {
-    expect(sql).toMatch(
-      /before insert or update of status, approved_by, receipt_path, final_spent_amount, rejected_reason/,
-    );
-    expect(sql).toMatch(/drop trigger if exists expense_tickets_enforce_workflow/);
+  it("guards inserts and updates including rejected_reason", () => {
+    expect(baseline).toMatch(/BEFORE INSERT OR UPDATE OF status, approved_by, receipt_path, final_spent_amount, rejected_reason ON expense_tickets .*enforce_expense_workflow_rules/);
   });
 
   it("the desktop adapter's client-side machine stays a SUBSET of the DB graph", () => {

@@ -2,7 +2,7 @@
  * T-314 — palette cleanup: the low-level developer nodes
  * (`database_query`, `extract_field`) are hidden from the standard
  * school-admin palette while staying REGISTERED in the model (legacy graphs
- * keep validating + rendering; the SQL validator's 29-subtype whitelist is
+ * keep validating + rendering; the SQL validator's 30-subtype whitelist is
  * untouched).
  */
 import { describe, expect, it } from "vitest";
@@ -14,6 +14,11 @@ import {
 import { PALETTE_VISIBLE_SUBTYPES_BY_TYPE } from "../../features/workflow/node-palette";
 
 describe("admin palette cleanup (T-314)", () => {
+  it("keeps saved medical predicates readable without offering a new preset", () => {
+    expect(NODE_SUBTYPE_TO_TYPE.has_medical_justification).toBe("condition");
+    expect(PALETTE_VISIBLE_SUBTYPES_BY_TYPE.condition).not.toContain("has_medical_justification");
+  });
+
   it("the developer nodes are hidden from the palette", () => {
     expect(ADMIN_PALETTE_HIDDEN_SUBTYPES.has("database_query")).toBe(true);
     expect(ADMIN_PALETTE_HIDDEN_SUBTYPES.has("extract_field")).toBe(true);

@@ -1,3 +1,4 @@
+import { policyDDL, tableDDL } from "../_helpers/schema";
 /**
  * T-502 — the four audit-fix regression pins (153rd session, 2026-10-11).
  *
@@ -404,21 +405,12 @@ describe("T-502 / ACAD-510 — the classes.notes column wiring", () => {
     expect(src).toMatch(/if \(updates\.notes !== undefined\) patch\.notes = updates\.notes;/);
   });
 
-  it("2. migration 0149 exists and adds the column", () => {
-    const mig = fs.readFileSync(
-      path.resolve(__dirname, "../../../supabase/migrations_archive/0149_classes_notes.sql"),
-      "utf8",
-    );
-    expect(mig).toMatch(/alter table public\.classes add column if not exists notes text/);
+  it("2. classes expose notes", () => {
+    expect(tableDDL("classes")).toContain("notes text");
   });
 
-  it("3. migration 0148 exists with the narrative table + unique + policies", () => {
-    const mig = fs.readFileSync(
-      path.resolve(__dirname, "../../../supabase/migrations_archive/0148_student_narratives.sql"),
-      "utf8",
-    );
-    expect(mig).toMatch(/create table if not exists public\.student_narratives/);
-    expect(mig).toMatch(/constraint uq_student_narrative unique \(tenant_id, student_id, academic_year\)/);
-    expect(mig).toMatch(/student_narratives_insert/);
+  it("3. narratives are unique per student, tenant and year with insert RLS", () => {
+    expect(tableDDL("student_narratives")).toContain("constraint uq_student_narrative UNIQUE (tenant_id, student_id, academic_year)");
+    expect(policyDDL("student_narratives_insert")).toContain("on public.student_narratives");
   });
 });

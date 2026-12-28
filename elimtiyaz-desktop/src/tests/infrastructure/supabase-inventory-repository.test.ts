@@ -1,3 +1,4 @@
+import { tableDDL } from "../_helpers/schema";
 /**
  * SupabaseInventoryRepository unit tests (T-240 — T-047 port #9).
  *
@@ -341,10 +342,7 @@ describe("SupabaseInventoryRepository (T-240)", () => {
       "utf8",
     );
     expect(wiring).toContain("inventory, // T-240");
-    const migration = fs.readFileSync(
-      path.resolve(__dirname, "../../../supabase/migrations_archive/0084_operations_display_names.sql"),
-      "utf8",
-    );
+    const migration = tableDDL("inventory_transactions");
     expect(migration).toContain("quantity_before");
     expect(migration).toContain("quantity_after");
     expect(migration).toContain("performed_by_name");

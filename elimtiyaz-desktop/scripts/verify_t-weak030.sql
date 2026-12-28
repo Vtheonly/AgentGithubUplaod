@@ -4,7 +4,7 @@
 --
 -- Reproduces BOTH registered bypasses (as they were possible pre-0064) and
 -- the legal paths, all inside a transaction that ROLLS BACK (no data
--- mutation). Run AFTER apply_0064_live.sh:
+-- mutation). Run after the current migrations:
 --   /home/z/my-project/bin/supabase db query --linked -f scripts/verify_t-weak030.sql
 --
 --   B1  state-machine bypass: pending_approval → settled_and_closed

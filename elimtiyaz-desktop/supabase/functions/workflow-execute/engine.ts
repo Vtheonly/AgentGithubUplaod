@@ -79,7 +79,7 @@ export interface EngineDefinition {
 export type EngineContext = Readonly<Record<string, unknown>>;
 
 // ---------------------------------------------------------------------------
-// Registry — the 29-subtype taxonomy (pinned to the SQL validator + the
+// Registry — the 30-subtype taxonomy (pinned to the SQL validator + the
 // desktop model by the workflow-dag-server-validation / engine tests)
 // ---------------------------------------------------------------------------
 
@@ -94,7 +94,7 @@ export const SUBTYPES_BY_TYPE: Readonly<Record<string, readonly string[]>> = {
   ],
   condition: [
     "debt_over_threshold", "payment_method_match", "student_status_match",
-    "time_window", "route_switch",
+    "time_window", "route_switch", "has_medical_justification",
   ],
   action: [
     "send_email", "apply_discount", "create_invoice", "push_notification",
@@ -275,7 +275,7 @@ export function validateWorkflowDefinition(
     for (const node of nodes) {
       if (!node || typeof node !== "object") continue;
       const cfg = (node.config ?? {}) as Record<string, unknown>;
-      if (node.type === "condition" && ["debt_over_threshold", "payment_method_match", "student_status_match"].includes(node.subtype ?? "")) {
+      if (node.type === "condition" && ["debt_over_threshold", "payment_method_match", "student_status_match", "has_medical_justification"].includes(node.subtype ?? "")) {
         const cond = cfg.condition ?? cfg._condition;
         if (cond === undefined || cond === null) {
           if ("threshold" in cfg || "method" in cfg || "status" in cfg) {

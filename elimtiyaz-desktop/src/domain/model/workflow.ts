@@ -42,6 +42,7 @@ export type WorkflowNodeSubtype =
   | "debt_over_threshold"
   | "payment_method_match"
   | "student_status_match"
+  | "has_medical_justification"
   | "time_window"
   | "route_switch"
   // Actions (§10.05 + T-221)
@@ -175,6 +176,7 @@ export const WORKFLOW_NODE_SUBTYPE_LABELS_FR: Record<WorkflowNodeSubtype, string
   debt_over_threshold: "Dette > seuil",
   payment_method_match: "Méthode de paiement",
   student_status_match: "Statut élève",
+  has_medical_justification: "Justificatif médical",
   time_window: "Fenêtre horaire",
   route_switch: "Aiguillage multi-voies",
   send_email: "Envoyer un email",
@@ -211,6 +213,7 @@ export const NODE_SUBTYPE_DESCRIPTIONS_FR: Record<WorkflowNodeSubtype, string> =
   stock_level_critical: "Déclenche quand un stock passe sous le seuil de réapprovisionnement.",
   debt_over_threshold: "Poursuit si la créance familiale dépasse le montant configuré.",
   payment_method_match: "Poursuit si le paiement utilise la méthode configurée.",
+  has_medical_justification: "Évalue la condition enregistrée sur le justificatif médical.",
   student_status_match: "Poursuit si le statut de l'élève correspond (actif, suspendu…).",
   time_window: "Poursuit uniquement pendant la fenêtre horaire scolaire configurée.",
   route_switch: "Distribue l'exécution vers la première voie dont la condition est vraie.",
@@ -285,6 +288,7 @@ export const NODE_SUBTYPE_TO_TYPE: Record<WorkflowNodeSubtype, WorkflowNodeType>
   debt_over_threshold: "condition",
   payment_method_match: "condition",
   student_status_match: "condition",
+  has_medical_justification: "condition",
   time_window: "condition",
   route_switch: "condition",
   send_email: "action",
@@ -321,6 +325,7 @@ export const NODE_SUBTYPES_BY_TYPE: Record<WorkflowNodeType, WorkflowNodeSubtype
     "debt_over_threshold",
     "payment_method_match",
     "student_status_match",
+    "has_medical_justification",
     "time_window",
     "route_switch",
   ],
@@ -343,7 +348,7 @@ export const NODE_SUBTYPES_BY_TYPE: Record<WorkflowNodeType, WorkflowNodeSubtype
 /**
  * T-314 (palette cleanup): low-level developer nodes hidden from the
  * standard school-admin palette. They stay REGISTERED in the model + the
- * SQL validator (0081) so legacy graphs (seed workflows, existing rows)
+ * SQL validator so legacy graphs (seed workflows, existing rows)
  * keep validating, executing and rendering — they are simply no longer
  * OFFERED to admin authors from the palette. The palette component and
  * its guard test consume this set.
@@ -351,4 +356,6 @@ export const NODE_SUBTYPES_BY_TYPE: Record<WorkflowNodeType, WorkflowNodeSubtype
 export const ADMIN_PALETTE_HIDDEN_SUBTYPES: ReadonlySet<WorkflowNodeSubtype> = new Set([
   "database_query",
   "extract_field",
+  // Existing graphs carry a predicate tree. Do not offer a preset without a field source.
+  "has_medical_justification",
 ]);

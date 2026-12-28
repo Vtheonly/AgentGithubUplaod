@@ -153,7 +153,7 @@ export function evaluateCensus(observed) {
     axes, failures, "migrations-count",
     B.migrationCount, migrations.count,
     Number(migrations.count) === B.migrationCount,
-    `supabase_migrations rows = ${migrations.count} (expected ${B.migrationCount} — the full reviewed chain; the 152-file chain is frozen history, never registered)`,
+    `supabase_migrations rows = ${migrations.count} (expected ${B.migrationCount} — the full reviewed chain)`,
   );
   const version = typeof migrations.version === "string" ? migrations.version : "(none)";
   axis(

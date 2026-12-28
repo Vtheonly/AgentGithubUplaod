@@ -1,3 +1,4 @@
+import { tableDDL } from "../_helpers/schema";
 /**
  * SupabasePurchaseRequestRepository unit tests (T-238 — T-047 port #7).
  *
@@ -395,10 +396,7 @@ describe("SupabasePurchaseRequestRepository (T-238)", () => {
       "utf8",
     );
     expect(wiring).toContain("purchaseRequests, // T-238");
-    const migration = fs.readFileSync(
-      path.resolve(__dirname, "../../../supabase/migrations_archive/0084_operations_display_names.sql"),
-      "utf8",
-    );
+    const migration = tableDDL("purchase_requests");
     expect(migration).toContain("requested_by_name");
     expect(migration).toContain("approved_by_name");
   });

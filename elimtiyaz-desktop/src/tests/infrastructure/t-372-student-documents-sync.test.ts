@@ -1,3 +1,4 @@
+import { baseline, tableDDL } from "../_helpers/schema";
 /**
  * T-372 — SYNC-110: ONE canonical student-document metadata store.
  *
@@ -21,7 +22,7 @@
  *      desktop; `updateStudent` never writes `documents_json` again.
  *   4. SOURCE guards — the DocumentsTab uses the granular contract and the
  *      canonical 7 kinds; the Supabase repository carries no documents_json
- *      read/write; migration 0098 exists with the idempotent backfill.
+ *      read/write; the active schema requires a scoped document path.
  */
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { readFileSync } from "node:fs";
@@ -443,14 +444,12 @@ describe("T-372 §4 — source guards", () => {
     expect(codeAccesses).toBe(false);
   });
 
-  it("migration 0098 exists with the idempotent backfill (NOT EXISTS on the binary path)", () => {
-    const mig = readFileSync(
-      join(__dirname, "..", "..", "..", "supabase", "migrations_archive", "0098_student_documents_unification.sql"),
-      "utf8",
-    );
-    expect(mig.includes("insert into public.student_documents")).toBe(true);
-    expect(mig.includes("not exists")).toBe(true);
-    expect(mig.includes("medical_certificate")).toBe(true);
-    expect(mig.includes("justification_letter")).toBe(true);
+  it("keeps uploaded documents in the student-scoped table with a required binary path", () => {
+    const documents = tableDDL("student_documents");
+    expect(documents).toContain("student_id uuid not null");
+    expect(documents).toContain("storage_path text not null");
+    expect(documents).toContain("'medical_certificate'");
+    expect(documents).toContain("'justification_letter'");
+    expect(baseline).toContain("alter table public.student_documents enable row level security");
   });
 });

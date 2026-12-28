@@ -1,3 +1,4 @@
+import { tableDDL } from "../_helpers/schema";
 /**
  * SupabaseWarehouseTaskRepository unit tests (T-479 — the WORKFORCE-507 fix).
  *
@@ -446,11 +447,8 @@ describe("SupabaseWarehouseTaskRepository (T-479 / WORKFORCE-507)", () => {
     expect(repoSource.includes("import { SEED_DISPATCHES")).toBe(false);
 
     // The 0139 migration widens the dispatch CHECK with 'preparing'.
-    const migration = fs.readFileSync(
-      path.resolve(__dirname, "../../../supabase/migrations_archive/0139_pending_dispatches_preparing_status.sql"),
-      "utf8",
-    );
-    expect(migration.includes("'pending', 'preparing', 'dispatched', 'delivered', 'cancelled'")).toBe(true);
-    expect(migration.includes("drop constraint pending_dispatches_status_check")).toBe(true);
+    const migration = tableDDL("pending_dispatches");
+    const check = migration.split("\n").find(line => line.includes("pending_dispatches_status_check CHECK"));
+    expect(check?.match(/'[^']+'/g)).toEqual(["'pending'", "'preparing'", "'dispatched'", "'delivered'", "'cancelled'"]);
   });
 });

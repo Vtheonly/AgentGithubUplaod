@@ -5,9 +5,9 @@
  *
  * Verifies that:
  *   1. The Supabase URL + anon key are configured.
- *   2. The `upsert_parent_from_import` function accepts the migration 0028
+ *   2. The `upsert_parent_from_import` function accepts the import
  *      params (p_transport_destination, p_city_tier).
- *   3. The `upsert_student_from_import` function accepts the migration 0028
+ *   3. The `upsert_student_from_import` function accepts the import
  *      params (p_grade_level_code, p_transport_tier, p_payment_plan).
  *   4. The session's tenant_id exists in the `tenants` table (FK check).
  *   5. A test parent can be created + pulled back (end-to-end round trip).
@@ -81,9 +81,9 @@ async function main() {
     console.log(`   OK: tenant exists (${tenant.name}).`);
   }
 
-  // ── Check 3: does upsert_parent_from_import accept the 0028 params? ──
+  // ── Check 3: does upsert_parent_from_import accept the import parameters? ──
   console.log();
-  console.log("3. Checking upsert_parent_from_import signature (migration 0028)...");
+  console.log("3. Checking upsert_parent_from_import signature...");
   const { error: parentRpcErr } = await client.rpc("upsert_parent_from_import", {
     p_tenant_id: TENANT_ID,
     p_parent_code: "PAR-DIAG-TEST",
@@ -91,8 +91,7 @@ async function main() {
     p_last_name: "TEST",
     p_display_name: "DIAG TEST",
     p_primary_phone: "(inconnu)",
-    // These are the NEW params added by migration 0028. If the migration
-    // hasn't been applied, the RPC will reject them.
+    // These fields must be present on the deployed RPC.
     p_transport_destination: null,
     p_city_tier: null,
   });
@@ -101,21 +100,19 @@ async function main() {
         || parentRpcErr.message.includes("parameter")
         || parentRpcErr.message.includes("PGRST202")) {
       console.error(`   FAIL: ${parentRpcErr.message}`);
-      console.error("   → Migration 0028_shared_schema_extensions.sql is NOT applied.");
-      console.error("   → Apply it via: supabase db push");
-      console.error("   → Or paste the SQL into the Supabase SQL Editor.");
+      console.error("   → Verify the deployed import RPC signature against the active migration chain.");
     } else {
       console.error(`   FAIL: ${parentRpcErr.message}`);
     }
   } else {
-    console.log("   OK: upsert_parent_from_import accepts the 0028 params.");
+    console.log("   OK: upsert_parent_from_import accepts the import parameters.");
     // Clean up the test parent.
     await client.from("parents").delete().eq("parent_code", "PAR-DIAG-TEST");
   }
 
-  // ── Check 4: does upsert_student_from_import accept the 0028 params? ──
+  // ── Check 4: does upsert_student_from_import accept the import parameters? ──
   console.log();
-  console.log("4. Checking upsert_student_from_import signature (migration 0028)...");
+  console.log("4. Checking upsert_student_from_import signature...");
   // First create a test parent to attach the student to.
   const { data: parentData } = await client.rpc("upsert_parent_from_import", {
     p_tenant_id: TENANT_ID,
@@ -134,7 +131,7 @@ async function main() {
       p_first_name: "DIAG",
       p_last_name: "STUDENT",
       p_display_name: "DIAG STUDENT",
-      // These are the NEW params added by migration 0028.
+      // Check the deployed import fields.
       p_grade_level_code: "1ap",
       p_transport_tier: null,
       p_payment_plan: "tranches",
@@ -144,12 +141,12 @@ async function main() {
           || studentRpcErr.message.includes("parameter")
           || studentRpcErr.message.includes("PGRST202")) {
         console.error(`   FAIL: ${studentRpcErr.message}`);
-        console.error("   → Migration 0028_shared_schema_extensions.sql is NOT applied.");
+        console.error("   → Verify the deployed import RPC signature against the active migration chain.");
       } else {
         console.error(`   FAIL: ${studentRpcErr.message}`);
       }
     } else {
-      console.log("   OK: upsert_student_from_import accepts the 0028 params.");
+      console.log("   OK: upsert_student_from_import accepts the import parameters.");
     }
     // Clean up.
     await client.from("students").delete().eq("student_code", "ELV-DIAG-TEST");

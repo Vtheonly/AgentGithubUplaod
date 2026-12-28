@@ -1,3 +1,4 @@
+import { baseline } from "../../_helpers/schema";
 /**
  * T-502 (DEBT-104) — the Investigation Console's severe-debt edge is
  * CONFIGURABLE (the owner's mandate: "In Console d'Investigation
@@ -120,22 +121,16 @@ describe("T-502 (DEBT-104) — the default + the migration + the wiring (source 
     expect(DEFAULT_DEBT_AGING_THRESHOLDS.severeDebtDzd).toBe(40_000);
   });
 
-  it("migration 0150 seeds debt.severe_debt_dzd (default 40 000, validated 0–100 000 000) and extends the reader", () => {
-    const migration = readFileSync(
-      join(__dirname, "../../../../supabase/migrations_archive/0150_severe_debt_threshold.sql"),
-      "utf-8",
-    );
-    // The seed: ONE new settings key, default 40 000 (the previously
+  it("the consolidated baseline seeds debt.severe_debt_dzd (default 40 000, validated 0–100 000 000) and extends the reader", () => {
+    const migration = baseline;
+    // The seed: ONE settings key, default 40 000 (the previously
     // hardcoded value), sensible min/max validation.
     expect(migration).toContain("'debt.severe_debt_dzd'");
     expect(migration).toContain("'40000'");
-    expect(migration).toContain("'number', '40000', 96, 0, 100000000");
+    expect(migration).toContain("'number', '40000'::jsonb, null, false, true, true, 96, null, 0, 100000000");
     // The reader: the jsonb gains the camelCase key (the 0111/0133/0138
     // parity convention).
     expect(migration).toContain("'severeDebtDzd', coalesce(v_severe, 40000)");
-    // The 0138 lesson applied: ONE type per VALUES column (all TEXT
-    // default_value literals — no mixed INTEGER/TEXT 22P02 trap).
-    expect(migration).toContain("to_jsonb((v.default_value)::numeric)");
   });
 
   it("the wiring: the tab passes the ACTIVE thresholds' value; the console builds its presets from the prop (no independent hardcode)", () => {

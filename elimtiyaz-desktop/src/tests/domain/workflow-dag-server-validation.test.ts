@@ -1,6 +1,7 @@
+import { baseline, tableDDL } from "../_helpers/schema";
 /**
  * T-223 regression tests — server-side DAG validation contract (migration
- * 0081) pinned against the desktop's canonical subtype registry.
+ * 0001) pinned against the desktop's canonical subtype registry.
  *
  * The 34th session gave the backend a REAL DAG validator
  * (public.validate_workflow_dag + the workflows_publish_gate trigger — an
@@ -13,43 +14,35 @@
  * structural pieces the EF rewrite depends on.
  */
 import { describe, expect, it } from "vitest";
-import { readFileSync, existsSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { SUBTYPES_BY_TYPE, validateWorkflowDefinition } from "../../../supabase/functions/workflow-execute/engine";
 import {
   NODE_SUBTYPES_BY_TYPE,
   WORKFLOW_NODE_SUBTYPE_LABELS_FR,
 } from "../../domain/model/workflow";
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
-
-/** Repository root (…/elimtiyaz-desktop). */
-const DESKTOP_ROOT = join(__dirname, "..", "..", "..");
-const MIGRATION = "supabase/migrations_archive/0081_workflow_dag_execution_alignment.sql";
-
-const sql = readFileSync(join(DESKTOP_ROOT, MIGRATION), "utf8");
+const sql = baseline;
 
 /** Extract the v_subtype_map JSON literal from the migration source. */
 function parseSqlSubtypeMap(): Record<string, string[]> {
   const start = sql.indexOf("v_subtype_map  jsonb := '{");
-  expect(start, "0081 must declare v_subtype_map").toBeGreaterThan(-1);
+  expect(start, "0001 must declare v_subtype_map").toBeGreaterThan(-1);
   const open = sql.indexOf("{", start);
   // The literal ends at the closing }' before ::jsonb.
   const end = sql.indexOf("}'::jsonb", open);
-  expect(end, "0081 v_subtype_map literal must terminate with }'::jsonb").toBeGreaterThan(-1);
+  expect(end, "0001 v_subtype_map literal must terminate with }'::jsonb").toBeGreaterThan(-1);
   const literal = sql.slice(open, end + 1);
   return JSON.parse(literal) as Record<string, string[]>;
 }
 
-describe("T-223 — migration 0081 server-side DAG validation contract", () => {
+describe("T-223 — migration 0001 server-side DAG validation contract", () => {
   it("the migration file exists and is registered in schema_migrations", () => {
-    expect(existsSync(join(DESKTOP_ROOT, MIGRATION))).toBe(true);
     expect(sql).toContain("insert into supabase_migrations.schema_migrations");
-    expect(sql).toContain("'0081'");
+    expect(sql).toContain("'0001'");
   });
 
-  it("SQL subtype whitelist == the desktop NODE_SUBTYPES_BY_TYPE registry (29 subtypes)", () => {
+  it("SQL subtype whitelist == the desktop NODE_SUBTYPES_BY_TYPE registry (30 subtypes)", () => {
     const sqlMap = parseSqlSubtypeMap();
+    expect(sqlMap).toEqual(SUBTYPES_BY_TYPE);
     const tsMap = NODE_SUBTYPES_BY_TYPE as Record<string, readonly string[]>;
     expect(Object.keys(sqlMap).sort()).toEqual(Object.keys(tsMap).sort());
     for (const type of Object.keys(tsMap)) {
@@ -58,7 +51,20 @@ describe("T-223 — migration 0081 server-side DAG validation contract", () => {
       );
     }
     const total = Object.values(sqlMap).reduce((n, list) => n + list.length, 0);
-    expect(total).toBe(29);
+    expect(total).toBe(30);
+  });
+
+  it("requires a configured predicate on saved medical conditions", () => {
+    const graph = (config: Record<string, unknown>) => ({
+      nodes: [
+        { id: "start", type: "trigger", subtype: "manual_run" },
+        { id: "gate", type: "condition", subtype: "has_medical_justification", config },
+      ],
+      edges: [{source: "start", target: "gate"}],
+    });
+    expect(validateWorkflowDefinition(graph({}), { strict: true }).valid).toBe(false);
+    const condition = { kind: "comparison", field: "absence.justified", op: "==", value: true };
+    expect(validateWorkflowDefinition(graph({ condition }), { strict: true }).valid).toBe(true);
   });
 
   it("every whitelisted subtype has a FR label in the desktop registry", () => {
@@ -87,16 +93,14 @@ describe("T-223 — migration 0081 server-side DAG validation contract", () => {
   });
 
   it("workflow_runs gains the execution-contract columns the EF writes", () => {
-    expect(sql).toContain("add column if not exists actor_note");
-    expect(sql).toContain("add column if not exists request_id");
-    expect(sql).toContain("add column if not exists workflow_version");
-    expect(sql).toContain("add column if not exists resumed_at");
+    expect(tableDDL("workflow_runs")).toContain("  actor_note ");
+    expect(tableDDL("workflow_runs")).toContain("  request_id ");
+    expect(tableDDL("workflow_runs")).toContain("  workflow_version ");
+    expect(tableDDL("workflow_runs")).toContain("  resumed_at ");
   });
 
   it("trigger_type CHECK covers every desktop trigger subtype (absence_limit_excluded → absence_limit mapping excepted)", () => {
-    const checkStart = sql.indexOf("workflow_runs_trigger_type_check");
-    expect(checkStart).toBeGreaterThan(-1);
-    const constraintBlock = sql.slice(checkStart, sql.indexOf("));", checkStart));
+    const constraintBlock = tableDDL("workflow_runs").split("\n").find(line => line.includes("workflow_runs_trigger_type_check CHECK")) ?? "";
     // Every trigger subtype from the registry…
     for (const subtype of NODE_SUBTYPES_BY_TYPE.trigger) {
       // …with the one documented legacy spelling exception.
@@ -109,15 +113,16 @@ describe("T-223 — migration 0081 server-side DAG validation contract", () => {
   });
 
   it("persistent resume scheduling table + duplicate-park protection present", () => {
-    expect(sql).toContain("create table if not exists public.workflow_pending_resumes");
+    expect(sql).toContain("create table public.workflow_pending_resumes");
     expect(sql).toContain("workflow_pending_resumes_run_node_uidx");
-    expect(sql).toContain("where status in ('pending', 'claimed')");
+    expect(sql).toContain("WHERE (status = ANY (ARRAY['pending'::text, 'claimed'::text]))");
     // service-role only: RLS on, no policies.
     expect(sql).toContain("alter table public.workflow_pending_resumes enable row level security");
+    expect(sql).not.toMatch(/create policy \w+ on public\.workflow_pending_resumes\b/i);
   });
 
   it("publish versioning: column + bump-on-publish trigger", () => {
-    expect(sql).toContain("add column if not exists version integer not null default 0");
+    expect(tableDDL("workflows")).toContain("version integer default 0 not null");
     expect(sql).toContain("create or replace function public.workflows_version_on_publish()");
     expect(sql).toContain("new.version := coalesce(old.version, 0) + 1");
   });

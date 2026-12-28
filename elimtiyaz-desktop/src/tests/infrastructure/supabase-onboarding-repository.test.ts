@@ -1,3 +1,4 @@
+import { baseline, tableDDL } from "../_helpers/schema";
 /**
  * T-483 — the onboarding persistence port (the T-477 audit's "onboarding
  * mock slot — persists nothing" fix): the SupabaseOnboardingRepository
@@ -330,12 +331,9 @@ function read(rel: string): string {
 }
 
 describe("T-483 source guards", () => {
-  it("9. migration 0142: the nullable personnel_id + the partial unique index + the registration", () => {
-    const mig = read("supabase/migrations_archive/0142_onboarding_tenant_singleton.sql");
-    expect(mig).toContain("alter column personnel_id drop not null");
-    expect(mig).toContain("onboarding_states_tenant_singleton_idx");
-    expect(mig).toContain("where personnel_id is null");
-    expect(mig).toContain("values ('0142'");
+  it("9. supports a tenant singleton with nullable personnel_id and a partial unique index", () => {
+    expect(tableDDL("onboarding_states")).toMatch(/personnel_id uuid,/);
+    expect(baseline).toMatch(/UNIQUE INDEX onboarding_states_tenant_singleton_idx .*\(tenant_id\) WHERE \(personnel_id IS NULL\)/);
   });
 
   it("10. the wiring override exists", () => {

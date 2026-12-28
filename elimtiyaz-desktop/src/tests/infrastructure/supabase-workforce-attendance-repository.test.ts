@@ -1,3 +1,4 @@
+import { tableDDL } from "../_helpers/schema";
 /**
  * SupabaseWorkforceAttendanceRepository unit tests (T-217 — T-047 port #6).
  *
@@ -345,11 +346,8 @@ describe("SupabaseWorkforceAttendanceRepository (T-217)", () => {
     expect(provider).not.toMatch(/workforceAttendance: typeof mockWorkforceAttendanceRepository/);
   });
 
-  it("9c. source scan: migration 0010 declares the table with the domain union CHECK", () => {
-    const migration = fs.readFileSync(
-      path.resolve(__dirname, "../../../supabase/migrations_archive/0010_workforce.sql"),
-      "utf8",
-    );
+  it("9c. source scan: the baseline declares the table with the domain union CHECK", () => {
+    const migration = tableDDL("workforce_attendance_events");
     expect(migration).toContain("create table public.workforce_attendance_events");
     for (const t of ["clock_in", "break_start", "break_end", "clock_out"]) {
       expect(migration).toContain(`'${t}'`);

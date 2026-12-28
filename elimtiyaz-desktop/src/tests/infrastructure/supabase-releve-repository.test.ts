@@ -1,3 +1,4 @@
+import { tableDDL } from "../_helpers/schema";
 /**
  * T-481 — the Relevé Supabase port (WORKFORCE-508): the repository mapping
  * contract + the tab's canonical §09.05 redesign, pinned as unit tests
@@ -374,12 +375,9 @@ describe("T-481 — the ReleveTab canonical redesign (source guards)", () => {
     // 0140 widened the activity CHECK with 'supervision' (the clients'
     // shared wire code — the 0009 CHECK's French 'surveillance' would have
     // rejected every client Surveillance entry; the discovery of this port).
-    const migration = fs.readFileSync(
-      path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../supabase/migrations_archive/0140_releve_activity_supervision_alias.sql"),
-      "utf8",
-    );
+    const migration = tableDDL("releve_entries");
     expect(migration.includes("'supervision'")).toBe(true);
     expect(migration.includes("'surveillance'")).toBe(true);
-    expect(migration.includes("drop constraint releve_entries_activity_type_check")).toBe(true);
+    expect(migration.includes("constraint releve_entries_activity_type_check CHECK")).toBe(true);
   });
 });

@@ -1,55 +1,6 @@
-/**
- * T-416 (PURGE-500/501/502 / ADR-027 / issue #12) — source-scan guards for the
- * canonical student/parent domain purge.
- *
- * The owner's session directive makes the contract explicit: "make sure the
- * purge does not interfere with the sync and backup processes." These guards
- * pin that contract to the migration FILES themselves — a regression (a
- * future edit that reaches into the backup family, blanket-clears the sync
- * queue, or drops the safety gates) fails the suite instead of silently
- * shipping.
- *
- * The chain now carries TWO canonical files (0121 is the PURGE-502 amendment,
- * the 0119 whole-function-replacement precedent):
- *  - 0120_purge_student_parent_domain.sql — the original canonical RPC
- *    (live-0118 overload reconciliation + the full family census).
- *  - 0121_purge_approval_request_orphan_closure.sql — the same body with
- *    ONE predicate extended in the account_approval_requests family
- *    (requests keyed to a purged auth account die with the account).
- *
- * Every invariant below is enforced against BOTH files (0121 must pass
- * everything 0120 passes — it is the live-effective function), plus
- * per-file specifics (0120: the overload drop; 0121: the delta discipline).
- *
- * Guarded invariants:
- *  1. The live-0118 overload reconciliation (0120 drops EVERY overload first).
- *  2. The three gates (super_admin/console, fail-closed tenant, typed phrase).
- *  3. Dry-run/execute parity (every delete family has a count branch).
- *  4. The FK-safe delete order (allocations → payments → … → students →
- *     parents → … → user_profiles → auth.users).
- *  5. THE NO-INTERFERENCE CONTRACT: no delete/drop/alter on backup_archives
- *     or any backup/sync infrastructure; the sync_queue delete carries the
- *     five-domain-entity filter; audit_logs is insert-only (write_audit_log).
- *  6. The receipts existence guard (the §57c live divergence).
- *  7. The staff-account guard (is_staff_role exclusion).
- *  8. The T-091 registration block + the PostgREST grants (per file).
- *  9. PURGE-502: the approval-request family matches target-linked rows AND
- *     requests keyed to purged auth accounts, while staying tenant-scoped.
- * 10. The 0121 delta discipline: the ONLY non-comment body change vs 0120
- *     is the PURGE-502 predicate — nothing else moved.
- */
+import { baseline, functionDDL } from "../_helpers/schema";
+/** Safety invariants for the single deployed purge RPC. */
 import { describe, expect, it } from "vitest";
-import { readFileSync, readdirSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const DESKTOP_ROOT = join(__dirname, "..", "..", "..");
-const MIGRATIONS = join(DESKTOP_ROOT, "supabase", "migrations_archive");
-const FILE_0120 = "0120_purge_student_parent_domain.sql";
-const FILE_0121 = "0121_purge_approval_request_orphan_closure.sql";
-const sql0120 = readFileSync(join(MIGRATIONS, FILE_0120), "utf8");
-const sql0121 = readFileSync(join(MIGRATIONS, FILE_0121), "utf8");
 
 /** First index of a `delete from <table>` branch for a table. */
 function firstDeleteIndex(table: string, sqlLower: string): number {
@@ -70,10 +21,7 @@ function countTargets(sqlLower: string): string[] {
   );
 }
 
-/**
- * The shared canonical-invariant suite — run against EVERY file that
- * defines the live-effective function body (0120 and 0121).
- */
+/** Exercise the deployed definition, including the approval closure. */
 function canonicalInvariantSuite(fileName: string, sql: string): void {
   const sqlLower = sql.toLowerCase();
 
@@ -101,7 +49,7 @@ function canonicalInvariantSuite(fileName: string, sql: string): void {
     });
 
     it("dry-run is the DEFAULT parameter (the issue's cannot-be-triggered-accidentally bar)", () => {
-      expect(sql).toMatch(/p_dry_run\s+boolean\s+default\s+true/);
+      expect(sql).toMatch(/p_dry_run\s+boolean\s+default\s+true/i);
     });
   });
 
@@ -166,9 +114,7 @@ function canonicalInvariantSuite(fileName: string, sql: string): void {
       expect(sqlLower).not.toMatch(/(call|perform|select)\s+[^;]*(mark_sync_queue_processed|upsert_parent_from_import|upsert_student_from_import)\s*\(/);
       // …and the function body (the plpgsql block between the CREATE and the
       // grants) contains no statement touching them at all.
-      const bodyStart = sqlLower.indexOf("as $$", sqlLower.indexOf("create or replace function public.purge_student_parent_domain"));
-      const bodyEnd = sqlLower.indexOf("$$;", bodyStart);
-      const body = sqlLower.slice(bodyStart, bodyEnd);
+      const body = sqlLower;
       for (const banned of ["mark_sync_queue_processed", "upsert_parent_from_import", "upsert_student_from_import"]) {
         expect(body).not.toContain(banned);
       }
@@ -243,35 +189,26 @@ function canonicalInvariantSuite(fileName: string, sql: string): void {
     });
 
     it("grants PostgREST execute (authenticated + service_role)", () => {
-      expect(sqlLower).toContain("grant execute on function public.purge_student_parent_domain");
-      expect(sqlLower).toContain("to authenticated");
-      expect(sqlLower).toContain("to service_role");
+      for (const role of ["authenticated", "service_role"]) {
+        expect(baseline).toContain(`GRANT EXECUTE ON FUNCTION purge_student_parent_domain(text,boolean,uuid) TO ${role};`);
+      }
     });
   });
 }
 
 // ---------------------------------------------------------------------------
-// The chain-level facts (both files, in order)
-// ---------------------------------------------------------------------------
-describe("T-416 — the canonical chain: 0120 + the 0121 amendment (PURGE-502)", () => {
-  it("exactly TWO files define the function, in chain order (one canonical source + one amendment)", () => {
-    const files = readdirSync(MIGRATIONS).filter((f) => f.endsWith(".sql"));
-    const definers = files.filter((f) => {
-      const text = readFileSync(join(MIGRATIONS, f), "utf8");
-      return /create\s+(or\s+replace\s+)?function\s+public\.purge_student_parent_domain/.test(text);
-    });
-    expect(definers).toEqual([FILE_0120, FILE_0121]);
-  });
+const purge = functionDDL("purge_student_parent_domain");
+canonicalInvariantSuite("consolidated purge", purge);
 
-  it("0121 replaces the SAME signature (no overload drift — the PURGE-500 lesson)", () => {
-    expect(sql0121).toMatch(
-      /create or replace function public\.purge_student_parent_domain\(\s*p_confirm_phrase text,\s*p_dry_run boolean default true,\s*p_tenant_id uuid default null\s*\)/,
-    );
+describe("T-416 — purge signature and approval closure", () => {
+  it("defines one unambiguous purge signature with a safe default", () => {
+    expect(baseline.match(/create or replace function public\.purge_student_parent_domain\(/g)).toHaveLength(1);
+    expect(purge).toMatch(/p_confirm_phrase text, p_dry_run boolean DEFAULT true, p_tenant_id uuid DEFAULT NULL::uuid/);
   });
 
   it("PURGE-502 — the amended approval family: target-linked OR keyed to a purged account, tenant-scoped", () => {
     const approvalDeletes = [
-      ...sql0121.toLowerCase().matchAll(/delete\s+from\s+public\.account_approval_requests[^;]*;/g),
+      ...purge.toLowerCase().matchAll(/delete\s+from\s+public\.account_approval_requests[^;]*;/g),
     ].map((m) => m[0]);
     expect(approvalDeletes.length).toBe(1);
     expect(approvalDeletes[0]).toContain("target_parent_id");
@@ -284,81 +221,12 @@ describe("T-416 — the canonical chain: 0120 + the 0121 amendment (PURGE-502)",
     // The auth-id collection is the same claimed-accounts union (with the
     // staff exclusion) — an unclaimed pending signup's account is never in
     // the set, so its request can never match the amended predicate.
-    expect(sql0121).toContain("where p.tenant_id = v_tenant and p.auth_user_id is not null");
-    expect(sql0121).toContain("r.is_staff_role");
+    expect(purge).toContain("where p.tenant_id = v_tenant and p.auth_user_id is not null");
+    expect(purge).toContain("r.is_staff_role");
   });
 
-  it("the 0121 delta discipline — the ONLY non-comment body changes vs 0120 are the PURGE-502 predicate and the audit-note fix", () => {
-    const bodyLines = (sql: string): string[] => {
-      const start = sql.indexOf("create or replace function public.purge_student_parent_domain");
-      const end = sql.indexOf("$$;", start);
-      return sql
-        .slice(start, end)
-        .split("\n")
-        .map((l) => l.trim())
-        .filter((l) => l.length > 0 && !l.startsWith("--"));
-    };
-    const before = new Set(bodyLines(sql0120));
-    const after = new Set(bodyLines(sql0121));
-    const added = [...after].filter((l) => !before.has(l));
-    const removed = [...before].filter((l) => !after.has(l));
-    // (a) the PURGE-502 predicate: the old single-line ending …)); is split
-    //     into the same line without the terminator + the new auth-keyed line.
-    // (b) the audit-note fix: jsonb_object_length(jsonb) does not exist on
-    //     PG (live-caught run 7 — every EXECUTE would have died at the audit
-    //     write) — replaced with the jsonb_object_keys count.
-    expect(added.sort()).toEqual([
-      "or t.auth_user_id = any(v_auth_ids));",
-      "or t.target_student_id = any(v_student_ids)",
-      "|| v_total || ' rows across ' || (select count(*) from jsonb_object_keys(v_counts)) || ' families; '",
-    ]);
-    expect(removed.sort()).toEqual([
-      "or t.target_student_id = any(v_student_ids));",
-      "|| v_total || ' rows across ' || jsonb_object_length(v_counts) || ' families; '",
-    ]);
-  });
-
-  it("the live-effective body NEVER calls the nonexistent jsonb_object_length (the run-7 regression pin)", () => {
-    // The HEADER documents the fix (and may name the dead function) — the
-    // pin applies to the FUNCTION BODY only.
-    const start = sql0121.indexOf("create or replace function public.purge_student_parent_domain");
-    const body = sql0121.slice(start, sql0121.indexOf("$$;", start));
-    expect(body).not.toContain("jsonb_object_length");
-    // …and the working expression is present in the audit note.
-    expect(body).toContain("select count(*) from jsonb_object_keys(v_counts)");
-  });
-
-  it("0120 registers itself atomically (the T-091 block)", () => {
-    expect(sql0120).toContain(
-      "values ('0120', '{0120_purge_student_parent_domain.sql}', 'purge_student_parent_domain')",
-    );
-  });
-
-  it("0121 registers itself atomically (the T-091 block, idempotent)", () => {
-    expect(sql0121).toContain(
-      "values ('0121', '{0121_purge_approval_request_orphan_closure.sql}', 'purge_approval_request_orphan_closure')",
-    );
-    expect(sql0121.toLowerCase()).toContain("on conflict (version) do nothing");
+  it("counts audit keys without calling the nonexistent jsonb_object_length", () => {
+    expect(purge).not.toContain("jsonb_object_length");
+    expect(purge).toContain("select count(*) from jsonb_object_keys(v_counts)");
   });
 });
-
-describe("T-416 — migration 0120: the live-0118 overload reconciliation (PURGE-500)", () => {
-  it("drops EVERY existing overload of the function name BEFORE creating the canonical one", () => {
-    const sqlLower = sql0120.toLowerCase();
-    const dropBlock = sqlLower.indexOf("pg_proc");
-    expect(dropBlock).toBeGreaterThan(-1);
-    const dropLoop = sqlLower.indexOf("purge_student_parent_domain", dropBlock);
-    expect(dropLoop).toBeGreaterThan(dropBlock);
-    const createAt = sqlLower.indexOf("create or replace function public.purge_student_parent_domain");
-    expect(createAt).toBeGreaterThan(-1);
-    // The drop-everything loop must precede the canonical CREATE.
-    expect(dropLoop).toBeLessThan(createAt);
-    // The drop uses the pg_proc census (any signature), not a fixed one.
-    expect(sqlLower).toContain("p.proname = 'purge_student_parent_domain'");
-  });
-});
-
-// The full canonical invariant suite, per file — 0121 (the live-effective
-// body) must pass everything 0120 passes.
-canonicalInvariantSuite(FILE_0120, sql0120);
-canonicalInvariantSuite(FILE_0121, sql0121);

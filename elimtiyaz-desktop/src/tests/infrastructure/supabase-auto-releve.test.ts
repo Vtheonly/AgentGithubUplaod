@@ -1,3 +1,4 @@
+import { baseline, functionDDL, tableDDL } from "../_helpers/schema";
 /**
  * T-482 — the auto-Relevé server-side design (UNKNOWN-030 / ADR-034 /
  * migration 0141): the desktop wiring pinned as unit tests (the
@@ -439,22 +440,21 @@ function read(rel: string): string {
 }
 
 describe("T-482 source guards", () => {
-  it("7. migration 0141: the scoped trigger + the SECURITY DEFINER RPC + the registration", () => {
-    const mig = read("supabase/migrations_archive/0141_releve_auto_entries.sql");
-    expect(mig).toContain("add column if not exists entry_source");
-    expect(mig).toContain("add column if not exists auto_kind");
+  it("7. the scoped trigger and the SECURITY DEFINER RPC", () => {
+    const mig = functionDDL("prevent_self_releve_entry") + functionDDL("record_auto_releve_entry");
+    expect(tableDDL("releve_entries")).toContain("entry_source text");
+    expect(tableDDL("releve_entries")).toContain("auto_kind text");
     // The §09.05 ban is re-scoped to manual rows (the auto early-return).
     expect(mig).toContain("if new.entry_source = 'auto' then");
     expect(mig).toContain("create or replace function public.prevent_self_releve_entry");
     expect(mig).toContain("raise exception 'Plan §09.05 violation");
     // The canonical RPC.
     expect(mig).toContain("create or replace function public.record_auto_releve_entry");
-    expect(mig).toContain("security definer");
-    expect(mig).toContain("grant execute on function public.record_auto_releve_entry");
+    expect(functionDDL("record_auto_releve_entry")).toContain("SECURITY DEFINER");
+    expect(baseline).toContain("GRANT EXECUTE ON FUNCTION record_auto_releve_entry(text,uuid,uuid,text) TO authenticated");
     // The kind whitelist (the §09.06 vocabulary).
     expect(mig).toContain("'grade_entry', 'homework_push', 'roll_call'");
-    // The T-091/MIG-TOKENS registration.
-    expect(mig).toContain("values ('0141'");
+
   });
 
   it("8. the three Supabase classroom write paths call the bridge", () => {

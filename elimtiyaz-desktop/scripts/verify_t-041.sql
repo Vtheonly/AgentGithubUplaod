@@ -1,12 +1,12 @@
 -- ============================================================================
--- scripts/verify_t-041.sql — T-041 live verification (migration 0059)
+-- scripts/verify_t-041.sql — T-041 live verification (migration 0001)
 -- ============================================================================
 -- Convention (AGENTS.md §11.1): wrapped in BEGIN; … ROLLBACK; so it can be
 -- re-run any time without mutating the live DB. Results land in a temp
 -- table (Supabase CLI / Management API do not surface RAISE NOTICE).
 --
 -- Checks (happy path + regression paths):
---   C1  migration 0059 is registered in supabase_migrations.schema_migrations
+--   C1  migration 0001 is registered in supabase_migrations.schema_migrations
 --   C2  the dead promote_students RPC is GONE (ACAD-100)
 --   C3  set_current_academic_year exists with the expected signature
 --   C4  execute_batch_promotion exists with the expected signature
@@ -31,7 +31,7 @@ INSERT INTO t041_results
 SELECT 'C1-registered', COUNT(*) = 1,
        'schema_migrations row count=' || COUNT(*)
   FROM supabase_migrations.schema_migrations
- WHERE version = '0059';
+ WHERE version = '0001';
 
 -- C2: dead RPC gone
 INSERT INTO t041_results

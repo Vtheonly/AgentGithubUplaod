@@ -1,3 +1,4 @@
+import { tableDDL } from "../_helpers/schema";
 /**
  * SupabaseDeliveryRepository unit tests (T-239 — T-047 port #8).
  *
@@ -389,10 +390,7 @@ describe("SupabaseDeliveryRepository (T-239)", () => {
       "utf8",
     );
     expect(wiring).toContain("deliveries, // T-239");
-    const migration = fs.readFileSync(
-      path.resolve(__dirname, "../../../supabase/migrations_archive/0084_operations_display_names.sql"),
-      "utf8",
-    );
+    const migration = tableDDL("deliveries");
     expect(migration).toContain("driver_name");
     expect(migration).toContain("new_eta");
   });

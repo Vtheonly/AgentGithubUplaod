@@ -17,15 +17,12 @@
  * This script verifies:
  *   1. Supabase is reachable.
  *   2. The tenant_id exists in the `tenants` table (FK target for parents/students).
- *   3. `upsert_parent_from_import` accepts the migration 0028 params
+ *   3. `upsert_parent_from_import` accepts the import parameters
  *      (p_transport_destination, p_city_tier).
- *   4. `upsert_student_from_import` accepts the migration 0028 params
+ *   4. `upsert_student_from_import` accepts the import parameters
  *      (p_grade_level_code, p_transport_tier, p_payment_plan).
  *
- * If check 3 or 4 FAIL, you need to apply migration 0028:
- *   - Open the Supabase SQL Editor
- *   - Paste the contents of supabase/migrations/0028_shared_schema_extensions.sql
- *   - Run it (idempotent — safe to re-run)
+ * Check the active migration history and deployed RPC signatures if either fails.
  */
 
 const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
@@ -127,8 +124,8 @@ async function main() {
     console.log(`   FAIL: ${e.message}`);
   }
 
-  // ── Check 3: upsert_parent_from_import accepts 0028 params ────────────
-  sep("3. upsert_parent_from_import signature (migration 0028)");
+  // ── Check 3: upsert_parent_from_import accepts import parameters ────────────
+  sep("3. upsert_parent_from_import signature");
   const parentRes = await rpc("upsert_parent_from_import", {
     p_tenant_id: TENANT_ID,
     p_parent_code: "PAR-DIAG-TEST",
@@ -136,7 +133,7 @@ async function main() {
     p_last_name: "TEST",
     p_display_name: "DIAG TEST",
     p_primary_phone: "(inconnu)",
-    // Migration 0028 params — if the migration isn't applied, these cause PGRST202.
+    // Import parameters — if the migration isn't applied, these cause PGRST202.
     p_transport_destination: null,
     p_city_tier: null,
   });
@@ -146,15 +143,7 @@ async function main() {
     console.log(`   ${msg}`);
     if (msg && (msg.includes("PGRST202") || msg.includes("Could not find the function") || msg.includes("parameter"))) {
       console.log("");
-      console.log("   >>> MIGRATION 0028 IS NOT APPLIED <<<");
-      console.log("   The function exists but rejects the new params:");
-      console.log("     p_transport_destination, p_city_tier");
-      console.log("");
-      console.log("   FIX:");
-      console.log("     1. Open the Supabase SQL Editor");
-      console.log("     2. Paste the contents of:");
-      console.log("        supabase/migrations/0028_shared_schema_extensions.sql");
-      console.log("     3. Run it (idempotent — safe to re-run)");
+      console.log("   Verify the deployed import RPC signature against the active migration chain.");
     } else if (msg && (msg.includes("foreign key") || msg.includes("violates"))) {
       console.log("");
       console.log("   >>> TENANT_ID FK VIOLATION <<<");
@@ -166,13 +155,13 @@ async function main() {
       console.log("   The anon key is rejected, or RLS blocks the write.");
     }
   } else {
-    console.log("   OK: upsert_parent_from_import accepts the 0028 params.");
+    console.log("   OK: upsert_parent_from_import accepts the import parameters.");
     // Clean up the test parent.
     await restDelete("parents", "parent_code=eq.PAR-DIAG-TEST");
   }
 
-  // ── Check 4: upsert_student_from_import accepts 0028 params ───────────
-  sep("4. upsert_student_from_import signature (migration 0028)");
+  // ── Check 4: upsert_student_from_import accepts import parameters ───────────
+  sep("4. upsert_student_from_import signature");
   // First create a test parent to attach the student to.
   const parentRes2 = await rpc("upsert_parent_from_import", {
     p_tenant_id: TENANT_ID,
@@ -194,7 +183,7 @@ async function main() {
       p_first_name: "DIAG",
       p_last_name: "STUDENT",
       p_display_name: "DIAG STUDENT",
-      // Migration 0028 params.
+      // Import parameters.
       p_grade_level_code: "1ap",
       p_transport_tier: null,
       p_payment_plan: "tranches",
@@ -205,11 +194,10 @@ async function main() {
       console.log(`   ${msg}`);
       if (msg && (msg.includes("PGRST202") || msg.includes("Could not find the function") || msg.includes("parameter"))) {
         console.log("");
-        console.log("   >>> MIGRATION 0028 IS NOT APPLIED <<<");
-        console.log("   Apply 0028_shared_schema_extensions.sql via the Supabase SQL Editor.");
+        console.log("   Verify the deployed import RPC signature against the active migration chain.");
       }
     } else {
-      console.log("   OK: upsert_student_from_import accepts the 0028 params.");
+      console.log("   OK: upsert_student_from_import accepts the import parameters.");
     }
     // Clean up.
     await restDelete("students", "student_code=eq.ELV-DIAG-TEST");

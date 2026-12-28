@@ -1,4 +1,4 @@
--- verify_t-115.sql — T-115 (migration 0065 canonical identity codes) live verification.
+-- verify_t-115.sql — T-115 (consolidated identity codes) live verification.
 -- Convention (AGENTS.md §11.1): BEGIN; … ROLLBACK; — re-runnable any time, never
 -- mutates the live DB. Results land in temp table t115_results (the Supabase CLI
 -- does not surface RAISE NOTICE).
@@ -38,10 +38,10 @@ where n.nspname='public' and p.proname in
 insert into t115_results
 select 'C1b registration row',
        (select count(*) from supabase_migrations.schema_migrations
-         where version = '0065' and name = 'canonical_identity_codes'
-           and statements = array['0065_canonical_identity_codes.sql']::text[]) = 1,
+         where version = '0001' and name = 'initial_consolidated_schema'
+           and statements = array['0001_initial_consolidated_schema.sql']::text[]) = 1,
        (select coalesce('version=' || version || ' name=' || name, 'MISSING')
-          from supabase_migrations.schema_migrations where version = '0065');
+          from supabase_migrations.schema_migrations where version = '0001');
 
 insert into t115_results
 select 'C1c unique (tenant_id, parent_code) constraint',

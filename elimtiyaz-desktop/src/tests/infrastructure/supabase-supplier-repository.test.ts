@@ -1,3 +1,4 @@
+import { tableDDL } from "../_helpers/schema";
 /**
  * SupabaseSupplierRepository unit tests (T-179 — T-047 port #4).
  *
@@ -382,15 +383,10 @@ describe("SupabaseSupplierRepository (T-179)", () => {
     expect(wiring).toMatch(/suppliers,\s*\/\/ T-179/);
   });
 
-  it("9b. source scan: migration 0073 adds category + recasts rating to fractional 0–5", () => {
-    const mig = fs.readFileSync(
-      path.resolve(__dirname, "../../../supabase/migrations_archive/0073_suppliers_category_rating.sql"),
-      "utf8",
-    );
-    expect(mig).toContain("add column if not exists category text");
-    expect(mig).toContain("alter column rating type numeric(3,1)");
-    expect(mig).toContain("rating >= 0 and rating <= 5");
-    expect(mig).toContain("on conflict (version) do nothing");
-    expect(mig).toContain("pg_get_constraintdef(oid) ilike '%rating%'");
+  it("9b. source scan: suppliers have a category and fractional 0–5 rating", () => {
+    const mig = tableDDL("suppliers");
+    expect(mig).toContain("category text");
+    expect(mig).toContain("rating numeric(3,1)");
+    expect(mig).toContain("rating >= 0::numeric AND rating <= 5::numeric");
   });
 });

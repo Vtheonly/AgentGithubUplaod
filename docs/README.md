@@ -35,7 +35,7 @@ node scripts/schema-test/t661-finance-permissions.mjs
 
 Exclude `Excel/` and inspect fixtures for personal data before sharing. Never include local environment files, credentials, backups or database exports. Use the source folders above and select only the guides relevant to the review.
 
-Fresh databases use the consolidated baseline and all later SQL files under `supabase/migrations/`. For an existing database on this chain, verify its migration history and apply only pending files. The 152 SQL files in `migrations_archive/` are inputs to historical regression tests. Never apply them before the consolidated baseline. The former 9000 bootstrap is obsolete. Deploy the Edge Functions under `supabase/functions/` separately. Exclude it from routine reviews. The Excel builder imports `src/tests/_helpers/local-pg-repos.ts`, so keep that helper when reviewing imports.
+Fresh databases use the consolidated baseline and all later SQL files under `supabase/migrations/`. For an existing database on this chain, verify its migration history and apply only pending files. The consolidated baseline supersedes the historical chain. Regression tests check the active SQL and a fresh local database. Historical SQL is available in Git history only. Deploy the Edge Functions under `supabase/functions/` separately. Exclude it from routine reviews. The Excel builder imports `src/tests/_helpers/local-pg-repos.ts`, so keep that helper when reviewing imports.
 
 ## Earlier records
 

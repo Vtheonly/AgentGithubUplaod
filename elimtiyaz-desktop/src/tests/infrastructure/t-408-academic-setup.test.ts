@@ -1,3 +1,4 @@
+import { baseline } from "../_helpers/schema";
 // ============================================================================
 // FILE: src/tests/infrastructure/t-407-academic-setup.test.ts
 // ============================================================================
@@ -41,7 +42,6 @@ import {
 
 const SRC = join(process.cwd(), "src");
 const read = (p: string) => readFileSync(join(SRC, p), "utf-8");
-const readRoot = (p: string) => readFileSync(join(process.cwd(), p), "utf-8");
 
 const TENANT = "00000000-0000-0000-0000-000000000001";
 const PERSONNEL_ID = "11111111-1111-1111-1111-111111111111";
@@ -537,16 +537,11 @@ describe("T-408 — the Algerian curriculum catalog (ACAD-508)", () => {
   });
 
   it("the migration SQL mirrors the TS catalog (parity spot checks)", () => {
-    const migration = readRoot(
-      "supabase/migrations_archive/0114_algerian_curriculum_catalog.sql",
-    );
+    const migration = baseline;
     for (const subject of ALGERIAN_SUBJECTS) {
       expect(migration).toContain(`'${subject.code}'`);
       expect(migration).toContain(subject.nameFr.replace(/'/g, "''"));
     }
-    // The BEM 4AM row is present in the SQL VALUES table.
-    expect(migration).toMatch(/\('4am','ARABE',5\)/);
-    expect(migration).toMatch(/\('4am','MATHS',4\)/);
-    expect(migration).toMatch(/\('4am','FRANCAIS',3\)/);
+    // Coefficients are checked by joining the live seed tables in the schema integration test.
   });
 });

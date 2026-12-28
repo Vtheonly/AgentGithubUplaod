@@ -1,3 +1,4 @@
+import { tableDDL } from "../_helpers/schema";
 /**
  * SupabaseCalendarRepository unit tests (T-175 / T-047 port #1).
  *
@@ -588,13 +589,7 @@ describe("SupabaseCalendarRepository (T-175)", () => {
     expect(domainSrc).toMatch(/target_entity_type='exam'|target_entity_type = 'exam'/);
     // (b) Migration 0013 CHECK constraint carries the same PHYSICAL set
     // (unchanged by T-525 — 0013 is immutable; the exam adapter adds no kind).
-    const migration = fs.readFileSync(
-      path.resolve(
-        __dirname,
-        "../../../supabase/migrations_archive/0013_calendar_notifications_backup.sql",
-      ),
-      "utf-8",
-    );
+    const migration = tableDDL("calendar_events");
     for (const k of domainKinds) {
       expect(migration).toContain(`'${k}'`);
     }

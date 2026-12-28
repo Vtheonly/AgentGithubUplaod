@@ -1,3 +1,4 @@
+import { functionDDL } from "../_helpers/schema";
 /**
  * T-384 — the parent-removal regression suite (PARENT-500).
  *
@@ -256,8 +257,8 @@ describe("T-384 B. SupabaseParentRepository.deleteParent — the soft_delete_par
     expect(result.error.code).toBe("ERR_FORBIDDEN");
   });
 
-  it("the migration source: both RPCs exist, super_admin-gated, tenant-scoped, guarded, audited, registered", () => {
-    const mig = src("../../../supabase/migrations_archive/0100_soft_delete_rpcs.sql");
+  it("the migration source: both RPCs exist, super_admin-gated, tenant-scoped, guarded and audited", () => {
+    const mig = functionDDL("soft_delete_parent") + functionDDL("soft_delete_student");
     expect(mig).toContain("create or replace function public.soft_delete_parent(p_parent_id uuid)");
     expect(mig).toContain("create or replace function public.soft_delete_student(p_student_id uuid)");
     // The super_admin gate (the *_delete RLS mirror).
@@ -273,8 +274,7 @@ describe("T-384 B. SupabaseParentRepository.deleteParent — the soft_delete_par
     expect(mig).toContain("'student.delete'");
     // The soft-delete payload.
     expect(mig).toContain("set deleted_at = now(),");
-    // The T-091 embedded registration.
-    expect(mig).toContain("values ('0100', '{0100_soft_delete_rpcs.sql}', 'soft_delete_rpcs')");
+
   });
 
   it("the repositories call the RPCs — NO plain deleted_at UPDATE remains (the RLS-500 lesson)", () => {

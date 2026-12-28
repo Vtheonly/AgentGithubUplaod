@@ -1,3 +1,4 @@
+import { baseline, functionDDL } from "../_helpers/schema";
 /**
  * T-371 (WORKFORCE-501) — the account ↔ employee linkage regression suite.
  *
@@ -481,17 +482,10 @@ describe("T-371 F. source scans — the wiring stays on the account id space", (
     expect(src).toContain("observeByAssignee(currentUserId)");
   });
 
-  it("migration 0097 exists with the overload drop + the unique index", () => {
-    const mig = fs.readFileSync(
-      path.resolve(__dirname, "../../../supabase/migrations_archive/0097_personnel_account_linkage.sql"),
-      "utf8",
-    );
-    expect(mig).toContain("p_personnel_id");
-    expect(mig).toContain(
-      "drop function if exists public.admin_create_user_account(uuid, text, uuid, uuid, text)",
-    );
-    expect(mig).toContain("personnel_active_account_uq");
-    expect(mig).toContain("where user_id is not null and deleted_at is null");
+  it("has one account creation signature and enforces one active personnel link", () => {
+    expect(functionDDL("admin_create_user_account")).toContain("p_personnel_id");
+    expect(baseline.match(/create or replace function public\.admin_create_user_account\(/g)).toHaveLength(1);
+    expect(baseline).toMatch(/UNIQUE INDEX personnel_active_account_uq .*user_id IS NOT NULL.*deleted_at IS NULL/);
   });
 
   it("the EF accepts + validates personnel_id", () => {

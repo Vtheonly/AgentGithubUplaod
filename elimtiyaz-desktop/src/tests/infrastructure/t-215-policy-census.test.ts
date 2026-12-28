@@ -14,7 +14,7 @@
  * fetch needs the sbp_ token and is exercised by the session-opening
  * ritual, not by npm test — same split as t-058):
  *   1. the REAL chain census parses and carries the expected shape —
- *      0019's policies, the 0076 restore, the 0080 re-creation — and the
+ *      the active public policies, including restored policies, and the
  *      0079 receipts DROP TABLE cascade removed the receipts policies;
  *   2. storage-schema policies (0018, `on storage.objects`) are OUT of
  *      census scope (the live query filters schemaname='public');
@@ -35,7 +35,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 /** …/elimtiyaz-desktop (this file lives in src/tests/infrastructure/). */
 const DESKTOP_ROOT = join(__dirname, "..", "..", "..");
 const SCRIPT = join(DESKTOP_ROOT, "scripts", "policy_census.sh");
-const REAL_MIGRATIONS = join(DESKTOP_ROOT, "supabase", "migrations_archive");
+const REAL_MIGRATIONS = join(DESKTOP_ROOT, "supabase", "migrations");
 
 type Census = { count: number; policies: Record<string, string> };
 
@@ -65,13 +65,13 @@ function censusOf(files: Record<string, string>): Census {
 describe("T-215 — policy census script (REG-004 hardening)", () => {
   it("the REAL chain census parses and counts the public-schema policies", () => {
     const data = census(REAL_MIGRATIONS);
-    expect(data.count).toBeGreaterThan(150); // 189 at T-215 time
+    expect(data.count).toBe(252);
     // Spot-checks: the big policy families exist, LAST creator wins.
     expect(data.policies["service_enrollments.service_enrollments_select"]).toBe(
-      "0080_service_enrollment_parent_scoping.sql",
+      "0001_initial_consolidated_schema.sql",
     );
     expect(data.policies["notifications.notifications_select"]).toBe(
-      "0076_restore_notifications_select_policy.sql",
+      "0001_initial_consolidated_schema.sql",
     );
     expect(data.policies["students.students_parent_sees_own"]).toBeTruthy();
     // The 0079 receipts DROP TABLE cascaded its policies away.

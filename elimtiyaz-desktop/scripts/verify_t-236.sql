@@ -13,9 +13,9 @@
 --   C3. parents_select: teacher ABSENT; the four administrative roles kept.
 --   C4. assessments_select: 0041's parent/student self branches preserved;
 --       teacher branch scoped through personnel.
---   C5. The policies NOT touched by 0083 are unchanged (spot checks:
+--   C5. The policies NOT touched by 0001 are unchanged (spot checks:
 --       students_insert, students_parent_sees_own, parents_insert).
---   C6. Registration row 0083 exists in supabase_migrations.schema_migrations.
+--   C6. Registration row 0001 exists in supabase_migrations.schema_migrations.
 --
 -- NOTE (AGENTS.md §11.1 quirk 9): no '' escapes in top-level LIKE patterns —
 -- checks use position(… in …) with quote-free substrings instead.
@@ -129,11 +129,11 @@ select 'C5c parents_insert unchanged',
 
 -- C6: registration row
 insert into t236_results
-select 'C6 migration 0083 registered',
+select 'C6 migration 0001 registered',
        count(*) = 1,
        'rows: ' || count(*)
   from supabase_migrations.schema_migrations
- where version = '0083';
+ where version = '0001';
 
 select check_id, ok, detail from t236_results order by check_id;
 

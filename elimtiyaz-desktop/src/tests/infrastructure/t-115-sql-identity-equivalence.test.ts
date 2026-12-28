@@ -1,3 +1,4 @@
+import { baseline, functionDDL } from "../_helpers/schema";
 /**
  * T-115 — SQL↔TS canonical identity-code equivalence (migration 0065).
  *
@@ -73,11 +74,8 @@ describe("T-115 — the TS canonical generators are bit-equivalent to the live S
   });
 
   // ─── Structural guards: the committed file + typed RPC registrations ──────
-  it("migration 0065 is committed with the canonical algorithm and registration semantics", () => {
-    const mig = readFileSync(
-      join(ROOT, "supabase/migrations_archive/0065_canonical_identity_codes.sql"),
-      "utf8",
-    );
+  it("the consolidated schema includes the deterministic registration algorithm", () => {
+    const mig = baseline;
     // The four canonical functions.
     expect(mig).toContain("create or replace function public.fn_fnv1a");
     expect(mig).toContain("create or replace function public.fn_stable_hash");
@@ -101,10 +99,7 @@ describe("T-115 — the TS canonical generators are bit-equivalent to the live S
     // Discovered live 2026-09-02 (verify_t-115.sql C3b): students.date_of_birth
     // is NOT NULL and the RPC does not default it — every caller must supply
     // it. Pinned here so a future caller does not rediscover it via a 23502.
-    const mig = readFileSync(
-      join(ROOT, "supabase/migrations_archive/0065_canonical_identity_codes.sql"),
-      "utf8",
-    );
+    const mig = functionDDL("batch_register_family");
     expect(mig).toContain("(v_student->>'date_of_birth')::date");
   });
 

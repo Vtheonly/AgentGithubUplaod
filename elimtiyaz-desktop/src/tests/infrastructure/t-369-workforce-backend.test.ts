@@ -1,3 +1,4 @@
+import { baseline } from "../_helpers/schema";
 /**
  * T-369 (WORKFORCE-500) — the Personnel & Workforce backend-integration
  * regression suite (the 74d3ebb commit's missing logic).
@@ -890,16 +891,14 @@ describe("T-369 D. Source guards", () => {
     expect(src).toContain("observeSalaryPayments(");
   });
 
-  it("D4. migration 0095 exists with both RPCs + the append-only trigger + the registration row", () => {
-    const p = path.join(ROOT, "../supabase/migrations_archive/0095_personnel_workforce_system.sql");
-    expect(fs.existsSync(p)).toBe(true);
-    const sql = fs.readFileSync(p, "utf8");
-    expect(sql).toContain("create table if not exists public.staff_absences");
-    expect(sql).toContain("create table if not exists public.salary_adjustments");
-    expect(sql).toContain("create table if not exists public.salary_payments");
+  it("D4. the baseline defines the salary RPCs and append-only trigger", () => {
+    const sql = baseline;
+    expect(sql).toContain("create table public.staff_absences");
+    expect(sql).toContain("create table public.salary_adjustments");
+    expect(sql).toContain("create table public.salary_payments");
     expect(sql).toContain("create or replace function public.adjust_personnel_salary(");
     expect(sql).toContain("create or replace function public.record_salary_disbursement(");
     expect(sql).toContain("enforce_salary_adjustment_append_only");
-    expect(sql).toMatch(/'0095', '\{0095_personnel_workforce_system\.sql\}', 'personnel_workforce_system'/);
+    expect(sql).toContain("create trigger salary_adjustment_append_only BEFORE DELETE OR UPDATE ON salary_adjustments");
   });
 });

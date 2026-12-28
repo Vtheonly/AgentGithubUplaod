@@ -1,3 +1,4 @@
+import { baseline } from "../_helpers/schema";
 /**
  * T-228 regression tests — the workflow-resume-scheduler Edge Function
  * (persistent delay/resume), source-pinned.
@@ -94,9 +95,9 @@ describe("T-228 — workflow-resume-scheduler contracts (source-pinned)", () => 
   });
 
   it("migration 0082 closes the insert-published gate gap (T-228 discovery)", () => {
-    const mig = read("supabase/migrations_archive/0082_workflow_publish_insert_gate.sql");
+    const mig = baseline;
     expect(mig).toContain("workflows_publish_gate_insert");
-    expect(mig).toContain("before insert on public.workflows");
+    expect(mig).toContain("BEFORE INSERT ON workflows");
     // Direct-insert publishes land at version 1 (the workflow_version_check
     // violation that revealed the gap).
     expect(mig).toContain("new.version := 1");

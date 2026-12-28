@@ -1,3 +1,4 @@
+import { baseline } from "../_helpers/schema";
 /**
  * SupabasePricingRepository unit tests (T-307 — T-047 Group-B port #1,
  * 48th session).
@@ -497,10 +498,7 @@ describe("T-307 — source scans (wiring + billing drift fix)", () => {
   });
 
   it("the migration wires the audit triggers on the pricing tables (T-306 companion)", () => {
-    const mig = fs.readFileSync(
-      path.join(repoRoot, "supabase/migrations_archive/0086_crm_pricing_mutation_audit.sql"),
-      "utf-8",
-    );
+    const mig = baseline.split("\n").filter(line => line.startsWith("create trigger ")).join("\n");
     for (const table of [
       "parents",
       "students",
@@ -514,9 +512,9 @@ describe("T-307 — source scans (wiring + billing drift fix)", () => {
       expect(mig).toMatch(new RegExp(`create trigger ${table}_audit_row_change`));
     }
     // The financial RPC-covered tables are NOT triggered (no double audit).
-    expect(mig).not.toMatch(/on public\.(payments|installments|ledger_entries)\b/);
+    expect(mig).not.toMatch(/ON (payments|installments|ledger_entries) .*audit_row_change/i);
     // The broken 0006 touch triggers on the pricing children are dropped.
-    expect(mig).toMatch(/drop trigger if exists grade_level_tuition_touch_updated_at/);
-    expect(mig).toMatch(/drop trigger if exists transport_destinations_touch_updated_at/);
+    expect(mig).not.toMatch(/create trigger grade_level_tuition_touch_updated_at/);
+    expect(mig).not.toMatch(/create trigger transport_destinations_touch_updated_at/);
   });
 });

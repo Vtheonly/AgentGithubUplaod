@@ -1,3 +1,4 @@
+import { functionDDL } from "../../_helpers/schema";
 /**
  * T-407 (the T-401 leg) — the Filière / Spécialité UI + mouse-interaction
  * integration suite.
@@ -757,13 +758,10 @@ describe("T-407 D. batchRegister — the classification the wizard collected", (
     expect(src).toMatch(/filiere_code:\s*normalizeTrackCode\(sInput\.filiereCode\)/);
     expect(src).toMatch(/specialite_code:\s*normalizeTrackCode\(sInput\.specialiteCode\)/);
     // The RPC extraction exists in migration 0112 (the seam fix).
-    const mig = fs.readFileSync(
-      path.resolve(__dirname, "../../../../supabase/migrations_archive/0112_register_family_batch_classification.sql"),
-      "utf8",
-    );
+    const mig = functionDDL("register_family_batch");
     expect(mig).toContain("filiere_code       text");
     expect(mig).toContain("v_s.filiere_code");
     expect(mig).toContain("v_s.specialite_code");
-    expect(mig).toMatch(/values \('0112'/);
+    expect(mig).toContain("specialite_code");
   });
 });
