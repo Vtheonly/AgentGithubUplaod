@@ -27,7 +27,7 @@ npm test  ──►  scripts/run-unified-tests.mjs  (the ONE orchestrator)
    │     ├─ 2.2 desktop/desktop_runner.ts          the canonical TS engine  [GATING]
    │     ├─ 2.3 android_mirror/…runner.ts          the Kotlin-port engine  [GATING; skips reported]
    │     ├─ 2.4 comparison/tier4_comparator.ts     desktop vs mirror       [REPORTED while PARITY-005 open]
-   │     └─ 2.5 comparison/comparator.ts (sanity)  desktop vs temp-copy: the canonical
+   │     └─ 2.5 comparison/comparator.ts (sanity)  desktop self-check: the canonical
    │                                                 `then`-expectations gate  [GATING]
    │
    └─ Layer 3 — the environment-gated census (reported with reasons, never silent — §20)
@@ -36,7 +36,7 @@ npm test  ──►  scripts/run-unified-tests.mjs  (the ONE orchestrator)
          └─ 3.3 the live-E2E family      the owner-credential verify_t-XXX convention
 ```
 
-**Shared financial corpus.** All 407 framework files moved under `src/tests/equivalence/`. The Kotlin tests consume the same scenarios via the sibling desktop checkout. Run both repositories at matching revisions. The backend RPC contract suite now runs in Layer 1 and requires an explicit local opt-in for database checks.
+**Shared financial corpus.** The financial framework moved under `src/tests/equivalence/`. The Kotlin tests consume the same scenarios via the sibling desktop checkout. Run both repositories at matching revisions. The backend RPC contract suite now runs in Layer 1 and requires an explicit local opt-in for database checks.
 
 **What was physically moved (Phase 2, 2026-09-27):** `src/test/` (12 files — the second Vitest root, a pure naming accident) → `src/tests/cross-platform/` + `src/tests/_helpers/setup.ts`. Depth-preserving (every relative import kept resolving); the vitest failing set stayed byte-identical to the documented baseline. `src/test/` no longer exists.
 
@@ -63,7 +63,7 @@ npm test  ──►  scripts/run-unified-tests.mjs  (the ONE orchestrator)
 | `src/test/setup.ts` | `src/tests/_helpers/setup.ts` | **moved** (extends the existing shared-support dir) | verified — the suite runs with the same setup | reviewed |
 | `src/test/` (the directory) | — | **removed** (empty after the moves) | verified | n/a |
 
-### 2.3 `src/tests/equivalence/` — the ADR-006 canonical framework (407 files in the relocated framework)
+### 2.3 `src/tests/equivalence/` — the ADR-006 canonical framework (337 tracked files)
 
 | Original | New Location | Action | Status | Correctness Review |
 |---|---|---|---|---|
@@ -72,7 +72,7 @@ npm test  ──►  scripts/run-unified-tests.mjs  (the ONE orchestrator)
 | `desktop/desktop_runner.ts` + `analytics_bridge.ts` | same | preserved | verified (809/0/10) | reviewed |
 | `android_mirror/kotlin_mirror_engine.ts` | same | preserved | verified (784/0/0+35 skipped via the runner) | **AUDITED (Phase 3)**: the ENGINE is PARITY-005-STALE (the CALC-001-removed discount rules + no zero-payment validation) — repair is the registered follow-up, NOT silently absorbed |
 | `android_mirror/android_mirror_runner.ts` | same | **refactored (Phase 3)**: not-implemented ops now REPORT as `{skipped, reason}` (the backend_runner convention) instead of ERROR | verified — 35 skips carry reasons | reviewed |
-| `android/AndroidEquivalenceRunner.kt` | same | preserved (the REAL Kotlin runner source) | environment-gated (needs the Android repo + JDK) | reviewed — implements the app-layer ops the TS mirror runner lacks |
+| Kotlin runner | Android test source set | Removed stale desktop copy | Requires Gradle | The Android repository owns the runner. |
 | `backend/backend_runner.ts` | same | preserved | environment-gated (live PG) | reviewed — the skipped-reason convention is now shared by the mirror runner |
 | `comparison/comparator.ts` | same | **refactored (Phase 3)**: the error-expectation contract + the NaN guard + `--desktop-dir/--android-dir` CLI (Phase 4) | verified — sanity 819/819, canonical 318/318, negative test (tampered error message → flagged) | **AUDITED**: the missing all-error rule was TEST-308 — FIXED |
 | `comparison/tier4_comparator.ts` | same | **refactored (Phase 3)**: undefined-safe report rows (the crash), skip-aware + error-aware comparison, skipped counts | verified — completes and writes its report for the first time in recorded history | **AUDITED**: never run before T-419; its first completed run is the PARITY-005 evidence |
@@ -82,7 +82,7 @@ npm test  ──►  scripts/run-unified-tests.mjs  (the ONE orchestrator)
 | `integration/sync_round_trip.ts` | same | preserved | environment-gated (live PG) | reviewed |
 | `schema/scenario.schema.json` | same | **extended (Phase 3)**: the optional `error` key on Expectation | verified | reviewed |
 | `scripts/run_all.sh, run_desktop.sh, run_android.sh, run_comparison.sh` | same | preserved (still functional for manual flows; the unified runner orchestrates the same steps) | verified | reviewed |
-| `regression/*.json` (69) | same | **classified (issue §16), preserved** | verified — no test INPUT reads them (only the comparator writes) | **CLASSIFIED**: historical evidence — 40 unique scenarios × two dated snapshots (2026-08-19: 25, 2026-08-27: 44), all status DISCOVERED (the pre-alignment discrepancy era). Deletion is NOT warranted: they are the forensic record of past cross-platform divergences; the gitignored `regression/` writes of future runs remain the convention for NEW evidence |
+| `regression/*.json` | Local output | Removed 69 historical snapshots | No test reads them | Earlier snapshots remain in Git history. |
 
 ### 2.4 The execution layer
 
@@ -132,7 +132,7 @@ npm test  ──►  scripts/run-unified-tests.mjs  (the ONE orchestrator)
 | The tier-4 comparison layer (§7/§9) | Never run in recorded history; crashed on undefined values; its first completed run exposed PARITY-005 (the CALC-001 mirror drift: 77 scenarios / 499 rows) | Infrastructure FIXED (Phase 3); the engine drift REGISTERED (PARITY-005) — not silently absorbed, not "fixed" by weakening the comparator |
 | Cross-platform agreement vs correctness (§7) | The desktop side is canonical on the PARITY-005 surface (post-CALC-001 + the SQL RPC's identical validation); the mirror is the stale side | The distinction is now explicit: Layer 2.4 REPORTS the divergence; the corpus `then` blocks + Layer 2.5 keep the canonical check independent |
 | Silent skipping (§20) | The 35 not-implemented mirror ops errored as failures; the zero-payment family's error-equivalence was unrecognised | FIXED (Phase 3): skips carry reasons; error-equivalence is a first-class semantic; Layer 3 gates always print their reasons |
-| Regression artifacts as inputs (§35) | Confirmed: nothing reads `regression/` as test input (only the comparator writes) | Classified + preserved (§2.3) |
+| Regression artifacts as inputs (§35) | Confirmed: nothing reads `regression/` as test input (only the comparator writes) | Generated output only (§2.3) |
 | Test-as-second-engine (§5/§34) | No copied pricing tables/formulas found in the audited surfaces; the corpus `then` blocks are canonical expectations (now including the error form), not re-derivations | Preserved |
 
 ## 6. Operating the system

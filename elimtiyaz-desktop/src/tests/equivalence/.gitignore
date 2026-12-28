@@ -15,3 +15,6 @@ node_modules/
 *.js
 *.d.ts
 !scripts/*.js
+
+# Comparator output. Test inputs belong in scenarios/.
+regression/

@@ -44,7 +44,7 @@ Desktop and Android use the same files under `elimtiyaz-desktop/src/tests/equiva
 - `npm test` wall clock grows by the Layer-2 pipeline (~2–4 min); `test:vitest` serves the fast inner loop.
 - The unified runner becomes the single place that knows all layers and their prerequisites; `docs/testing/unified-architecture.md` becomes the single architecture + manifest document (the issue §38 table).
 - Future suites are added under `src/tests/<responsibility>/` (or the equivalence framework's own subdirs for corpus/runner code) — never in a new root.
-- The `regression/` artifacts remain classified per issue §16 (historical evidence; regenerated outputs stay gitignored via the framework's local `.gitignore`).
+- Historical discrepancy reports remain in Git history. The comparator writes ignored local diagnostics under `regression/`.
 
 ## Affected components
 

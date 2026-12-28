@@ -6,7 +6,7 @@
  * engine, captures the complete domain result, and writes a normalized
  * JSON result file to `results/desktop/<scenario_id>.json`.
  *
- * The Android runner (`android/AndroidEquivalenceRunner.kt`) reads the
+ * The Android runner (`elimtiyaz-android/app/src/test/java/com/example/equivalence/AndroidEquivalenceRunner.kt`) reads the
  * SAME scenarios and writes results to `results/android/<scenario_id>.json`.
  * The comparator (`comparison/comparator.ts`) then compares the two sets.
  *

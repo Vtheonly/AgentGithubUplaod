@@ -593,7 +593,7 @@ function runOperation(scenario: CanonicalScenario): OperationResult {
       // T-419 (2026-09-27): the TS mirror runner implements the FINANCIAL
       // engine surface (the Kotlin LedgerEngine port). The app-layer /
       // analytics / academic ops exist in the DESKTOP runner and the REAL
-      // Kotlin runner (android/AndroidEquivalenceRunner.kt implements
+      // Kotlin runner (elimtiyaz-android/app/src/test/java/com/example/equivalence/AndroidEquivalenceRunner.kt implements
       // computeSubjectAverage, computeOverallGpa, deriveAnalyticsStats,
       // deriveAnalyticsVisuals, …) but were never ported into THIS runner.
       // Report them as SKIPPED with the reason (the backend_runner.ts
@@ -606,7 +606,7 @@ function runOperation(scenario: CanonicalScenario): OperationResult {
         reason:
           `Operation "${when.type}" is not implemented in the TS mirror runner ` +
           `(the financial-ledger port). The REAL Kotlin runner covers it ` +
-          `(android/AndroidEquivalenceRunner.kt); porting it here is the ` +
+          `(elimtiyaz-android/app/src/test/java/com/example/equivalence/AndroidEquivalenceRunner.kt); porting it here is the ` +
           `registered PARITY-005 follow-up.`,
       };
   }

@@ -9,7 +9,7 @@
  * comparison of the complete domain result. Outputs:
  *   - `reports/equivalence_report_<timestamp>.md`  (human-readable summary)
  *   - `regression/<scenario_id>_<timestamp>.json`  (one file per discrepancy,
- *      saved as a permanent regression test case)
+ *      generated diagnostic output)
  *
  * Normalization rules:
  *   - Date strings: parsed as ISO-8601 instants and compared by epoch-millis.
@@ -256,12 +256,12 @@ function compareAll(
   strict: boolean,
 ): void {
   const desktopResults = loadResults(desktopDir);
-  const androidResults = loadResults(androidDir);
+  const androidResults = sanity ? desktopResults : loadResults(androidDir);
 
   const allIds = new Set<string>([...desktopResults.keys(), ...androidResults.keys()]);
   const outcomes: ComparisonOutcome[] = [];
 
-  console.log(`Comparator: ${desktopResults.size} desktop, ${androidResults.size} android, ${allIds.size} unique scenarios`);
+  console.log(`Comparator: ${desktopResults.size} desktop, ${sanity ? "self-check" : androidResults.size + " android"}, ${allIds.size} unique scenarios`);
   console.log("=".repeat(60));
 
   for (const id of Array.from(allIds).sort()) {
@@ -535,7 +535,7 @@ function writeReport(
   const percentage = matchedBoth > 0 ? ((exactMatch / matchedBoth) * 100).toFixed(2) : "0.00";
 
   const lines: string[] = [];
-  lines.push(`# Cross-Platform Equivalence Report`);
+  lines.push(sanity ? "# Desktop self-check" : "# Cross-Platform Equivalence Report");
   lines.push("");
   lines.push(`**Generated:** ${timestamp}`);
   lines.push(`**Strict mode:** ${strict}`);
@@ -548,8 +548,10 @@ function writeReport(
   lines.push(`| Matched on both sides | ${matchedBoth} |`);
   lines.push(`| **Exact equivalence (zero discrepancies)** | **${exactMatch}** |`);
   lines.push(`| Scenarios with discrepancies | ${withDiscrepancies} |`);
-  lines.push(`| Desktop-only (Android missing) | ${desktopOnly} |`);
-  lines.push(`| Android-only (Desktop missing) | ${androidOnly} |`);
+  if (!sanity) {
+    lines.push(`| Desktop-only (Android missing) | ${desktopOnly} |`);
+    lines.push(`| Android-only (Desktop missing) | ${androidOnly} |`);
+  }
   lines.push(`| Canonical expected verified | ${canonicalMet} / ${canonicalDefined} |`);
   lines.push(`| **Equivalence rate** | **${percentage}%** |`);
   lines.push("");
@@ -597,7 +599,10 @@ function writeReport(
   }
   lines.push("");
 
-  if (exactMatch === matchedBoth && matchedBoth > 0) {
+  if (sanity) {
+    lines.push("## Desktop self-check", "");
+    lines.push(`Verified ${canonicalMet} of ${canonicalDefined} canonical expectations. This run used desktop data only. Android parity requires a separate Kotlin run.`);
+  } else if (exactMatch === matchedBoth && matchedBoth > 0) {
     lines.push(`## Conclusion`);
     lines.push("");
     lines.push(`For the tested domain of valid business operations and inputs (${matchedBoth} scenarios), the desktop and Android implementations produce **exactly equivalent financial and business results**.`);
@@ -606,7 +611,6 @@ function writeReport(
     lines.push(`- ${exactMatch}/${matchedBoth} scenarios produced bit-identical centime-level results`);
     lines.push(`- ${canonicalMet}/${canonicalDefined} scenarios with canonical expectations verified`);
     lines.push(`- Zero discrepancies detected`);
-    lines.push(`- Regression cases preserved for all known past discrepancies`);
   } else if (exactMatch > 0) {
     lines.push(`## Conclusion`);
     lines.push("");
@@ -631,10 +635,7 @@ function writeReport(
 // CLI entry point.
 // ───────────────────────────────────────────────────────────────────────────
 
-// T-419 (ADR-029 Layer 2): optional --desktop-dir / --android-dir overrides
-// let the unified runner drive the SANITY comparison (desktop vs a temp copy
-// of the desktop results) WITHOUT polluting results/android — the real-
-// Android slot stays reserved for an actual AndroidEquivalenceRunner.kt run.
+// Self-checks use only desktop output. Reserve results/android for Kotlin.
 function argValue(name: string): string | undefined {
   const i = process.argv.indexOf(name);
   return i >= 0 && i + 1 < process.argv.length ? process.argv[i + 1] : undefined;
@@ -644,8 +645,9 @@ const args = process.argv.slice(2);
 const strict = args.includes("--strict");
 const rootDir = path.resolve(__dirname, "..");
 const desktopResultsDir = argValue("--desktop-dir") ?? path.join(rootDir, "results", "desktop");
-const androidResultsDir = argValue("--android-dir") ?? path.join(rootDir, "results", "android");
+const sanity = args.includes("--sanity");
+const androidResultsDir = sanity ? desktopResultsDir : argValue("--android-dir") ?? path.join(rootDir, "results", "android");
 const regressionDir = path.join(rootDir, "regression");
-const reportsDir = path.join(rootDir, "reports");
+const reportsDir = path.join(rootDir, "reports", sanity ? "sanity" : ".");
 
 compareAll(desktopResultsDir, androidResultsDir, regressionDir, reportsDir, strict);

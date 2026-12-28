@@ -20,7 +20,7 @@
  *             tier-4 mirror comparison (GATING: ERROR rows fail the run —
  *             the PARITY-005 close promotion, T-459) → the sanity
  *             comparator (GATING: the desktop engine must meet the corpus's
- *             canonical `then` expectations — runs against a TEMP copy so
+ *             canonical `then` expectations — uses the desktop results directly so
  *             the results/android slot stays reserved for real Kotlin).
  *   Layer 3 — the environment-gated layers (REPORTED, never silently
  *             skipped — issue §20/§31): the REAL Kotlin runner (needs the
@@ -66,7 +66,6 @@ import { fileURLToPath } from "node:url";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const DESKTOP_ROOT = path.resolve(__dirname, "..");
-const EQUIV = path.join(DESKTOP_ROOT, "src", "tests", "equivalence");
 const REPORTS_DIR = path.join(DESKTOP_ROOT, "test-reports");
 
 // ─── CLI ───────────────────────────────────────────────────────────────────
@@ -301,20 +300,8 @@ if (runLayer(2)) {
 
   // 2.5 the sanity comparator — GATING (the canonical-expectations gate)
   if (eq.generator.ok && eq.desktopRunner?.ok) {
-    process.stdout.write("  [2.5] sanity comparator (desktop vs temp copy — the framework + canonical `then` gate)…\n");
-    const tempDir = path.join(EQUIV, "results", "_sanity_android");
-    fs.rmSync(tempDir, { recursive: true, force: true });
-    fs.mkdirSync(tempDir, { recursive: true });
-    for (const f of fs.readdirSync(path.join(EQUIV, "results", "desktop"))) {
-      if (f.endsWith(".json") && !f.startsWith("_")) {
-        fs.copyFileSync(path.join(EQUIV, "results", "desktop", f), path.join(tempDir, f));
-      }
-    }
-    const sc = run(TSX[0], [
-      TSX[1], "src/tests/equivalence/comparison/comparator.ts",
-      "--desktop-dir", path.join(EQUIV, "results", "desktop"),
-      "--android-dir", tempDir,
-    ]);
+    process.stdout.write("  [2.5] desktop self-check and canonical expectations…\n");
+    const sc = run(TSX[0], [TSX[1], "src/tests/equivalence/comparison/comparator.ts", "--sanity"]);
     const out = sc.stdout + sc.stderr;
     const rate = out.match(/Equivalence rate: (\d+)\/(\d+) \((.+)%\)/);
     const canon = out.match(/Canonical expected verified: (\d+)\/(\d+)/);
@@ -326,7 +313,6 @@ if (runLayer(2)) {
       canonicalDefined: canon ? +canon[2] : null,
       discrepancies: discrepancies ? +discrepancies[1] : null,
     };
-    fs.rmSync(tempDir, { recursive: true, force: true });
     if (rate) {
       const allGood = +rate[1] === +rate[2] && canon && +canon[1] === +canon[2];
       console.log(`    ${allGood ? "✓" : "✗"} ${rate[1]}/${rate[2]} equivalent; canonical expected verified ${canon?.[1]}/${canon?.[2]}; discrepancies ${discrepancies?.[1]}`);

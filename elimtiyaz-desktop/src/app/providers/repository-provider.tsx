@@ -7,6 +7,7 @@ import {
   isSupabaseConfigured,
   useSupabase,
 } from "../../infrastructure/supabase/supabase-client";
+import type { AIConfigRepository } from "../../ai/contracts";
 import type {
   AuthRepository,
   UserAccountRepository,
@@ -30,7 +31,6 @@ import type {
   LedgerRepository,
   WorkflowRepository,
   WorkflowRunRepository,
-  AIConfigRepository,
   BackupRepository,
   CalendarRepository,
   OverdueAlertGenerator,
