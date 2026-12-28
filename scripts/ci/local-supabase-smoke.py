@@ -338,7 +338,7 @@ def confirm_fixture_cells(page):
     # Disposable test schools only. Confirm the known earlier cells to
     # exercise replay, never silently accept a new disputed row in CI.
     for checkbox in page.locator("[data-cell-confirm]").all():
-        assert checkbox.get_attribute("data-row") in {"746", "771", "1090"}
+        assert checkbox.get_attribute("data-row") in {"746", "768", "771", "990", "1090"}
         checkbox.check()
 
 
@@ -1242,6 +1242,18 @@ select (select count(*) from public.parents where tenant_id=:'tenant' and delete
             assert sql("select count(*) from payment_conflict_reviews where tenant_id=:'tenant' and origin='import' and resolution='deferred' and finding_key like 'excel:%';") == "1"
             print("Mixed edition blocked and human audit recorded without ledger changes", flush=True)
             print("Comparison preview overlaps", count, "seconds", round(time.monotonic()-started, 2), flush=True)
+            page.reload()
+            page.get_by_text("Élèves & Parents", exact=True).first.click()
+            page.get_by_text("Inscription groupée", exact=True).first.click()
+            # Reopen the local journal without selecting or parsing the workbook again.
+            page.get_by_role("button", name="Import Excel", exact=True).first.click()
+            page.locator("summary").filter(has_text="Journal des imports").first.click()
+            selector.select_option(index=1)
+            page.get_by_label("Filtrer les alertes", exact=True).select_option("changed")
+            page.locator("summary").filter(has_text="Historique de cette alerte").first.click()
+            expect(page.get_by_text(re.compile("Contrôle CI sans correction")).last).to_be_visible()
+            assert workbook_signature(sql) == signature
+            print("Review history reopened after reload without financial changes", flush=True)
             page.reload()
             page.get_by_text("Élèves & Parents", exact=True).first.click()
             page.get_by_text("Inscription groupée", exact=True).first.click()

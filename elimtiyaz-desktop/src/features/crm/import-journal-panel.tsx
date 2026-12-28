@@ -7,10 +7,10 @@ import { useObservable } from "../../shared/hooks/use-observable";
 import { formatDzd } from "../../core/format/currency";
 import { PAYMENT_CONFLICT_CLASS_LABELS_FR } from "../../domain/calc/payment/payment-conflict";
 import { fileChecksum } from "../../infrastructure/excel/import-engine/utils/checksum";
-import { listJournal, readEvidence, type JournalEvidence, type JournalRun } from "../../infrastructure/excel/import-engine/import-journal";
+import type { PaymentConflictReview } from "../../domain/repository/payment-conflict-review-repository";
+import { appendDecision, decisionHistory, listJournal, readEvidence, type JournalEvidence, type JournalRun } from "../../infrastructure/excel/import-engine/import-journal";
 
-const choices = ["Version enregistrée correcte", "Version du fichier correcte", "Première ligne correcte",
-  "Deuxième ligne correcte", "Aucune version correcte", "Fausse alerte", "Erreur confirmée", "À vérifier"];
+const choices = ["Aucune version correcte", "Fausse alerte", "Erreur confirmée", "À vérifier"];
 const amount = (value: number | null) => value == null ? "—" : formatDzd(value);
 
 export function ImportJournalPanel({ session, scope, current }: { session: Session; scope: string; current?: string }) {
@@ -40,6 +40,7 @@ export function ImportJournalPanel({ session, scope, current }: { session: Sessi
 function Evidence({ run, session }: { run: JournalRun; session: Session }) {
   const repos = useRepositories();
   const reviews = useObservable(() => repos.paymentConflictReviews.observe(), [repos]);
+  const [history, remember] = useState<PaymentConflictReview[]>([]);
   const [data, set] = useState<JournalEvidence>();
   const [query, search] = useState("");
   const [filter, change] = useState("all");
@@ -49,13 +50,14 @@ function Evidence({ run, session }: { run: JournalRun; session: Session }) {
   const [busy, wait] = useState(false);
   const [message, tell] = useState("");
   useEffect(() => {
-    readEvidence(run.scope, run.id).then(value => {
+    Promise.all([readEvidence(run.scope, run.id), decisionHistory(run)]).then(([value, saved]) => {
+      remember(saved.filter(row => row.tenantId === session.tenantId));
       if (value) set(value);
       else tell("Aucune analyse disponible pour cette lecture.");
     }, () => tell("Échec de lecture du journal."));
-  }, [run]);
+  }, [run, session.tenantId]);
   const key = (id: string) => `excel:${run.id}:${id}`;
-  const decisions = new Map(reviews.filter(r => r.tenantId === session.tenantId && r.origin === "import")
+  const decisions = new Map([...history, ...reviews].filter(r => r.tenantId === session.tenantId && r.origin === "import")
     .map(r => [r.findingKey, r]));
   const results = (data?.report?.findings ?? []).filter(f => {
     const review = decisions.get(key(f.id));
@@ -80,6 +82,11 @@ function Evidence({ run, session }: { run: JournalRun; session: Session }) {
         resolvedBy: session.userId, resolvedByName: session.displayName,
       });
       if (!saved.ok) throw Error();
+      let local = true;
+      try {
+        await appendDecision(run, saved.value);
+        remember(previous => [...previous, saved.value]);
+      } catch { local = false; }
       write(""); choose("");
       try {
         const logged = await repos.audit.log({
@@ -88,16 +95,31 @@ function Evidence({ run, session }: { run: JournalRun; session: Session }) {
           diff: { after: { findingKey, choice, evidenceHash, digest: run.digest, row: f.rowIndex,
             sheet: f.sheet, registered: f.existingAmount, incoming: f.incomingAmount } }, note: saved.value.note ?? choice,
         });
-        tell(logged.ok ? "Décision enregistrée." : "Décision enregistrée, journal d’audit indisponible.");
-      } catch { tell("Décision enregistrée, journal d’audit indisponible."); }
+        tell(!local ? "Copie locale impossible. Vérifiez la décision avant de quitter ce poste." :
+          logged.ok ? "Décision enregistrée." : "Décision enregistrée, journal d’audit indisponible.");
+      } catch { tell(local ? "Décision enregistrée, journal d’audit indisponible." : "Copie locale et journal d’audit indisponibles."); }
     } catch { tell("Décision non enregistrée. Réessayez."); }
     finally { wait(false); }
   }
   return <div className="space-y-2 pt-2">
     {message && <p role="status">{message}</p>}
-    {data?.issues.map((issue,i) => <p key={i}>{issue.sheet} · Ligne {issue.rowIndex} · {issue.message}</p>)}
+    {!!data?.issues.length && <details>
+      <summary>Contrôles du classeur · {data.issues.length}</summary>
+      <div className="max-h-40 overflow-auto">{data.issues.map((issue,i) =>
+        <p key={i}>{issue.sheet} · Ligne {issue.rowIndex} · {issue.message}</p>)}</div>
+    </details>}
     {data?.report && <>
       <p>{data.report.summary.projectedPayments} paiements · {data.report.overlaps.length} chevauchements · {results.length} alertes affichées</p>
+      <details>
+        <summary>Cellules de paiement et confirmations</summary>
+        {data.report.confirmations.map(c => <p key={c.id}>{c.sheet} · Ligne {c.row} · {c.label} ·
+          {run.confirmed?.includes(c.id) ? " Choix confirmé" : " Sans confirmation"}
+          {c.retained != null && ` · ${amount(c.retained)} retenus, ${amount(c.alternative ?? null)} proposés`}</p>)}
+        <div className="max-h-48 overflow-auto">
+          {data.report.cells.filter(c => [c.sheet, c.row, c.student, c.field].join(" ").toLowerCase().includes(query.trim().toLowerCase()))
+            .map((c,i) => <p key={i}>{c.sheet} · Ligne {c.row} · {c.student} · {c.field} · {amount(c.value)}</p>)}
+        </div>
+      </details>
       <fieldset disabled={busy} className="flex flex-wrap gap-2">
         <input type="search" className="border p-1 bg-background" aria-label="Rechercher une alerte" placeholder="Élève, rubrique, ligne" value={query} onChange={e => { search(e.target.value); move(0); }} />
         <select className="border bg-background" aria-label="Filtrer les alertes" value={filter} onChange={e => { change(e.target.value); move(0); }}>
@@ -114,13 +136,24 @@ function Evidence({ run, session }: { run: JournalRun; session: Session }) {
       {f && <>
         <p className="font-medium">{f.sheet} · Ligne {f.rowIndex} · {f.studentLabel ?? f.parentLabel} · {f.fieldLabel}</p>
         <p>{PAYMENT_CONFLICT_CLASS_LABELS_FR[f.class]} · {f.reason}</p>
-        <p>{f.otherRow ? `${f.otherSheet ?? ""} ligne ${f.otherRow}` : "Enregistré"} {amount(f.existingAmount)} · Fichier {amount(f.incomingAmount)}</p>
+        {(f.existingAmount != null || f.incomingAmount != null) && <p>{f.otherRow ? `${f.otherSheet ?? ""} ligne ${f.otherRow}` : "Enregistré"} {amount(f.existingAmount)} · Fichier {amount(f.incomingAmount)}</p>}
         <p>{[...f.matchingEvidence, ...f.differingEvidence, ...f.missingEvidence].join(" · ")}</p>
         {review && <p>{review.note} · {review.resolvedByName} · {new Date(review.resolvedAt).toLocaleString("fr-FR")}</p>}
+        {history.some(h => h.findingKey === key(f.id)) && <details><summary>Historique de cette alerte</summary>
+          {history.filter(h => h.findingKey === key(f.id)).map((h,i) =>
+            <p key={i}>{new Date(h.resolvedAt).toLocaleString("fr-FR")} · {h.resolvedByName} · {h.note}</p>)}
+        </details>}
         {can(session, Permission.CollectPayment) && <fieldset disabled={busy} className="flex flex-wrap gap-2">
           <select className="border bg-background" aria-label="Décision" value={choice} onChange={e => choose(e.target.value)}>
             <option value="">Décision du responsable</option>
-            {choices.filter((_,i) => i >= 4 || (f.otherRow ? i >= 2 : i < 2)).map(x => <option key={x}>{x}</option>)}
+            {f.otherRow ? <>
+              <option>{`Ligne ${f.rowIndex} correcte · ${f.sheet ?? ""}`}</option>
+              <option>{`Ligne ${f.otherRow} correcte · ${f.otherSheet ?? ""}`}</option>
+            </> : <>
+              <option>Version enregistrée correcte</option>
+              <option>Version du fichier correcte</option>
+            </>}
+            {choices.map(x => <option key={x}>{x}</option>)}
           </select>
           <input className="border bg-background p-1" aria-label="Justification" placeholder="Justification ou reçu" maxLength={450} value={note} onChange={e => write(e.target.value)} />
           <button type="button" className="underline" disabled={!choice || !note.trim()} onClick={() => void decide()}>Enregistrer la décision</button>

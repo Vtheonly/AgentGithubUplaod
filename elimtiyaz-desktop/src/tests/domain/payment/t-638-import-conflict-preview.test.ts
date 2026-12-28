@@ -526,3 +526,20 @@ describe("Evidence preserved for human review", () => {
     expect(report.summary.existingMatches).toBe(1);
   });
 });
+
+describe("Contact and receipt exceptions", () => {
+  it("requires an explicit check of a shared email with inconsistent phones on an empty school", () => {
+    const report = analyze({ parents: [], students: [], records: ["0550111222","0550222333"].map((nem,i) => ({
+      record: makeRecord({ nem, email: "test@example.invalid", fi: 20000 }), rowIndex: 5+i,
+    })) });
+    expect(report.findings.some(f => f.block === "identity" && f.otherRow === 5 && f.rowIndex === 6)).toBe(true);
+    expect(importCommitGate(report, 2, true).canCommit).toBe(false);
+  });
+
+  it.each(["cancelled","refunded"] as const)("keeps a %s source receipt visible for review", status => {
+    const report = analyze({ records:[{record: makeRecord({ v2:89000 }), rowIndex: 3}],
+      existingPayments:[makePayment({ receiptNumber:"IMP-s-1-V2", status, amount:89000 })] });
+    expect(report.findings.some(f => f.id.startsWith("receipt:"))).toBe(true);
+    expect(importCommitGate(report, 1, true).canCommit).toBe(false);
+  });
+});

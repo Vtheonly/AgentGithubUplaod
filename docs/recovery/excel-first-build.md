@@ -6,6 +6,14 @@ Do not commit both financial workbooks to one school. In a disposable local test
 
 Use `2027-2026.xlsx` for the operating ledger. Keep `Suivis clients  2026_2027.xlsx` separate for comparison and check changed amounts against receipts. The Arabic register is preserved as source rows only. Review student identities separately.
 
+## Review in Desktop
+
+Open **Élèves & Parents → Inscription groupée → Import Excel → Journal des imports**. Select an attempt by time and filename. The journal keeps previews, suspensions and import outcomes separate. Search by row or student. Inspect both amounts, the sheet and the related row when present. A blank field is evidence to check, never a request to erase a receipt.
+
+For conflicting rows within a file, only confirm the proposed retained value after checking the original receipt. For conflicting identities, verify the family before confirming any suggested link. If the suggested choice is wrong, record the decision and justification, correct the source and preview it again. Mixed editions with conflicting stored amounts remain suspended. A reviewer can flag a false alarm, defer judgment or identify the correct version. Recording a decision never adjusts a balance. Use the authorized payment correction workflow if needed.
+
+The local journal contains personal financial data. It stays in the same application profile, scoped to the project, school and account. It includes evaluated payment cells, findings and review revisions, not a full Excel backup. Keep both originals securely. Clearing local application storage removes the local history. A server purge does not clear it. Server-connected reviews use the existing permission-controlled review records and audit log. Opening an offline copy on another PC does not transfer this journal.
+
 ## First disconnected workstation
 
 See the [Windows guide](windows-hors-ligne.md). Add `--recipient <file>` to the builder command below. Transfer only `ecole.eibase` and verify the sender code separately. Keep the database dump, originals and comparison report private.

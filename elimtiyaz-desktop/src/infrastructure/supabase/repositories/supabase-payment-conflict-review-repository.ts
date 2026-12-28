@@ -3,7 +3,7 @@
  * tenant twin (migration 0009 `payment_conflict_reviews`).
  *
  * ACCESS MODEL:
- *   - `observe` — a SubjectBehavior cache seeded by ONE SELECT (the
+ *   - `observe` — a SubjectBehavior cache seeded in ordered pages (the
  *     staff-read RLS policy returns ONLY the caller's tenant rows — no
  *     client-side tenant filter needed or trusted) and refreshed after
  *     every save. No realtime subscription: review decisions are rare.
@@ -65,6 +65,7 @@ function mapRow(row: ReviewRow): PaymentConflictReview {
 export class SupabasePaymentConflictReviewRepository implements PaymentConflictReviewRepository {
   private readonly cache = new SubjectBehavior<readonly PaymentConflictReview[]>([]);
   private seeded = false;
+  private revision = 0;
 
   constructor(private readonly client: SupabaseClient) {}
 
@@ -75,13 +76,19 @@ export class SupabasePaymentConflictReviewRepository implements PaymentConflictR
 
   private async seed(): Promise<void> {
     try {
-      // No tenant filter: the staff-read RLS policy returns only the
-      // caller's own tenant rows.
-      const { data, error } = await this.client
-        .from("payment_conflict_reviews")
-        .select("*");
-      if (error) return; // fail-loud at the save path; the read degrades honestly
-      this.cache.set((data ?? []).map((r) => mapRow(r as unknown as ReviewRow)));
+      // Read through the server row cap before replacing the cache.
+      // A newer save or refresh takes precedence over an older request.
+      const version = ++this.revision;
+      const rows: PaymentConflictReview[] = [];
+      for (;;) {
+        let query = this.client.from("payment_conflict_reviews").select("*").order("id").limit(500);
+        if (rows.length) query = query.gt("id", rows[rows.length - 1].id);
+        const { data, error } = await query;
+        if (error || version !== this.revision || !data) return;
+        if (!data.length) break;
+        rows.push(...data.map(r => mapRow(r as unknown as ReviewRow)));
+      }
+      this.cache.set(rows);
       this.seeded = true;
     } catch {
       // The honest degradation: no reviews loaded ⇒ findings stay visible.
@@ -113,6 +120,7 @@ export class SupabasePaymentConflictReviewRepository implements PaymentConflictR
       if (error) return Err(supabaseErrorToAppError(error));
       if (!data) return Err(supabaseErrorToAppError({ message: "saveReview: aucune ligne renvoyée." }));
       const review = mapRow(data as unknown as ReviewRow);
+      this.revision++;
       this.cache.update((rows) => [
         ...rows.filter((r) => r.findingKey !== review.findingKey),
         review,

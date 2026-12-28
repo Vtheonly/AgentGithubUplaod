@@ -218,6 +218,7 @@ export function analyzeImportPaymentConflicts(
   const findings: ImportPaymentFinding[] = [];
   const registered = new Map(params.existingPayments.filter(p => p.receiptNumber.startsWith("IMP-"))
     .map(p => [etatKey(p.receiptNumber, p.importAcademicYearId), p]));
+  const contactsInFile = new Map<string, { phone: string; row: number; sheet?: string }>();
   const incomingKeys = new Set<string>();
   const missing = new Map<string, ImportPaymentFinding>();
   for (const { record, rowIndex, sheet } of params.records) {
@@ -246,6 +247,26 @@ export function analyzeImportPaymentConflicts(
     const studentLabel =
       (record.nom as string | undefined)?.trim() || studentInput.displayName || null;
     const studentNameKey = normalizeStudentNameKey(studentLabel);
+    // Flag inconsistent contact information even on the first import,
+    // when there are no saved families to compare against yet.
+    if (byPhone && parentInput.email) {
+      const email = parentInput.email.toLowerCase();
+      const previous = contactsInFile.get(email);
+      if (!previous) contactsInFile.set(email, { phone: parentInput.phone, row: rowIndex, sheet });
+      else if (previous.phone !== parentInput.phone) {
+        const id = `contact:${rowKey}`;
+        const reason = `Même courriel et téléphones différents aux lignes ${previous.row} et ${rowIndex}.`;
+        findings.push({
+          id, class: "insufficient_information", block: "identity", rowIndex, sheet,
+          otherRow: previous.row, otherSheet: previous.sheet, reason,
+          parentLabel: parentInput.displayName ?? parentInput.lastName, studentLabel,
+          incomingAmount: null, existingAmount: null, matchingEvidence: ["Courriel"],
+          differingEvidence: ["Téléphone"], missingEvidence: ["Lien familial à vérifier"], requiresReview: true,
+        });
+        confirmations.push({ id, sheet, row: rowIndex, student: studentLabel ?? "—",
+          label: reason + " Je confirme les coordonnées après vérification." });
+      }
+    }
     if (ambiguousParent || ambiguousChild) findings.push({
       id: `identity:${rowKey}`, class: "insufficient_information", block: "identity", rowIndex, sheet,
       parentLabel: parentInput.displayName ?? parentInput.lastName, studentLabel,
@@ -519,6 +540,20 @@ export function analyzeImportPaymentConflicts(
       return true;
     }
     const row = rowBySubjectKey.get(payment.key)!;
+    // The pair detector deliberately ignores cancelled and refunded
+    // payments. Their receipt identifiers can still suppress new writes.
+    if (first.origin === "application" && (first.status === "refunded" || first.status === "cancelled" ||
+      first.studentId !== payment.studentId || first.parentId !== payment.parentId)) {
+      suspended = true;
+      findings.push({
+        id: `receipt:${payment.key}`, block: "identity", class: "conflicting_information",
+        sheet: row.sheet, rowIndex: row.rowIndex, studentLabel: row.studentLabel, parentLabel: row.parentLabel,
+        fieldLabel: payment.label ?? undefined, paymentId: first.key.slice(4),
+        incomingAmount: payment.amount, existingAmount: first.amount, matchingEvidence: ["Référence du reçu"],
+        differingEvidence: ["Statut ou rattachement du reçu"], missingEvidence: [], requiresReview: true,
+        reason: "Référence déjà utilisée pour un autre rattachement ou un paiement annulé ou remboursé. Vérifiez le reçu.",
+      });
+    }
     if (first.amount !== payment.amount) {
       if (!earlier || earlier.amount !== first.amount) suspended = true;
       else confirmations.push({
