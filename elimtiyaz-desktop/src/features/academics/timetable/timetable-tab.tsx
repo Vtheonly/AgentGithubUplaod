@@ -176,7 +176,17 @@ export function TimetableTab({ onOpenClasses }: { onOpenClasses?: () => void } =
       () => repos.timetable.observePublishedEntries(yearId),
       [yearId],
     ) ?? [];
-  const classes = useObservable(() => repos.classes.observe(), []) ?? [];
+  const allClasses = useObservable(() => repos.classes.observe(), []);
+  const classes = useMemo(() => (allClasses ?? []).filter(
+    c => c.academicYearId === yearId && c.isActive,
+  ), [allClasses, yearId]);
+  useEffect(() => {
+    setSelectedVersionId(null);
+    setViewEntityId("__all__");
+    setGenScope("school");
+    setAdjustEntry(null);
+    setLastFailure(null);
+  }, [yearId]);
   const subjects = useObservable(() => repos.subjects.observe(), []) ?? [];
   const personnel = useObservable(() => repos.personnel.observe(), []) ?? [];
   // SCHED-117: the tenant-wide class-subject assignments — the preparation
@@ -197,9 +207,7 @@ export function TimetableTab({ onOpenClasses }: { onOpenClasses?: () => void } =
   const preparation =
     versions.length === 0 || lastFailure != null
       ? timetablePreparationSummary({
-          classes: classes
-            .filter((c) => c.academicYearId === yearId && c.isActive)
-            .map((c) => ({
+          classes: classes.map((c) => ({
               id: c.id,
               code: c.code,
               name: c.name,
@@ -248,7 +256,8 @@ export function TimetableTab({ onOpenClasses }: { onOpenClasses?: () => void } =
   const selectedVersion: TimetableVersion | null = useMemo(() => {
     if (versions.length === 0) return null;
     if (selectedVersionId) {
-      return versions.find((v) => v.id === selectedVersionId) ?? null;
+      const selected = versions.find((v) => v.id === selectedVersionId);
+      if (selected) return selected;
     }
     return versions.find((v) => v.status === "published") ?? versions[0];
   }, [versions, selectedVersionId]);
@@ -386,7 +395,7 @@ export function TimetableTab({ onOpenClasses }: { onOpenClasses?: () => void } =
       const result = await repos.timetable.generateTimetable(
         {
           academicYearId: year.id,
-          fromVersionId: fromVersionId ?? null,
+          fromVersionId: fromVersionId ?? (genScope !== "school" ? selectedVersion?.id : null) ?? null,
           // T-441 — the generation scope: undefined = the whole school;
           // one class id = single-class regeneration (the other classes'
           // reference entries are carried and respected as immovable).
@@ -689,7 +698,7 @@ export function TimetableTab({ onOpenClasses }: { onOpenClasses?: () => void } =
             </CardTitle>
             <div className="flex flex-wrap items-center gap-2">
               <Select
-                value={selectedVersionId ?? selectedVersion?.id ?? ""}
+                value={selectedVersion?.id ?? ""}
                 onValueChange={(v) => setSelectedVersionId(v)}
               >
                 <SelectTrigger className="h-8 w-56 text-xs">
@@ -943,6 +952,7 @@ export function TimetableTab({ onOpenClasses }: { onOpenClasses?: () => void } =
               </div>
             ) : (
               <TimetableGrid
+                subtitle={[year.code, selectedVersion && `v${selectedVersion.versionNumber} · ${TIMETABLE_VERSION_STATUS_LABELS_FR[selectedVersion.status]}`].filter(Boolean).join(" · ")}
                 configuration={configuration}
                 entries={entries}
                 viewMode={viewMode}

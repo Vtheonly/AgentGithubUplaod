@@ -74,8 +74,8 @@ import type {
   TimetableUnplacedBlock,
   TimetableViolation,
 } from "../../../model/timetable";
-import { teachingPeriods } from "../../../model/timetable";
-import { periodMinutesSafe } from "../constraints";
+import { constraintPeriodParam, teachingPeriods } from "../../../model/timetable";
+import { periodMinutesSafe, placementLimits } from "../constraints";
 import {
   blockSplit,
   requiredPeriodsFor,
@@ -166,6 +166,7 @@ interface PlacementConstraints {
     school: Set<TimetableDay>;
   };
   unavailable: {
+    school: Set<string>;
     classes: Map<string, Set<string>>;
     teachers: Map<string, Set<string>>;
     rooms: Map<string, Set<string>>;
@@ -181,6 +182,7 @@ function buildConstraintIndex(problem: TimetableProblem): PlacementConstraints {
       school: new Set(),
     },
     unavailable: {
+      school: new Set(),
       classes: new Map(),
       teachers: new Map(),
       rooms: new Map(),
@@ -204,7 +206,7 @@ function buildConstraintIndex(problem: TimetableProblem): PlacementConstraints {
   };
 
   for (const c of problem.constraints) {
-    if (!c.isActive) continue;
+    if (!c.isActive || c.severity !== "hard") continue;
     if (c.kind === "free_day") {
       const raw = c.params["day"];
       if (typeof raw !== "string") continue;
@@ -218,8 +220,9 @@ function buildConstraintIndex(problem: TimetableProblem): PlacementConstraints {
       }
     } else if (c.kind === "unavailable_period") {
       const rawDay = c.params["day"];
-      const rawPeriod = c.params["periodIndex"];
+      const rawPeriod = constraintPeriodParam(c);
       if (typeof rawDay !== "string" || typeof rawPeriod !== "number") continue;
+      if (c.scope === "school") idx.unavailable.school.add(`${rawDay}#${rawPeriod}`);
       if (c.entityId) {
         if (c.scope === "class") {
           addUnavailable(idx.unavailable.classes, c.entityId, rawDay as TimetableDay, rawPeriod);
@@ -255,7 +258,7 @@ export const GREEDY_SOLVER_ID = "ts-greedy-v1";
 // problems that previously solved fully is UNCHANGED (deterministic pins
 // hold); problems that previously ended partial can now solve — that is
 // the point of the repair.
-export const GREEDY_SOLVER_BUILD = "v1.3.0+20260929";
+export const GREEDY_SOLVER_BUILD = "v1.4.0+20261228";
 
 /** Drain cadence for solveAsync: yield to the renderer every N work units. */
 const ASYNC_YIELD_EVERY = 20;
@@ -395,6 +398,7 @@ function* solveGreedySteps(
     roomId: string | null,
   ): boolean => {
     const key = `${day}#${period}`;
+    if (cidx.unavailable.school.has(key)) return true;
     if (cidx.unavailable.classes.get(classId)?.has(key)) return true;
     if (teacherId && cidx.unavailable.teachers.get(teacherId)?.has(key)) return true;
     if (roomId && cidx.unavailable.rooms.get(roomId)?.has(key)) return true;
@@ -531,6 +535,15 @@ function* solveGreedySteps(
    * days. When `ignoreBusy` is false, the resource-free checks apply too
    * (the plain greedy placement enumeration).
    */
+  const withinLimits = placementLimits(problem);
+  const fits = (req: TimetableRequirement, day: TimetableDay, run: number[]) =>
+    !withinLimits || withinLimits(entries, run.map(periodIndex => ({
+      day, periodIndex, classId: req.classId, subjectId: req.subjectId, teacherId: req.teacherId,
+      roomId: null, lessonGroup: -1,
+    })));
+  const preferences = problem.constraints.filter(c => c.isActive && c.severity === "soft" &&
+    (c.kind === "free_day" || c.kind === "unavailable_period"));
+
   const enumerateCandidates = (
     block: LessonBlock,
     ignoreBusy: boolean,
@@ -592,8 +605,8 @@ function* solveGreedySteps(
             continue;
           }
         }
-        // Room candidates (affinity-ordered, null as the LAST resort for
-        // subjects with no required room type).
+        if (!ignoreBusy && !fits(req, day, runPeriods)) continue;
+        // Every lesson requires a real active room.
         let orderedCandidates: Array<Room | null>;
         if (req.requiredRoomType) {
           orderedCandidates = [...(roomsByType.get(req.requiredRoomType) ?? [])]
@@ -620,10 +633,11 @@ function* solveGreedySteps(
               affinityOf(req.classId, b.id) - affinityOf(req.classId, a.id) ||
               a.code.localeCompare(b.code),
           );
-          orderedCandidates = [...preferred, null];
+          orderedCandidates = preferred;
         }
         for (const room of orderedCandidates) {
           if (room != null) {
+            if (room.capacity != null && req.classSize != null && req.classSize > room.capacity) continue;
             if (isFreeDay(day, req.classId, req.teacherId, room.id)) continue;
             if (
               runPeriods.some(
@@ -642,6 +656,13 @@ function* solveGreedySteps(
           out.push({ day, runPeriods, room });
         }
       }
+    }
+    if (preferences.length) {
+      const cost = (slot: PlacementCandidate) => preferences.filter(c =>
+        c.params.day === slot.day && (c.kind === "free_day" || slot.runPeriods.includes(constraintPeriodParam(c) ?? -1)) &&
+        (c.scope === "school" || (c.entityId && c.entityId === (c.scope === "class" ? req.classId :
+          c.scope === "teacher" ? req.teacherId : slot.room?.id)))).length;
+      out.sort((a,b) => cost(a) - cost(b));
     }
     // T-441 — preferred-first ordering (STABLE partition: the source
     // version's historical slots first, the deterministic enumeration
@@ -783,7 +804,7 @@ function* solveGreedySteps(
           priority: blockPriority(info.requirement, groupEntries.length),
         });
       }
-      if (abortCandidate) {
+      if (abortCandidate || !fits(req, cand.day, cand.runPeriods)) {
         restoreSnapshot(snap);
         continue;
       }

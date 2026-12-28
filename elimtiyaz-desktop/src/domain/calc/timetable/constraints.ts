@@ -47,7 +47,7 @@ function slotKeyString(day: TimetableDay, periodIndex: number): string {
 // Resource-clash detection (hard, always)
 // ============================================================================
 
-function resourceClashes(
+export function resourceClashes(
   entries: readonly TimetableSlotAssignment[],
 ): TimetableViolation[] {
   const violations: TimetableViolation[] = [];
@@ -197,12 +197,12 @@ function entryConstraintViolations(
   }
   if (entry.teacherId) {
     for (const c of indexed.forTeacher(entry.teacherId)) {
-      relevant.push({ c, who: "teacher" });
+      if (c.scope !== "school") relevant.push({ c, who: "teacher" });
     }
   }
   if (entry.roomId) {
     for (const c of indexed.forRoom(entry.roomId)) {
-      relevant.push({ c, who: "room" });
+      if (c.scope !== "school") relevant.push({ c, who: "room" });
     }
   }
 
@@ -241,7 +241,7 @@ function entryConstraintViolations(
   // Room fit: type compatibility + capacity (hard by design, 0109 §3).
   if (entry.roomId) {
     const room = roomsById.get(entry.roomId);
-    if (!room) {
+    if (!room || !room.isActive) {
       violations.push({
         severity: "hard",
         kind: "room_not_found",
@@ -273,11 +273,11 @@ function entryConstraintViolations(
         });
       }
     }
-  } else if (requirement?.requiredRoomType) {
+  } else if (requirement) {
     violations.push({
       severity: "hard",
       kind: "room_required",
-      message: `La matière exige une salle de type « ${requirement.requiredRoomType} » mais aucune salle n'est affectée.`,
+      message: `${requirement.className} · ${requirement.subjectName} — aucune salle affectée.`,
       refs,
     });
   }
@@ -288,6 +288,20 @@ function entryConstraintViolations(
 // ============================================================================
 // Day/week aggregate checks
 // ============================================================================
+
+/** Reuse final validation for monotone limits. A later lesson can still fill gaps. */
+export function placementLimits(problem: TimetableProblem) {
+  const limits = problem.constraints.filter(c => c.isActive && c.severity === "hard" &&
+    !["free_day", "unavailable_period", "preferred_period", "minimize_gaps"].includes(c.kind));
+  if (!limits.length) return null;
+  const index = indexConstraints(limits);
+  return (existing: readonly TimetableSlotAssignment[], added: TimetableSlotAssignment[]) => {
+    const { classId, teacherId, day } = added[0];
+    const relevant = existing.filter(e => e.day === day &&
+      (e.classId === classId || (teacherId && teacherId === e.teacherId)));
+    return aggregateViolations([...relevant, ...added], problem, index).length === 0;
+  };
+}
 
 function aggregateViolations(
   entries: readonly TimetableSlotAssignment[],

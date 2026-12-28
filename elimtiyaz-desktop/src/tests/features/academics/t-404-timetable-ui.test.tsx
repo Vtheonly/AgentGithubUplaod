@@ -93,7 +93,7 @@ const names = {
 };
 
 describe("T-404 — TimetableGrid (the canonical presentation)", () => {
-  it("renders the Algerian school week (Dimanche→Jeudi) as columns", () => {
+  it("renders the Algerian school week (Dimanche→Jeudi) as rows", () => {
     render(
       <TimetableGrid
         configuration={config}
@@ -205,5 +205,57 @@ describe("T-404 — the Algerian profile data module", () => {
     expect(profile.periods[0].startMinutes).toBe(8 * 60);
     expect(profile.periods[5].endMinutes).toBe(15 * 60);
     expect(profile.breaks.map((b) => b.label)).toEqual(["Pause", "Déjeuner"]);
+  });
+});
+
+describe("Class handouts and shared-resource constraints", () => {
+  it.each(problem.classes)("shows only $code with its assigned teacher, room and bell times", (cls) => {
+    const { container } = render(<TimetableGrid configuration={config} entries={entries}
+      viewMode="class" viewEntityId={cls.id} names={names} editable={false} />);
+    const days = Array.from(container.querySelectorAll("tbody tr"));
+    expect(days.map(row => row.querySelector("th")?.textContent)).toEqual([
+      "Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi",
+    ]);
+    expect(container.querySelector("caption")?.textContent).toContain(cls.name);
+    const own = entries.filter(e => e.classId === cls.id);
+    expect(own).toHaveLength(16);
+    expect(new Set(own.map(e=>e.day)).size).toBe(cls.id === "cls-1as-a" ? 4 : 5);
+    for (const e of own) {
+      const row = days[config.schoolDays.indexOf(e.day)];
+      const cell = row.querySelectorAll("td")[e.periodIndex - 1];
+      expect(cell.textContent).toContain(names.subjects.get(e.subjectId));
+      expect(cell.textContent).toContain(names.teachers.get(e.teacherId!));
+      expect(cell.textContent).toContain(names.rooms.get(e.roomId!));
+      const head = container.querySelectorAll("thead th")[e.periodIndex];
+      const time = (n:number) => new Date(n * 60000).toISOString().slice(11,16);
+      expect(head.textContent).toContain(time(e.startMinutes) + "–" + time(e.endMinutes));
+    }
+  });
+
+  it("reserves school closures, avoids undersized rooms and never fabricates roomless lessons", () => {
+    const closed = {...problem.constraints[0],scope:"school" as const,entityId:null,
+      kind:"unavailable_period" as const,params:{day:"sunday",periodIndex:"1"}};
+    const rooms = problem.rooms.map((r,i)=>i===0 ? {...r,capacity:2} : r);
+    const plan=solver.solve({...problem, rooms,constraints:[closed]});
+    expect(plan.statistics.hardViolationCount).toBe(0);
+    expect(plan.entries).toHaveLength(48);
+    expect(plan.entries.every(e=>e.roomId && e.roomId!==rooms[0].id)).toBe(true);
+    expect(plan.entries.some(e=>e.day==="sunday" && e.periodIndex===1)).toBe(false);
+    const impossible=solver.solve({...problem,rooms:rooms.map(r=>({...r,capacity:1}))});
+    expect(impossible.entries).toHaveLength(0);
+    expect(impossible.unplaced.length).toBeGreaterThan(0);
+  });
+
+  it("honours teacher daily limits and treats soft days off as preferences", () => {
+    const teacher=problem.requirements[0].teacherId;
+    const max={...problem.constraints[0],scope:"teacher" as const,entityId:teacher,
+      kind:"max_daily_lessons" as const,params:{max:3}};
+    const soft=config.schoolDays.map(day=>({...problem.constraints[0],params:{day},severity:"soft" as const}));
+    const plan=solver.solve({...problem,constraints:[max,...soft]});
+    expect(plan.entries).toHaveLength(48);
+    for(const day of config.schoolDays) {
+      expect(plan.entries.filter(e=>e.teacherId===teacher && e.day===day).length).toBeLessThanOrEqual(3);
+    }
+    expect(plan.statistics.softViolationCount).toBeGreaterThan(0);
   });
 });

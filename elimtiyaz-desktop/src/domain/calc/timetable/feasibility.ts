@@ -57,6 +57,7 @@ import type {
 } from "../../model/timetable";
 import {
   TIMETABLE_DAY_LABELS_FR,
+  constraintPeriodParam,
   teachingPeriods,
 } from "../../model/timetable";
 import {
@@ -120,6 +121,7 @@ interface FeasibilityIndex {
 }
 
 function indexForProblem(problem: TimetableProblem): FeasibilityIndex {
+  const schoolBlocked = new Set<string>();
   const schoolFreeDays = new Set<TimetableDay>();
   const classFree = new Map<string, Set<TimetableDay>>();
   const teacherFree = new Map<string, Set<TimetableDay>>();
@@ -148,9 +150,9 @@ function indexForProblem(problem: TimetableProblem): FeasibilityIndex {
   };
 
   for (const c of problem.constraints) {
-    if (!c.isActive) continue;
+    if (!c.isActive || c.severity !== "hard") continue;
     const rawDay = c.params["day"];
-    const rawPeriod = c.params["periodIndex"];
+    const rawPeriod = constraintPeriodParam(c);
     if (c.kind === "free_day" && typeof rawDay === "string") {
       const day = rawDay as TimetableDay;
       if (c.scope === "school") {
@@ -163,10 +165,11 @@ function indexForProblem(problem: TimetableProblem): FeasibilityIndex {
     } else if (
       c.kind === "unavailable_period" &&
       typeof rawDay === "string" &&
-      typeof rawPeriod === "number" &&
-      c.entityId
+      typeof rawPeriod === "number"
     ) {
       const key = `${rawDay}#${rawPeriod}`;
+      if (c.scope === "school") schoolBlocked.add(key);
+      if (!c.entityId) continue;
       if (c.scope === "class") addSlot(classUnavail, c.entityId, key);
       if (c.scope === "teacher") addSlot(teacherUnavail, c.entityId, key);
       if (c.scope === "room") addSlot(roomUnavail, c.entityId, key);
@@ -178,9 +181,9 @@ function indexForProblem(problem: TimetableProblem): FeasibilityIndex {
     classFreeDays: (id) => classFree.get(id) ?? new Set<TimetableDay>(),
     teacherFreeDays: (id) => teacherFree.get(id) ?? new Set<TimetableDay>(),
     roomFreeDays: (id) => roomFree.get(id) ?? new Set<TimetableDay>(),
-    classUnavailable: (id) => classUnavail.get(id) ?? new Set<string>(),
-    teacherUnavailable: (id) => teacherUnavail.get(id) ?? new Set<string>(),
-    roomUnavailable: (id) => roomUnavail.get(id) ?? new Set<string>(),
+    classUnavailable: (id) => new Set([...schoolBlocked, ...(classUnavail.get(id) ?? [])]),
+    teacherUnavailable: (id) => new Set([...schoolBlocked, ...(teacherUnavail.get(id) ?? [])]),
+    roomUnavailable: (id) => new Set([...schoolBlocked, ...(roomUnavail.get(id) ?? [])]),
   };
 }
 

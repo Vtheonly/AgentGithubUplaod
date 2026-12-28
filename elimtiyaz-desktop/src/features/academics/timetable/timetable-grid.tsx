@@ -60,6 +60,7 @@ export interface TimetableGridProps {
     readonly teachers: ReadonlyMap<string, string>;
     readonly rooms: ReadonlyMap<string, string>;
   };
+  readonly subtitle?: string;
   readonly editable: boolean;
   readonly onEntryClick?: (entry: TimetableScheduleEntry) => void;
 }
@@ -120,6 +121,7 @@ export function TimetableGrid({
   viewEntityId,
   names,
   editable,
+  subtitle,
   onEntryClick,
 }: TimetableGridProps) {
   const days = useMemo<TimetableDay[]>(
@@ -220,11 +222,13 @@ export function TimetableGrid({
     const cls = names.classes.get(entry.classId) ?? "Classe";
     return `${subject} · ${cls}`;
   };
+  const teacherName = (e: TimetableScheduleEntry) =>
+    (e.teacherId && names.teachers.get(e.teacherId)) || "Enseignant à préciser";
+  const roomName = (e: TimetableScheduleEntry) =>
+    (e.roomId && names.rooms.get(e.roomId)) || "Salle à préciser";
   const subLabel = (entry: TimetableScheduleEntry): string => {
-    const teacher = entry.teacherId
-      ? (names.teachers.get(entry.teacherId) ?? "—")
-      : "—";
-    const room = entry.roomId ? (names.rooms.get(entry.roomId) ?? "—") : "—";
+    const teacher = teacherName(entry);
+    const room = roomName(entry);
     if (viewMode === "class") return `${teacher} · ${room}`;
     if (viewMode === "teacher") return room;
     return teacher;
@@ -233,39 +237,42 @@ export function TimetableGrid({
   return (
     <div role="region" aria-label={tableLabel("timetable")} tabIndex={0}
       className="min-w-0 max-w-full focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring overflow-x-auto">
-      <table className="w-full min-w-[720px] border-collapse text-xs">
+      <table className="w-full min-w-[820px] table-fixed border-collapse text-xs"
+        style={{ minWidth: 100 + 132 * periods.length }}>
+        <caption className="pb-3 text-left">
+          <span className="block text-base font-semibold">
+            Emploi du temps · {viewMode === "class" ? names.classes.get(viewEntityId) :
+              viewMode === "teacher" ? names.teachers.get(viewEntityId) : names.rooms.get(viewEntityId)}
+          </span>
+          {subtitle && <span className="text-muted-foreground">{subtitle}</span>}
+        </caption>
         <thead>
           <tr>
-            <th className="sticky left-0 z-10 w-24 border-b border-border bg-surface-panel px-2 py-2 text-left font-medium text-muted-foreground">
-              <div className="flex items-center gap-1">
-                <Clock className="h-3 w-3" />
-                Période
-              </div>
+            <th scope="col" className="sticky left-0 z-10 w-24 border border-border bg-surface-panel p-2">
+              <Clock className="mx-auto mb-1 h-4 w-4" />Jour
             </th>
-            {days.map((day) => (
-              <th
-                key={day}
-                className="border-b border-l border-border bg-surface-panel px-2 py-2 text-left font-medium text-muted-foreground"
-              >
-                {TIMETABLE_DAY_LABELS_FR[day]}
-              </th>
-            ))}
+            {periods.map(period => {
+              const pause = configuration.breaks.find(b => b.afterPeriodIndex === period.index);
+              return (
+                <th scope="col" key={period.index} className="border border-border bg-surface-panel p-2">
+                  <div className="text-[10px] font-medium text-muted-foreground">{period.label}</div>
+                  <div className="whitespace-nowrap tabular-nums">{hhmm(period.startMinutes)}–{hhmm(period.endMinutes)}</div>
+                  {pause && <div className="text-[10px] font-normal text-muted-foreground">
+                    {pause.label} {hhmm(pause.startMinutes)}–{hhmm(pause.endMinutes)}
+                  </div>}
+                </th>
+              );
+            })}
           </tr>
         </thead>
         <tbody>
-          {periods.map((period) => (
-            <tr key={period.index} className="align-top">
-              <td className="sticky left-0 z-10 border-b border-border bg-surface-panel px-2 py-2">
-                <div className="font-medium text-foreground">{period.label}</div>
-                <div className="text-[10px] text-muted-foreground">
-                  {hhmm(period.startMinutes)}–{hhmm(period.endMinutes)}
-                </div>
-              </td>
-              {days.map((day) => {
+          {days.map(day => (
+            <tr key={day}>
+              <th scope="row" className="sticky left-0 z-10 border border-border bg-surface-panel px-2 py-4 text-left">
+                {TIMETABLE_DAY_LABELS_FR[day]}
+              </th>
+              {periods.map(period => {
                 const cell = cellEntries.get(`${day}#${period.index}`);
-                const breakAfter = configuration.breaks.find(
-                  (b) => b.afterPeriodIndex === period.index,
-                );
                 return (
                   <td
                     key={`${day}-${period.index}`}
@@ -274,6 +281,7 @@ export function TimetableGrid({
                     {cell && cell.length > 0 ? (() => {
                       return (
                         <div className="flex flex-col gap-1">
+                          {cell.length > 1 && <strong className="text-status-danger">Conflit de créneau</strong>}
                           {cell.map((entry) => {
                             const colors = subjectColor(entry.subjectId);
                             return (
@@ -292,12 +300,15 @@ export function TimetableGrid({
                                   borderColor: colors.border,
                                 }}
                               >
-                                <span className="truncate text-[11px] font-semibold text-inherit">
+                                <span className="break-words text-[11px] font-semibold text-inherit">
                                   {label(entry)}
                                   {entry.isLocked ? " *" : ""}
                                 </span>
-                                <span className="truncate text-[10px] font-medium text-inherit opacity-80">
-                                  {subLabel(entry)}
+                                <span className="break-words text-[10px] font-medium text-inherit opacity-80">
+                                  {viewMode === "class" ? <>
+                                    <span className="block">{teacherName(entry)}</span>
+                                    <span className="block">{roomName(entry)}</span>
+                                  </> : subLabel(entry)}
                                 </span>
                               </button></TooltipHint>
                             );
@@ -307,11 +318,6 @@ export function TimetableGrid({
                     })() : (
                       <div className="flex min-h-[52px] w-full items-center justify-center text-[10px] text-muted-foreground/40">
                         —
-                      </div>
-                    )}
-                    {breakAfter && (
-                      <div className="pt-0.5 text-center text-[9px] italic text-muted-foreground/60">
-                        {breakAfter.label}
                       </div>
                     )}
                   </td>
