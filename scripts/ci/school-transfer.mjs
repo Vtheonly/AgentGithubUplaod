@@ -1,5 +1,5 @@
 // Exercise the built UI. Only the opening snapshot is injected, in a fresh
-// test profile. The two workstations exchange actual files through the UI.
+// test profile. The isolated workstations exchange actual files through the UI.
 import assert from "node:assert/strict";
 import { checkTables } from "./table-reachability.mjs";
 import { spawn } from "node:child_process";
@@ -108,7 +108,7 @@ async function workstation(profile, run) {
       await button(install ? "Installer la copie" : "Rapprocher sans remplacer");
       if (expectRefusal) {
         await waitText("Opération non confirmée.");
-        assert(await evaluate(() => !document.body.innerText.includes("Synthétique") &&
+        if (install) assert(await evaluate(() => !document.body.innerText.includes("Synthétique") &&
           !!document.querySelector('input[name="local-alias"]')));
       } else await waitText("Enregistrement local confirmé");
     }
@@ -122,6 +122,9 @@ async function workstation(profile, run) {
       await waitText("Solde");
     }
     const verifyLanguages = await run({ code, evaluate, button, fill, send, receive, choose, waitText });
+    // Deliberately leave the vault unlocked in this disposable profile.
+    // The finally block terminates Electron without a graceful close.
+    if (verifyLanguages === "terminate-after-save") return;
     await button("Verrouiller la base");
     await until(() => evaluate(() => !document.querySelector('input[name="local-code"]') &&
       !document.body.innerText.includes("Synthétique")), "lock");
@@ -266,6 +269,10 @@ try {
   let first, second, outgoing, back, third, independent, concurrent;
   const c = resolve(root, "c");
   await mkdir(c);
+  const recovery = resolve(root, "recovery");
+  await mkdir(recovery);
+  let fourth, backup, restored;
+  await workstation(recovery, async p => { fourth = p.code; });
   await workstation(c, async p => { third = p.code; });
   console.log("Opening offline profile");
   await workstation(b, async p => { second = p.code; });
@@ -306,12 +313,56 @@ try {
     await p.receive(first, outgoing, false);
     await checkDraft(p);
     back = await p.send(first);
+    backup = await p.send(fourth);
+  });
+  // Simulate an incomplete USB copy. Neither installing nor merging a
+  // truncated file should change the recipient's persisted state.
+  const broken = resolve(archive, "interrupted.eibase");
+  const bytes = await readFile(backup);
+  await writeFile(broken, bytes.subarray(0, Math.floor(bytes.length / 2)), { flag: "wx" });
+  await workstation(recovery, async p => {
+    assert.equal(p.code, fourth);
+    await p.receive(second, broken, true, true);
+    await p.receive(second, backup, true);
+    await p.choose();
+    await checkDraft(p);
+    return "terminate-after-save";
+  });
+  await workstation(recovery, async p => {
+    assert.equal(p.code, fourth);
+    await p.fill("local-secret", "incorrect disposable password");
+    await p.button("Ouvrir la base");
+    await p.waitText("Opération non confirmée.");
+    assert(await p.evaluate(() => !document.body.innerText.includes("Synthétique") &&
+      !document.body.innerText.includes("Foyer Test")));
+    await p.fill("local-secret", "temporary local trial only");
+    await p.button("Ouvrir la base");
+    await p.choose();
+    await checkDraft(p);
+    await p.receive(second, broken, false, true);
+    await checkDraft(p);
+  });
+  await workstation(recovery, async p => {
+    await p.button("Ouvrir la base");
+    await p.choose();
+    await checkDraft(p);
+    restored = await p.send(first);
+  });
+  console.log("Recovery profile passed: truncated install and merge refused, forced exit, wrong password, restored payment and two-pupil draft.");
+  await workstation(a, async p => {
+    await p.button("Ouvrir la base");
+    await p.choose();
+    await p.receive(fourth, restored, false);
+    await checkDraft(p);
   });
   console.log("Opening offline profile");
   await workstation(a, async p => {
     assert.equal(p.code, first);
     await p.button("Ouvrir la base");
     await p.choose();
+    // The same changes arrive from B after the recovered copy. Check
+    // both before and after, then verify persisted counts on next launch.
+    await checkDraft(p);
     await p.receive(second, back, false);
     await checkDraft(p);
   });
@@ -357,7 +408,7 @@ try {
       new Set([...document.querySelectorAll("small")].map(s => s.textContent).filter(s => s.startsWith("PROV-"))).size === 2));
     return true;
   });
-  console.log("Three PCs, nine launches. Equal independent payments and matching phones flagged on restart. No provisional double counting.");
+  console.log("Four isolated profiles, including recovery and duplicate delivery. Equal independent payments and matching phones flagged on restart. No provisional double counting.");
   }
 } finally {
   await rm(root, { recursive: true, force: true, maxRetries: 8, retryDelay: 300 });
