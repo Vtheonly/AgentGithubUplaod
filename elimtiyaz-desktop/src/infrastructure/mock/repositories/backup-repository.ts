@@ -94,7 +94,7 @@ import {
   mockWorkflowRepository,
   mockWorkflowRunRepository,
 } from "./workflow-repository";
-import { mockAIConfigRepository } from "./ai-config-repository";
+import { mockAIConfigRepository } from "../../../ai/config/mock-repository";
 import { mockCalendarRepository } from "./calendar-repository";
 import {
   mockDepartmentRepository,

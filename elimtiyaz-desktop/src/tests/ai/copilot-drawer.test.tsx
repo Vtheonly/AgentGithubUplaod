@@ -34,10 +34,10 @@ import { RepositoryProvider, mockRepositories, type Repositories } from "../../a
 import { AuthProvider, useAuth } from "../../app/providers/auth-provider";
 import { ToastProvider } from "../../app/providers/toast-provider";
 import { ToastViewport } from "../../shared/layout/toast-viewport";
-import { AICopilotProvider, useAICopilot } from "../../app/providers/ai-copilot-provider";
-import { AICopilotDrawer } from "../../features/ai/copilot-drawer";
+import { AICopilotProvider, useAICopilot } from "../../ai/ui/ai-copilot-provider";
+import { AICopilotDrawer } from "../../ai/ui/copilot-drawer";
 import type { AuthRepository } from "../../domain/repository/repository";
-import type { ActionProposal } from "../../core/ai/agent-types";
+import type { ActionProposal } from "../../ai/agent-types";
 
 /* ------------------------------------------------------------------ */
 /*  Harness: fake auth (role-selectable) + payments spy                */
@@ -378,7 +378,7 @@ describe("T-261 — approveAction (the ONE sanctioned write path)", () => {
     // dispatching through a rendered card — inject via the mock payments
     // call instead: render a proposal card by asking the provider through
     // the exposed context. Simplest honest path: mock the runtime module.
-    const runtimeModule = await import("../../core/ai/agent-runtime");
+    const runtimeModule = await import("../../ai/agent-runtime");
     const spy = vi.spyOn(runtimeModule.AIAgentRuntime, "runConversationStep").mockImplementation(
       async (options) => {
         options.onActionProposed(proposal);
@@ -459,7 +459,7 @@ describe("T-261 — wiring source guards", () => {
   });
 
   it("the drawer contains NO direct repository write (mutations only via the provider)", () => {
-    const src = read("../../features/ai/copilot-drawer.tsx");
+    const src = read("../../ai/ui/copilot-drawer.tsx");
     expect(src).not.toMatch(/repos\.(payments|ledger|installments)\./);
     expect(src).not.toMatch(/useRepositories/);
     expect(src).toContain("approveAction");

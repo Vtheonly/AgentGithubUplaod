@@ -31,8 +31,8 @@ import { RepositoryProvider, mockRepositories } from "../../app/providers/reposi
 import { AuthProvider, useAuth } from "../../app/providers/auth-provider";
 import { ToastProvider } from "../../app/providers/toast-provider";
 import { ToastViewport } from "../../shared/layout/toast-viewport";
-import { AICopilotProvider, useAICopilot } from "../../app/providers/ai-copilot-provider";
-import { AIConfigTab } from "../../features/settings/ai-config-tab";
+import { AICopilotProvider, useAICopilot } from "../../ai/ui/ai-copilot-provider";
+import { AIConfigTab } from "../../ai/ui/ai-config-tab";
 import { Permission } from "../../core/rbac/permissions";
 import { Role } from "../../core/rbac/roles";
 import { readFileSync } from "node:fs";

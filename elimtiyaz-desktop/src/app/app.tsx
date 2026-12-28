@@ -37,7 +37,7 @@ import { RepositoryProvider } from "./providers/repository-provider";
 import { AuthProvider, useAuth } from "./providers/auth-provider";
 import { SyncProvider } from "./providers/sync-provider";
 import { ToastProvider } from "./providers/toast-provider";
-import { AICopilotProvider } from "./providers/ai-copilot-provider";
+import { AICopilotProvider } from "../ai/ui/ai-copilot-provider";
 import { UserPreferencesProvider } from "./providers/user-preferences-provider";
 import { ToastViewport } from "../shared/layout/toast-viewport";
 /*

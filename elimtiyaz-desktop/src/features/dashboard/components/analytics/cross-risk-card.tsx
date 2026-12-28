@@ -13,7 +13,7 @@ import {
 } from "../../../../shared/ui/card";
 import { Button } from "../../../../shared/ui/button";
 import type { ReactNode } from "react";
-import { useAICopilot } from "../../../../app/providers/ai-copilot-provider";
+import { useAICopilot } from "../../../../ai/ui/ai-copilot-provider";
 // T-503 (UI-334): the ONE reusable attachment surface for the inspection controls.
 import { CardHeaderActions } from "./card-header-actions";
 // T-503 (UI-335): the CANONICAL triple-risk summary — the SAME

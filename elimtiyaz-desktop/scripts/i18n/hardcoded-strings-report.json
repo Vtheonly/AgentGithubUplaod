@@ -1,120 +1,120 @@
 [
   {
-    "file": "src/app/providers/ai-copilot-provider.tsx",
+    "file": "src/ai/ui/ai-copilot-provider.tsx",
     "line": 202,
     "kind": "call:showSuccess",
     "text": "Action exécutée"
   },
   {
-    "file": "src/app/providers/ai-copilot-provider.tsx",
+    "file": "src/ai/ui/ai-copilot-provider.tsx",
     "line": 207,
     "kind": "call:showError",
     "text": "Échec"
   },
   {
-    "file": "src/app/providers/ai-copilot-provider.tsx",
+    "file": "src/ai/ui/ai-copilot-provider.tsx",
     "line": 215,
     "kind": "call:showSuccess",
     "text": "Rappel envoyé"
   },
   {
-    "file": "src/app/providers/ai-copilot-provider.tsx",
+    "file": "src/ai/ui/ai-copilot-provider.tsx",
     "line": 220,
     "kind": "call:showError",
     "text": "Échec de l'envoi"
   },
   {
-    "file": "src/app/providers/ai-copilot-provider.tsx",
+    "file": "src/ai/ui/ai-copilot-provider.tsx",
     "line": 236,
     "kind": "call:showSuccess",
     "text": "Rappels envoyés"
   },
   {
-    "file": "src/app/providers/ai-copilot-provider.tsx",
+    "file": "src/ai/ui/ai-copilot-provider.tsx",
     "line": 237,
     "kind": "call:showSuccess-template",
     "text": "rappels envoyés avec succès."
   },
   {
-    "file": "src/app/providers/ai-copilot-provider.tsx",
+    "file": "src/ai/ui/ai-copilot-provider.tsx",
     "line": 246,
     "kind": "call:showError",
     "text": "Envoi partiel"
   },
   {
-    "file": "src/app/providers/ai-copilot-provider.tsx",
+    "file": "src/ai/ui/ai-copilot-provider.tsx",
     "line": 247,
     "kind": "call:showError-template",
     "text": "envoyés. Échecs :"
   },
   {
-    "file": "src/app/providers/ai-copilot-provider.tsx",
+    "file": "src/ai/ui/ai-copilot-provider.tsx",
     "line": 268,
     "kind": "call:showInfo",
     "text": "Type non exécutable"
   },
   {
-    "file": "src/app/providers/ai-copilot-provider.tsx",
+    "file": "src/ai/ui/ai-copilot-provider.tsx",
     "line": 269,
     "kind": "call:showInfo-template",
     "text": "Le type «"
   },
   {
-    "file": "src/app/providers/ai-copilot-provider.tsx",
+    "file": "src/ai/ui/ai-copilot-provider.tsx",
     "line": 269,
     "kind": "call:showInfo-template",
     "text": "» n'a pas encore d'exécution canonique — proposition rejetée."
   },
   {
-    "file": "src/app/providers/ai-copilot-provider.tsx",
+    "file": "src/ai/ui/ai-copilot-provider.tsx",
     "line": 305,
     "kind": "call:showSuccess",
     "text": "Relevé téléchargé"
   },
   {
-    "file": "src/app/providers/ai-copilot-provider.tsx",
+    "file": "src/ai/ui/ai-copilot-provider.tsx",
     "line": 346,
     "kind": "call:showSuccess",
     "text": "Rapport téléchargé"
   },
   {
-    "file": "src/app/providers/ai-copilot-provider.tsx",
+    "file": "src/ai/ui/ai-copilot-provider.tsx",
     "line": 385,
     "kind": "call:showSuccess",
     "text": "Feuille téléchargée"
   },
   {
-    "file": "src/app/providers/ai-copilot-provider.tsx",
+    "file": "src/ai/ui/ai-copilot-provider.tsx",
     "line": 415,
     "kind": "call:showSuccess",
     "text": "Plan téléchargé"
   },
   {
-    "file": "src/app/providers/ai-copilot-provider.tsx",
+    "file": "src/ai/ui/ai-copilot-provider.tsx",
     "line": 448,
     "kind": "call:showSuccess",
     "text": "Export téléchargé"
   },
   {
-    "file": "src/app/providers/ai-copilot-provider.tsx",
+    "file": "src/ai/ui/ai-copilot-provider.tsx",
     "line": 468,
     "kind": "call:showSuccess",
     "text": "Export téléchargé"
   },
   {
-    "file": "src/app/providers/ai-copilot-provider.tsx",
+    "file": "src/ai/ui/ai-copilot-provider.tsx",
     "line": 565,
     "kind": "call:showInfo",
     "text": "Génération interrompue"
   },
   {
-    "file": "src/app/providers/ai-copilot-provider.tsx",
+    "file": "src/ai/ui/ai-copilot-provider.tsx",
     "line": 565,
     "kind": "call:showInfo",
     "text": "La réponse partielle a été conservée."
   },
   {
-    "file": "src/app/providers/ai-copilot-provider.tsx",
+    "file": "src/ai/ui/ai-copilot-provider.tsx",
     "line": 567,
     "kind": "call:showError",
     "text": "Erreur IA"
@@ -2718,67 +2718,67 @@
     "text": "À examiner"
   },
   {
-    "file": "src/features/academics/narrative-generator-modal.tsx",
+    "file": "src/ai/ui/narrative-generator-modal.tsx",
     "line": 227,
     "kind": "call:showWarning",
     "text": "Narratif vide"
   },
   {
-    "file": "src/features/academics/narrative-generator-modal.tsx",
+    "file": "src/ai/ui/narrative-generator-modal.tsx",
     "line": 228,
     "kind": "call:showWarning",
     "text": "Générez un narratif avant d'approuver."
   },
   {
-    "file": "src/features/academics/narrative-generator-modal.tsx",
+    "file": "src/ai/ui/narrative-generator-modal.tsx",
     "line": 247,
     "kind": "call:showSuccess",
     "text": "Narratif enregistré sur la fiche élève."
   },
   {
-    "file": "src/features/academics/narrative-generator-modal.tsx",
+    "file": "src/ai/ui/narrative-generator-modal.tsx",
     "line": 255,
     "kind": "call:showWarning",
     "text": "Motif requis"
   },
   {
-    "file": "src/features/academics/narrative-generator-modal.tsx",
+    "file": "src/ai/ui/narrative-generator-modal.tsx",
     "line": 255,
     "kind": "call:showWarning",
     "text": "Indiquez le motif du rejet."
   },
   {
-    "file": "src/features/academics/narrative-generator-modal.tsx",
+    "file": "src/ai/ui/narrative-generator-modal.tsx",
     "line": 268,
     "kind": "call:showInfo",
     "text": "Rejet tracé dans l'audit."
   },
   {
-    "file": "src/features/academics/narrative-generator-modal.tsx",
+    "file": "src/ai/ui/narrative-generator-modal.tsx",
     "line": 306,
     "kind": "jsx-text",
     "text": "Aucune note saisie."
   },
   {
-    "file": "src/features/academics/narrative-generator-modal.tsx",
+    "file": "src/ai/ui/narrative-generator-modal.tsx",
     "line": 322,
     "kind": "jsx-text",
     "text": "Moyenne générale"
   },
   {
-    "file": "src/features/academics/narrative-generator-modal.tsx",
+    "file": "src/ai/ui/narrative-generator-modal.tsx",
     "line": 346,
     "kind": "attr:placeholder",
     "text": "Observations, incidents, points forts…"
   },
   {
-    "file": "src/features/academics/narrative-generator-modal.tsx",
+    "file": "src/ai/ui/narrative-generator-modal.tsx",
     "line": 377,
     "kind": "attr:placeholder",
     "text": "Le narratif généré apparaîtra ici. Vous pouvez le modifier avant approbation."
   },
   {
-    "file": "src/features/academics/narrative-generator-modal.tsx",
+    "file": "src/ai/ui/narrative-generator-modal.tsx",
     "line": 426,
     "kind": "attr:placeholder",
     "text": "Narratif inexact, ton inapproprié…"
@@ -5112,133 +5112,133 @@
     "text": "Documents sensibles — accès restreint par les permissions du module thérapie."
   },
   {
-    "file": "src/features/ai/artifact-renderer.tsx",
+    "file": "src/ai/ui/artifact-renderer.tsx",
     "line": 114,
     "kind": "jsx-ternary",
     "text": "Génération…"
   },
   {
-    "file": "src/features/ai/artifact-renderer.tsx",
+    "file": "src/ai/ui/artifact-renderer.tsx",
     "line": 114,
     "kind": "jsx-ternary",
     "text": "Télécharger"
   },
   {
-    "file": "src/features/ai/artifact-renderer.tsx",
+    "file": "src/ai/ui/artifact-renderer.tsx",
     "line": 122,
     "kind": "jsx-ternary",
     "text": "ligne"
   },
   {
-    "file": "src/features/ai/artifact-renderer.tsx",
+    "file": "src/ai/ui/artifact-renderer.tsx",
     "line": 122,
     "kind": "jsx-ternary",
     "text": "lignes"
   },
   {
-    "file": "src/features/ai/artifact-renderer.tsx",
+    "file": "src/ai/ui/artifact-renderer.tsx",
     "line": 123,
     "kind": "jsx-ternary",
     "text": "(export tronqué à 500)"
   },
   {
-    "file": "src/features/ai/chart-svg.tsx",
+    "file": "src/ai/ui/chart-svg.tsx",
     "line": 144,
     "kind": "jsx-text",
     "text": "DZD"
   },
   {
-    "file": "src/features/ai/copilot-drawer.tsx",
+    "file": "src/ai/ui/copilot-drawer.tsx",
     "line": 110,
     "kind": "jsx-text",
     "text": "Copilot Éducatif"
   },
   {
-    "file": "src/features/ai/copilot-drawer.tsx",
+    "file": "src/ai/ui/copilot-drawer.tsx",
     "line": 119,
     "kind": "jsx-text",
     "text": "Raisonnement & Analyse Système"
   },
   {
-    "file": "src/features/ai/copilot-drawer.tsx",
+    "file": "src/ai/ui/copilot-drawer.tsx",
     "line": 129,
     "kind": "attr:title",
     "text": "Effacer l'historique"
   },
   {
-    "file": "src/features/ai/copilot-drawer.tsx",
+    "file": "src/ai/ui/copilot-drawer.tsx",
     "line": 138,
     "kind": "attr:title",
     "text": "Fermer (Échap)"
   },
   {
-    "file": "src/features/ai/copilot-drawer.tsx",
+    "file": "src/ai/ui/copilot-drawer.tsx",
     "line": 152,
     "kind": "jsx-text",
     "text": "Comment puis-je vous assister ?"
   },
   {
-    "file": "src/features/ai/copilot-drawer.tsx",
+    "file": "src/ai/ui/copilot-drawer.tsx",
     "line": 154,
     "kind": "jsx-text",
     "text": "Posez-moi des questions sur les élèves, vérifiez les impayés, ou demandez une analyse globale."
   },
   {
-    "file": "src/features/ai/copilot-drawer.tsx",
+    "file": "src/ai/ui/copilot-drawer.tsx",
     "line": 182,
     "kind": "jsx-ternary",
     "text": "Résultat + visuel généré"
   },
   {
-    "file": "src/features/ai/copilot-drawer.tsx",
+    "file": "src/ai/ui/copilot-drawer.tsx",
     "line": 182,
     "kind": "jsx-ternary",
     "text": "Résultat traité"
   },
   {
-    "file": "src/features/ai/copilot-drawer.tsx",
+    "file": "src/ai/ui/copilot-drawer.tsx",
     "line": 218,
     "kind": "jsx-text",
     "text": "Exécution de l&apos;outil :"
   },
   {
-    "file": "src/features/ai/copilot-drawer.tsx",
+    "file": "src/ai/ui/copilot-drawer.tsx",
     "line": 229,
     "kind": "jsx-text",
     "text": "Raisonnement en cours…"
   },
   {
-    "file": "src/features/ai/copilot-drawer.tsx",
+    "file": "src/ai/ui/copilot-drawer.tsx",
     "line": 252,
     "kind": "jsx-text",
     "text": "Ignorer"
   },
   {
-    "file": "src/features/ai/copilot-drawer.tsx",
+    "file": "src/ai/ui/copilot-drawer.tsx",
     "line": 260,
     "kind": "jsx-text",
     "text": "Valider l&apos;action"
   },
   {
-    "file": "src/features/ai/copilot-drawer.tsx",
+    "file": "src/ai/ui/copilot-drawer.tsx",
     "line": 286,
     "kind": "attr:title",
     "text": "Ignorer la question"
   },
   {
-    "file": "src/features/ai/copilot-drawer.tsx",
+    "file": "src/ai/ui/copilot-drawer.tsx",
     "line": 304,
     "kind": "attr:placeholder",
     "text": "Votre réponse…"
   },
   {
-    "file": "src/features/ai/copilot-drawer.tsx",
+    "file": "src/ai/ui/copilot-drawer.tsx",
     "line": 326,
     "kind": "attr:placeholder",
     "text": "Posez une question à l'assistant…"
   },
   {
-    "file": "src/features/ai/copilot-drawer.tsx",
+    "file": "src/ai/ui/copilot-drawer.tsx",
     "line": 336,
     "kind": "attr:title",
     "text": "Arrêter la génération"
@@ -11418,31 +11418,31 @@
     "text": "Ouvrir l'audit"
   },
   {
-    "file": "src/features/financials/anomaly-explainer-modal.tsx",
+    "file": "src/ai/ui/anomaly-explainer-modal.tsx",
     "line": 183,
     "kind": "call:showWarning",
     "text": "Commentaire requis"
   },
   {
-    "file": "src/features/financials/anomaly-explainer-modal.tsx",
+    "file": "src/ai/ui/anomaly-explainer-modal.tsx",
     "line": 183,
     "kind": "call:showWarning",
     "text": "Saisissez un commentaire avant de demander une justification."
   },
   {
-    "file": "src/features/financials/anomaly-explainer-modal.tsx",
+    "file": "src/ai/ui/anomaly-explainer-modal.tsx",
     "line": 198,
     "kind": "call:showSuccess",
     "text": "Demande tracée dans l'audit. Le soumetteur sera notifié."
   },
   {
-    "file": "src/features/financials/anomaly-explainer-modal.tsx",
+    "file": "src/ai/ui/anomaly-explainer-modal.tsx",
     "line": 273,
     "kind": "jsx-fallback",
     "text": "(En attente de génération…)"
   },
   {
-    "file": "src/features/financials/anomaly-explainer-modal.tsx",
+    "file": "src/ai/ui/anomaly-explainer-modal.tsx",
     "line": 306,
     "kind": "attr:placeholder",
     "text": "Expliquez ce qui doit être justifié par le soumetteur…"
@@ -17094,259 +17094,259 @@
     "text": "Supprimer ce compte ?"
   },
   {
-    "file": "src/features/settings/ai-config-tab.tsx",
+    "file": "src/ai/ui/ai-config-tab.tsx",
     "line": 70,
     "kind": "jsx-text",
     "text": "Accès refusé"
   },
   {
-    "file": "src/features/settings/ai-config-tab.tsx",
+    "file": "src/ai/ui/ai-config-tab.tsx",
     "line": 72,
     "kind": "jsx-text",
     "text": "La configuration IA est réservée au Super Administrateur (plan §11.04)."
   },
   {
-    "file": "src/features/settings/ai-config-tab.tsx",
+    "file": "src/ai/ui/ai-config-tab.tsx",
     "line": 203,
     "kind": "call:showWarning",
     "text": "Veuillez saisir une clé API valide."
   },
   {
-    "file": "src/features/settings/ai-config-tab.tsx",
+    "file": "src/ai/ui/ai-config-tab.tsx",
     "line": 226,
     "kind": "call:showSuccess-template",
     "text": "Latence de flux :"
   },
   {
-    "file": "src/features/settings/ai-config-tab.tsx",
+    "file": "src/ai/ui/ai-config-tab.tsx",
     "line": 299,
     "kind": "call:showSuccess",
     "text": "Configuration effacée."
   },
   {
-    "file": "src/features/settings/ai-config-tab.tsx",
+    "file": "src/ai/ui/ai-config-tab.tsx",
     "line": 309,
     "kind": "jsx-text",
     "text": "Configuration IA Multi-Modèles & Routage"
   },
   {
-    "file": "src/features/settings/ai-config-tab.tsx",
+    "file": "src/ai/ui/ai-config-tab.tsx",
     "line": 312,
     "kind": "jsx-text",
     "text": "Architecture multi-modèles : déléguez les requêtes simples et les recherches à un modèle rapide et léger (ex: LLaMA 3.1 8B), et réservez le modèle à fort raisonnement (ex: LLaMA 3.3 70B) aux audits financiers et aux synthèses académiques."
   },
   {
-    "file": "src/features/settings/ai-config-tab.tsx",
+    "file": "src/ai/ui/ai-config-tab.tsx",
     "line": 319,
     "kind": "jsx-text",
     "text": "Chiffrement matériel AES-256-GCM"
   },
   {
-    "file": "src/features/settings/ai-config-tab.tsx",
+    "file": "src/ai/ui/ai-config-tab.tsx",
     "line": 356,
     "kind": "attr:placeholder",
     "text": "gsk_..."
   },
   {
-    "file": "src/features/settings/ai-config-tab.tsx",
+    "file": "src/ai/ui/ai-config-tab.tsx",
     "line": 365,
     "kind": "attr:hint",
     "text": "Obtenez votre clé gratuite sur console.groq.com/keys"
   },
   {
-    "file": "src/features/settings/ai-config-tab.tsx",
+    "file": "src/ai/ui/ai-config-tab.tsx",
     "line": 372,
     "kind": "attr:placeholder",
     "text": "sk-or-v1-..."
   },
   {
-    "file": "src/features/settings/ai-config-tab.tsx",
+    "file": "src/ai/ui/ai-config-tab.tsx",
     "line": 388,
     "kind": "attr:placeholder",
     "text": "Facultatif pour Ollama"
   },
   {
-    "file": "src/features/settings/ai-config-tab.tsx",
+    "file": "src/ai/ui/ai-config-tab.tsx",
     "line": 398,
     "kind": "attr:label",
     "text": "URL de base personnalisée"
   },
   {
-    "file": "src/features/settings/ai-config-tab.tsx",
+    "file": "src/ai/ui/ai-config-tab.tsx",
     "line": 398,
     "kind": "attr:hint",
     "text": "ex: http://localhost:11434/v1"
   },
   {
-    "file": "src/features/settings/ai-config-tab.tsx",
+    "file": "src/ai/ui/ai-config-tab.tsx",
     "line": 415,
     "kind": "jsx-text",
     "text": "Routage Intelligent Multi-Modèles"
   },
   {
-    "file": "src/features/settings/ai-config-tab.tsx",
+    "file": "src/ai/ui/ai-config-tab.tsx",
     "line": 424,
     "kind": "jsx-text",
     "text": "Optimise les quotas en allouant automatiquement chaque prompt au modèle le plus adapté : les recherches et questions simples passent par le"
   },
   {
-    "file": "src/features/settings/ai-config-tab.tsx",
+    "file": "src/ai/ui/ai-config-tab.tsx",
     "line": 424,
     "kind": "jsx-text",
     "text": "Modèle Rapide"
   },
   {
-    "file": "src/features/settings/ai-config-tab.tsx",
+    "file": "src/ai/ui/ai-config-tab.tsx",
     "line": 424,
     "kind": "jsx-text",
     "text": ", tandis que les calculs de dettes et propositions de remises sont traités par le"
   },
   {
-    "file": "src/features/settings/ai-config-tab.tsx",
+    "file": "src/ai/ui/ai-config-tab.tsx",
     "line": 424,
     "kind": "jsx-text",
     "text": "Modèle Raisonnement"
   },
   {
-    "file": "src/features/settings/ai-config-tab.tsx",
+    "file": "src/ai/ui/ai-config-tab.tsx",
     "line": 436,
     "kind": "jsx-text",
     "text": "Modèles ("
   },
   {
-    "file": "src/features/settings/ai-config-tab.tsx",
+    "file": "src/ai/ui/ai-config-tab.tsx",
     "line": 436,
     "kind": "jsx-text",
     "text": "découverts)"
   },
   {
-    "file": "src/features/settings/ai-config-tab.tsx",
+    "file": "src/ai/ui/ai-config-tab.tsx",
     "line": 448,
     "kind": "attr:label",
     "text": "⚡ Modèle Rapide / Outils (Fast Model)"
   },
   {
-    "file": "src/features/settings/ai-config-tab.tsx",
+    "file": "src/ai/ui/ai-config-tab.tsx",
     "line": 449,
     "kind": "attr:hint",
     "text": "Pour recherches d'élèves, filtrage et réponses instantanées"
   },
   {
-    "file": "src/features/settings/ai-config-tab.tsx",
+    "file": "src/ai/ui/ai-config-tab.tsx",
     "line": 457,
     "kind": "attr:label",
     "text": "🧠 Modèle Raisonnement (Heavy Reasoning)"
   },
   {
-    "file": "src/features/settings/ai-config-tab.tsx",
+    "file": "src/ai/ui/ai-config-tab.tsx",
     "line": 458,
     "kind": "attr:hint",
     "text": "Pour analyses financières, déductions de remises et synthèses"
   },
   {
-    "file": "src/features/settings/ai-config-tab.tsx",
+    "file": "src/ai/ui/ai-config-tab.tsx",
     "line": 467,
     "kind": "attr:label",
     "text": "Modèle Général par défaut"
   },
   {
-    "file": "src/features/settings/ai-config-tab.tsx",
+    "file": "src/ai/ui/ai-config-tab.tsx",
     "line": 468,
     "kind": "attr:hint",
     "text": "Utilisé si le routage dynamique est désactivé"
   },
   {
-    "file": "src/features/settings/ai-config-tab.tsx",
+    "file": "src/ai/ui/ai-config-tab.tsx",
     "line": 475,
     "kind": "attr:label",
     "text": "Modèle de secours (Fallback 429)"
   },
   {
-    "file": "src/features/settings/ai-config-tab.tsx",
+    "file": "src/ai/ui/ai-config-tab.tsx",
     "line": 476,
     "kind": "attr:hint",
     "text": "Activé automatiquement si la limite est atteinte"
   },
   {
-    "file": "src/features/settings/ai-config-tab.tsx",
+    "file": "src/ai/ui/ai-config-tab.tsx",
     "line": 487,
     "kind": "jsx-text",
     "text": "Paramètres d'Échantillonnage"
   },
   {
-    "file": "src/features/settings/ai-config-tab.tsx",
+    "file": "src/ai/ui/ai-config-tab.tsx",
     "line": 491,
     "kind": "jsx-text",
     "text": "Température ("
   },
   {
-    "file": "src/features/settings/ai-config-tab.tsx",
+    "file": "src/ai/ui/ai-config-tab.tsx",
     "line": 503,
     "kind": "jsx-text",
     "text": "Top P ("
   },
   {
-    "file": "src/features/settings/ai-config-tab.tsx",
+    "file": "src/ai/ui/ai-config-tab.tsx",
     "line": 515,
     "kind": "jsx-text",
     "text": "Max Tokens ("
   },
   {
-    "file": "src/features/settings/ai-config-tab.tsx",
+    "file": "src/ai/ui/ai-config-tab.tsx",
     "line": 533,
     "kind": "jsx-text",
     "text": "Enregistrer la configuration"
   },
   {
-    "file": "src/features/settings/ai-config-tab.tsx",
+    "file": "src/ai/ui/ai-config-tab.tsx",
     "line": 545,
     "kind": "jsx-text",
     "text": "Tester le modèle rapide"
   },
   {
-    "file": "src/features/settings/ai-config-tab.tsx",
+    "file": "src/ai/ui/ai-config-tab.tsx",
     "line": 549,
     "kind": "jsx-text",
     "text": "Effacer"
   },
   {
-    "file": "src/features/settings/ai-config-tab.tsx",
+    "file": "src/ai/ui/ai-config-tab.tsx",
     "line": 560,
     "kind": "jsx-ternary-template",
     "text": "OK ·"
   },
   {
-    "file": "src/features/settings/ai-config-tab.tsx",
+    "file": "src/ai/ui/ai-config-tab.tsx",
     "line": 560,
     "kind": "jsx-ternary-template",
     "text": "Échec ·"
   },
   {
-    "file": "src/features/settings/ai-config-tab.tsx",
+    "file": "src/ai/ui/ai-config-tab.tsx",
     "line": 613,
     "kind": "jsx-text",
     "text": "hors liste"
   },
   {
-    "file": "src/features/settings/ai-config-tab.tsx",
+    "file": "src/ai/ui/ai-config-tab.tsx",
     "line": 622,
     "kind": "attr:placeholder",
     "text": "ex: openai/gpt-oss-20b"
   },
   {
-    "file": "src/features/settings/ai-config-tab.tsx",
+    "file": "src/ai/ui/ai-config-tab.tsx",
     "line": 633,
     "kind": "jsx-text",
     "text": "Liste"
   },
   {
-    "file": "src/features/settings/ai-config-tab.tsx",
+    "file": "src/ai/ui/ai-config-tab.tsx",
     "line": 649,
     "kind": "attr:placeholder",
     "text": "Sélectionner un modèle…"
   },
   {
-    "file": "src/features/settings/ai-config-tab.tsx",
+    "file": "src/ai/ui/ai-config-tab.tsx",
     "line": 657,
     "kind": "jsx-text",
     "text": "Saisie manuelle…"

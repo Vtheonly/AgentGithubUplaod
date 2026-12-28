@@ -41,7 +41,7 @@
 | **Push notifications** | `send-push-notification` EF (website repo) + `device_tokens` + `register_fcm_token` RPC | W `supabase/functions/`; DB (0027) | — (nothing invokes it) | ✝ Entire pipeline non-functional: never invoked, internally broken, opt-in only (PUSH-100 family). |
 | **Chat** | `chat_channels` / `chat_messages` tables | DB (0010, RLS 0019) | Website MessagesView (reads only) | ✝ No production code creates channels; desktop chat is mock-only (CHAT-103). Product scope unknown (UNKNOWN-005). |
 | **Email** | `approve-signup-request` EF (Resend, conditional) | D `supabase/functions/` | Approval flow | Workflow `send_email` action is a stub (PUSH-104). |
-| **LLM / AI features** | `ai-proxy` EF → Groq/OpenRouter | D `supabase/functions/ai-proxy`; D `src/infrastructure/ai/llm-adapter.ts` | Desktop narrative generator etc. | ⚠ BYOK fallback can leak unmasked PII (SEC-002). |
+| **LLM / AI features** | `ai-proxy` EF → Groq/OpenRouter | D `supabase/functions/ai-proxy`; D `src/ai/llm-adapter.ts` | Desktop narrative generator etc. | ⚠ BYOK fallback can leak unmasked PII (SEC-002). |
 | **Synchronization (desktop)** | `SyncService` + IndexedDB queue + `defaultPushHandler` → `upsert_*_from_import` RPCs | D `src/infrastructure/sync/`, `src/app/providers/sync-provider.tsx` | Excel import path | Handles 4/15 entity kinds; queue is process-global (SYNC-100/101/102). |
 | **Synchronization (Android)** | Room + `SyncSupport` → sync queue → `SyncQueueDispatcher` → `upsert_*_from_import`; `PullSyncRepository.pullAll` | A `infrastructure/sync/` | All Android writes | ⚠ Dispatcher swallows errors (CROSS-200); target architecture = canonical RPCs (ADR-005, UNKNOWN-002). |
 | **Freshness (website)** | TanStack Query + realtime hooks | W `src/app/providers/`, `src/lib/hooks/use-realtime.ts` | Portal | 2 of 4 hooks broken; no polling fallback (CACHE-100). |
@@ -130,3 +130,14 @@ The two charge-identity forms share `domain/calc/reconcile/charge-resolution.ts`
 ### Registration installment sync identity (T-642, 2026-12-03)
 
 Migration 0013 extends the existing `upsert_installment_from_import` label identity: exact canonical `Frais d'inscription (FI)` resolves tranche 0. Tranche N parsing, source-provenance priority, year matching, signature, security attributes and financial writes remain the existing implementation. Desktop direct sync, SQL sync_apply_batch and Android's unchanged RPC caller consume this one server path; Website remains read-only. Client refreshed-FI enqueue stays excluded until the deferred migration deployment; do not enable it against older servers. This migration does not adjudicate FI re-enrollment policy (UNKNOWN-029) or repair historical duplicates.
+
+
+## Desktop AI integration
+
+Use `elimtiyaz-desktop/src/ai/` for all desktop AI code. Keep tests under `src/tests/ai/`.
+
+1. Define shared types in `model.ts` and repository contracts in `contracts.ts`.
+2. Put device configuration changes in `config/repository.ts`. Only the adapters own mock audit events or tenant synchronization. Keep keys on the device.
+3. Resolve credentials and endpoints through `providers/provider-registry.ts`. The copilot uses `agent-runtime.ts`. Narrative and anomaly requests use `llm-adapter.ts` for proxy routing and fallback.
+4. Register each tool once in `tools/tool-registry.ts`. Local shortcuts and provider calls share the same dispatcher. Keep the proxy schema budget and approval checks covered by tests.
+5. Put React surfaces in `ui/`. The separately deployed Supabase function stays under `supabase/functions/ai-proxy/`.

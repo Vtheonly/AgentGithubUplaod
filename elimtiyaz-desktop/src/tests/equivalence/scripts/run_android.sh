@@ -10,6 +10,6 @@ run_corpus() {
 }
 run_corpus "$root/scenarios"
 if [[ "${1:-}" != "--no-generated" ]]; then
-  (cd "$desktop" && npx tsx "$root/generators/scenario_generator.ts" --count=500 --seed=42)
+  (cd "$desktop" && node --import=tsx "$root/generators/scenario_generator.ts" --count=500 --seed=42)
   run_corpus "$root/generated"
 fi

@@ -201,7 +201,7 @@ describe("T-586 incr.2 — the 5 worst text blocks rewritten", () => {
   it("W3: the anomaly prompt no longer asks the model to repeat the disclaimer (the banner carries it ONCE)", () => {
     // Strip comments first — the T-586 fix note ITSELF names the removed
     // instruction; the pin guards the ACTIVE code, not the archaeology.
-    const src = read("features/financials/anomaly-explainer-modal.tsx")
+    const src = read("ai/ui/anomaly-explainer-modal.tsx")
       .replace(/\/\*[\s\S]*?\*\//g, "")
       .replace(/\/\/[^\n]*/g, "");
     expect(src).not.toContain("Termine par la mention");

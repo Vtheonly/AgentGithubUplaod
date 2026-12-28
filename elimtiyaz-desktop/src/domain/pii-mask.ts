@@ -29,7 +29,7 @@
  * otherwise consume the digit-runs inside an IBAN or phone number. We
  * therefore mask IBAN → phone → email → NN → names.
  */
-import type { PIIMaskResult } from "./model/ai";
+import type { PIIMaskResult } from "../ai/model";
 
 export interface MaskPIIOptions {
   /** Parent names to redact. Each unique name → `[PARENT_N]`. */

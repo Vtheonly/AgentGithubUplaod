@@ -262,12 +262,12 @@ describe("T-589 (D-19) — the full-light primary flip", () => {
   });
 
   it("the AI chart/diagram SVGs ride the live tokens (no hardcoded midnight hexes)", () => {
-    const chart = readModule("features/ai/chart-svg.tsx");
+    const chart = readModule("ai/ui/chart-svg.tsx");
     expect(chart).not.toContain('"#2f8fd6"');
     expect(chart).not.toContain('"#10b981"');
     expect(chart).toContain('resolveToken("--brand-blue", "#2563eb")');
 
-    const diagram = readModule("features/ai/diagram-svg.tsx");
+    const diagram = readModule("ai/ui/diagram-svg.tsx");
     expect(diagram).not.toContain('"#2f8fd6"');
     expect(diagram).toContain('resolveToken("--brand-blue", "#2563eb")');
   });

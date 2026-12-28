@@ -22,15 +22,15 @@ import { fileURLToPath } from "node:url";
 import {
   executeOpenAIStream,
   STREAM_RETRY,
-} from "../../core/ai/streaming/stream-client";
-import { AIAgentRuntime } from "../../core/ai/agent-runtime";
+} from "../../ai/streaming/stream-client";
+import { AIAgentRuntime } from "../../ai/agent-runtime";
 import {
   DEFAULT_AI_PROVIDER_CONFIG,
   type AIProviderConfig,
   type AIChatMessage,
   type AIModelInfo,
-} from "../../domain/model/ai";
-import { ModelSelectField } from "../../features/settings/ai-config-tab";
+} from "../../ai/model";
+import { ModelSelectField } from "../../ai/ui/ai-config-tab";
 import { mockRepositories } from "../../app/providers/repository-provider";
 
 /* ------------------------------------------------------------------ */
@@ -367,7 +367,7 @@ describe("T-281 — source guards", () => {
     );
 
   it("the stream client pins the retry constants + Retry-After parsing", () => {
-    const src = read("../../core/ai/streaming/stream-client.ts");
+    const src = read("../../ai/streaming/stream-client.ts");
     expect(src).toContain("export const STREAM_RETRY");
     expect(src).toContain("RETRYABLE_STATUSES");
     expect(src).toContain('response.headers.get("retry-after")');
@@ -376,13 +376,13 @@ describe("T-281 — source guards", () => {
   });
 
   it("the runtime's persistent-429 verdict is wired (human message, not a raw body)", () => {
-    const src = read("../../core/ai/agent-runtime.ts");
+    const src = read("../../ai/agent-runtime.ts");
     expect(src).toContain("Limite de débit atteinte sur");
     expect(src).toContain("Patientez environ une minute");
   });
 
   it("the AI settings tab wires ALL FOUR model fields through ModelSelectField", () => {
-    const src = read("../../features/settings/ai-config-tab.tsx");
+    const src = read("../../ai/ui/ai-config-tab.tsx");
     const occurrences = src.match(/<ModelSelectField/g)?.length ?? 0;
     expect(occurrences).toBe(4);
     expect(src).toContain("Saisie manuelle…");

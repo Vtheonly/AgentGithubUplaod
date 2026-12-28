@@ -66,8 +66,8 @@ import {
   edgeLLMAdapter,
   featureOf,
   mockLLMAdapter,
-} from "../../infrastructure/ai/llm-adapter";
-import type { AIRequest } from "../../domain/model/ai";
+} from "../../ai/llm-adapter";
+import type { AIRequest } from "../../ai/model";
 import { uploadPrivateMedia, clearMockVault, mockVaultHas } from "../../infrastructure/storage/media-vault";
 
 /* ------------------------------------------------------------------ */

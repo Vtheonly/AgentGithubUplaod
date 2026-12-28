@@ -41,7 +41,7 @@ import { StatusChip } from "../../shared/ui/status-chip";
 import { formatDzd, formatDzdPlain } from "../../core/format/currency";
 // E2.5 / S-U5: the canonical WhatsApp handoff.
 import { openWhatsApp } from "../../shared/utils/whatsapp";
-import { useAICopilot } from "../../app/providers/ai-copilot-provider";
+import { useAICopilot } from "../../ai/ui/ai-copilot-provider";
 import {
   FINANCIAL_PRESETS,
   type FamilyFinancialDiagnosis,

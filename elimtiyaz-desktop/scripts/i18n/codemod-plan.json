@@ -1,7 +1,7 @@
 {
  "files": [
   {
-   "rel": "src/app/providers/ai-copilot-provider.tsx",
+   "rel": "src/ai/ui/ai-copilot-provider.tsx",
    "edits": 19,
    "injections": 0,
    "manual": [],
@@ -113,7 +113,7 @@
    "moduleLevel": []
   },
   {
-   "rel": "src/features/academics/narrative-generator-modal.tsx",
+   "rel": "src/ai/ui/narrative-generator-modal.tsx",
    "edits": 13,
    "injections": 0,
    "manual": [],
@@ -218,21 +218,21 @@
    "moduleLevel": []
   },
   {
-   "rel": "src/features/ai/artifact-renderer.tsx",
+   "rel": "src/ai/ui/artifact-renderer.tsx",
    "edits": 6,
    "injections": 0,
    "manual": [],
    "moduleLevel": []
   },
   {
-   "rel": "src/features/ai/chart-svg.tsx",
+   "rel": "src/ai/ui/chart-svg.tsx",
    "edits": 1,
    "injections": 0,
    "manual": [],
    "moduleLevel": []
   },
   {
-   "rel": "src/features/ai/copilot-drawer.tsx",
+   "rel": "src/ai/ui/copilot-drawer.tsx",
    "edits": 16,
    "injections": 0,
    "manual": [],
@@ -547,7 +547,7 @@
    "moduleLevel": []
   },
   {
-   "rel": "src/features/financials/anomaly-explainer-modal.tsx",
+   "rel": "src/ai/ui/anomaly-explainer-modal.tsx",
    "edits": 6,
    "injections": 0,
    "manual": [],
@@ -925,7 +925,7 @@
    "moduleLevel": []
   },
   {
-   "rel": "src/features/settings/ai-config-tab.tsx",
+   "rel": "src/ai/ui/ai-config-tab.tsx",
    "edits": 44,
    "injections": 0,
    "manual": [],

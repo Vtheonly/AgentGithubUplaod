@@ -37,8 +37,8 @@ import {
 import { AuthProvider, useAuth } from "../../app/providers/auth-provider";
 import { ToastProvider } from "../../app/providers/toast-provider";
 import { ToastViewport } from "../../shared/layout/toast-viewport";
-import { AICopilotProvider, useAICopilot } from "../../app/providers/ai-copilot-provider";
-import { AICopilotDrawer } from "../../features/ai/copilot-drawer";
+import { AICopilotProvider, useAICopilot } from "../../ai/ui/ai-copilot-provider";
+import { AICopilotDrawer } from "../../ai/ui/copilot-drawer";
 import type { AuthRepository } from "../../domain/repository/repository";
 import type { Result } from "../../core/result";
 import { Ok } from "../../core/result";
@@ -208,7 +208,7 @@ describe("E6.4 — the copilot drawer is a real dialog (portal, role, Escape)", 
 
 describe("E6.4 — source pins: both overlays render through ModalShell", () => {
   it("the copilot drawer uses ModalShell's DRAWER preset (no hand-rolled fixed skeleton)", () => {
-    const src = codeOnly(read("../../features/ai/copilot-drawer.tsx"));
+    const src = codeOnly(read("../../ai/ui/copilot-drawer.tsx"));
     expect(src).toContain("<ModalShell");
     expect(src).toContain('variant="drawer"');
     // The hand-rolled physical skeleton is DEAD (DUP-024's exact finding:
@@ -249,7 +249,7 @@ describe("E6.4 — source pins: both overlays render through ModalShell", () => 
     // The two E6.4 surfaces were the LAST hand-rolled overlays outside the
     // modal system (UI audit 01 §C-D). After this task, scanning the CODE
     // of both files for the hand-rolled patterns returns nothing.
-    const copilotSrc = codeOnly(read("../../features/ai/copilot-drawer.tsx"));
+    const copilotSrc = codeOnly(read("../../ai/ui/copilot-drawer.tsx"));
     const teacherSrc = codeOnly(read("../../features/personnel/dashboards/teacher-dashboard.tsx"));
     for (const src of [copilotSrc, teacherSrc]) {
       expect(src).not.toMatch(/className="fixed inset-y-0 right-0/);

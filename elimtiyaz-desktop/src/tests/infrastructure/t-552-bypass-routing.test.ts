@@ -55,7 +55,7 @@ const ROUTED_FILES = [
   "app/providers/sync-provider.tsx",
   "infrastructure/system-config.ts",
   "infrastructure/storage/media-vault.ts",
-  "infrastructure/ai/llm-adapter.ts",
+  "ai/llm-adapter.ts",
   "infrastructure/sync/online-detector.ts",
   "infrastructure/sync/conflict-detector.ts", // dynamic importer
   "infrastructure/sync/default-push-handler.ts", // dynamic importer

@@ -121,7 +121,7 @@ import { SupabasePlacementDraftRepository } from "./repositories/supabase-placem
 // device store keeps the SECRETS, the tenant row mirrors the non-secret
 // half through save_public_setting).
 import { SupabaseTenantSettingsRepository } from "./repositories/supabase-tenant-settings-repository";
-import { SupabaseAIConfigRepository } from "./repositories/supabase-ai-config-repository";
+import { SupabaseAIConfigRepository } from "../../ai/config/supabase-repository";
 
 /**
  * Build a Repositories object backed by Supabase for auth + approval workflow,

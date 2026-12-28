@@ -57,7 +57,7 @@ export {
   mockWorkflowRepository,
   mockWorkflowRunRepository,
 } from "./repositories/workflow-repository";
-export { mockAIConfigRepository } from "./repositories/ai-config-repository";
+export { mockAIConfigRepository } from "../../ai/config/mock-repository";
 // T-627 (C-25): the tenant-settings seam's device-local twin (the mock mode
 // IS the offline mode — the existing localStorage keys presented through
 // the ONE domain contract).

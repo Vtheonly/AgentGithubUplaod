@@ -32,19 +32,19 @@ import {
   type AIProvider,
   type AIProviderConfig,
   type AIChatMessage,
-} from "../../domain/model/ai";
-import { executeOpenAIStream, STREAM_RETRY } from "../../core/ai/streaming/stream-client";
+} from "../../ai/model";
+import { executeOpenAIStream, STREAM_RETRY } from "../../ai/streaming/stream-client";
 import {
   PROVIDER_ENDPOINTS,
   resolveEndpoint,
   queryLiveProviderModels,
-} from "../../core/ai/providers/provider-registry";
+} from "../../ai/providers/provider-registry";
 import {
   SYSTEM_TOOLS_DEFINITIONS,
   executeSystemTool,
-} from "../../core/ai/tools/tool-registry";
-import { AIAgentRuntime } from "../../core/ai/agent-runtime";
-import { loadConfig, saveConfig, readRawStored, clearConfig } from "../../infrastructure/ai/ai-config-storage";
+} from "../../ai/tools/tool-registry";
+import { AIAgentRuntime } from "../../ai/agent-runtime";
+import { loadConfig, saveConfig, readRawStored, clearConfig } from "../../ai/config/storage";
 import { mockRepositories } from "../../app/providers/repository-provider";
 
 /* ------------------------------------------------------------------ */

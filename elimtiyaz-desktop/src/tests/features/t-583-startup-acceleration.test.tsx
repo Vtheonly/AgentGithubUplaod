@@ -156,7 +156,7 @@ describe("T-583 C — exceljs / pdf-lib leave the eager boot graph", () => {
   });
 
   it("C2: ai-copilot-provider.tsx has NO static receipt-pdf / export-engine import", () => {
-    const src = read("app/providers/ai-copilot-provider.tsx");
+    const src = read("ai/ui/ai-copilot-provider.tsx");
     expect(src).not.toMatch(/^import\s*\{[^}]*\}\s*from\s+["'][^"']*receipt-pdf["'];/m);
     expect(src).not.toMatch(
       /^import\s*\{[^}]*\}\s*from\s+["'][^"']*excel\/export-engine["'];/m,

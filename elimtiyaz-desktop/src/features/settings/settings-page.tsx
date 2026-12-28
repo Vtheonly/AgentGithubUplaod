@@ -56,7 +56,7 @@ import { ApprovalsTab } from "./approvals-tab";
 import { AccountsTab } from "./accounts-tab";
 import { ConfigurationTab } from "./configuration-tab";
 import { SyncTab } from "./sync-tab";
-import { AIConfigTab } from "./ai-config-tab";
+import { AIConfigTab } from "../../ai/ui/ai-config-tab";
 import { BackupTab as BackupTabImpl } from "./backup-tab";
 import { LockedFeaturesTab } from "./locked-features-tab";
 // T-438 (IDENT-101 / ADR-032): the experimental capabilities surface — the

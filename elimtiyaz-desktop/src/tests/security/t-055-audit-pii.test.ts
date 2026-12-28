@@ -16,8 +16,8 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { AIRequest } from "../../domain/model/ai";
-import { byokLLMAdapter, edgeLLMAdapter, defaultLLMAdapter } from "../../infrastructure/ai/llm-adapter";
+import type { AIRequest } from "../../ai/model";
+import { byokLLMAdapter, edgeLLMAdapter, defaultLLMAdapter } from "../../ai/llm-adapter";
 
 const SRC = join(__dirname, "../../");
 const FUNCS = join(SRC, "../supabase/functions");
@@ -64,7 +64,7 @@ describe("T-055 — SEC-002: network LLM paths refuse empty maskedContent", () =
   });
 
   it("source-scan: no `maskedContent || userPrompt` CODE fallback remains", () => {
-    const text = readFileSync(join(SRC, "infrastructure/ai/llm-adapter.ts"), "utf8");
+    const text = readFileSync(join(SRC, "ai/llm-adapter.ts"), "utf8");
     // comments may document the OLD behaviour — only code lines count
     const codeLines = text.split("\n").filter((l) => !l.trim().startsWith("*") && !l.trim().startsWith("//"));
     for (const l of codeLines) expect(l).not.toContain("maskedContent || request.userPrompt");

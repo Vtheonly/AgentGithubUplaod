@@ -32,7 +32,7 @@ import { Input } from "../../../../shared/ui/input";
 import { Badge } from "../../../../shared/ui/badge";
 import { UnifiedModal } from "../../../../shared/ui/unified-modal";
 import { formatDzdPlain } from "../../../../core/format/currency";
-import { useAICopilot } from "../../../../app/providers/ai-copilot-provider";
+import { useAICopilot } from "../../../../ai/ui/ai-copilot-provider";
 import { isInstallmentSettled } from "../../../../domain/calc/payment/queries";
 import { useRepositories } from "../../../../app/providers/repository-provider";
 import { useObservable } from "../../../../shared/hooks/use-observable";

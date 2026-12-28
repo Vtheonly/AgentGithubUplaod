@@ -30,7 +30,7 @@ import {
   detectAttendanceAnomalies,
   detectGradeAnomalies,
   scoreInterventionRisk,
-} from "../../core/ai/analysis/insights";
+} from "../../ai/analysis/insights";
 import { teacherDisplayName } from "../../domain/model/teacher";
 import type { AttendanceRecord } from "../../domain/model/academic";
 

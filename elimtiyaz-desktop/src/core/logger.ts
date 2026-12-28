@@ -33,7 +33,7 @@ const SENSITIVE_KEYS = new Set([
   "apikey",
   "authorization",
   "cookie",
-  // E2.6/BUG-024: the AIProviderConfig key fields (domain/model/ai.ts) —
+  // E2.6/BUG-024: the AIProviderConfig key fields (ai/model.ts) —
   // latent (no current call site logs the whole config) but the redactor
   // must never let them through when one appears.
   "groqapikey",

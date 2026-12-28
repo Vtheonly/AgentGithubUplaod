@@ -30,13 +30,13 @@ export default defineConfig({
     setupFiles: ["./src/tests/_helpers/setup.ts"],
     include: [
       "src/tests/**/*.test.{ts,tsx}",
-      "src/**/*.test.{ts,tsx}",
     ],
     coverage: {
       provider: "v8",
       reporter: ["text", "html"],
       include: [
         "src/core/**/*.ts",
+        "src/ai/**/*.{ts,tsx}",
         "src/domain/**/*.ts",
         "src/domain/calc/**/*.ts",
         "src/shared/components/**/*.tsx",

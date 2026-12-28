@@ -11,7 +11,7 @@ EQUIV_DIR="$(dirname "$SCRIPT_DIR")"
 REPO_ROOT="$(cd "$EQUIV_DIR/../../.." && pwd)"
 cd "$REPO_ROOT"
 
-npx tsx src/tests/equivalence/comparison/comparator.ts "$@"
+node --import=tsx src/tests/equivalence/comparison/comparator.ts "$@"
 
 echo ""
 echo "─── Comparator complete ───"

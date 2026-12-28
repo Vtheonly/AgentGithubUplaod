@@ -38,14 +38,14 @@ import { RepositoryProvider, mockRepositories, type Repositories } from "../../a
 import { AuthProvider, useAuth } from "../../app/providers/auth-provider";
 import { ToastProvider } from "../../app/providers/toast-provider";
 import { ToastViewport } from "../../shared/layout/toast-viewport";
-import { AICopilotProvider, useAICopilot } from "../../app/providers/ai-copilot-provider";
-import { AICopilotDrawer } from "../../features/ai/copilot-drawer";
-import { AIAgentRuntime } from "../../core/ai/agent-runtime";
-import { executeSystemTool } from "../../core/ai/tools/tool-registry";
-import { saveConfig } from "../../infrastructure/ai/ai-config-storage";
-import { DEFAULT_AI_PROVIDER_CONFIG } from "../../domain/model/ai";
+import { AICopilotProvider, useAICopilot } from "../../ai/ui/ai-copilot-provider";
+import { AICopilotDrawer } from "../../ai/ui/copilot-drawer";
+import { AIAgentRuntime } from "../../ai/agent-runtime";
+import { executeSystemTool } from "../../ai/tools/tool-registry";
+import { saveConfig } from "../../ai/config/storage";
+import { DEFAULT_AI_PROVIDER_CONFIG } from "../../ai/model";
 import type { AuthRepository } from "../../domain/repository/repository";
-import type { ActionProposal } from "../../core/ai/agent-types";
+import type { ActionProposal } from "../../ai/agent-types";
 
 /* ------------------------------------------------------------------ */
 /*  Helpers                                                            */
@@ -864,7 +864,7 @@ describe("T-270 — approveAction execution legs (send_reminder real, others hon
     // the drawer's card for the send_reminder path above; here we pin the
     // SOURCE guard: no execution leg exists for record_attendance).
     const providerSource = readFileSync(
-      join(dirname(fileURLToPath(import.meta.url)), "../../app/providers/ai-copilot-provider.tsx"),
+      join(dirname(fileURLToPath(import.meta.url)), "../../ai/ui/ai-copilot-provider.tsx"),
       "utf-8",
     );
     // The honest-settle branch must exist and mark dismissed.
@@ -884,7 +884,7 @@ describe("T-270 — source guards (the wiring that is invisible at runtime)", ()
     readFileSync(join(dirname(fileURLToPath(import.meta.url)), rel), "utf-8");
 
   it("the edge-first routing is RESTORED in llm-adapter (REG-005 regression guard)", () => {
-    const src = read("../../infrastructure/ai/llm-adapter.ts");
+    const src = read("../../ai/llm-adapter.ts");
     expect(src).toContain("export const edgeLLMAdapter");
     expect(src).toContain("export const defaultLLMAdapter");
     // The routing order: edge → byok → mock.
@@ -897,19 +897,19 @@ describe("T-270 — source guards (the wiring that is invisible at runtime)", ()
   });
 
   it("the at-rest encryption test seam exists (readRawStored)", () => {
-    const src = read("../../infrastructure/ai/ai-config-storage.ts");
+    const src = read("../../ai/config/storage.ts");
     expect(src).toContain("export function readRawStored()");
   });
 
   it("the mock repository merges the multi-model routing fields", () => {
-    const src = read("../../infrastructure/mock/repositories/ai-config-repository.ts");
+    const src = read("../../ai/config/repository.ts");
     expect(src).toContain("input.fastModel ?? current.fastModel");
     expect(src).toContain("input.reasoningModel ?? current.reasoningModel");
     expect(src).toContain("input.enableSmartRouting");
   });
 
   it("the runtime sends ALL tools (no slicing) and keeps model-tier routing", () => {
-    const src = read("../../core/ai/agent-runtime.ts");
+    const src = read("../../ai/agent-runtime.ts");
     expect(src).toContain("tools: SYSTEM_TOOLS_DEFINITIONS.length > 0 ? SYSTEM_TOOLS_DEFINITIONS : undefined");
     expect(src).toMatch(/private static analyzeIntent\(lastUserQuery: string\): TaskComplexity/);
     // The fake console.warn-only guardrail is gone (the 429-fallback
@@ -931,16 +931,16 @@ describe("T-270 — source guards (the wiring that is invisible at runtime)", ()
   });
 
   it("the defaults point at LIVE-reachable models everywhere", () => {
-    const model = read("../../domain/model/ai.ts");
+    const model = read("../../ai/model.ts");
     expect(model).toContain('defaultModel: "openai/gpt-oss-120b"');
     expect(model).toContain('fastModel: "openai/gpt-oss-20b"');
     // The settings tab examples guide the owner to reachable models.
-    const settings = read("../../features/settings/ai-config-tab.tsx");
+    const settings = read("../../ai/ui/ai-config-tab.tsx");
     expect(settings).toContain("openai/gpt-oss-120b");
   });
 
   it("the drawer wires the stop button + clarification card + provider contract", () => {
-    const drawer = read("../../features/ai/copilot-drawer.tsx");
+    const drawer = read("../../ai/ui/copilot-drawer.tsx");
     expect(drawer).toContain("stopStreaming");
     expect(drawer).toContain("answerClarification");
     expect(drawer).toContain("pendingClarification");

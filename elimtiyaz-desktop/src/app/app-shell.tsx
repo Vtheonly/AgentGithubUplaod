@@ -33,7 +33,7 @@ import { useRepositories } from "./providers/repository-provider";
 import { useAuth } from "./providers/auth-provider";
 import { startBackupScheduler } from "../infrastructure/backup/backup-scheduler";
 import { routeRedirectFor, ROUTE_GUARD_REDIRECT } from "../core/rbac/route-access";
-import { AICopilotDrawer } from "../features/ai/copilot-drawer";
+import { AICopilotDrawer } from "../ai/ui/copilot-drawer";
 import { PersonNavigationProvider } from "../shared/navigation/person-navigation-context";
 // T-627 (C-25): the tenant custom-palette hydration — pushes the tenant's
 // branding list over the device cache once per session (null-rendering).

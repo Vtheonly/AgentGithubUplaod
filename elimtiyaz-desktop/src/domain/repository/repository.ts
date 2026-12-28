@@ -81,7 +81,6 @@ import type { GradeLevel } from "../model/student";
 import type { TransportDestination } from "../model/parent";
 import type { Workflow, WorkflowRun, WorkflowServerDryRun, WorkflowTriggerType, WorkflowNodeSubtype } from "../model/workflow";
 import type { ArchiveInspection, BackupArchive, BackupRestoreResult } from "../model/backup";
-import type { AIProviderConfig, AIProvider, AIRequest, AIResponse } from "../model/ai";
 import type { PromotionRepository } from "./academic-repository";
 
 /** Minimal Observable<T> contract — glues mock/supabase reactive reads to React. */
@@ -272,39 +271,7 @@ export interface ClassRepository {
   deleteClass(id: string): Promise<Result<void>>;
 }
 
-export interface SubjectRepository {
-  observe(): Observable<Subject[]>;
-  observeByLevel(level: string): Observable<Subject[]>;
-  observeByClass(classId: string): Observable<ClassSubject[]>;
-  /**
-   * SCHED-117: the tenant-wide class-subject assignments stream — the SAME
-   * store `observeByClass` filters per class. The preparation KPIs (the
-   * year-drawer readiness tiles, the timetable empty state) read the whole
-   * year's curriculum through it and `timetablePreparationSummary`, never a
-   * parallel read path.
-   */
-  observeAllClassSubjects(): Observable<ClassSubject[]>;
-  /**
-   * T-345 (MATIERE-500/ADR-018): the context-specific subject
-   * configurations (subject × year × level × direction) — the single
-   * source every surface resolves coefficients/recipes through.
-   */
-  observeConfigurations(): Observable<SubjectConfiguration[]>;
-  /** Create/update ONE configuration row (non-retroactive: snapshots hold). */
-  upsertSubjectConfiguration(
-    input: Omit<SubjectConfiguration, "id" | "tenantId"> & { id?: string },
-  ): Promise<Result<SubjectConfiguration>>;
-  assignSubjectToClass(input: Omit<ClassSubject, "id">): Promise<Result<ClassSubject>>;
-  removeSubjectFromClass(id: string): Promise<Result<void>>;
-  /**
-   * Iteration 3-E (plan §05): Subject CRUD for admin management.
-   * Coefficient change should trigger GPA recompute for affected students
-   * (handled at the repository implementation level).
-   */
-  createSubject(input: Omit<Subject, "id" | "tenantId">): Promise<Result<Subject>>;
-  updateSubject(id: string, updates: Partial<Omit<Subject, "id" | "tenantId">>): Promise<Result<Subject>>;
-  archiveSubject(id: string): Promise<Result<void>>;
-}
+export type { SubjectRepository } from "./academic-repository";
 
 export interface GradeRepository {
   observeForStudent(studentId: string): Observable<Assessment[]>;
@@ -1482,30 +1449,7 @@ export interface BackupRepository {
 /*  Iteration 7 — AI integration (plan §11)                            */
 /* ------------------------------------------------------------------ */
 
-/**
- * AI configuration repository — iteration 7 (plan §11).
- *
- * Owns the BYOK (Bring Your Own Key) provider config: Groq primary + OpenRouter
- * fallback. API keys are AES-256-GCM encrypted at rest in localStorage
- * (see `ai-config-storage.ts`) — the repository never exposes plaintext keys
- * via `observe()`; UI components display only a "Configuré / Non configuré"
- * badge based on whether the key is non-null.
- */
-export interface AIConfigRepository {
-  /** Reactive config stream — always emits the latest persisted config. */
-  observe(): Observable<AIProviderConfig>;
-  /** Update the persisted config. Writes an audit entry. */
-  updateConfig(
-    input: Partial<Omit<AIProviderConfig, "updatedAt" | "updatedBy">>,
-    updatedBy: string,
-  ): Promise<Result<AIProviderConfig>>;
-  /** Ping the configured endpoint. Mock returns ok=true after 500ms. */
-  testProvider(provider: AIProvider): Promise<Result<{ ok: boolean; latencyMs: number; error?: string }>>;
-}
-
-export interface LLMAdapter {
-  generate(request: AIRequest): Promise<Result<AIResponse>>;
-}
+export type { AIConfigRepository, LLMAdapter } from "../../ai/contracts";
 
 /* ------------------------------------------------------------------ */
 /*  Iteration 9 — Calendar (plan §15 expansion)                        */

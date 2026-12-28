@@ -75,7 +75,7 @@ vi.mock("../../../app/providers/repository-provider", () => {
   };
 });
 
-vi.mock("../../../app/providers/ai-copilot-provider", () => ({
+vi.mock("../../../ai/ui/ai-copilot-provider", () => ({
   useAICopilot: () => ({
     isOpen: false,
     setIsOpen: vi.fn(),

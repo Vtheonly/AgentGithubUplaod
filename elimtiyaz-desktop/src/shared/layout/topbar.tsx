@@ -45,7 +45,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../../app/providers/auth-provider";
 import { useRepositories } from "../../app/providers/repository-provider";
-import { useAICopilot } from "../../app/providers/ai-copilot-provider";
+import { useAICopilot } from "../../ai/ui/ai-copilot-provider";
 import { ROLE_LABELS_FR } from "../../core/rbac/roles";
 import { formatRelative } from "../../core/format/date";
 import {

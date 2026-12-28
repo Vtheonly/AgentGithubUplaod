@@ -49,7 +49,7 @@ import {
   type ExpenseStatus,
 } from "../../domain/model/expense";
 import { Permission } from "../../core/rbac/permissions";
-import { AnomalyExplainerModal } from "./anomaly-explainer-modal";
+import { AnomalyExplainerModal } from "../../ai/ui/anomaly-explainer-modal";
 import { ExpenseAttachmentsGallery } from "./expense-attachments-gallery";
 
 const STAGE_ORDER: ExpenseStatus[] = ["submitted", "approved", "disbursed", "settled"];

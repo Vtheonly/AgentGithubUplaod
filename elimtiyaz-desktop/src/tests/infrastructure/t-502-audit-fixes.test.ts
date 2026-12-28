@@ -353,7 +353,7 @@ describe("T-502 / GRADE-103 — the student narrative store", () => {
 
   it("4. source scan: the modal's approve PERSISTS before the audit row + toast", () => {
     const src = fs.readFileSync(
-      path.resolve(__dirname, "../../features/academics/narrative-generator-modal.tsx"),
+      path.resolve(__dirname, "../../ai/ui/narrative-generator-modal.tsx"),
       "utf8",
     );
     expect(src).toMatch(/studentNarratives\.saveNarrative/);

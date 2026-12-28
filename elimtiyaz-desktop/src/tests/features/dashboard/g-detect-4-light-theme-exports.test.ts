@@ -70,7 +70,7 @@ const CENSUS_SURFACES: string[] = [
   join(SRC, "features/dashboard/see-details-modal.tsx"),
   ...collectFiles(ANALYTICS_DIR),
   join(SRC, "features/financials/webhook-diagnostics-card.tsx"),
-  join(SRC, "features/financials/anomaly-explainer-modal.tsx"),
+  join(SRC, "ai/ui/anomaly-explainer-modal.tsx"),
   join(SRC, "shared/ui/dashboard-theme.ts"),
 ];
 const CENSUS_TEXT = CENSUS_SURFACES.map((f) => readFileSync(f, "utf8"));

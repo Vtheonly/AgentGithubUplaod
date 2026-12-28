@@ -2,14 +2,14 @@ import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { mockRepositories, type Repositories } from "../../app/providers/repository-provider";
-import { AIAgentRuntime } from "../../core/ai/agent-runtime";
-import { parseToolArtifact, validateChartArtifact } from "../../core/ai/artifacts";
-import { recentMessages, summarizeTool, wireContext } from "../../core/ai/context-budget";
-import { executeOpenAIStream } from "../../core/ai/streaming/stream-client";
-import { FOCUSED_TOOLS, planFocusedRequests } from "../../core/ai/tools/focused-tools";
-import { executeSystemTool } from "../../core/ai/tools/tool-registry";
-import { DEFAULT_AI_PROVIDER_CONFIG, type AIChatMessage } from "../../domain/model/ai";
-import { ArtifactRenderer } from "../../features/ai/artifact-renderer";
+import { AIAgentRuntime } from "../../ai/agent-runtime";
+import { parseToolArtifact, validateChartArtifact } from "../../ai/artifacts";
+import { recentMessages, summarizeTool, wireContext } from "../../ai/context-budget";
+import { executeOpenAIStream } from "../../ai/streaming/stream-client";
+import { FOCUSED_TOOLS, planFocusedRequests } from "../../ai/tools/focused-tools";
+import { executeSystemTool } from "../../ai/tools/tool-registry";
+import { DEFAULT_AI_PROVIDER_CONFIG, type AIChatMessage } from "../../ai/model";
+import { ArtifactRenderer } from "../../ai/ui/artifact-renderer";
 
 const result = <T,>(value: T) => ({ ok: true as const, value });
 const repositories = {
@@ -296,7 +296,7 @@ describe("Published timetable shortcuts", () => {
     },
   );
   it("routes all dashboard enum operations exactly and rejects unrelated tools", async () => {
-    const { dashboardSchemas } = await import("../../core/ai/tools/focused-tools");
+    const { dashboardSchemas } = await import("../../ai/tools/focused-tools");
     for (const schema of dashboardSchemas) {
       for (const operation of schema.function.parameters.properties.operation.enum!) {
         expect(await executeSystemTool(schema.function.name, { operation }, repositories)).toEqual(

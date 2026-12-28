@@ -79,7 +79,7 @@ interface ElImtiyazDesktopApi {
    * T-585 (BUG-056): the OS-keychain home for the AI config passphrase.
    * Backed by Electron's safeStorage via the `safeStorage:*` IPC handlers
    * (`ai-passphrase.bin` inside userData, DPAPI/Keychain/libsecret-
-   * encrypted). Undefined in the browser/tests — ai-config-storage then
+   * encrypted). Undefined in the browser/tests — ai/config/storage then
    * keeps its localStorage fallback.
    */
   safeStorage?: {

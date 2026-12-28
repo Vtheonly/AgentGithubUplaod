@@ -25,7 +25,7 @@
  *     on this ONE domain contract, never on a shared storage key).
  */
 import type { Result } from "../../core/result";
-import type { TenantAIConfigShare } from "../model/ai";
+import type { TenantAIConfigShare } from "../../ai/model";
 import type { CustomThemePalette } from "../../core/theme/theme-types";
 
 /** The loaded trio. `null` on a field = "the tenant row is absent — the

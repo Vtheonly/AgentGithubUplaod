@@ -60,7 +60,7 @@ import { ClassGradesTab } from "./class-grades-tab";
 import { ClassStudentMultiSelect } from "./placement/class-student-multi-select";
 import { StudentActionsMenu } from "../../shared/ui/student-actions-menu";
 import { usePersonNavigation } from "../../shared/navigation/person-navigation-context";
-import { NarrativeGeneratorButton } from "./narrative-generator-modal";
+import { NarrativeGeneratorButton } from "../../ai/ui/narrative-generator-modal";
 import { HomeworkPushModal } from "./homework-push-modal";
 import {
   PromotionClassReviewModal,

@@ -119,9 +119,9 @@ describe("E2.5 — the shared primitives' pins", () => {
     expect(w.end).toBe("2026-11-22");
     expect(w.start).toBe("2026-10-23");
     expect(w.start).toMatch(/^\d{4}-\d{2}-\d{2}$/); // DATE-ONLY keys
-    for (const rel of ["core/ai/tools/analysis-tools.ts", "core/ai/tools/workflow-tools.ts"]) {
+    for (const rel of ["ai/tools/analysis-tools.ts", "ai/tools/workflow-tools.ts"]) {
       const s = src(rel);
-      expect(s).toContain('import { isoWindow } from "../../format/date"');
+      expect(s).toContain('import { isoWindow } from "../../core/format/date"');
       expect(s).not.toContain("function isoWindow");
     }
   });
@@ -133,8 +133,8 @@ describe("E2.5 — the shared primitives' pins", () => {
     // The converted surfaces carry formatDzdPlain; the divergent labels died.
     expect(src("shared/search-index.ts")).not.toContain('fr-DZ');
     expect(src("shared/search-index.ts")).not.toContain("} DA");
-    expect(src("features/ai/chart-svg.tsx")).not.toContain("} DA`");
-    const insights = src("core/ai/analysis/insights.ts");
+    expect(src("ai/ui/chart-svg.tsx")).not.toContain("} DA`");
+    const insights = src("ai/analysis/insights.ts");
     expect(insights).not.toContain('toLocaleString("fr-FR")} DZD');
   });
 
@@ -145,9 +145,9 @@ describe("E2.5 — the shared primitives' pins", () => {
       { status: "absent_unexcused" } as never,
     ];
     expect(calculateAttendanceRate(records)).toBe(0.67); // 2 decimals — NOT 0.667
-    expect(src("core/ai/analysis/insights.ts"))
+    expect(src("ai/analysis/insights.ts"))
       .toContain('import { calculateAttendanceRate as attendanceRateOf }');
-    expect(src("core/ai/analysis/insights.ts"))
+    expect(src("ai/analysis/insights.ts"))
       .not.toContain("function attendanceRateOf");
   });
 

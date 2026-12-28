@@ -16,13 +16,13 @@ import { Ok } from "../../../core/result";
 import {
   loadConfig,
   saveConfig,
-} from "../../ai/ai-config-storage";
+} from "../../../ai/config/storage";
 import {
   toTenantAIConfigShare,
   mergeTenantAIConfigShare,
   DEFAULT_AI_PROVIDER_CONFIG,
   type TenantAIConfigShare,
-} from "../../../domain/model/ai";
+} from "../../../ai/model";
 import {
   isSchedulerEnabled,
   setSchedulerEnabled,

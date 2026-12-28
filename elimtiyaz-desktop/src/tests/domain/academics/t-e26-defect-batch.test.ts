@@ -8,7 +8,7 @@
  */
 import { readFileSync } from "node:fs";
 // TEST-510: collect heavy dependencies before the timed monthly KPI check.
-import { executeSystemTool } from "../../../core/ai/tools/tool-registry";
+import { executeSystemTool } from "../../../ai/tools/tool-registry";
 import { mockRepositories } from "../../../infrastructure/mock/mock-composite";
 import { describe, it, expect } from "vitest";
 import { currentTermWindow, isDateInCurrentTerm } from "../../../domain/calc/academics/terms";
@@ -289,7 +289,7 @@ describe("E2.6 / BUG-004 — deterministicStudentCode's missing empty-field filt
 
 describe("E2.6 / BUG-005 — plan_collection_campaign slices before sorting", () => {
   it("amount_first plans the campaign around the LARGEST debtors, not the first N rows", async () => {
-    const { executeWorkflowTool } = await import("../../../core/ai/tools/workflow-tools");
+    const { executeWorkflowTool } = await import("../../../ai/tools/workflow-tools");
     // A stub repos surface: 6 debtors in ASCENDING amount order (the worst
     // ordering for the old slice-first rule) with limit 3.
     const summary = [
@@ -323,7 +323,7 @@ describe("E2.6 / BUG-005 — plan_collection_campaign slices before sorting", ()
   });
 
   it("aging_first prioritizes the OLDEST overdue debtors in the slice", async () => {
-    const { executeWorkflowTool } = await import("../../../core/ai/tools/workflow-tools");
+    const { executeWorkflowTool } = await import("../../../ai/tools/workflow-tools");
     const summary = [
       { parentId: "p1", parentName: "Récent Un", parentPhone: null, studentCount: 1, outstandingAmount: 10_000, daysOverdue: 31, bucket: "31-60" },
       { parentId: "p2", parentName: "Récent Deux", parentPhone: null, studentCount: 1, outstandingAmount: 10_000, daysOverdue: 33, bucket: "31-60" },
@@ -372,7 +372,7 @@ describe("E2.6 / BUG-024 — logger redaction of the AI provider key fields", ()
 
 describe("E2.6 / BUG-023 — analyze_revenue_trends moving-average honesty", () => {
   it("the leading moving-average nulls are preserved (null), not zero-fabricated", async () => {
-    const { movingAverage } = await import("../../../core/ai/analysis/statistics");
+    const { movingAverage } = await import("../../../ai/analysis/statistics");
     const ma = movingAverage([100, 200, 300, 400], 3);
     // The first two windows are unfillable → honest nulls.
     expect(ma[0]).toBeNull();
@@ -382,7 +382,7 @@ describe("E2.6 / BUG-023 — analyze_revenue_trends moving-average honesty", () 
   });
 
   it("the tool's chart series carries nulls (source pin: no ?? 0 fabrication)", () => {
-    const src = readFileSync("src/core/ai/tools/analysis-tools.ts", "utf8");
+    const src = readFileSync("src/ai/tools/analysis-tools.ts", "utf8");
     expect(src).not.toContain("ma.map((v) => v ?? 0)");
     expect(src).toContain("data: ma },");
   });

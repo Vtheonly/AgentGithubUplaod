@@ -37,10 +37,10 @@ import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { executeOpenAIStream } from "../../core/ai/streaming/stream-client";
-import { getOrCreatePassphrase } from "../../infrastructure/ai/ai-config-storage";
-import { AI_PASSPHRASE_STORAGE_KEY } from "../../infrastructure/ai/ai-config-storage";
-import { DEFAULT_AI_PROVIDER_CONFIG } from "../../domain/model/ai";
+import { executeOpenAIStream } from "../../ai/streaming/stream-client";
+import { getOrCreatePassphrase } from "../../ai/config/storage";
+import { AI_PASSPHRASE_STORAGE_KEY } from "../../ai/config/storage";
+import { DEFAULT_AI_PROVIDER_CONFIG } from "../../ai/model";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const SRC = join(__dirname, "../../");
@@ -50,7 +50,7 @@ const read = (rel: string): string => readFileSync(join(SRC, rel), "utf8");
 
 describe("T-585 A — the AI fetch paths carry hard timeouts", () => {
   it("A1: stream-client composes the caller's signal with a per-attempt 120 s AbortSignal.timeout", () => {
-    const src = read("core/ai/streaming/stream-client.ts");
+    const src = read("ai/streaming/stream-client.ts");
     expect(src).toContain("AbortSignal.timeout(120_000)");
     expect(src).toContain("AbortSignal.any([signal, timeoutSignal])");
   });
@@ -85,7 +85,7 @@ describe("T-585 A — the AI fetch paths carry hard timeouts", () => {
   });
 
   it("A3: the model-list query carries a 60 s hard cap", () => {
-    const src = read("core/ai/providers/provider-registry.ts");
+    const src = read("ai/providers/provider-registry.ts");
     expect(src).toContain("AbortSignal.timeout(60_000)");
     expect(src.match(/fetch\(url, \{\s*headers,\s*signal: AbortSignal\.timeout\(60_000\),/s)).not.toBeNull();
   });
@@ -95,15 +95,15 @@ describe("T-585 A — the AI fetch paths carry hard timeouts", () => {
 
 describe("T-585 B — the 404-dead hardcoded model id is gone", () => {
   it("B1: NO source file hardcodes the dead llama-3.3-70b id in an AIRequest", () => {
-    const anomaly = read("features/financials/anomaly-explainer-modal.tsx");
-    const narrative = read("features/academics/narrative-generator-modal.tsx");
+    const anomaly = read("ai/ui/anomaly-explainer-modal.tsx");
+    const narrative = read("ai/ui/narrative-generator-modal.tsx");
     expect(anomaly).not.toContain('model: "llama-3.3-70b-versatile"');
     expect(narrative).not.toContain('model: "llama-3.3-70b-versatile"');
   });
 
   it("B2: both modals ride the CONFIGURED provider + model (loadConfig)", () => {
-    const anomaly = read("features/financials/anomaly-explainer-modal.tsx");
-    const narrative = read("features/academics/narrative-generator-modal.tsx");
+    const anomaly = read("ai/ui/anomaly-explainer-modal.tsx");
+    const narrative = read("ai/ui/narrative-generator-modal.tsx");
     for (const src of [anomaly, narrative]) {
       expect(src).toContain("await loadConfig()");
       expect(src).toContain("provider: cfg.defaultProvider");
@@ -209,9 +209,9 @@ describe("T-585 D — ADR-036: the AI surfaces are French-only", () => {
 
   it("D2: no AI prompt path branches on the UI locale", () => {
     for (const rel of [
-      "core/ai/agent-runtime.ts",
-      "features/financials/anomaly-explainer-modal.tsx",
-      "features/academics/narrative-generator-modal.tsx",
+      "ai/agent-runtime.ts",
+      "ai/ui/anomaly-explainer-modal.tsx",
+      "ai/ui/narrative-generator-modal.tsx",
     ]) {
       const src = read(rel);
       expect(src, `${rel} must not route prompts per-locale`).not.toMatch(

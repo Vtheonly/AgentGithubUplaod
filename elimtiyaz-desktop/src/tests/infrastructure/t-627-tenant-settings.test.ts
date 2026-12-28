@@ -68,11 +68,11 @@ import {
   parseTenantAIConfigShare,
   DEFAULT_AI_PROVIDER_CONFIG,
   type AIProviderConfig,
-} from "../../domain/model/ai";
+} from "../../ai/model";
 import { MockTenantSettingsRepository } from "../../infrastructure/mock/repositories/mock-tenant-settings-repository";
 import { SupabaseTenantSettingsRepository } from "../../infrastructure/supabase/repositories/supabase-tenant-settings-repository";
-import { SupabaseAIConfigRepository } from "../../infrastructure/supabase/repositories/supabase-ai-config-repository";
-import { loadConfig, saveConfig, invalidateTenantAIOverlay, AI_CONFIG_STORAGE_KEY } from "../../infrastructure/ai/ai-config-storage";
+import { SupabaseAIConfigRepository } from "../../ai/config/supabase-repository";
+import { loadConfig, saveConfig, invalidateTenantAIOverlay, AI_CONFIG_STORAGE_KEY } from "../../ai/config/storage";
 import {
   isSchedulerEnabled,
   setSchedulerEnabled,
@@ -411,7 +411,7 @@ describe("T-627 D — loadConfig's tenant overlay", () => {
       // Fresh module instances so the per-session overlay cache starts
       // empty (the static instance above shares the same mock).
       vi.resetModules();
-      const storage = await import("../../infrastructure/ai/ai-config-storage");
+      const storage = await import("../../ai/config/storage");
       await storage.saveConfig({
         ...DEFAULT_AI_PROVIDER_CONFIG,
         groqApiKey: "gsk-device",
@@ -443,7 +443,7 @@ describe("T-627 D — loadConfig's tenant overlay", () => {
     backendMock.rpcResponse = { data: null, error: { message: "500" } };
     try {
       vi.resetModules();
-      const storage = await import("../../infrastructure/ai/ai-config-storage");
+      const storage = await import("../../ai/config/storage");
       await storage.saveConfig({
         ...DEFAULT_AI_PROVIDER_CONFIG,
         groqApiKey: "gsk-device",

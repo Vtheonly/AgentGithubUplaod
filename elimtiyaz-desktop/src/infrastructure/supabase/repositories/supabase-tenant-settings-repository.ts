@@ -27,8 +27,8 @@ import type {
 } from "../../../domain/repository/tenant-settings-repository";
 import type {
   TenantAIConfigShare,
-} from "../../../domain/model/ai";
-import { parseTenantAIConfigShare } from "../../../domain/model/ai";
+} from "../../../ai/model";
+import { parseTenantAIConfigShare } from "../../../ai/model";
 import { Ok, Err, type Result } from "../../../core/result";
 import { supabaseErrorToAppError } from "../supabase-client";
 import { setSchedulerEnabled } from "../../backup/backup-scheduler";

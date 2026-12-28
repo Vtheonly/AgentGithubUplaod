@@ -72,7 +72,7 @@ vi.mock("recharts", () => ({
 // useRepositories/useToast/useAuth — out of scope for a visuals-regression
 // suite. This stub keeps the harness isolated (the same pattern as the
 // recharts mock above) and leaves the owner's components untouched.
-vi.mock("../../app/providers/ai-copilot-provider", () => ({
+vi.mock("../../ai/ui/ai-copilot-provider", () => ({
   useAICopilot: () => ({
     isOpen: false,
     setIsOpen: vi.fn(),

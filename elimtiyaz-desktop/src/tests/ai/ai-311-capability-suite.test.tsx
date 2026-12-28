@@ -45,19 +45,19 @@ import { AuthProvider, useAuth } from "../../app/providers/auth-provider";
 import type { AuthRepository } from "../../domain/repository/repository";
 import { ToastProvider } from "../../app/providers/toast-provider";
 import { ToastViewport } from "../../shared/layout/toast-viewport";
-import { AICopilotProvider, useAICopilot } from "../../app/providers/ai-copilot-provider";
-import { AICopilotDrawer } from "../../features/ai/copilot-drawer";
-import { ArtifactRenderer } from "../../features/ai/artifact-renderer";
-import { executeSystemTool, SYSTEM_TOOLS_DEFINITIONS } from "../../core/ai/tools/tool-registry";
-import { saveConfig } from "../../infrastructure/ai/ai-config-storage";
-import { DEFAULT_AI_PROVIDER_CONFIG } from "../../domain/model/ai";
-import type { ActionProposal } from "../../core/ai/agent-types";
+import { AICopilotProvider, useAICopilot } from "../../ai/ui/ai-copilot-provider";
+import { AICopilotDrawer } from "../../ai/ui/copilot-drawer";
+import { ArtifactRenderer } from "../../ai/ui/artifact-renderer";
+import { executeSystemTool, SYSTEM_TOOLS_DEFINITIONS } from "../../ai/tools/tool-registry";
+import { saveConfig } from "../../ai/config/storage";
+import { DEFAULT_AI_PROVIDER_CONFIG } from "../../ai/model";
+import type { ActionProposal } from "../../ai/agent-types";
 import {
   validateChartArtifact,
   validateDiagramArtifact,
   validateDocumentArtifact,
   parseToolArtifact,
-} from "../../core/ai/artifacts";
+} from "../../ai/artifacts";
 import {
   computeDescriptiveStats,
   computeTrend,
@@ -65,13 +65,13 @@ import {
   periodGrowthPercent,
   bucketize,
   DZD_AMOUNT_BUCKETS,
-} from "../../core/ai/analysis/statistics";
+} from "../../ai/analysis/statistics";
 import {
   detectPaymentAnomalies,
   prioritizeDebtors,
   buildPaymentPlan,
   scoreInterventionRisk,
-} from "../../core/ai/analysis/insights";
+} from "../../ai/analysis/insights";
 import {
   generateClassReportPdf,
   generateDebtReportPdf,
@@ -1129,7 +1129,7 @@ describe("AI-311 — the full pipeline + batch approval (harness)", () => {
 
 describe("AI-311 — source guards (T-278)", () => {
   it("the runtime uses the combined registry and the 8-step guard", () => {
-    const src = read("../../core/ai/agent-runtime.ts");
+    const src = read("../../ai/agent-runtime.ts");
     expect(src).toContain('from "./tools/tool-registry"');
     expect(src).toContain("MAX_TOOL_STEPS = 8");
     // The no-slicing rule survived the restructure (T-266, REG-005).
@@ -1139,7 +1139,7 @@ describe("AI-311 — source guards (T-278)", () => {
   });
 
   it("the registry composes all five suites and dispatches through one entry", () => {
-    const src = read("../../core/ai/tools/tool-registry.ts");
+    const src = read("../../ai/tools/tool-registry.ts");
     expect(src).toContain("CORE_TOOLS_DEFINITIONS");
     expect(src).toContain("ANALYSIS_TOOLS_DEFINITIONS");
     expect(src).toContain("VISUALIZATION_TOOLS_DEFINITIONS");
@@ -1159,7 +1159,7 @@ describe("AI-311 — source guards (T-278)", () => {
   });
 
   it("the drawer renders artifacts through the validated parse path (no raw JSON)", () => {
-    const drawer = read("../../features/ai/copilot-drawer.tsx");
+    const drawer = read("../../ai/ui/copilot-drawer.tsx");
     expect(drawer).toContain("parseToolArtifact");
     expect(drawer).toContain("ArtifactRenderer");
     expect(drawer).toContain("downloadArtifact");
@@ -1168,7 +1168,7 @@ describe("AI-311 — source guards (T-278)", () => {
   });
 
   it("the provider carries the batch execution leg + the honest settle branch", () => {
-    const provider = read("../../app/providers/ai-copilot-provider.tsx");
+    const provider = read("../../ai/ui/ai-copilot-provider.tsx");
     expect(provider).toContain('p.type === "batch_reminders"');
     expect(provider).toContain("sendReminder(parentId)");
     expect(provider).toContain("downloadArtifact");
@@ -1177,7 +1177,7 @@ describe("AI-311 — source guards (T-278)", () => {
   });
 
   it("the artifacts render-path gate exists and is fail-open", () => {
-    const artifacts = read("../../core/ai/artifacts.ts");
+    const artifacts = read("../../ai/artifacts.ts");
     expect(artifacts).toContain("export function parseToolArtifact");
     expect(artifacts).toContain("MAX_EXPORT_ROWS = 500");
     // Fail-open to "no visual" — a malformed artifact is DROPPED, the

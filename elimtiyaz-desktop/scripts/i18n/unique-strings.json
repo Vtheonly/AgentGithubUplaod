@@ -108,7 +108,7 @@
       "text": "Échec",
       "count": 44,
       "files": [
-        "src/app/providers/ai-copilot-provider.tsx",
+        "src/ai/ui/ai-copilot-provider.tsx",
         "src/features/academics/academic-year-detail-drawer.tsx",
         "src/features/academics/class-detail-page.tsx",
         "src/features/academics/class-subjects-tab.tsx",
@@ -187,7 +187,7 @@
       "text": "DZD",
       "count": 19,
       "files": [
-        "src/features/ai/chart-svg.tsx",
+        "src/ai/ui/chart-svg.tsx",
         "src/features/crm/parent-detail-drawer.tsx",
         "src/features/dashboard/tabs/analytics-tab.tsx",
         "src/features/personnel/dashboards/buyer-dashboard.tsx",
@@ -516,7 +516,7 @@
       "files": [
         "src/features/routing/routing-page.tsx",
         "src/features/settings/accounts-tab.tsx",
-        "src/features/settings/ai-config-tab.tsx",
+        "src/ai/ui/ai-config-tab.tsx",
         "src/features/settings/approvals-tab.tsx",
         "src/features/settings/audit-log-tab.tsx",
         "src/features/settings/configuration-tab.tsx"
@@ -1099,7 +1099,7 @@
       "text": "Relevé téléchargé",
       "count": 3,
       "files": [
-        "src/app/providers/ai-copilot-provider.tsx",
+        "src/ai/ui/ai-copilot-provider.tsx",
         "src/features/crm/parent-detail-drawer.tsx",
         "src/features/financials/receipts-tab.tsx"
       ],
@@ -1112,7 +1112,7 @@
       "text": "Export téléchargé",
       "count": 3,
       "files": [
-        "src/app/providers/ai-copilot-provider.tsx",
+        "src/ai/ui/ai-copilot-provider.tsx",
         "src/features/dashboard/tabs/reports-tab.tsx"
       ],
       "kinds": [
@@ -1346,7 +1346,7 @@
       "text": "Génération…",
       "count": 3,
       "files": [
-        "src/features/ai/artifact-renderer.tsx",
+        "src/ai/ui/artifact-renderer.tsx",
         "src/features/crm/student-detail/academic-tab.tsx",
         "src/features/financials/receipts-tab.tsx"
       ],
@@ -1820,7 +1820,7 @@
       "text": "Effacer",
       "count": 3,
       "files": [
-        "src/features/settings/ai-config-tab.tsx",
+        "src/ai/ui/ai-config-tab.tsx",
         "src/features/workflow/test-studio-drawer.tsx",
         "src/shared/layout/topbar.tsx"
       ],
@@ -2486,7 +2486,7 @@
       "text": "Motif requis",
       "count": 2,
       "files": [
-        "src/features/academics/narrative-generator-modal.tsx",
+        "src/ai/ui/narrative-generator-modal.tsx",
         "src/features/financials/expense-detail-drawer.tsx"
       ],
       "kinds": [
@@ -2977,7 +2977,7 @@
       "text": "Télécharger",
       "count": 2,
       "files": [
-        "src/features/ai/artifact-renderer.tsx",
+        "src/ai/ui/artifact-renderer.tsx",
         "src/features/financials/unified-payment-modal.tsx"
       ],
       "kinds": [
@@ -2990,7 +2990,7 @@
       "text": "lignes",
       "count": 2,
       "files": [
-        "src/features/ai/artifact-renderer.tsx",
+        "src/ai/ui/artifact-renderer.tsx",
         "src/features/crm/excel-import-modal.tsx"
       ],
       "kinds": [
@@ -4735,7 +4735,7 @@
       "text": "Action exécutée",
       "count": 1,
       "files": [
-        "src/app/providers/ai-copilot-provider.tsx"
+        "src/ai/ui/ai-copilot-provider.tsx"
       ],
       "kinds": [
         "call:showSuccess"
@@ -4746,7 +4746,7 @@
       "text": "Rappel envoyé",
       "count": 1,
       "files": [
-        "src/app/providers/ai-copilot-provider.tsx"
+        "src/ai/ui/ai-copilot-provider.tsx"
       ],
       "kinds": [
         "call:showSuccess"
@@ -4757,7 +4757,7 @@
       "text": "Échec de l'envoi",
       "count": 1,
       "files": [
-        "src/app/providers/ai-copilot-provider.tsx"
+        "src/ai/ui/ai-copilot-provider.tsx"
       ],
       "kinds": [
         "call:showError"
@@ -4768,7 +4768,7 @@
       "text": "Rappels envoyés",
       "count": 1,
       "files": [
-        "src/app/providers/ai-copilot-provider.tsx"
+        "src/ai/ui/ai-copilot-provider.tsx"
       ],
       "kinds": [
         "call:showSuccess"
@@ -4779,7 +4779,7 @@
       "text": "rappels envoyés avec succès.",
       "count": 1,
       "files": [
-        "src/app/providers/ai-copilot-provider.tsx"
+        "src/ai/ui/ai-copilot-provider.tsx"
       ],
       "kinds": [
         "call:showSuccess-template"
@@ -4790,7 +4790,7 @@
       "text": "Envoi partiel",
       "count": 1,
       "files": [
-        "src/app/providers/ai-copilot-provider.tsx"
+        "src/ai/ui/ai-copilot-provider.tsx"
       ],
       "kinds": [
         "call:showError"
@@ -4801,7 +4801,7 @@
       "text": "envoyés. Échecs :",
       "count": 1,
       "files": [
-        "src/app/providers/ai-copilot-provider.tsx"
+        "src/ai/ui/ai-copilot-provider.tsx"
       ],
       "kinds": [
         "call:showError-template"
@@ -4812,7 +4812,7 @@
       "text": "Type non exécutable",
       "count": 1,
       "files": [
-        "src/app/providers/ai-copilot-provider.tsx"
+        "src/ai/ui/ai-copilot-provider.tsx"
       ],
       "kinds": [
         "call:showInfo"
@@ -4823,7 +4823,7 @@
       "text": "Le type «",
       "count": 1,
       "files": [
-        "src/app/providers/ai-copilot-provider.tsx"
+        "src/ai/ui/ai-copilot-provider.tsx"
       ],
       "kinds": [
         "call:showInfo-template"
@@ -4834,7 +4834,7 @@
       "text": "» n'a pas encore d'exécution canonique — proposition rejetée.",
       "count": 1,
       "files": [
-        "src/app/providers/ai-copilot-provider.tsx"
+        "src/ai/ui/ai-copilot-provider.tsx"
       ],
       "kinds": [
         "call:showInfo-template"
@@ -4845,7 +4845,7 @@
       "text": "Rapport téléchargé",
       "count": 1,
       "files": [
-        "src/app/providers/ai-copilot-provider.tsx"
+        "src/ai/ui/ai-copilot-provider.tsx"
       ],
       "kinds": [
         "call:showSuccess"
@@ -4856,7 +4856,7 @@
       "text": "Feuille téléchargée",
       "count": 1,
       "files": [
-        "src/app/providers/ai-copilot-provider.tsx"
+        "src/ai/ui/ai-copilot-provider.tsx"
       ],
       "kinds": [
         "call:showSuccess"
@@ -4867,7 +4867,7 @@
       "text": "Plan téléchargé",
       "count": 1,
       "files": [
-        "src/app/providers/ai-copilot-provider.tsx"
+        "src/ai/ui/ai-copilot-provider.tsx"
       ],
       "kinds": [
         "call:showSuccess"
@@ -4878,7 +4878,7 @@
       "text": "Génération interrompue",
       "count": 1,
       "files": [
-        "src/app/providers/ai-copilot-provider.tsx"
+        "src/ai/ui/ai-copilot-provider.tsx"
       ],
       "kinds": [
         "call:showInfo"
@@ -4889,7 +4889,7 @@
       "text": "La réponse partielle a été conservée.",
       "count": 1,
       "files": [
-        "src/app/providers/ai-copilot-provider.tsx"
+        "src/ai/ui/ai-copilot-provider.tsx"
       ],
       "kinds": [
         "call:showInfo"
@@ -4900,7 +4900,7 @@
       "text": "Erreur IA",
       "count": 1,
       "files": [
-        "src/app/providers/ai-copilot-provider.tsx"
+        "src/ai/ui/ai-copilot-provider.tsx"
       ],
       "kinds": [
         "call:showError"
@@ -7958,7 +7958,7 @@
       "text": "Narratif vide",
       "count": 1,
       "files": [
-        "src/features/academics/narrative-generator-modal.tsx"
+        "src/ai/ui/narrative-generator-modal.tsx"
       ],
       "kinds": [
         "call:showWarning"
@@ -7969,7 +7969,7 @@
       "text": "Générez un narratif avant d'approuver.",
       "count": 1,
       "files": [
-        "src/features/academics/narrative-generator-modal.tsx"
+        "src/ai/ui/narrative-generator-modal.tsx"
       ],
       "kinds": [
         "call:showWarning"
@@ -7980,7 +7980,7 @@
       "text": "Narratif enregistré sur la fiche élève.",
       "count": 1,
       "files": [
-        "src/features/academics/narrative-generator-modal.tsx"
+        "src/ai/ui/narrative-generator-modal.tsx"
       ],
       "kinds": [
         "call:showSuccess"
@@ -7991,7 +7991,7 @@
       "text": "Indiquez le motif du rejet.",
       "count": 1,
       "files": [
-        "src/features/academics/narrative-generator-modal.tsx"
+        "src/ai/ui/narrative-generator-modal.tsx"
       ],
       "kinds": [
         "call:showWarning"
@@ -8002,7 +8002,7 @@
       "text": "Rejet tracé dans l'audit.",
       "count": 1,
       "files": [
-        "src/features/academics/narrative-generator-modal.tsx"
+        "src/ai/ui/narrative-generator-modal.tsx"
       ],
       "kinds": [
         "call:showInfo"
@@ -8013,7 +8013,7 @@
       "text": "Aucune note saisie.",
       "count": 1,
       "files": [
-        "src/features/academics/narrative-generator-modal.tsx"
+        "src/ai/ui/narrative-generator-modal.tsx"
       ],
       "kinds": [
         "jsx-text"
@@ -8024,7 +8024,7 @@
       "text": "Moyenne générale",
       "count": 1,
       "files": [
-        "src/features/academics/narrative-generator-modal.tsx"
+        "src/ai/ui/narrative-generator-modal.tsx"
       ],
       "kinds": [
         "jsx-text"
@@ -8035,7 +8035,7 @@
       "text": "Observations, incidents, points forts…",
       "count": 1,
       "files": [
-        "src/features/academics/narrative-generator-modal.tsx"
+        "src/ai/ui/narrative-generator-modal.tsx"
       ],
       "kinds": [
         "attr:placeholder"
@@ -8046,7 +8046,7 @@
       "text": "Le narratif généré apparaîtra ici. Vous pouvez le modifier avant approbation.",
       "count": 1,
       "files": [
-        "src/features/academics/narrative-generator-modal.tsx"
+        "src/ai/ui/narrative-generator-modal.tsx"
       ],
       "kinds": [
         "attr:placeholder"
@@ -8057,7 +8057,7 @@
       "text": "Narratif inexact, ton inapproprié…",
       "count": 1,
       "files": [
-        "src/features/academics/narrative-generator-modal.tsx"
+        "src/ai/ui/narrative-generator-modal.tsx"
       ],
       "kinds": [
         "attr:placeholder"
@@ -10620,7 +10620,7 @@
       "text": "ligne",
       "count": 1,
       "files": [
-        "src/features/ai/artifact-renderer.tsx"
+        "src/ai/ui/artifact-renderer.tsx"
       ],
       "kinds": [
         "jsx-ternary"
@@ -10631,7 +10631,7 @@
       "text": "(export tronqué à 500)",
       "count": 1,
       "files": [
-        "src/features/ai/artifact-renderer.tsx"
+        "src/ai/ui/artifact-renderer.tsx"
       ],
       "kinds": [
         "jsx-ternary"
@@ -10642,7 +10642,7 @@
       "text": "Copilot Éducatif",
       "count": 1,
       "files": [
-        "src/features/ai/copilot-drawer.tsx"
+        "src/ai/ui/copilot-drawer.tsx"
       ],
       "kinds": [
         "jsx-text"
@@ -10653,7 +10653,7 @@
       "text": "Raisonnement & Analyse Système",
       "count": 1,
       "files": [
-        "src/features/ai/copilot-drawer.tsx"
+        "src/ai/ui/copilot-drawer.tsx"
       ],
       "kinds": [
         "jsx-text"
@@ -10664,7 +10664,7 @@
       "text": "Effacer l'historique",
       "count": 1,
       "files": [
-        "src/features/ai/copilot-drawer.tsx"
+        "src/ai/ui/copilot-drawer.tsx"
       ],
       "kinds": [
         "attr:title"
@@ -10675,7 +10675,7 @@
       "text": "Fermer (Échap)",
       "count": 1,
       "files": [
-        "src/features/ai/copilot-drawer.tsx"
+        "src/ai/ui/copilot-drawer.tsx"
       ],
       "kinds": [
         "attr:title"
@@ -10686,7 +10686,7 @@
       "text": "Comment puis-je vous assister ?",
       "count": 1,
       "files": [
-        "src/features/ai/copilot-drawer.tsx"
+        "src/ai/ui/copilot-drawer.tsx"
       ],
       "kinds": [
         "jsx-text"
@@ -10697,7 +10697,7 @@
       "text": "Posez-moi des questions sur les élèves, vérifiez les impayés, ou demandez une analyse globale.",
       "count": 1,
       "files": [
-        "src/features/ai/copilot-drawer.tsx"
+        "src/ai/ui/copilot-drawer.tsx"
       ],
       "kinds": [
         "jsx-text"
@@ -10708,7 +10708,7 @@
       "text": "Résultat + visuel généré",
       "count": 1,
       "files": [
-        "src/features/ai/copilot-drawer.tsx"
+        "src/ai/ui/copilot-drawer.tsx"
       ],
       "kinds": [
         "jsx-ternary"
@@ -10719,7 +10719,7 @@
       "text": "Résultat traité",
       "count": 1,
       "files": [
-        "src/features/ai/copilot-drawer.tsx"
+        "src/ai/ui/copilot-drawer.tsx"
       ],
       "kinds": [
         "jsx-ternary"
@@ -10730,7 +10730,7 @@
       "text": "Exécution de l&apos;outil :",
       "count": 1,
       "files": [
-        "src/features/ai/copilot-drawer.tsx"
+        "src/ai/ui/copilot-drawer.tsx"
       ],
       "kinds": [
         "jsx-text"
@@ -10741,7 +10741,7 @@
       "text": "Raisonnement en cours…",
       "count": 1,
       "files": [
-        "src/features/ai/copilot-drawer.tsx"
+        "src/ai/ui/copilot-drawer.tsx"
       ],
       "kinds": [
         "jsx-text"
@@ -10752,7 +10752,7 @@
       "text": "Ignorer",
       "count": 1,
       "files": [
-        "src/features/ai/copilot-drawer.tsx"
+        "src/ai/ui/copilot-drawer.tsx"
       ],
       "kinds": [
         "jsx-text"
@@ -10763,7 +10763,7 @@
       "text": "Valider l&apos;action",
       "count": 1,
       "files": [
-        "src/features/ai/copilot-drawer.tsx"
+        "src/ai/ui/copilot-drawer.tsx"
       ],
       "kinds": [
         "jsx-text"
@@ -10774,7 +10774,7 @@
       "text": "Ignorer la question",
       "count": 1,
       "files": [
-        "src/features/ai/copilot-drawer.tsx"
+        "src/ai/ui/copilot-drawer.tsx"
       ],
       "kinds": [
         "attr:title"
@@ -10785,7 +10785,7 @@
       "text": "Votre réponse…",
       "count": 1,
       "files": [
-        "src/features/ai/copilot-drawer.tsx"
+        "src/ai/ui/copilot-drawer.tsx"
       ],
       "kinds": [
         "attr:placeholder"
@@ -10796,7 +10796,7 @@
       "text": "Posez une question à l'assistant…",
       "count": 1,
       "files": [
-        "src/features/ai/copilot-drawer.tsx"
+        "src/ai/ui/copilot-drawer.tsx"
       ],
       "kinds": [
         "attr:placeholder"
@@ -10807,7 +10807,7 @@
       "text": "Arrêter la génération",
       "count": 1,
       "files": [
-        "src/features/ai/copilot-drawer.tsx"
+        "src/ai/ui/copilot-drawer.tsx"
       ],
       "kinds": [
         "attr:title"
@@ -18441,7 +18441,7 @@
       "text": "Commentaire requis",
       "count": 1,
       "files": [
-        "src/features/financials/anomaly-explainer-modal.tsx"
+        "src/ai/ui/anomaly-explainer-modal.tsx"
       ],
       "kinds": [
         "call:showWarning"
@@ -18452,7 +18452,7 @@
       "text": "Saisissez un commentaire avant de demander une justification.",
       "count": 1,
       "files": [
-        "src/features/financials/anomaly-explainer-modal.tsx"
+        "src/ai/ui/anomaly-explainer-modal.tsx"
       ],
       "kinds": [
         "call:showWarning"
@@ -18463,7 +18463,7 @@
       "text": "Demande tracée dans l'audit. Le soumetteur sera notifié.",
       "count": 1,
       "files": [
-        "src/features/financials/anomaly-explainer-modal.tsx"
+        "src/ai/ui/anomaly-explainer-modal.tsx"
       ],
       "kinds": [
         "call:showSuccess"
@@ -18474,7 +18474,7 @@
       "text": "(En attente de génération…)",
       "count": 1,
       "files": [
-        "src/features/financials/anomaly-explainer-modal.tsx"
+        "src/ai/ui/anomaly-explainer-modal.tsx"
       ],
       "kinds": [
         "jsx-fallback"
@@ -18485,7 +18485,7 @@
       "text": "Expliquez ce qui doit être justifié par le soumetteur…",
       "count": 1,
       "files": [
-        "src/features/financials/anomaly-explainer-modal.tsx"
+        "src/ai/ui/anomaly-explainer-modal.tsx"
       ],
       "kinds": [
         "attr:placeholder"
@@ -26130,7 +26130,7 @@
       "text": "La configuration IA est réservée au Super Administrateur (plan §11.04).",
       "count": 1,
       "files": [
-        "src/features/settings/ai-config-tab.tsx"
+        "src/ai/ui/ai-config-tab.tsx"
       ],
       "kinds": [
         "jsx-text"
@@ -26141,7 +26141,7 @@
       "text": "Veuillez saisir une clé API valide.",
       "count": 1,
       "files": [
-        "src/features/settings/ai-config-tab.tsx"
+        "src/ai/ui/ai-config-tab.tsx"
       ],
       "kinds": [
         "call:showWarning"
@@ -26152,7 +26152,7 @@
       "text": "Latence de flux :",
       "count": 1,
       "files": [
-        "src/features/settings/ai-config-tab.tsx"
+        "src/ai/ui/ai-config-tab.tsx"
       ],
       "kinds": [
         "call:showSuccess-template"
@@ -26163,7 +26163,7 @@
       "text": "Configuration effacée.",
       "count": 1,
       "files": [
-        "src/features/settings/ai-config-tab.tsx"
+        "src/ai/ui/ai-config-tab.tsx"
       ],
       "kinds": [
         "call:showSuccess"
@@ -26174,7 +26174,7 @@
       "text": "Configuration IA Multi-Modèles & Routage",
       "count": 1,
       "files": [
-        "src/features/settings/ai-config-tab.tsx"
+        "src/ai/ui/ai-config-tab.tsx"
       ],
       "kinds": [
         "jsx-text"
@@ -26185,7 +26185,7 @@
       "text": "Architecture multi-modèles : déléguez les requêtes simples et les recherches à un modèle rapide et léger (ex: LLaMA 3.1 8B), et réservez le modèle à fort raisonnement (ex: LLaMA 3.3 70B) aux audits financiers et aux synthèses académiques.",
       "count": 1,
       "files": [
-        "src/features/settings/ai-config-tab.tsx"
+        "src/ai/ui/ai-config-tab.tsx"
       ],
       "kinds": [
         "jsx-text"
@@ -26196,7 +26196,7 @@
       "text": "Chiffrement matériel AES-256-GCM",
       "count": 1,
       "files": [
-        "src/features/settings/ai-config-tab.tsx"
+        "src/ai/ui/ai-config-tab.tsx"
       ],
       "kinds": [
         "jsx-text"
@@ -26207,7 +26207,7 @@
       "text": "gsk_...",
       "count": 1,
       "files": [
-        "src/features/settings/ai-config-tab.tsx"
+        "src/ai/ui/ai-config-tab.tsx"
       ],
       "kinds": [
         "attr:placeholder"
@@ -26218,7 +26218,7 @@
       "text": "Obtenez votre clé gratuite sur console.groq.com/keys",
       "count": 1,
       "files": [
-        "src/features/settings/ai-config-tab.tsx"
+        "src/ai/ui/ai-config-tab.tsx"
       ],
       "kinds": [
         "attr:hint"
@@ -26229,7 +26229,7 @@
       "text": "sk-or-v1-...",
       "count": 1,
       "files": [
-        "src/features/settings/ai-config-tab.tsx"
+        "src/ai/ui/ai-config-tab.tsx"
       ],
       "kinds": [
         "attr:placeholder"
@@ -26240,7 +26240,7 @@
       "text": "Facultatif pour Ollama",
       "count": 1,
       "files": [
-        "src/features/settings/ai-config-tab.tsx"
+        "src/ai/ui/ai-config-tab.tsx"
       ],
       "kinds": [
         "attr:placeholder"
@@ -26251,7 +26251,7 @@
       "text": "URL de base personnalisée",
       "count": 1,
       "files": [
-        "src/features/settings/ai-config-tab.tsx"
+        "src/ai/ui/ai-config-tab.tsx"
       ],
       "kinds": [
         "attr:label"
@@ -26262,7 +26262,7 @@
       "text": "ex: http://localhost:11434/v1",
       "count": 1,
       "files": [
-        "src/features/settings/ai-config-tab.tsx"
+        "src/ai/ui/ai-config-tab.tsx"
       ],
       "kinds": [
         "attr:hint"
@@ -26273,7 +26273,7 @@
       "text": "Routage Intelligent Multi-Modèles",
       "count": 1,
       "files": [
-        "src/features/settings/ai-config-tab.tsx"
+        "src/ai/ui/ai-config-tab.tsx"
       ],
       "kinds": [
         "jsx-text"
@@ -26284,7 +26284,7 @@
       "text": "Optimise les quotas en allouant automatiquement chaque prompt au modèle le plus adapté : les recherches et questions simples passent par le",
       "count": 1,
       "files": [
-        "src/features/settings/ai-config-tab.tsx"
+        "src/ai/ui/ai-config-tab.tsx"
       ],
       "kinds": [
         "jsx-text"
@@ -26295,7 +26295,7 @@
       "text": "Modèle Rapide",
       "count": 1,
       "files": [
-        "src/features/settings/ai-config-tab.tsx"
+        "src/ai/ui/ai-config-tab.tsx"
       ],
       "kinds": [
         "jsx-text"
@@ -26306,7 +26306,7 @@
       "text": ", tandis que les calculs de dettes et propositions de remises sont traités par le",
       "count": 1,
       "files": [
-        "src/features/settings/ai-config-tab.tsx"
+        "src/ai/ui/ai-config-tab.tsx"
       ],
       "kinds": [
         "jsx-text"
@@ -26317,7 +26317,7 @@
       "text": "Modèle Raisonnement",
       "count": 1,
       "files": [
-        "src/features/settings/ai-config-tab.tsx"
+        "src/ai/ui/ai-config-tab.tsx"
       ],
       "kinds": [
         "jsx-text"
@@ -26328,7 +26328,7 @@
       "text": "Modèles (",
       "count": 1,
       "files": [
-        "src/features/settings/ai-config-tab.tsx"
+        "src/ai/ui/ai-config-tab.tsx"
       ],
       "kinds": [
         "jsx-text"
@@ -26339,7 +26339,7 @@
       "text": "découverts)",
       "count": 1,
       "files": [
-        "src/features/settings/ai-config-tab.tsx"
+        "src/ai/ui/ai-config-tab.tsx"
       ],
       "kinds": [
         "jsx-text"
@@ -26350,7 +26350,7 @@
       "text": "⚡ Modèle Rapide / Outils (Fast Model)",
       "count": 1,
       "files": [
-        "src/features/settings/ai-config-tab.tsx"
+        "src/ai/ui/ai-config-tab.tsx"
       ],
       "kinds": [
         "attr:label"
@@ -26361,7 +26361,7 @@
       "text": "Pour recherches d'élèves, filtrage et réponses instantanées",
       "count": 1,
       "files": [
-        "src/features/settings/ai-config-tab.tsx"
+        "src/ai/ui/ai-config-tab.tsx"
       ],
       "kinds": [
         "attr:hint"
@@ -26372,7 +26372,7 @@
       "text": "🧠 Modèle Raisonnement (Heavy Reasoning)",
       "count": 1,
       "files": [
-        "src/features/settings/ai-config-tab.tsx"
+        "src/ai/ui/ai-config-tab.tsx"
       ],
       "kinds": [
         "attr:label"
@@ -26383,7 +26383,7 @@
       "text": "Pour analyses financières, déductions de remises et synthèses",
       "count": 1,
       "files": [
-        "src/features/settings/ai-config-tab.tsx"
+        "src/ai/ui/ai-config-tab.tsx"
       ],
       "kinds": [
         "attr:hint"
@@ -26394,7 +26394,7 @@
       "text": "Modèle Général par défaut",
       "count": 1,
       "files": [
-        "src/features/settings/ai-config-tab.tsx"
+        "src/ai/ui/ai-config-tab.tsx"
       ],
       "kinds": [
         "attr:label"
@@ -26405,7 +26405,7 @@
       "text": "Utilisé si le routage dynamique est désactivé",
       "count": 1,
       "files": [
-        "src/features/settings/ai-config-tab.tsx"
+        "src/ai/ui/ai-config-tab.tsx"
       ],
       "kinds": [
         "attr:hint"
@@ -26416,7 +26416,7 @@
       "text": "Modèle de secours (Fallback 429)",
       "count": 1,
       "files": [
-        "src/features/settings/ai-config-tab.tsx"
+        "src/ai/ui/ai-config-tab.tsx"
       ],
       "kinds": [
         "attr:label"
@@ -26427,7 +26427,7 @@
       "text": "Activé automatiquement si la limite est atteinte",
       "count": 1,
       "files": [
-        "src/features/settings/ai-config-tab.tsx"
+        "src/ai/ui/ai-config-tab.tsx"
       ],
       "kinds": [
         "attr:hint"
@@ -26438,7 +26438,7 @@
       "text": "Paramètres d'Échantillonnage",
       "count": 1,
       "files": [
-        "src/features/settings/ai-config-tab.tsx"
+        "src/ai/ui/ai-config-tab.tsx"
       ],
       "kinds": [
         "jsx-text"
@@ -26449,7 +26449,7 @@
       "text": "Température (",
       "count": 1,
       "files": [
-        "src/features/settings/ai-config-tab.tsx"
+        "src/ai/ui/ai-config-tab.tsx"
       ],
       "kinds": [
         "jsx-text"
@@ -26460,7 +26460,7 @@
       "text": "Top P (",
       "count": 1,
       "files": [
-        "src/features/settings/ai-config-tab.tsx"
+        "src/ai/ui/ai-config-tab.tsx"
       ],
       "kinds": [
         "jsx-text"
@@ -26471,7 +26471,7 @@
       "text": "Max Tokens (",
       "count": 1,
       "files": [
-        "src/features/settings/ai-config-tab.tsx"
+        "src/ai/ui/ai-config-tab.tsx"
       ],
       "kinds": [
         "jsx-text"
@@ -26482,7 +26482,7 @@
       "text": "Enregistrer la configuration",
       "count": 1,
       "files": [
-        "src/features/settings/ai-config-tab.tsx"
+        "src/ai/ui/ai-config-tab.tsx"
       ],
       "kinds": [
         "jsx-text"
@@ -26493,7 +26493,7 @@
       "text": "Tester le modèle rapide",
       "count": 1,
       "files": [
-        "src/features/settings/ai-config-tab.tsx"
+        "src/ai/ui/ai-config-tab.tsx"
       ],
       "kinds": [
         "jsx-text"
@@ -26504,7 +26504,7 @@
       "text": "OK ·",
       "count": 1,
       "files": [
-        "src/features/settings/ai-config-tab.tsx"
+        "src/ai/ui/ai-config-tab.tsx"
       ],
       "kinds": [
         "jsx-ternary-template"
@@ -26515,7 +26515,7 @@
       "text": "Échec ·",
       "count": 1,
       "files": [
-        "src/features/settings/ai-config-tab.tsx"
+        "src/ai/ui/ai-config-tab.tsx"
       ],
       "kinds": [
         "jsx-ternary-template"
@@ -26526,7 +26526,7 @@
       "text": "hors liste",
       "count": 1,
       "files": [
-        "src/features/settings/ai-config-tab.tsx"
+        "src/ai/ui/ai-config-tab.tsx"
       ],
       "kinds": [
         "jsx-text"
@@ -26537,7 +26537,7 @@
       "text": "ex: openai/gpt-oss-20b",
       "count": 1,
       "files": [
-        "src/features/settings/ai-config-tab.tsx"
+        "src/ai/ui/ai-config-tab.tsx"
       ],
       "kinds": [
         "attr:placeholder"
@@ -26548,7 +26548,7 @@
       "text": "Liste",
       "count": 1,
       "files": [
-        "src/features/settings/ai-config-tab.tsx"
+        "src/ai/ui/ai-config-tab.tsx"
       ],
       "kinds": [
         "jsx-text"
@@ -26559,7 +26559,7 @@
       "text": "Sélectionner un modèle…",
       "count": 1,
       "files": [
-        "src/features/settings/ai-config-tab.tsx"
+        "src/ai/ui/ai-config-tab.tsx"
       ],
       "kinds": [
         "attr:placeholder"
@@ -26570,7 +26570,7 @@
       "text": "Saisie manuelle…",
       "count": 1,
       "files": [
-        "src/features/settings/ai-config-tab.tsx"
+        "src/ai/ui/ai-config-tab.tsx"
       ],
       "kinds": [
         "jsx-text"
