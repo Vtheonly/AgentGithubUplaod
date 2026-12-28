@@ -7,7 +7,7 @@
 | Layer | Desktop | Android | Website |
 |---|---|---|---|
 | Unit tests | vitest suites (`npm test`) incl. ~80 financial-test files, domain calc, repositories (mock + supabase via shims) | JUnit + Robolectric (`./gradlew test`) — engines, identity codes, mappers, session | vitest (`npm run test`) — 87 tests: formatting, dictionary, validation, status pills, `portal-derive` |
-| Cross-platform equivalence | `src/tests/equivalence/` (canonical corpus) + 3 competing frameworks (DUP-001 — to be consolidated, ADR-006) | `AndroidEquivalenceTest` (reads the desktop corpus — needs sibling checkout) | `portal-derive.test.ts` verifies the ported read-side computations |
+| Cross-platform equivalence | `src/tests/equivalence/` (canonical corpus) (ADR-006) | `AndroidEquivalenceTest` (reads the desktop corpus — needs sibling checkout) | `portal-derive.test.ts` verifies the ported read-side computations |
 | Integration / DB | equivalence-live (manual, live Supabase) | none against live backend | none (Supabase queries untested) |
 | E2E / UI | none (component-level only) | screenshot test (validates the WRONG legacy theme — absorbed in DUP-004) | none |
 | API / contract | none | none | none |

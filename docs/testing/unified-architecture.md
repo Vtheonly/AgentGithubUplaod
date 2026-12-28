@@ -63,7 +63,7 @@ npm test  ──►  scripts/run-unified-tests.mjs  (the ONE orchestrator)
 | `src/test/setup.ts` | `src/tests/_helpers/setup.ts` | **moved** (extends the existing shared-support dir) | verified — the suite runs with the same setup | reviewed |
 | `src/test/` (the directory) | — | **removed** (empty after the moves) | verified | n/a |
 
-### 2.3 `src/tests/equivalence/` — the ADR-006 canonical framework (406 files; corpus location contractual)
+### 2.3 `src/tests/equivalence/` — the ADR-006 canonical framework (407 files in the relocated framework)
 
 | Original | New Location | Action | Status | Correctness Review |
 |---|---|---|---|---|
@@ -93,7 +93,7 @@ npm test  ──►  scripts/run-unified-tests.mjs  (the ONE orchestrator)
 | — | `scripts/test-baseline.json` | added (the documented baseline manifest) | verified — BASELINE-MATCHED on the full run |
 | — | `test-reports/` (gitignored) | added (the unified report outputs) | verified |
 
-**Accounting total: 216 + 12 + 406 + the execution layer = every artifact has a row. Nothing was deleted except the empty `src/test/` directory; nothing was rewritten except the three comparator/runner refactors above, each with its own verified commit.**
+**Original accounting total: 216 + 12 + 406 + the execution layer = every artifact has a row. Nothing was deleted except the empty `src/test/` directory; nothing was rewritten except the three comparator/runner refactors above, each with its own verified commit.**
 
 ## 3. The layer responsibilities (what runs where, and what it proves)
 
