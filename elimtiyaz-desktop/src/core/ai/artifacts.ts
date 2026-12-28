@@ -187,7 +187,7 @@ export function validateChartArtifact(v: unknown): ChartArtifact | null {
   }
   if (!Array.isArray(v.categories) || v.categories.length === 0) return null;
   if (v.categories.length > MAX_CATEGORIES) return null;
-  if (v.categories.some((c) => typeof c !== "string")) return null;
+  if (v.title.length > 500 || v.categories.some((c) => typeof c !== "string" || c.length > 256)) return null;
   if (!Array.isArray(v.series) || v.series.length === 0) return null;
   if (v.series.length > MAX_SERIES) return null;
 
@@ -195,9 +195,9 @@ export function validateChartArtifact(v: unknown): ChartArtifact | null {
   const series: ChartSeries[] = [];
   for (const s of v.series) {
     if (!isRecord(s) || typeof s.name !== "string" || !Array.isArray(s.data)) return null;
-    if (s.data.length !== n) return null;
-    if (s.data.some((d) => d !== null && !isFiniteNumber(d))) return null; // BUG-023: null = honest gap, allowed
-    if (s.color !== undefined && !/^#[0-9a-fA-F]{6}$/.test(String(s.color))) return null;
+    if (s.name.length > 256 || s.data.length !== n) return null;
+    if (s.data.some((d) => d !== null && (!isFiniteNumber(d) || Math.abs(d) > Number.MAX_SAFE_INTEGER))) return null; // BUG-023: null = honest gap, allowed
+    if (s.color !== undefined && (typeof s.color !== "string" || !/^#[0-9a-fA-F]{6}$/.test(s.color))) return null;
     series.push({ name: s.name, data: [...s.data], color: s.color as string | undefined });
   }
 

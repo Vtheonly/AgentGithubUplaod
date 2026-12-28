@@ -56,7 +56,7 @@ function fmtAxis(v: number): string {
   if (abs >= 1_000_000_000) return `${(v / 1_000_000_000).toFixed(1).replace(".", ",")}G`;
   if (abs >= 1_000_000) return `${(v / 1_000_000).toFixed(1).replace(".", ",")}M`;
   if (abs >= 1_000) return `${(v / 1_000).toFixed(abs >= 10_000 ? 0 : 1).replace(".", ",")}k`;
-  return `${Math.round(v)}`;
+  return v.toLocaleString("fr-FR", { maximumSignificantDigits: 4 });
 }
 
 /** Value label formatting per unit. */
@@ -99,7 +99,7 @@ function niceMax(max: number): number {
 export function ChartSvg({ chart }: { chart: ChartArtifact }) {
   switch (chart.chartType) {
     case "bar":
-      return <BarChart chart={chart} />;
+      return chart.series.length === 1 ? <BarChart chart={chart} /> : <GroupedBarChart chart={chart} />;
     case "grouped_bar":
       return <GroupedBarChart chart={chart} />;
     case "stacked_bar":
@@ -109,6 +109,7 @@ export function ChartSvg({ chart }: { chart: ChartArtifact }) {
       return <LineChart chart={chart} area={chart.chartType === "area"} />;
     case "pie":
     case "donut":
+      if (chart.categories.length > 10) return <BarChart chart={chart} />;
       return <PieChart chart={chart} donut={chart.chartType === "donut"} />;
     default:
       return null; // unreachable: validated artifact
@@ -117,12 +118,12 @@ export function ChartSvg({ chart }: { chart: ChartArtifact }) {
 
 /* ---------------------------- bar family ---------------------------- */
 
-function AxisFrame({ maxY, unit, yTicks = 4 }: { maxY: number; unit?: ChartArtifact["unit"]; yTicks?: number }) {
-  const ticks = Array.from({ length: yTicks + 1 }, (_, i) => (maxY / yTicks) * i);
+function AxisFrame({ minY = 0, maxY, unit, yTicks = 4 }: { minY?: number; maxY: number; unit?: ChartArtifact["unit"]; yTicks?: number }) {
+  const ticks = Array.from({ length: yTicks + 1 }, (_, i) => minY + ((maxY - minY) / yTicks) * i);
   return (
     <g>
       {ticks.map((t, i) => {
-        const y = PAD.top + (1 - t / maxY) * (H - PAD.top - PAD.bottom);
+        const y = PAD.top + (1 - (t - minY) / (maxY - minY)) * (H - PAD.top - PAD.bottom);
         return (
           <g key={i}>
             <line
@@ -131,8 +132,8 @@ function AxisFrame({ maxY, unit, yTicks = 4 }: { maxY: number; unit?: ChartArtif
               y1={y}
               y2={y}
               stroke="currentColor"
-              strokeOpacity={i === 0 ? 0.35 : 0.12}
-              strokeDasharray={i === 0 ? undefined : "3 3"}
+              strokeOpacity={t === 0 ? 0.35 : 0.12}
+              strokeDasharray={t === 0 ? undefined : "3 3"}
               className="text-muted-foreground"
             />
             <text
@@ -147,6 +148,10 @@ function AxisFrame({ maxY, unit, yTicks = 4 }: { maxY: number; unit?: ChartArtif
           </g>
         );
       })}
+      {minY < 0 && !ticks.includes(0) && (
+        <path d={`M ${PAD.left} ${PAD.top + maxY / (maxY - minY) * (H - PAD.top - PAD.bottom)} H ${W - PAD.right}`}
+          stroke="currentColor" strokeOpacity={0.4} />
+      )}
       {unit === "DZD" && (
         <text x={PAD.left - 6} y={PAD.top - 4} textAnchor="end" fontSize={8} className="fill-muted-foreground">
           DZD
@@ -157,15 +162,16 @@ function AxisFrame({ maxY, unit, yTicks = 4 }: { maxY: number; unit?: ChartArtif
 }
 
 function XLabels({ categories, slots }: { categories: readonly string[]; slots: readonly number[] }) {
-  const bandW = (W - PAD.left - PAD.right) / categories.length;
+  const stride = Math.ceil(categories.length / 12);
+  const bandW = (W - PAD.left - PAD.right) * stride / categories.length;
   return (
     <g>
-      {categories.map((c, i) => (
+      {categories.map((c, i) => i % stride === 0 && (
         <text
           key={i}
           x={slots[i]}
           y={H - PAD.bottom + 14}
-          textAnchor={categories.length > 8 ? (i % 2 === 0 ? "middle" : "end") : "middle"}
+          textAnchor="middle"
           fontSize={9}
           className="fill-muted-foreground"
         >
@@ -179,21 +185,24 @@ function XLabels({ categories, slots }: { categories: readonly string[]; slots: 
 function BarChart({ chart }: { chart: ChartArtifact }) {
   const series = chart.series[0];
   const data = series.data;
-  const max = niceMax(Math.max(...data.map((v) => v ?? 0), 0));
+  const values = data.map(v => v ?? 0);
+  const max = niceMax(Math.max(...values, 0));
+  const min = Math.min(0, ...values);
+  const scale = (v: number) => PAD.top + ((max - v) / (max - min)) * (H - PAD.top - PAD.bottom);
   const bandW = (W - PAD.left - PAD.right) / data.length;
   const barW = Math.min(46, bandW * 0.62);
   const slots = data.map((_, i) => PAD.left + bandW * i + bandW / 2);
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={chart.title}>
-      <AxisFrame maxY={max} unit={chart.unit} />
+      <AxisFrame minY={min} maxY={max} unit={chart.unit} />
       {data.map((v, i) => {
         if (v == null) return null; // BUG-023: an honest gap, never a fake 0-height bar
-        const h = (v / max) * (H - PAD.top - PAD.bottom);
+        const h = Math.abs(scale(v) - scale(0));
         return (
           <g key={i}>
             <rect
               x={slots[i] - barW / 2}
-              y={H - PAD.bottom - h}
+              y={Math.min(scale(v), scale(0))}
               width={barW}
               height={Math.max(0, h)}
               rx={3}
@@ -203,7 +212,7 @@ function BarChart({ chart }: { chart: ChartArtifact }) {
             {data.length <= 12 && v > 0 && (
               <text
                 x={slots[i]}
-                y={H - PAD.bottom - h - 5}
+                y={scale(v) - 5}
                 textAnchor="middle"
                 fontSize={8.5}
                 className="fill-foreground"
@@ -222,26 +231,29 @@ function BarChart({ chart }: { chart: ChartArtifact }) {
 
 function GroupedBarChart({ chart }: { chart: ChartArtifact }) {
   const series = chart.series;
-  const max = niceMax(Math.max(...series.flatMap((s) => s.data.map((v) => v ?? 0)), 0));
+  const values = series.flatMap(s => s.data.map(v => v ?? 0));
+  const max = niceMax(Math.max(...values, 0));
+  const min = Math.min(0, ...values);
+  const scale = (v: number) => PAD.top + ((max - v) / (max - min)) * (H - PAD.top - PAD.bottom);
   const bandW = (W - PAD.left - PAD.right) / chart.categories.length;
   const groupW = Math.min(46, bandW * 0.8);
-  const barW = Math.max(3, groupW / series.length);
+  const barW = groupW / series.length;
   const slots = chart.categories.map((_, i) => PAD.left + bandW * i + bandW / 2);
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={chart.title}>
-      <AxisFrame maxY={max} unit={chart.unit} />
+      <AxisFrame minY={min} maxY={max} unit={chart.unit} />
       {chart.categories.map((_, ci) =>
         series.map((s, si) => {
           const v = s.data[ci];
           if (v == null) return null; // BUG-023: honest gap
-          const h = (v / max) * (H - PAD.top - PAD.bottom);
+          const h = Math.abs(scale(v) - scale(0));
           const x = slots[ci] - groupW / 2 + si * barW;
           return (
             <rect
               key={`${ci}-${si}`}
               x={x}
-              y={H - PAD.bottom - h}
-              width={barW - 1}
+              y={Math.min(scale(v), scale(0))}
+              width={barW * 0.93}
               height={Math.max(0, h)}
               rx={2}
               fill={drawerPalette()[si % drawerPalette().length]}
@@ -303,11 +315,11 @@ function LineChart({ chart, area }: { chart: ChartArtifact; area: boolean }) {
   const min = Math.min(0, ...all);
   const span = max - min || 1;
   const bandW = (W - PAD.left - PAD.right) / Math.max(1, chart.categories.length - 1);
-  const x = (i: number) => PAD.left + bandW * i;
+  const x = (i: number) => chart.categories.length === 1 ? W / 2 : PAD.left + bandW * i;
   const y = (v: number) => PAD.top + (1 - (v - min) / span) * (H - PAD.top - PAD.bottom);
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={chart.title}>
-      <AxisFrame maxY={max} unit={chart.unit} />
+      <AxisFrame minY={min} maxY={max} unit={chart.unit} />
       {series.map((s, si) => {
         // BUG-023: null points split the polyline into segments (an honest
         // gap) instead of fabricating a 0-valued vertex.
@@ -319,28 +331,22 @@ function LineChart({ chart, area }: { chart: ChartArtifact; area: boolean }) {
             segments[segments.length - 1].push(`${x(i)},${y(v)}`);
           }
         });
-        const points = segments
-          .filter((seg) => seg.length > 0)
-          .map((seg) => seg.join(" "))
-          .join(" ");
         const color = drawerPalette()[si % drawerPalette().length];
         return (
           <g key={si}>
-            {area && (
-              <polygon
-                points={`${PAD.left},${y(min)} ${points} ${x(s.data.length - 1)},${y(min)}`}
-                fill={color}
-                fillOpacity={0.14}
-              />
-            )}
-            <polyline
-              points={points}
-              fill="none"
-              stroke={color}
-              strokeWidth={2}
-              strokeLinejoin="round"
-              strokeLinecap="round"
-            />
+            {segments.map((seg, i) => {
+              if (seg.length < 2) return null;
+              const points = seg.join(" ");
+              const first = seg[0].split(",")[0];
+              const last = seg[seg.length - 1].split(",")[0];
+              return (
+                <g key={i}>
+                  {area && <polygon points={`${first},${y(0)} ${points} ${last},${y(0)}`} fill={color} fillOpacity={0.14} />}
+                  <polyline points={points} fill="none" stroke={color} strokeWidth={2}
+                    strokeLinejoin="round" strokeLinecap="round" />
+                </g>
+              );
+            })}
             {s.data.map((v, i) =>
               v == null ? null : (
                 <circle key={i} cx={x(i)} cy={y(v)} r={2.6} fill={color} />
@@ -361,7 +367,8 @@ function LineChart({ chart, area }: { chart: ChartArtifact; area: boolean }) {
 function PieChart({ chart, donut }: { chart: ChartArtifact; donut: boolean }) {
   const data = chart.series[0].data;
   const total: number = data.reduce<number>((acc, v) => acc + (v ?? 0), 0);
-  const cx = W / 2;
+  if (!total) return <p>Aucune valeur positive à répartir.</p>;
+  const cx = W / 2 - 50;
   const cy = (H - 20) / 2;
   const r = Math.min(H - 60, W / 2 - 130) / 1.15;
   const innerR = r * 0.58;
@@ -385,6 +392,9 @@ function PieChart({ chart, donut }: { chart: ChartArtifact; donut: boolean }) {
       {slices.map((s) => {
         const color = drawerPalette()[s.i % drawerPalette().length];
         if (s.frac <= 0) return null;
+        if (s.frac === 1) return donut
+          ? <circle key={s.i} cx={cx} cy={cy} r={(r + innerR) / 2} fill="none" stroke={color} strokeWidth={r - innerR} />
+          : <circle key={s.i} cx={cx} cy={cy} r={r} fill={color} />;
         const [ox0, oy0] = pt(r, s.a0);
         const [ox1, oy1] = pt(r, s.a1);
         const d = donut
@@ -416,13 +426,14 @@ function PieChart({ chart, donut }: { chart: ChartArtifact; donut: boolean }) {
 /* ---------------------------- legend ---------------------------- */
 
 function Legend({ series }: { series: readonly ChartSeries[] }) {
+  const step = Math.min(130, (W - PAD.left) / series.length);
   return (
     <g>
       {series.map((s, i) => (
-        <g key={i} transform={`translate(${PAD.left + i * 130}, ${H - 12})`}>
+        <g key={i} transform={`translate(${PAD.left + i * step}, ${H - 12})`}>
           <rect width={9} height={9} rx={2} fill={drawerPalette()[i % drawerPalette().length]} />
           <text x={14} y={8} fontSize={9.5} className="fill-muted-foreground">
-            {fitLabel(s.name, 110)}
+            {fitLabel(s.name, step - 16)}
           </text>
         </g>
       ))}

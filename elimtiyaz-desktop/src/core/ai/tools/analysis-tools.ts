@@ -439,20 +439,19 @@ export async function executeAnalysisTool(
           const parent = repos.parents.observeById(parentId).get();
           if (!parent) return JSON.stringify({ error: "Parent introuvable." });
           payments = repos.payments.observeByParent(parentId).get();
-        } else {
-          payments = payments.slice(0, 200); // wire cap
         }
         const report = detectPaymentAnomalies(payments, repos.parents.observe().get());
+        const displayed = report.anomalies.slice(0, 40);
         const artifact: ChartArtifact | null =
           report.anomalies.length > 0
             ? {
                 kind: "chart",
                 chartType: "bar",
                 title: "Paiements atypiques détectés (DZD)",
-                categories: report.anomalies.map((a) => a.receiptNumber),
-                series: [{ name: "Montant", data: report.anomalies.map((a) => a.amount) }],
+                categories: displayed.map((a) => a.receiptNumber),
+                series: [{ name: "Montant", data: displayed.map((a) => a.amount) }],
                 unit: "DZD",
-                caption: `Plage normale estimée : ${report.normalRange ? `${report.normalRange[0].toLocaleString("fr-FR")} – ${formatDzdPlain(report.normalRange[1])} DZD` : "n/a"}.`,
+                caption: `${displayed.length} sur ${report.anomalies.length} affichés. Plage normale estimée : ${report.normalRange ? `${report.normalRange[0].toLocaleString("fr-FR")} – ${formatDzdPlain(report.normalRange[1])} DZD` : "n/a"}.`,
               }
             : null;
 
@@ -462,7 +461,8 @@ export async function executeAnalysisTool(
           normal_range: report.normalRange,
           ...statsToJson(report.stats),
           anomaly_count: report.anomalies.length,
-          anomalies: report.anomalies.map((a) => ({
+          truncated: displayed.length < report.anomalies.length,
+          anomalies: displayed.map((a) => ({
             payment_id: a.paymentId,
             receipt: a.receiptNumber,
             parent_id: a.parentId,

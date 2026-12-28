@@ -29,7 +29,6 @@ import { AIAgentRuntime } from "../../core/ai/agent-runtime";
 import { useRepositories } from "./repository-provider";
 import type { ActionProposal } from "../../core/ai/agent-types";
 import type { DocumentArtifact } from "../../core/ai/artifacts";
-import { parseToolArtifact } from "../../core/ai/artifacts";
 /*
  * T-583 (startup acceleration): the PDF report generators (pdf-lib) and
  * the XLSX/CSV export engine (exceljs) are DEV-TIME-HEAVY dependencies
@@ -54,11 +53,10 @@ import { studentDisplayName } from "../../domain/model/student";
 import { AGING_BUCKET_LABELS_FR } from "../../domain/model/payment";
 import { buildPaymentPlan } from "../../core/ai/analysis/insights";
 
+import { QUERY_LIMIT, SHORTEN_QUERY, recentMessages } from "../../core/ai/context-budget";
+
 /** localStorage key for the persisted conversation (T-268). */
 const CONVERSATION_STORAGE_KEY = "el-imtiyaz:ai-copilot-conversation";
-/** Cap on persisted messages — old threads must not grow unbounded. */
-const PERSISTED_MESSAGE_CAP = 60;
-
 /** A pending question the MODEL asked the user (T-268 clarification surface). */
 export interface PendingClarification {
   readonly question: string;
@@ -144,7 +142,7 @@ export function AICopilotProvider({ children }: { children: React.ReactNode }) {
         proposals?: ActionProposal[];
       };
       if (Array.isArray(parsed.messages) && parsed.messages.length > 0) {
-        setMessages(parsed.messages.slice(-PERSISTED_MESSAGE_CAP));
+        setMessages(recentMessages(parsed.messages));
       }
       if (Array.isArray(parsed.proposals)) {
         setProposals(parsed.proposals.filter((p) => p && p.status === "pending"));
@@ -164,7 +162,7 @@ export function AICopilotProvider({ children }: { children: React.ReactNode }) {
       localStorage.setItem(
         CONVERSATION_STORAGE_KEY,
         JSON.stringify({
-          messages: messages.slice(-PERSISTED_MESSAGE_CAP),
+          messages: recentMessages(messages),
           proposals: proposals.filter((p) => p.status === "pending"),
         }),
       );
@@ -183,6 +181,9 @@ export function AICopilotProvider({ children }: { children: React.ReactNode }) {
 
   const clearConversation = useCallback(() => {
     abortRef.current?.abort();
+    abortRef.current = null;
+    setIsStreaming(false);
+    streamingDeltaRef.current = "";
     setMessages([]);
     setStreamingDelta("");
     setActiveToolName(null);
@@ -531,7 +532,8 @@ export function AICopilotProvider({ children }: { children: React.ReactNode }) {
 
   const askAgent = useCallback(
     async (query: string) => {
-      if (!query.trim() || !canUse) return;
+      if (!query.trim() || !canUse || abortRef.current) return;
+      if (query.trim().length > QUERY_LIMIT) { toast.showError("Question trop longue", SHORTEN_QUERY); return; }
 
       const currentConfig = config ?? (await loadConfig());
       const userMsg: AIChatMessage = {
@@ -541,7 +543,10 @@ export function AICopilotProvider({ children }: { children: React.ReactNode }) {
         timestamp: new Date().toISOString(),
       };
 
-      const nextConversation = [...messages, userMsg];
+      if (abortRef.current) return;
+      const nextConversation = recentMessages([...messages, userMsg]);
+      // Preserve completed visuals if the provider fails during its final summary.
+      const completed: AIChatMessage[] = [];
       setMessages(nextConversation);
       setPendingClarification(null);
       setIsStreaming(true);
@@ -582,30 +587,40 @@ export function AICopilotProvider({ children }: { children: React.ReactNode }) {
           repositories: repos,
           signal: controller.signal,
           onTextDelta: (delta) => {
+            if (abortRef.current !== controller) return;
             streamingDeltaRef.current += delta;
             setStreamingDelta((prev) => prev + delta);
           },
           onToolStart: (name) => {
+            if (abortRef.current !== controller || controller.signal.aborted) return;
             setActiveToolName(name);
           },
           onToolFinish: (name, result) => {
+            if (abortRef.current !== controller || controller.signal.aborted) return;
             setActiveToolName(null);
+            completed.push({
+              id: "tool-" + crypto.randomUUID(), role: "tool", name, content: result, timestamp: new Date().toISOString(),
+            });
             maybeSurfaceClarification(name, result);
           },
           onActionProposed: (action) => {
+            if (abortRef.current !== controller || controller.signal.aborted) return;
             setProposals((prev) => [action, ...prev]);
           },
         });
 
-        setMessages(updatedMessages);
+        if (abortRef.current !== controller) return;
+        setMessages(recentMessages(updatedMessages));
         setStreamingDelta("");
         streamingDeltaRef.current = "";
       } catch (err) {
+        if (abortRef.current !== controller) return;
         if (isAbortError(err)) {
           // T-268 — the user stopped the stream: COMMIT the partial answer
           // (losing it would make the stop button destructive), close the
           // turn cleanly, and surface an info toast.
           const partial = streamingDeltaRef.current;
+          setMessages(recentMessages([...nextConversation, ...completed]));
           if (partial.trim().length > 0) {
             const partialMsg: AIChatMessage = {
               id: `ast-partial-${Date.now()}`,
@@ -613,7 +628,7 @@ export function AICopilotProvider({ children }: { children: React.ReactNode }) {
               content: partial,
               timestamp: new Date().toISOString(),
             };
-            setMessages(nextConversation.concat(partialMsg));
+            setMessages(recentMessages([...nextConversation, ...completed, partialMsg]));
           }
           streamingDeltaRef.current = "";
           setStreamingDelta("");
@@ -632,13 +647,17 @@ export function AICopilotProvider({ children }: { children: React.ReactNode }) {
             content: `⚠️ **Échec de la requête** — ${errorMessage}`,
             timestamp: new Date().toISOString(),
           };
-          setMessages(nextConversation.concat(errorMsg));
+          setMessages(recentMessages([...nextConversation, ...completed, errorMsg]));
+          setStreamingDelta("");
+          streamingDeltaRef.current = "";
           toast.showError("Erreur IA", errorMessage);
         }
       } finally {
-        abortRef.current = null;
-        setIsStreaming(false);
-        setActiveToolName(null);
+        if (abortRef.current === controller) {
+          abortRef.current = null;
+          setIsStreaming(false);
+          setActiveToolName(null);
+        }
       }
     },
     [canUse, config, messages, repos, toast],

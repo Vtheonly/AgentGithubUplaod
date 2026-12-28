@@ -974,6 +974,33 @@ describe("AI-311 — the full pipeline + batch approval (harness)", () => {
     vi.restoreAllMocks();
   });
 
+  it("renders the shortcut chart without contacting a model", async () => {
+    render(<CopilotHarness><CopilotDriver onReady={() => undefined} /></CopilotHarness>);
+    await act(async () => { fireEvent.click(screen.getByTestId("toggle")); });
+    const menu = await screen.findByLabelText("Indicateurs sans appel au modèle");
+    fireEvent.change(menu, { target: { value: "Revenus cumulés par mois" } });
+    expect(await screen.findByText(/Valeurs exactes/)).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Revenus cumulés par mois" })).toBeTruthy();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("keeps a completed chart when the summary exceeds the provider context", async () => {
+    await seedConfig();
+    const call = { index: 0, id: "plot", function: { name: "chart_monthly_revenue", arguments: "{}" } };
+    const request = fetch as ReturnType<typeof vi.fn>;
+    request.mockResolvedValueOnce(sseResponse([
+      sseChunk({ choices: [{ delta: { tool_calls: [call] } }] }), DONE,
+    ])).mockImplementation(async () => new Response("context_length_exceeded", { status: 400 }));
+    let driver: DriverHandle | undefined;
+    render(<CopilotHarness><CopilotDriver onReady={h => { driver = h; }} /></CopilotHarness>);
+    await act(async () => { fireEvent.click(screen.getByTestId("toggle")); });
+    await act(async () => { driver?.ask("Analyse le graphique des revenus"); });
+    expect(await screen.findByRole("img", { name: "Revenus mensuels" })).toBeTruthy();
+    expect(request).toHaveBeenCalledTimes(3);
+    expect(request.mock.calls[2][1].body).not.toContain('"artifact"');
+    expect(screen.getAllByText(/Contexte trop long/).length).toBeGreaterThan(0);
+  });
+
   it("an analysis tool round-trip renders its CHART artifact in the drawer", async () => {
     await seedConfig();
     // Round 1: the model calls analyze_revenue_trends; Round 2: final text.
@@ -1108,7 +1135,7 @@ describe("AI-311 — source guards (T-278)", () => {
     // The no-slicing rule survived the restructure (T-266, REG-005).
     expect(src).toContain("tools: SYSTEM_TOOLS_DEFINITIONS.length > 0 ? SYSTEM_TOOLS_DEFINITIONS : undefined");
     // The system prompt teaches the capability map.
-    expect(src).toContain("27 outils");
+    expect(src).toContain("chart_*");
   });
 
   it("the registry composes all five suites and dispatches through one entry", () => {

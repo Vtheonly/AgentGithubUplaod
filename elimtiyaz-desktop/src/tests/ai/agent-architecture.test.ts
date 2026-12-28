@@ -235,7 +235,7 @@ describe("T-260 — executeOpenAIStream (SSE parser)", () => {
   });
 
   it("always sends stream:true on the wire with the auth header", async () => {
-    (fetch as ReturnType<typeof vi.fn>).mockResolvedValue(sseResponse([DONE]));
+    (fetch as ReturnType<typeof vi.fn>).mockResolvedValue(sseResponse([sseChunk({ choices: [{ delta: { content: "ok" } }] }), DONE]));
     await executeOpenAIStream(
       "https://api.groq.com/openai/v1/chat/completions",
       { Authorization: "Bearer gsk-xyz" },
@@ -300,12 +300,12 @@ describe("T-260 — provider registry + live model discovery", () => {
  * ================================================================ */
 
 describe("T-260 — system tool definitions", () => {
-  it("declares the 27 domain tools with JSON-schema parameters (T-267 deep set + T-272..T-276 capability suites)", () => {
+  it("declares the 40 domain tools with JSON-schema parameters (T-267 deep set + T-272..T-276 capability suites)", () => {
     // T-267: the core registry grew 6 → 12. T-272..T-276 (42nd session,
     // AI-311): the analysis / visualization / document / workflow
     // suites brought it to 27 — the combined registry lives in
     // tool-registry.ts (the single on-the-wire source).
-    expect(SYSTEM_TOOLS_DEFINITIONS).toHaveLength(27);
+    expect(SYSTEM_TOOLS_DEFINITIONS).toHaveLength(40);
     const names = SYSTEM_TOOLS_DEFINITIONS.map((d: { function: { name: string } }) => d.function.name);
     expect(names).toEqual([
       // Core (T-260/T-267)
@@ -340,9 +340,13 @@ describe("T-260 — system tool definitions", () => {
       "propose_batch_reminders",
       "propose_payment_plan",
       "recommend_interventions",
+      "count_students", "count_parents", "count_staff", "current_month_revenue",
+      "outstanding_balance", "past_due_amount", "chart_monthly_revenue", "chart_cumulative_revenue",
+      "chart_students_by_grade", "chart_students_by_age", "chart_students_by_gender",
+      "chart_debt_by_age", "chart_debtors_by_age",
     ]);
     // No accidental duplicates — the EF would forward them all.
-    expect(new Set(names).size).toBe(27);
+    expect(new Set(names).size).toBe(40);
     for (const def of SYSTEM_TOOLS_DEFINITIONS) {
       expect(def.type).toBe("function");
       expect(def.function.description.length).toBeGreaterThan(10);
@@ -475,10 +479,10 @@ describe("T-260 — AIAgentRuntime.runConversationStep", () => {
         config: { ...RUNTIME_CONFIG, groqApiKey: null },
         conversation: [userMsg("Bonjour")],
         repositories: mockRepositories,
-        onTextDelta: () => {},
-        onToolStart: () => {},
-        onToolFinish: () => {},
-        onActionProposed: () => {},
+        onTextDelta: () => undefined,
+        onToolStart: () => undefined,
+        onToolFinish: () => undefined,
+        onActionProposed: () => undefined,
       }),
     ).rejects.toThrow("Clé API manquante");
   });
@@ -522,7 +526,7 @@ describe("T-260 — AIAgentRuntime.runConversationStep", () => {
       onTextDelta: (d) => deltas.push(d),
       onToolStart: (n) => toolStarts.push(n),
       onToolFinish: (n, r) => toolFinishes.push(`${n}:${r.slice(0, 20)}`),
-      onActionProposed: () => {},
+      onActionProposed: () => undefined,
     });
 
     expect(fetch).toHaveBeenCalledTimes(2);
@@ -542,7 +546,8 @@ describe("T-260 — AIAgentRuntime.runConversationStep", () => {
 
   it("stops at the runaway guard when the model keeps requesting tools", async () => {
     // Every round returns a fresh tool call — the loop must cap at
-    // MAX_TOOL_STEPS (5) instead of spinning forever.
+    // MAX_TOOL_STEPS instead of spinning forever.
+    let term = 0;
     const toolCallRound = () =>
       sseResponse([
         sseChunk({
@@ -550,7 +555,7 @@ describe("T-260 — AIAgentRuntime.runConversationStep", () => {
             {
               delta: {
                 tool_calls: [
-                  { index: 0, id: `call_${Math.random()}`, function: { name: "get_school_kpi_overview", arguments: "{}" } },
+                  { index: 0, id: `call_${Math.random()}`, function: { name: "search_entities", arguments: JSON.stringify({ query: "name" + ++term }) } },
                 ],
               },
             },
@@ -565,19 +570,20 @@ describe("T-260 — AIAgentRuntime.runConversationStep", () => {
       config: RUNTIME_CONFIG,
       conversation: [userMsg("loop")],
       repositories: mockRepositories,
-      onTextDelta: () => {},
+      onTextDelta: () => undefined,
       onToolStart: () => {
         toolStarts++;
       },
-      onToolFinish: () => {},
-      onActionProposed: () => {},
+      onToolFinish: () => undefined,
+      onActionProposed: () => undefined,
     });
 
     expect(toolStarts).toBe(8);
     // user + 8×(assistant + tool) — T-277 raised the guard 5 → 8 for
     // the composite workflows (see agent-runtime.ts header); the
     // runaway guard still terminates the loop deterministically.
-    expect(result).toHaveLength(17);
+    expect(result).toHaveLength(18);
+    expect(result.at(-1)?.content).toContain("Limite de recherche");
   });
 
   it("sends the system prompt + ALL tools + tool_choice:auto on the wire (T-266: slicing removed)", async () => {
@@ -588,10 +594,10 @@ describe("T-260 — AIAgentRuntime.runConversationStep", () => {
       config: RUNTIME_CONFIG,
       conversation: [userMsg("hello")],
       repositories: mockRepositories,
-      onTextDelta: () => {},
-      onToolStart: () => {},
-      onToolFinish: () => {},
-      onActionProposed: () => {},
+      onTextDelta: () => undefined,
+      onToolStart: () => undefined,
+      onToolFinish: () => undefined,
+      onActionProposed: () => undefined,
     });
     const body = JSON.parse((fetch as ReturnType<typeof vi.fn>).mock.calls[0][1].body);
     expect(body.messages[0].role).toBe("system");
@@ -618,10 +624,10 @@ describe("T-260 — AIAgentRuntime.runConversationStep", () => {
       config: RUNTIME_CONFIG,
       conversation: [userMsg("Analyse comparatif des moyennes générales par classe")],
       repositories: mockRepositories,
-      onTextDelta: () => {},
-      onToolStart: () => {},
-      onToolFinish: () => {},
-      onActionProposed: () => {},
+      onTextDelta: () => undefined,
+      onToolStart: () => undefined,
+      onToolFinish: () => undefined,
+      onActionProposed: () => undefined,
     });
     const body = JSON.parse((fetch as ReturnType<typeof vi.fn>).mock.calls[0][1].body);
     // "Analyse comparatif" → HEAVY_REASONING → reasoningModel

@@ -41,6 +41,20 @@ export function ArtifactRenderer({ artifact, onDownload }: ArtifactRendererProps
             <span className="truncate text-xs font-semibold text-foreground">{artifact.title}</span>
           </div>
           <ChartSvg chart={artifact} />
+          <details className="overflow-x-auto text-xs">
+            <summary className="cursor-pointer">Valeurs exactes {artifact.unit === "DZD" ? "(DZD)" : artifact.unit === "percent" ? "(%)" : ""}</summary>
+            <table className="w-full text-right">
+              <thead><tr><th scope="col" className="text-left">Catégorie</th>
+                {artifact.series.map((s, i) => <th scope="col" key={i}>{s.name}</th>)}
+              </tr></thead>
+              <tbody>{artifact.categories.map((label, i) => (
+                <tr key={i}>
+                  <th scope="row" className="text-left">{label}</th>
+                  {artifact.series.map((s, j) => <td key={j}>{s.data[i]?.toString().replace(".", ",") ?? "—"}</td>)}
+                </tr>
+              ))}</tbody>
+            </table>
+          </details>
           {artifact.caption && (
             <p className="break-words text-[10.5px] leading-relaxed text-muted-foreground">{artifact.caption}</p>
           )}

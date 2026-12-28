@@ -24,6 +24,7 @@
  */
 import type { Repositories } from "../../../app/providers/repository-provider";
 import type { ToolDefinition, ActionProposal } from "../agent-types";
+import { FOCUSED_TOOLS, executeFocusedTool } from "./focused-tools";
 import {
   CORE_TOOLS_DEFINITIONS,
   executeCoreTool,
@@ -45,13 +46,14 @@ import {
   executeWorkflowTool,
 } from "./workflow-tools";
 
-/** The complete on-the-wire tool schema set (27 as of T-272..T-276). */
+/** The complete on-the-wire tool schema set (40 including focused dashboard tools). */
 export const SYSTEM_TOOLS_DEFINITIONS: ToolDefinition[] = [
   ...CORE_TOOLS_DEFINITIONS,
   ...ANALYSIS_TOOLS_DEFINITIONS,
   ...VISUALIZATION_TOOLS_DEFINITIONS,
   ...DOCUMENT_TOOLS_DEFINITIONS,
   ...WORKFLOW_TOOLS_DEFINITIONS,
+  ...FOCUSED_TOOLS,
 ];
 
 const EXTENSION_EXECUTORS: readonly ((
@@ -79,6 +81,7 @@ export async function executeSystemTool(
   repos: Repositories,
   onActionProposed?: (action: ActionProposal) => void,
 ): Promise<string> {
+  if (FOCUSED_TOOLS.some(d => d.function.name === name)) return executeFocusedTool(name, args, repos);
   // 1. Core suite (own switch with its unknown-tool default).
   if (CORE_TOOLS_DEFINITIONS.some((d) => d.function.name === name)) {
     return executeCoreTool(name, args, repos, onActionProposed);

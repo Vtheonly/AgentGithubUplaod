@@ -113,7 +113,7 @@ export async function executeVisualizationTool(
         categories: Array.isArray(args.categories) ? args.categories : [],
         series: Array.isArray(args.series) ? args.series : [],
         unit: args.unit,
-        caption: args.caption,
+        caption: "Valeurs fournies par le modèle, à vérifier. " + (typeof args.caption === "string" ? args.caption : ""),
       };
       const chart = validateChartArtifact(candidate);
       if (!chart) {

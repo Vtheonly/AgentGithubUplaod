@@ -24,6 +24,8 @@
  */
 import type { AIToolCall } from "../../../domain/model/ai";
 
+import { CALL_LIMIT, RESPONSE_LIMIT, TOOL_ARGUMENT_LIMIT } from "../context-budget";
+
 export interface StreamCallbacks {
   /** Fired for every content delta chunk (the live typing effect). */
   onDelta?: (deltaText: string) => void;
@@ -114,7 +116,12 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
 /** Read the error body defensively (a consumed/locked body must not mask the status). */
 async function readErrorText(response: Response): Promise<string> {
   try {
-    return await response.text();
+    const reader = response.body?.getReader();
+    if (!reader) return "";
+    try {
+      const chunk = await reader.read();
+      return new TextDecoder().decode(chunk.value?.subarray(0, 2048));
+    } finally { void reader.cancel().catch(() => undefined); }
   } catch {
     return "";
   }
@@ -158,6 +165,7 @@ export async function executeOpenAIStream(
     if (!RETRYABLE_STATUSES.has(response.status)) break;
 
     const retryAfterMs = parseRetryAfterMs(response.headers.get("retry-after"));
+    void response.body?.cancel().catch(() => undefined);
     await sleep(backoffDelayMs(attempt, retryAfterMs), signal);
   }
 
@@ -176,53 +184,63 @@ export async function executeOpenAIStream(
   let fullContent = "";
   const toolCallsMap = new Map<number, { id: string; name: string; args: string }>();
 
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split("\n");
-    buffer = lines.pop() ?? "";
-
-    for (const line of lines) {
-      const trimmed = line.trim();
-      if (!trimmed || trimmed.startsWith(":") || !trimmed.startsWith("data:")) continue;
-      const dataStr = trimmed.replace(/^data:\s*/, "");
-      if (dataStr === "[DONE]") continue;
-
-      try {
-        const parsed = JSON.parse(dataStr);
-        const choice = parsed.choices?.[0];
-        if (!choice) continue;
-
-        const delta = choice.delta;
-        if (delta?.content) {
+  let received = 0;
+  let argumentSize = 0;
+  let finished = false;
+  let malformed = false;
+  const oversized = "Réponse trop volumineuse. Demandez un indicateur ou une période plus courte.";
+  try {
+    while (!finished) {
+      const { done, value } = await reader.read();
+      received += value?.byteLength ?? 0;
+      if (received > 2_000_000) throw Error(oversized);
+      buffer += decoder.decode(value, { stream: !done });
+      const lines = buffer.split("\n");
+      buffer = done ? "" : lines.pop() ?? "";
+      if (buffer.length > 65536) throw Error(oversized);
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed.startsWith("data:")) continue;
+        const data = trimmed.slice(5).trim();
+        if (data === "[DONE]") { finished = true; break; }
+        let parsed;
+        try { parsed = JSON.parse(data); } catch { malformed = true; continue; }
+        if (parsed?.error) throw Error("Le fournisseur a interrompu la réponse.");
+        const choice = parsed?.choices?.[0];
+        if (choice?.finish_reason === "length") throw Error(oversized);
+        const delta = choice?.delta;
+        if (typeof delta?.content === "string" && delta.content) {
+          if (fullContent.length + delta.content.length > RESPONSE_LIMIT) throw Error(oversized);
           fullContent += delta.content;
           callbacks.onDelta?.(delta.content);
         }
-
-        if (delta?.tool_calls && Array.isArray(delta.tool_calls)) {
-          for (const tc of delta.tool_calls) {
-            const index = tc.index ?? 0;
-            const current =
-              toolCallsMap.get(index) ?? { id: tc.id || "", name: tc.function?.name || "", args: "" };
-            if (tc.id) current.id = tc.id;
-            if (tc.function?.name) current.name = tc.function.name;
-            if (tc.function?.arguments) current.args += tc.function.arguments;
-            toolCallsMap.set(index, current);
-          }
-          const aggregated: AIToolCall[] = Array.from(toolCallsMap.values()).map((tc) => ({
-            id: tc.id,
-            type: "function",
-            function: { name: tc.name, arguments: tc.args },
-          }));
-          callbacks.onToolCallDelta?.(aggregated);
+        if (!Array.isArray(delta?.tool_calls)) continue;
+        for (const tc of delta.tool_calls) {
+          const index = tc?.index ?? 0;
+          if (!Number.isInteger(index) || index < 0 || index >= CALL_LIMIT) throw Error(oversized);
+          const current = toolCallsMap.get(index) ?? { id: "", name: "", args: "" };
+          const fragment = tc?.function?.arguments ?? "";
+          if (typeof fragment !== "string" || (argumentSize += fragment.length) > TOOL_ARGUMENT_LIMIT) throw Error(oversized);
+          if (tc?.id) current.id = tc.id;
+          if (tc?.function?.name) current.name = tc.function.name;
+          if (typeof current.name !== "string" || typeof current.id !== "string" ||
+              current.name.length > 100 || current.id.length > 256) throw Error(oversized);
+          current.args += fragment;
+          toolCallsMap.set(index, current);
         }
-      } catch {
-        // Skip malformed chunk (can happen when a JSON payload is split
-        // across SSE lines — the next chunk completes it).
+        callbacks.onToolCallDelta?.(Array.from(toolCallsMap.values(), tc => ({
+          id: tc.id, type: "function", function: { name: tc.name, arguments: tc.args },
+        })));
       }
+      if (done) break;
     }
+  } finally {
+    void reader.cancel().catch(() => undefined);
+  }
+  const calls = [...toolCallsMap.values()];
+  if ((calls.length && (malformed || calls.some(c => !c.id || !c.name) ||
+      new Set(calls.map(c => c.id)).size !== calls.length)) || (!calls.length && !fullContent.trim())) {
+    throw Error("Réponse incomplète. Réessayez avec une demande plus précise.");
   }
 
   const finalToolCalls: AIToolCall[] = Array.from(toolCallsMap.values()).map((tc) => ({

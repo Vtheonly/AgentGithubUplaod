@@ -48,7 +48,11 @@ import { ArtifactRenderer } from "./artifact-renderer";
 import { parseToolArtifact } from "../../core/ai/artifacts";
 import { TooltipHint } from "../../shared/ui/tooltip";
 
+import { FOCUSED_TOOLS } from "../../core/ai/tools/focused-tools";
+import { QUERY_LIMIT, SHORTEN_QUERY } from "../../core/ai/context-budget";
+
 const STARTER_SUGGESTIONS = [
+  "Revenus cumulés", "Effectifs par âge", "Créances par ancienneté",
   "Analyse la tendance des revenus sur 12 mois",
   "Qui sont les débiteurs prioritaires ? Construis une campagne de recouvrement",
   "Y a-t-il des élèves à risque ? Recommande des interventions",
@@ -108,7 +112,7 @@ export function AICopilotDrawer() {
   }, [messages, streamingDelta, activeToolName, pendingClarification]);
 
   const handleSend = () => {
-    if (!input.trim() || isStreaming) return;
+    if (!input.trim() || isStreaming || input.trim().length > QUERY_LIMIT) return;
     const txt = input;
     setInput("");
     void askAgent(txt);
@@ -122,8 +126,8 @@ export function AICopilotDrawer() {
         // makes the old "Fermer (Échap)" tooltip claim actually true.
         if (!nextOpen) setIsOpen(false);
       }}
-      onInteractOutside={() => {}}
-      onEscapeKeyDown={() => {}}
+      onInteractOutside={() => undefined}
+      onEscapeKeyDown={() => undefined}
       variant="drawer"
       size="lg"
       // E6.4: the drawer's visual identity (the E6.3 responsive-scale
@@ -210,7 +214,7 @@ export function AICopilotDrawer() {
                 data-testid="copilot-unconfigured-hint"
                 className="max-w-xs rounded-md border border-status-warning/40 bg-status-warning/10 px-3 py-2 text-[11px] text-status-warning"
               >
-                Aucune clé API n&apos;est configurée — chaque envoi échouera.
+                Aucune clé API n&apos;est configurée. Les indicateurs directs restent disponibles.
                 Rendez-vous dans Paramètres → IA pour connecter l&apos;assistant.
               </p>
             )}
@@ -371,8 +375,21 @@ export function AICopilotDrawer() {
         </div>
       )}
 
+      {input.trim().length > QUERY_LIMIT && <p role="alert" className="p-2 text-xs">{SHORTEN_QUERY}</p>}
       {/* Input bar */}
       <div className="border-t border-border bg-surface-panel p-3">
+        <select
+          aria-label="Indicateurs sans appel au modèle"
+          className="mb-2 w-full rounded-md border border-border bg-surface-background p-1 text-xs"
+          value=""
+          disabled={isStreaming}
+          onChange={e => { if (e.target.value) void askAgent(e.target.value); }}
+        >
+          <option value="">Indicateurs et graphiques directs · sans clé IA</option>
+          {FOCUSED_TOOLS.map(({ function: tool }) => (
+            <option key={tool.name} value={tool.description}>{tool.description}</option>
+          ))}
+        </select>
         <form
           onSubmit={(e) => {
             e.preventDefault();

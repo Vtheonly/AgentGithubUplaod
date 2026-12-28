@@ -40,7 +40,7 @@ export interface PaymentAnomaly {
   readonly parentId: string;
   readonly amount: number;
   readonly collectedAt: string;
-  readonly kind: "amount_outlier_high" | "amount_outlier_low";
+  readonly kind: "amount_outlier_high" | "amount_outlier_low" | "same_day_payments";
   readonly zScore: number;
   readonly explanation: string;
 }
@@ -121,7 +121,7 @@ export function detectPaymentAnomalies(
         parentId,
         amount: p.amount,
         collectedAt: p.collectedAt,
-        kind: "amount_outlier_high",
+        kind: "same_day_payments",
         zScore: 0,
         explanation: `${list.length} paiements le même jour (total ${formatDzdPlain(total)} DZD) — pattern à vérifier en cas de contestation.`,
       });
@@ -131,7 +131,7 @@ export function detectPaymentAnomalies(
 
   return {
     stats,
-    anomalies: anomalies.slice(0, 20),
+    anomalies,
     normalRange:
       stats.q1 !== null && stats.q3 !== null && stats.iqr !== null
         ? [Number((stats.q1 - 1.5 * stats.iqr).toFixed(0)), Number((stats.q3 + 1.5 * stats.iqr).toFixed(0))]
