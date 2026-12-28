@@ -220,6 +220,28 @@ export class MockSubjectRepository implements SubjectRepository {
     });
     return Ok(cs);
   }
+  async updateAssignmentResources(
+    previous: ClassSubject,
+    resources: Pick<ClassSubject, "teacherId" | "teacherName" | "requiredRoomType">,
+  ): Promise<Result<ClassSubject>> {
+    const index = store.classSubjects.findIndex(a => a.id === previous.id &&
+      a.classId === previous.classId && a.subjectId === previous.subjectId &&
+      a.teacherId === previous.teacherId &&
+      (a.requiredRoomType ?? null) === (previous.requiredRoomType ?? null));
+    if (index < 0) return Err(Errors.validation("Affectation modifiée. Actualisez le programme."));
+    const current = store.classSubjects[index];
+    const updated = { ...current, teacherId: resources.teacherId, teacherName: resources.teacherName,
+      requiredRoomType: resources.requiredRoomType ?? null };
+    store.classSubjects = store.classSubjects.map((row, i) => i === index ? updated : row);
+    store.notifyClassSubjects();
+    appendAudit({
+      action: AuditActions.SubjectUpdate, entityType: "class-subject", entityId: current.id,
+      actorId: "usr-current", actorName: "Session courante",
+      diff: { before: current, after: updated }, note: "Ressources de l’emploi du temps",
+    });
+    return Ok(updated);
+  }
+
   async removeSubjectFromClass(id: string): Promise<Result<void>> {
     await delay(150);
     store.classSubjects = store.classSubjects.filter((cs) => cs.id !== id);

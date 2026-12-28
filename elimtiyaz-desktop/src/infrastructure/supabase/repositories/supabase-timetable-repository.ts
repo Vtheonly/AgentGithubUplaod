@@ -492,6 +492,30 @@ export class SupabaseTimetableRepository implements TimetableRepository {
     return sub;
   }
 
+  async createClassClosures(
+    academicYearId: string,
+    rows: readonly { classId: string; day: string; periodIndex?: number }[],
+    actor: ActorContext,
+  ): Promise<Result<void>> {
+    const tenant = getTenantId();
+    if (!tenant) return Err(Errors.validation("Aucun établissement actif."));
+    if (!rows.length) return Ok(undefined);
+    // One statement: a rejected row must never leave a half-closed grade.
+    const { data, error } = await this.client.from("timetable_constraints")
+      .insert(rows.map(({ classId, day, periodIndex }) => ({
+        tenant_id: tenant, academic_year_id: academicYearId, scope: "class",
+        entity_id: classId, severity: "hard",
+        kind: periodIndex == null ? "free_day" : "unavailable_period",
+        params: periodIndex == null ? { day } : { day, periodIndex },
+      }))).select("id");
+    if (error) return Err(supabaseErrorToAppError(error));
+    await this.refreshConstraints(academicYearId);
+    if (data?.length) await this.audit("timetable.constraint_create", "timetable_constraint",
+      data[0].id, actor, { ids: data.map(row => row.id), academicYearId },
+      "Création groupée d’indisponibilités de classes.");
+    return Ok(undefined);
+  }
+
   async createConstraint(
     input: CreateTimetableConstraintInput,
     actor: ActorContext,

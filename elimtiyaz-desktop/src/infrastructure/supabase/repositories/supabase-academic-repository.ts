@@ -747,6 +747,30 @@ export class SupabaseSubjectRepository implements SubjectRepository {
     return Ok(mapClassSubjectRow(data));
   }
 
+  async updateAssignmentResources(
+    previous: ClassSubject,
+    resources: Pick<ClassSubject, "teacherId" | "teacherName" | "requiredRoomType">,
+  ): Promise<Result<ClassSubject>> {
+    const tenant = getTenantId();
+    if (!tenant || !isUuid(resources.teacherId)) {
+      return Err(Errors.validation("Sélectionnez un établissement et un enseignant actifs."));
+    }
+    // Compare only the resources being edited. Never replace hours, blocks or coefficients.
+    let query = this.client.from("class_subjects").update({
+      teacher_id: resources.teacherId, teacher_name: resources.teacherName,
+      required_room_type: resources.requiredRoomType ?? null,
+    }).eq("tenant_id", tenant).eq("id", previous.id).eq("is_active", true)
+      .eq("class_id", previous.classId).eq("subject_id", previous.subjectId);
+    query = previous.teacherId == null ? query.is("teacher_id", null) : query.eq("teacher_id", previous.teacherId);
+    query = previous.requiredRoomType == null ? query.is("required_room_type", null)
+      : query.eq("required_room_type", previous.requiredRoomType);
+    const { data, error } = await query.select().maybeSingle();
+    if (error) return Err(supabaseErrorToAppError(error));
+    await this.refreshClassSubjects();
+    if (!data) return Err(Errors.validation("Affectation modifiée ou inaccessible. Vérifiez le programme."));
+    return Ok(mapClassSubjectRow(data));
+  }
+
   async removeSubjectFromClass(id: string): Promise<Result<void>> {
     const { error } = await this.client
       .from("class_subjects")

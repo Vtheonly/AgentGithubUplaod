@@ -92,6 +92,10 @@ export interface SubjectRepository {
    */
   observeAllClassSubjects(): Observable<ClassSubject[]>;
   assignSubjectToClass(input: Omit<ClassSubject, "id">): Promise<Result<ClassSubject>>;
+  updateAssignmentResources(
+    previous: ClassSubject,
+    resources: Pick<ClassSubject, "teacherId" | "teacherName" | "requiredRoomType">,
+  ): Promise<Result<ClassSubject>>;
   removeSubjectFromClass(id: string): Promise<Result<void>>;
   createSubject(input: Omit<Subject, "id" | "tenantId">): Promise<Result<Subject>>;
   updateSubject(id: string, updates: Partial<Omit<Subject, "id" | "tenantId">>): Promise<Result<Subject>>;

@@ -284,6 +284,24 @@ export class MockTimetableRepository implements TimetableRepository {
     return sub;
   }
 
+  async createClassClosures(
+    academicYearId: string,
+    rows: readonly { classId: string; day: string; periodIndex?: number }[],
+    _actor: ActorContext,
+  ): Promise<Result<void>> {
+    const now = new Date().toISOString();
+    const additions = rows.map(({ classId, day, periodIndex }): TimetableConstraint => ({
+      id: nextId("tt-ctr"), tenantId: TENANT_ID, academicYearId,
+      scope: "class", entityId: classId, severity: "hard", isActive: true,
+      kind: periodIndex == null ? "free_day" : "unavailable_period",
+      params: periodIndex == null ? { day } : { day, periodIndex },
+      createdAt: now, updatedAt: now,
+    }));
+    store.constraints.push(...additions);
+    this.notifyConstraints(academicYearId);
+    return Ok(undefined);
+  }
+
   async createConstraint(
     input: CreateTimetableConstraintInput,
     _actor: ActorContext,

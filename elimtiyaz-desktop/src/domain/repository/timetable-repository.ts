@@ -165,6 +165,11 @@ export interface TimetableRepository {
   observeConstraints(
     academicYearId: string,
   ): Observable<TimetableConstraint[]>;
+  createClassClosures(
+    academicYearId: string,
+    rows: readonly { classId: string; day: string; periodIndex?: number }[],
+    actor: ActorContext,
+  ): Promise<Result<void>>;
   createConstraint(
     input: CreateTimetableConstraintInput,
     actor: ActorContext,

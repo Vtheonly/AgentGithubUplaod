@@ -1,3 +1,4 @@
+import { BatchConditions } from "./batch-conditions";
 // ============================================================================
 // FILE: src/features/academics/timetable/timetable-tab.tsx
 // ============================================================================
@@ -824,6 +825,13 @@ export function TimetableTab({ onOpenClasses }: { onOpenClasses?: () => void } =
             </div>
           </CardHeader>
           <CardContent className="pb-4">
+            {canManage && yearId && configuration && genScope === "school" && (
+              <BatchConditions key={yearId} config={configuration} classes={classes} subjects={subjects}
+                assignments={allAssignments} rooms={rooms} constraints={constraints} labels={ROOM_TYPE_LABELS}
+                actor={actor} busy={busy} setBusy={setBusy} canAssign={can(session, Permission.ManageSubjects)}
+                teachers={personnel.filter(p => p.staffCategory === "teacher" && p.status === "active")
+                  .map(p => ({ id: p.id, label: (p.firstName + " " + p.lastName).trim() }))} />
+            )}
             {/* T-410 / SCHED-112: the SELECTED CLASS's own validation strip —
                 each class timetable is an independent, validated object
                 (completeness + conflicts + gaps), not a cell inside one
