@@ -1,3 +1,4 @@
+import { saveSchoolPdf } from "./shared";
 // ============================================================================
 // FILE: elimtiyaz-desktop/src/infrastructure/receipt-pdf/report-document.ts
 // ============================================================================
@@ -200,7 +201,7 @@ export async function generateReportPdf(spec: ReportSpec): Promise<Uint8Array> {
   // page only).
   stampPageFooters(doc, font, new Date().toISOString());
 
-  return doc.save();
+  return saveSchoolPdf(doc);
 }
 
 /* ------------------------------------------------------------------ */

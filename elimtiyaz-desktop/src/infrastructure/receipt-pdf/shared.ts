@@ -1,3 +1,4 @@
+import { SCHOOL_LOGO } from "./school-logo";
 /**
  * Shared PDF primitives — brand colors, layout constants, page type, and the
  * internal drawing helpers used by every receipt-pdf generator.
@@ -91,39 +92,40 @@ export function dzdPdf(amount: number): string {
 
 export function drawHeader(doc: PDFDocument, font: PDFFont, title: string): PdfPage {
   const page = doc.addPage([PAGE_W, PAGE_H]);
-  // Brand bar
-  page.drawRectangle({
-    x: 0,
-    y: PAGE_H - 80,
-    width: PAGE_W,
-    height: 80,
-    color: BRAND_BLUE,
-  });
-  // Brand name
-  page.drawText("EL-IMTIYAZ", {
-    x: MARGIN,
-    y: PAGE_H - 40,
-    size: 22,
-    font,
-    color: rgb(1, 1, 1),
-  });
-  page.drawText("Établissement Scolaire Privé", {
-    x: MARGIN,
-    y: PAGE_H - 58,
-    size: 9,
-    font,
-    color: rgb(1, 1, 1),
-  });
-  // Document title
-  const safeTitle = sanitizePdfText(title);
-  page.drawText(safeTitle, {
-    x: PAGE_W - MARGIN - font.widthOfTextAtSize(safeTitle, 14),
-    y: PAGE_H - 45,
-    size: 14,
-    font,
-    color: rgb(1, 1, 1),
-  });
+  const navy = rgb(0.055, 0.18, 0.32);
+  const blue = rgb(0.01, 0.40, 0.74);
+  const nameX = MARGIN + 70;
+  page.drawRectangle({x:MARGIN,y:PAGE_H-80,width:CONTENT_W,height:2,color:blue});
+  page.drawRectangle({x:MARGIN,y:PAGE_H-80,width:62,height:2,color:rgb(1,0.43,0.02)});
+  page.drawText("EL-IMTIYAZ", {x:nameX,y:PAGE_H-40,size:19,font,color:navy});
+  page.drawText("Établissement Scolaire Privé", {x:nameX,y:PAGE_H-56,size:9,font,color:blue});
+  const available = PAGE_W - MARGIN - nameX - Math.max(
+    font.widthOfTextAtSize("EL-IMTIYAZ",19),
+    font.widthOfTextAtSize("Établissement Scolaire Privé",9)
+  ) - 18;
+  const supported = new Set(font.getCharacterSet());
+  const heading = Array.from(title.normalize("NFC").replace(/[–—]/g, "-"), c => c.codePointAt(0)! <= 255 && supported.has(c.codePointAt(0)!) ? c : "?").join("");
+  const lines = wrapText(heading, font, 13, available);
+  const size = Math.min(13, 46 / Math.max(1, lines.length),
+    ...lines.map(line => available * 13 / Math.max(1,font.widthOfTextAtSize(line,13))));
+  lines.forEach((line,j)=>page.drawText(line,{
+    x:PAGE_W-MARGIN-font.widthOfTextAtSize(line,size),
+    y:PAGE_H-44+((lines.length-1)/2-j)*size*1.2,
+    size,font,color:navy,
+  }));
   return page;
+}
+
+// One embedded asset per document, shared by every continuation page.
+// The bytes are bundled so offline exports never need file or HTTP access.
+export async function saveSchoolPdf(doc: PDFDocument, header: "classic" | "history" = "classic") {
+  const logo = await doc.embedPng(SCHOOL_LOGO);
+  const {width,height} = logo.scaleToFit(header === "history" ? 56 : 60, 36);
+  const y = PAGE_H - (header === "history" ? 39 : 40) - height / 2;
+  for (const page of doc.getPages()) {
+    page.drawImage(logo, {x:MARGIN,y,width,height});
+  }
+  return doc.save();
 }
 
 /**
@@ -164,7 +166,7 @@ export function drawFooter(page: PdfPage, font: PDFFont, generatedAt: string) {
     color: BORDER,
   });
   page.drawText(
-    "El-Imtiyaz · Oran, Algérie · Téléphone: +213 41 XX XX XX · Email: contact@elimtiyaz.dz",
+    "El-Imtiyaz · Oran, Algérie",
     { x: MARGIN, y, size: 8, font, color: TEXT_MUTED },
   );
   const gen = `Généré le ${formatDateTime(generatedAt)}`;

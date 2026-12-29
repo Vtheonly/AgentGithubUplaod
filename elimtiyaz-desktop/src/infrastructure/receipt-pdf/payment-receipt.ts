@@ -1,3 +1,4 @@
+import { saveSchoolPdf } from "./shared";
 /**
  * Payment receipt PDF generator — single-transaction receipt.
  *
@@ -390,5 +391,5 @@ export async function generatePaymentReceiptPdf(
   });
 
   stampPageFooters(doc, font, new Date().toISOString());
-  return doc.save();
+  return saveSchoolPdf(doc);
 }

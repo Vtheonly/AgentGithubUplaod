@@ -1,3 +1,4 @@
+import { HistoryExport } from "./history-export";
 import { receiptLabel } from "./receipt-label";
 /**
  * ReceiptsTab — re-downloadable payment receipts + account statement generator.
@@ -217,7 +218,7 @@ export function ReceiptsTab() {
             <FileBarChart className="h-4 w-4 text-primary" /> Relevé de compte complet
           </CardTitle>
           <CardDescription>
-            Toutes les transactions de la famille au format PDF.
+            Sélectionnez une famille pour personnaliser son historique PDF.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap items-end gap-3">
@@ -241,9 +242,10 @@ export function ReceiptsTab() {
             {downloadingStatement ? (
               <><Loader2 className="h-4 w-4 animate-spin" /> Génération…</>
             ) : (
-              <><Download className="h-4 w-4" /> Télécharger le relevé</>
+              <><Download className="h-4 w-4" /> Relevé classique (sans filtres)</>
             )}
           </Button>
+          {parents.filter(p => p.id === statementParentId).map(parent => <HistoryExport key={parent.id} parent={parent} />)}
         </CardContent>
       </Card>
 

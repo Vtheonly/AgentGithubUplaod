@@ -96,6 +96,13 @@ function rasterize(
   ctx.drawImage(img, 0, 0, w, h);
 
   const imageData = ctx.getImageData(0, 0, w, h);
+  if (source.alphaMask) {
+    // Transparent pixels read as black. Keep them out of the dark-pixel sampler.
+    const pixels = imageData.data;
+    for (let i = 0; i < pixels.length; i += 4) {
+      pixels[i] = pixels[i + 1] = pixels[i + 2] = 255 - pixels[i + 3];
+    }
+  }
   return {
     data: imageData.data,
     width: w,

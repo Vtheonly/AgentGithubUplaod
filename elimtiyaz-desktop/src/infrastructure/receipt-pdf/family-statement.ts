@@ -1,3 +1,4 @@
+import { saveSchoolPdf } from "./shared";
 /**
  * Family statement PDF — S47 (the owner-requested financially DETAILED and
  * TRACEABLE client history).
@@ -379,5 +380,5 @@ export async function generateFamilyStatementPdf(
   }
 
   stampPageFooters(doc, font, new Date().toISOString());
-  return doc.save();
+  return saveSchoolPdf(doc);
 }

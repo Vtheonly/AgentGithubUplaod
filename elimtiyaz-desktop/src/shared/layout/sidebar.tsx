@@ -1,3 +1,4 @@
+import { SCHOOL_LOGO_SRC } from "../ui/particle-canvas";
 /**
  * App sidebar — primary navigation (plan §03.02).
  *
@@ -63,15 +64,15 @@ export function Sidebar() {
       className="flex h-full flex-col border-r border-border bg-surface-panel transition-all duration-200"
       style={{ width: collapsed ? "var(--sidebar-width-collapsed)" : "var(--sidebar-width)" }}
     >
-      {/* The wordmark supplies identity without a separate initials tile. */}
-      {!collapsed && (
-        <div className="flex h-[var(--topbar-height)] items-center px-4 border-b border-border">
+      <div className={`flex h-[var(--topbar-height)] shrink-0 items-center gap-2 border-b border-border ${collapsed ? "justify-center" : "px-4"}`}>
+        <img src={SCHOOL_LOGO_SRC} alt={collapsed ? "El-Imtiyaz" : ""} className="size-10 shrink-0 object-contain" />
+        {!collapsed && (
           <div className="min-w-0">
             <p className="text-sm font-semibold text-foreground truncate">El-Imtiyaz</p>
             <p className="text-[10px] text-muted-foreground truncate">Desktop Terminal</p>
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
       {/* Nav */}
       <nav className="flex-1 overflow-y-auto p-2 no-scrollbar">

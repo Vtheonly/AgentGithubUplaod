@@ -80,7 +80,7 @@ export function SplashScreen({
     let disposed = false;
     const modeTimers: ReturnType<typeof setTimeout>[] = [];
 
-    // Option 2 static asset (`elimtiyaz-desktop/public/intro-logo.png`,
+    // Option 2 static asset (`elimtiyaz-desktop/public/particle-intro.png`,
     // copied as-is to `dist/`). Until the file exists the load fails and we
     // keep the static identity and duration timer if loading fails.
     const physics = {
@@ -107,7 +107,7 @@ export function SplashScreen({
       try {
         await engine.initialize({
           pipeline: {
-            source: { url: INTRO_LOGO_SRC },
+            source: { url: INTRO_LOGO_SRC, alphaMask: true },
             canvasWidth: width,
             canvasHeight: height,
             // Lower density for the splash — produces a higher particle count

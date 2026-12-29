@@ -1,3 +1,4 @@
+import { SCHOOL_LOGO_SRC } from "../ui/particle-canvas";
 import { Maximize2, Minimize2, Square, X, Expand } from "lucide-react";
 import { useEffect, useState } from "react";
 import { TooltipHint } from "../ui/tooltip";
@@ -45,6 +46,7 @@ export function DesktopWindowFrame({ children }: { children: React.ReactNode }) 
         className="flex h-10 shrink-0 items-center border-b border-border/70 bg-card/95 px-3 select-none"
         style={{ WebkitAppRegion: "drag" } as React.CSSProperties}
       >
+        <img src={SCHOOL_LOGO_SRC} alt="" draggable={false} className="mr-2 size-7 shrink-0 object-contain" />
         <div className="min-w-0 flex-1 truncate text-[11px] font-semibold tracking-[0.08em] text-muted-foreground">
           EL-IMTIYAZ · DESKTOP
         </div>

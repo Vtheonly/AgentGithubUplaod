@@ -1,3 +1,4 @@
+import { saveSchoolPdf } from "./shared";
 /**
  * Account statement PDF generator — complete ledger PDF for a parent.
  *
@@ -306,5 +307,5 @@ export async function generateAccountStatementPdf(
   }
 
   stampPageFooters(doc, font, new Date().toISOString());
-  return doc.save();
+  return saveSchoolPdf(doc);
 }

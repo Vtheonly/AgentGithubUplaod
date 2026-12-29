@@ -18,17 +18,18 @@ import type { ImageSource, LogoMode, Palette, PhysicsConfig } from "../particle-
 import { cn } from "../ui/cn";
 
 /**
- * Option 2 static asset — `elimtiyaz-desktop/public/intro-logo.png`.
+ * Option 2 static asset — `elimtiyaz-desktop/public/particle-intro.png`.
  * Files in `public/` are copied as-is to the build output (`dist/`), so a
  * relative `./` URL resolves in the Vite dev server AND in the packaged
  * Electron app (`file://…/dist/index.html`).
  */
-export const INTRO_LOGO_SRC = "./intro-logo.png";
+export const SCHOOL_LOGO_SRC = "./intro-logo.png";
+export const INTRO_LOGO_SRC = "./particle-intro.png";
 
 export interface ParticleCanvasProps {
   /**
    * Optional URL or Vite-imported asset string. Defaults to the Option 2
-   * static asset (`./intro-logo.png`). Pass `""` (or an explicit `source`)
+   * static asset (`./particle-intro.png`). Pass `""` (or an explicit `source`)
    * to skip the static file — an empty string resolves to `source` when
    * provided, else the canonical pictogram.
    */
@@ -138,7 +139,7 @@ export function ParticleCanvas({
       try {
         await engine.initialize({
           pipeline: {
-            source: primarySource,
+            source: primarySource.url === INTRO_LOGO_SRC ? { ...primarySource, alphaMask: true } : primarySource,
             canvasWidth: width,
             canvasHeight: height,
             density,

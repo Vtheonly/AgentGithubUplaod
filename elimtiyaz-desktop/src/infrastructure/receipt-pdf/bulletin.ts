@@ -1,3 +1,4 @@
+import { saveSchoolPdf } from "./shared";
 /**
  * Student term bulletin PDF generator (relevé de notes trimestriel).
  *
@@ -144,5 +145,5 @@ export async function generateBulletinPdf(input: {
 
   stampPageFooters(doc, font, new Date().toISOString());
 
-  return doc.save();
+  return saveSchoolPdf(doc);
 }

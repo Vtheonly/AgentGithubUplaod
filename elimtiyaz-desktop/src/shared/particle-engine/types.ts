@@ -55,6 +55,8 @@ export const DEFAULT_PALETTE: Palette = {
 
 /** Image source for the pipeline. The renderer version supports URLs, blobs, and a programmatic fallback. */
 export interface ImageSource {
+  /** Use opacity as the silhouette for transparent artwork. */
+  alphaMask?: boolean;
   /** HTTP(S) URL or `data:` URI to load via HTMLImageElement. */
   url?: string;
   /** Raw encoded image bytes (PNG, JPEG, SVG, …). Wrapped in a Blob at runtime. */

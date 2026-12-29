@@ -1,3 +1,4 @@
+import { ContactRound } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../app/providers/auth-provider";
 import { useRepositories } from "../../app/providers/repository-provider";
@@ -15,11 +16,11 @@ type Opened = { data: Directory; revision: string };
 type DiscardAsk = { proceed: () => void };
 type ChangeAsk = { name: string; label: string; previous: string; proposed: string; resolve: (ok: boolean) => void };
 
-export function DirectoryButton() {
+export function DirectoryButton({ compact = false }: { compact?: boolean } = {}) {
   const [visible, show] = useState(false);
   const { session } = useAuth();
   return <>
-    <Button type="button" variant="outline" onClick={() => show(true)}>Annuaire hors ligne</Button>
+    <Button type="button" variant={compact ? "ghost" : "outline"} className={compact ? "text-xs px-2 text-muted-foreground hover:text-primary" : undefined} onClick={() => show(true)}>{compact && <ContactRound aria-hidden /> }Annuaire hors ligne</Button>
     {visible && <DirectoryDialog key={JSON.stringify([session?.tenantId, session?.userId])} close={() => show(false)} />}
   </>;
 }

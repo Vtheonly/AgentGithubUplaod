@@ -444,6 +444,5 @@ body {
 }
 
 /* T-531/T-589: preserve the canonical mark without an opaque canvas box. */
-.brand-particle-fallback { mix-blend-mode: multiply; opacity: 0.7; pointer-events: none; }
-.dark .brand-particle-fallback { filter: invert(1); mix-blend-mode: screen; }
+.brand-particle-fallback { opacity: 1; pointer-events: none; }
 .brand-particle-field:has(canvas[data-particles-ready="true"]) > .brand-particle-fallback { opacity: 0; }

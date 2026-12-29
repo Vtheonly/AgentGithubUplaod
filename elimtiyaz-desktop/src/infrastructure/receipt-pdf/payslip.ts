@@ -1,3 +1,4 @@
+import { saveSchoolPdf } from "./shared";
 /**
  * Personnel payslip PDF generator (fiche de paie).
  *
@@ -109,5 +110,5 @@ export async function generatePayslipPdf(
 
   stampPageFooters(doc, font, new Date().toISOString());
 
-  return doc.save();
+  return saveSchoolPdf(doc);
 }
