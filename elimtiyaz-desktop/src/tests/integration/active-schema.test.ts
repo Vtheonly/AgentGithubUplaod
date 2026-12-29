@@ -13,9 +13,18 @@ describe("Effective schema on a clean offline database", () => {
     const boot = await bootAndApply();
     db = boot.db;
     expect(boot.chainFiles[0]).toBe("0001_initial_consolidated_schema.sql");
-    expect(boot.chainFiles.at(-1)).toBe("0037_aging_reversal_references.sql");
+    expect(boot.chainFiles.at(-1)).toBe("0038_academic_continuity.sql");
   }, 120_000);
   afterAll(async () => { await db?.close(); });
+
+  it("preserves the family, source class and unknown mark through promotion and re-enrollment", async () => {
+    await db.exec("begin");
+    try {
+      await db.exec(readFileSync(join(process.cwd(),"scripts/schema-test/academic-continuity.sql"),"utf8"));
+    } finally {
+      await db.exec("rollback");
+    }
+  },30000);
 
   // These probes roll back their data. Pin the row counts to prevent a
   // missing check or an accidentally empty result set from passing.

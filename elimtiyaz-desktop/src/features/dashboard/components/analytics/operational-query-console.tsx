@@ -635,7 +635,7 @@ function Student360Modal({
                           </div>
                         </div>
                         <span className="font-mono font-semibold">
-                          {entry.gpa.toFixed(2)}/20
+                          {entry.gpa == null ? "—" : `${entry.gpa.toFixed(2)}/20`}
                         </span>
                       </div>
                     ))}

@@ -936,7 +936,7 @@ export class SupabaseGradeRepository implements GradeRepository {
         .select("*")
         .eq("class_id", classId);
       if (academicYear) query = query.eq("academic_year", academicYear);
-      if (term) query = query.eq("term", term);
+      if (term) query = query.eq("term", termToWire(term));
 
       const { data } = await query.order("entered_at", { ascending: false });
       if (data) sub.set(data.map(mapAssessmentRow));
@@ -964,7 +964,7 @@ export class SupabaseGradeRepository implements GradeRepository {
         .select("*")
         .eq("tenant_id", getTenantId() ?? "");
       if (academicYear) query = query.eq("academic_year", academicYear);
-      if (term) query = query.eq("term", term);
+      if (term) query = query.eq("term", termToWire(term));
 
       const { data } = await query.order("entered_at", { ascending: false });
       if (data) sub.set(data.map(mapAssessmentRow));

@@ -3,7 +3,7 @@
 // ============================================================================
 import { useState, useMemo, useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   School,
   BookOpen,
@@ -62,7 +62,15 @@ type AcademicsTab =
   | "psychology"
   | "orthophonie";
 
+const sections: {label:string; pages:AcademicsTab[]}[] = [
+  {label:"Scolarité",pages:["classes","students_directory","teachers","subjects"]},
+  {label:"Organisation",pages:["timetable","homework","exams","justifications"]},
+  {label:"Passage et rentrée",pages:["school_years","promotion_cycles"]},
+  {label:"Accompagnement",pages:["clubs","psychology","orthophonie"]},
+];
+
 export function AcademicsPage() {
+  const navigate = useNavigate();
   const { t } = useTranslation();
   const repos = useRepositories();
   const { session } = useAuth();
@@ -120,6 +128,7 @@ export function AcademicsPage() {
     return {
       viewAcademics: can(session, Permission.ViewAcademics),
       manageClasses: can(session, Permission.ManageClasses),
+      promote: can(session, Permission.PromoteStudent),
       manageSubjects: can(session, Permission.ManageSubjects),
       assignHomework: can(session, Permission.AssignHomework),
       viewClubs: can(session, Permission.ViewClubs),
@@ -184,7 +193,7 @@ export function AcademicsPage() {
         value: "promotion_cycles",
         label: "Cycles de promotion",
         icon: GraduationCap,
-        visible: canObj.manageClasses,
+        visible: canObj.promote,
       },
       {
         value: "timetable",
@@ -254,12 +263,29 @@ export function AcademicsPage() {
     pendingJustifications,
   ]);
 
+  const active = tabs.find(item => item.value === tab)?.value ?? tabs[0]?.value;
+  const groups = sections.map(g => ({...g, tabs:tabs.filter(item => g.pages.includes(item.value))}))
+    .filter(g => g.tabs.length);
+  const section = groups.find(g => active && g.pages.includes(active));
+  useEffect(() => {
+    const requested = searchParams.get("tab");
+    const allowed = tabs.find(item => item.value === requested);
+    if (!allowed) return;
+    setTab(allowed.value);
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev);
+      next.delete("tab");
+      return next;
+    }, {replace:true});
+  },[tabs,searchParams,setSearchParams]);
+  if (!active || !section) return <p className="p-6">Aucun espace pédagogique accessible.</p>;
+
   const descriptionFor = (active: AcademicsTab): string => {
     switch (active) {
       case "classes":
-        return "Organisation par niveaux scolaires & classes indépendantes — création et affectation des enseignants.";
+        return "Retrouvez les classes par année, cycle et niveau.";
       case "students_directory":
-        return "Annuaire des élèves du dossier central — recherche par nom, code, famille ou classe, et navigation transversale (T-413).";
+        return "Retrouvez un élève par nom, code, famille ou classe et consultez son parcours.";
       case "teachers":
         return "Gestion du corps enseignant, affectations aux classes et matières.";
       case "school_years":
@@ -267,7 +293,7 @@ export function AcademicsPage() {
       case "subjects":
         return "Catalogue des matières avec coefficients par cycle et niveau.";
       case "promotion_cycles":
-        return "Cycles de promotion par année scolaire — revue et confirmation classe par classe (T-403).";
+        return "Vérifiez les résultats et confirmez les décisions de passage avant la réinscription.";
       case "homework":
         return "Historique des devoirs diffusés aux classes.";
       case "exams":
@@ -289,9 +315,9 @@ export function AcademicsPage() {
     <div className="flex flex-col h-full">
       <PageHeader
         title={t("nav.academics")}
-        description={descriptionFor(tab)}
+        description={descriptionFor(active)}
         actions={
-          tab === "homework" && canObj.assignHomework ? (
+          active === "homework" && canObj.assignHomework ? (
             <Button
               variant="outline"
               size="sm"
@@ -299,7 +325,7 @@ export function AcademicsPage() {
             >
               Diffuser un devoir
             </Button>
-          ) : tab === "exams" && canObj.assignHomework ? (
+          ) : active === "exams" && canObj.assignHomework ? (
             <Button
               variant="outline"
               size="sm"
@@ -314,13 +340,21 @@ export function AcademicsPage() {
         }
       />
 
+      <nav aria-label="Espaces pédagogiques" className="mx-6 mb-3 flex flex-wrap items-center gap-1 rounded-xl bg-muted/50 p-1">
+        {groups.map(g => <button key={g.label} aria-pressed={g.label===section.label}
+          onClick={() => setTab(g.tabs[0].value)}
+          className={"rounded-lg px-4 py-2 text-sm font-medium "+(g.label===section.label ?
+            "bg-card text-primary shadow-sm" : "text-muted-foreground hover:text-foreground")}>{g.label}</button>)}
+        {section.pages.includes("promotion_cycles") && can(session, Permission.CreateStudent) &&
+          <Button className="ms-auto" size="sm" onClick={() => navigate("/crm?tab=reenrollment")}>Réinscription</Button>}
+      </nav>
       <PageTabs
-        value={tab}
+        value={active}
         onValueChange={(v) => setTab(v as AcademicsTab)}
         className="flex-1 flex flex-col px-6 pb-6 min-h-0"
       >
-        <PageTabList scrollable>
-          {tabs.map((t) => (
+        <PageTabList scrollable className="border-0 shadow-none">
+          {section.tabs.map((t) => (
             <PageTab
               key={t.value}
               value={t.value}
@@ -397,7 +431,7 @@ export function AcademicsPage() {
 
       <HomeworkPushModal open={homeworkOpen} onOpenChange={setHomeworkOpen} />
 
-      <ExamSchedulingModal
+      <ExamSchedulingModal key={examModalOpen ? editingExam?.id ?? "new" : "closed"}
         open={examModalOpen}
         onOpenChange={setExamModalOpen}
         exam={editingExam}

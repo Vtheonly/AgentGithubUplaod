@@ -94,7 +94,7 @@ const CLASSES: AcademicClass[] = [
     capacity: 30,
     homeroomTeacherId: null,
     homeroomTeacherName: null,
-    academicYearId: "year-1",
+    academicYearId: "year-1", academicYear: "2025-2026", isActive: true,
     tenantId: TENANT,
     createdAt: "2026-09-01T00:00:00.000Z",
     updatedAt: "2026-09-01T00:00:00.000Z",
@@ -108,7 +108,7 @@ const CLASSES: AcademicClass[] = [
     capacity: 30,
     homeroomTeacherId: null,
     homeroomTeacherName: null,
-    academicYearId: "year-1",
+    academicYearId: "year-1", academicYear: "2025-2026", isActive: true,
     tenantId: TENANT,
     createdAt: "2026-09-01T00:00:00.000Z",
     updatedAt: "2026-09-01T00:00:00.000Z",
@@ -142,6 +142,7 @@ function makeRepos(exams: ExamCalendarEvent[] = []) {
   const exams$ = new SubjectBehavior<ExamCalendarEvent[]>(exams);
   const classes$ = new SubjectBehavior<AcademicClass[]>(CLASSES);
   return {
+    academicYears: { observeAll: () => new SubjectBehavior([{id:"year-1", isArchived:false}]) },
     classes: { observe: () => classes$ },
     calendar: {
       observeExams: () => exams$,
@@ -195,7 +196,7 @@ describe("T-525 A — the CREATE flow: the modal writes through the canonical re
     // (FormField does not wire htmlFor→id — query by placeholder/type, the
     // established pattern for these modals).
     await outsideAct(async () => {
-      await pickRadixOption(screen.getByRole("combobox"), "5AP - Section A");
+      await pickRadixOption(screen.getByRole("combobox"), "5AP - Section A · 2025-2026");
     });
 
     fireEvent.change(screen.getByPlaceholderText("Examen de Mathématiques — Trimestre 1"), {
@@ -266,7 +267,7 @@ describe("T-525 B — required-field honesty", () => {
     );
 
     await outsideAct(async () => {
-      await pickRadixOption(screen.getByRole("combobox"), "5AP - Section A");
+      await pickRadixOption(screen.getByRole("combobox"), "5AP - Section A · 2025-2026");
     });
     fireEvent.change(screen.getByPlaceholderText("Examen de Mathématiques — Trimestre 1"), {
       target: { value: "Examen" },

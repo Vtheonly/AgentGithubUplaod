@@ -271,7 +271,7 @@ export interface AcademicHistoryEntry {
   readonly gradeYear: number;
   readonly classId: string | null;
   readonly className: string | null;
-  readonly gpa: number;
+  readonly gpa: number | null;
   readonly rank: number | null;
   readonly decision: PromotionDecision;
   readonly narrative: string | null;

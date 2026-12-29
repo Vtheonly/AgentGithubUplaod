@@ -1106,7 +1106,7 @@ export function mapAcademicHistoryRow(r: StudentAcademicHistoryRecordRow): Acade
     gradeYear: r.grade_year ?? gradeYearFromGradeLevel(gradeLevel),
     classId: r.class_id,
     className: r.class_name,
-    gpa: Number(r.gpa ?? 0),
+    gpa: r.gpa == null ? null : Number(r.gpa),
     rank: r.rank ?? null,
     decision: r.decision,
     narrative: r.narrative,
@@ -2413,7 +2413,7 @@ export class SupabaseStudentRepository implements StudentRepository {
         grade_year: student.gradeYear,
         class_id: isUuid(student.classId) ? student.classId : null,
         class_name: null,
-        gpa: 0, // quick-promotion carries no evaluated GPA (no assessment context)
+        gpa: null, // quick-promotion carries no evaluated GPA (no assessment context)
         rank: null,
         narrative: "Promotion directe (sans revue d'évaluations)",
       });

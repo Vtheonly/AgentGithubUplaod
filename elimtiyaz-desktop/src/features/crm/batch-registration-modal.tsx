@@ -1,3 +1,5 @@
+import { acceptsRegistration } from "../../domain/calc/academics/continuity";
+import { gradeLevelFromLevelYear } from "../../domain/model/student";
 /**
  * BatchRegistrationModal — 4-step atomic registration wizard.
  *
@@ -78,6 +80,12 @@ export function BatchRegistrationModal({
   const repos = useRepositories();
   const toast = useToast();
   const { session } = useAuth();
+  const years = useObservable(() => repos.academicYears.observeAll(), []);
+  const classes = useObservable(() => repos.classes.observe(), []);
+  const roster = useObservable(() => repos.students.observe(), []);
+  const activeYear = years.find(y => y.isCurrent && !y.isArchived);
+  const startYear = Number(activeYear?.startDate.slice(0,4));
+  const academicYearStartYear = Number.isInteger(startYear) && startYear > 0 ? startYear : undefined;
   const pricing = useObservable(() => repos.pricing.observe(), []);
 
   const [parent, setParent] = useState<Step1Parent>(EMPTY_PARENT);
@@ -108,7 +116,7 @@ export function BatchRegistrationModal({
   // Reset on close
   useEffect(() => {
     if (!open) {
-      setTimeout(() => {
+      const reset = setTimeout(() => {
         setParent(EMPTY_PARENT);
         setStudents([{ ...EMPTY_STUDENT }]);
         setIncludeRegistration(true);
@@ -119,6 +127,7 @@ export function BatchRegistrationModal({
         setIssuedActivation(null);
         setSelectedParent(null);
       }, 200);
+      return () => clearTimeout(reset);
     }
   }, [open]);
 
@@ -171,13 +180,14 @@ export function BatchRegistrationModal({
   const billing = useMemo<Billing>(() => {
     return computeBilling({
       students,
+      academicYearStartYear,
       pricing,
       includeRegistration,
       includeTransport,
       priorCredit: Math.max(0, Number(priorCredit) || 0),
       priorDebt: Math.max(0, Number(priorDebt) || 0),
     });
-  }, [students, pricing, includeRegistration, includeTransport, priorCredit, priorDebt]);
+  }, [students, academicYearStartYear, pricing, includeRegistration, includeTransport, priorCredit, priorDebt]);
 
 
   // === Step validation (returns a human-readable error string or null) ===
@@ -212,6 +222,23 @@ export function BatchRegistrationModal({
   }
 
   function validateStep2(): string | null {
+    if (!activeYear || !academicYearStartYear) return "Sélectionnez une année scolaire active avant l’inscription.";
+    const normalize = (s:string) => s.trim().toLocaleLowerCase().replace(/\s+/g," ");
+    const seen = new Set<string>();
+    const family = presetParent ?? selectedParent;
+    for (const child of students) {
+      if (child.classId && !classes.some(c => c.id === child.classId && acceptsRegistration(c,
+          activeYear.id,gradeLevelFromLevelYear(child.level,child.gradeYear),child.filiereCode,child.specialiteCode)))
+        return "La classe ne correspond plus à l’année, au niveau ou à la filière. Sélectionnez-la à nouveau.";
+      if (!child.firstName.trim() || !child.lastName.trim() || !child.birthDate) continue;
+      const identity = (s:{firstName:string;lastName:string;birthDate:string;middleName?:string|null}) =>
+        JSON.stringify([normalize(s.firstName),normalize(s.middleName ?? ""),normalize(s.lastName),s.birthDate]);
+      const key = identity(child);
+      if (seen.has(key)) return "Deux lignes identiques pour le même enfant. Vérifiez le dossier.";
+      seen.add(key);
+      if (family && roster.some(s => s.parentId === family.id && identity(s) === key))
+        return "Cet enfant figure déjà dans le dossier familial. Utilisez Réinscription pour la nouvelle année.";
+    }
     if (billing.perStudent.some(s => s.remise > s.tuition)) {
       return "La remise dépasse les frais de scolarité. Vérifiez le montant.";
     }
@@ -233,6 +260,8 @@ export function BatchRegistrationModal({
       throw new Error("Session expirée — reconnectez-vous puis réessayez.");
     }
 
+    const problem = validateStep2();
+    if (problem) throw new Error(problem);
     const studentInputs: CreateStudentInput[] = students.map((s) => ({
       firstName: s.firstName.trim(),
       // vault §04.03 — optional middle name from the child block.
@@ -296,6 +325,8 @@ export function BatchRegistrationModal({
         parent: parentInput,
         existingParentCode: existingParent.code,
         students: studentInputs,
+        academicYearStartYear,
+        priorCredit: billing.priorCredit, priorDebt: billing.priorDebt,
         includeRegistration,
         includeTransport,
         pricingConfig: pricing,
@@ -332,6 +363,8 @@ export function BatchRegistrationModal({
     const result = await repos.students.batchRegister({
       parent: parentInput,
       students: studentInputs,
+      academicYearStartYear,
+      priorCredit: billing.priorCredit, priorDebt: billing.priorDebt,
       // FIX (billing persistence): forward the step-3 billing configuration
       // so the repository persists the promised charges + installment schedule.
       includeRegistration,
@@ -419,7 +452,7 @@ export function BatchRegistrationModal({
     {
       id: "students",
       label: "Élèves",
-      description: "Ajoutez un nombre illimité d'enfants",
+      description: `Nouveaux élèves · ${activeYear?.code ?? "Année non définie"}. Pour un élève déjà inscrit, utilisez Réinscription.`,
       render: () => (
         <Step2
           students={students}

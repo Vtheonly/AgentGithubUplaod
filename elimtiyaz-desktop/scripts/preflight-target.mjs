@@ -51,10 +51,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 // ────────────────────────────────────────────────────────────────────────────
 
 export const CONSOLIDATED_BASELINE = Object.freeze({
-  // Through 0037. Migration 0034 adds workstation_state and workstation_snapshot.
+  // Through 0038. Migration 0034 adds workstation_state and workstation_snapshot.
   // Keep the exact counts and order aligned with every new migration.
-  migrationCount: 37,
-  migrationVersion: "0037",
+  migrationCount: 38,
+  migrationVersion: "0038",
   publicTables: 103,
   views: 14,
   matviews: 5,

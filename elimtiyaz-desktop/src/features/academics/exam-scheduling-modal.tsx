@@ -50,7 +50,10 @@ export function ExamSchedulingModal({
   const toast = useToast();
   const { session } = useAuth();
 
-  const classes = useObservable(() => repos.classes.observe(), []);
+  const allClasses = useObservable(() => repos.classes.observe(), []);
+  const years = useObservable(() => repos.academicYears.observeAll(), []);
+  const classes = allClasses.filter(c => c.isActive &&
+    years.some(y => y.id === c.academicYearId && !y.isArchived));
 
   const [classId, setClassId] = useState(exam?.classId ?? "");
   const [title, setTitle] = useState(exam?.title ?? "");
@@ -75,7 +78,7 @@ export function ExamSchedulingModal({
 
   async function submit() {
     if (!session) return;
-    if (!classId || !title.trim() || !date) {
+    if (!classes.some(c => c.id === classId) || !title.trim() || !date) {
       setAlert({
         tone: "warning",
         title: "Champs requis",
@@ -161,7 +164,7 @@ export function ExamSchedulingModal({
               <SelectContent>
                 {classes.map((c) => (
                   <SelectItem key={c.id} value={c.id}>
-                    {c.name}
+                    {c.name} · {c.academicYear}
                   </SelectItem>
                 ))}
               </SelectContent>

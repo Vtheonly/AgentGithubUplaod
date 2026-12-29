@@ -189,7 +189,7 @@ export function GradeEntryScreen({
   const canEnterGrades = !!session && session.permissions.has(Permission.EnterGrades);
   const readOnly = isArchivedYear || !canEnterGrades;
   const readOnlyReason = isArchivedYear
-    ? `L'année scolaire ${cls?.academicYear ?? ""} est archivée — historique en lecture seule (append-only, plan §04.07).`
+    ? `L'année scolaire ${cls?.academicYear ?? ""} est archivée — historique en lecture seule.`
     : !canEnterGrades
       ? "Votre rôle ne dispose pas de la permission de saisie des notes (EnterGrades)."
       : null;

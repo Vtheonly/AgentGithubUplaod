@@ -68,8 +68,8 @@ const TEST_MANAGEMENT_TOKEN = "sbp_local-test-token";
 
 describe("T-575 A — the consolidated-baseline constants (the charter's audit of record)", () => {
   it("pins every census axis to the charter Part-2 table", () => {
-    expect(CONSOLIDATED_BASELINE.migrationCount).toBe(37);
-    expect(CONSOLIDATED_BASELINE.migrationVersion).toBe("0037");
+    expect(CONSOLIDATED_BASELINE.migrationCount).toBe(38);
+    expect(CONSOLIDATED_BASELINE.migrationVersion).toBe("0038");
     expect(CONSOLIDATED_BASELINE.publicTables).toBe(103);
     expect(CONSOLIDATED_BASELINE.views).toBe(14);
     expect(CONSOLIDATED_BASELINE.matviews).toBe(5);
@@ -152,7 +152,7 @@ const BASELINE_VIEWS = Array.from({ length: 14 }, (_, i) => `v_baseline_${i}`);
 
 function baselineCensus() {
   return {
-    migrations: { count: 37, version: "0037", sequenceValid: true },
+    migrations: { count: 38, version: "0038", sequenceValid: true },
     publicTables: 103,
     views: [...BASELINE_VIEWS],
     matviews: [...CONSOLIDATED_BASELINE.matviewNames],
@@ -230,7 +230,7 @@ describe("T-575 C — evaluateCensus (RED-then-GREEN on every axis)", () => {
   });
 
   it("rejects a substituted middle migration even with the expected count and head", () => {
-    const migrations = Array.from({ length: 37 }, (_, i) => ({ version: String(i + 1).padStart(4, "0") }));
+    const migrations = Array.from({ length: 38 }, (_, i) => ({ version: String(i + 1).padStart(4, "0") }));
     migrations[12].version = "0012a";
     const observed = { ...baselineCensus(), migrations: rowsToCensus({ migrations }).migrations };
     expect(evaluateCensus(observed).failures.join(" ")).toContain("migrations-version");
@@ -639,7 +639,7 @@ function rowsForQuery(query: string, overrides: QueryOverrides = {}): Array<Reco
   if (query.includes("pg_trigger")) return [{ n: "105" }];
   if (query.includes("relrowsecurity")) return [{ n: "103" }];
   if (query.includes("supabase_migrations.schema_migrations")) return Array.from(
-    { length: 37 }, (_, i) => ({ version: String(i + 1).padStart(4, "0") }),
+    { length: 38 }, (_, i) => ({ version: String(i + 1).padStart(4, "0") }),
   );
   if (query.includes("pg_proc")) return [{ n: "180" }];
   return [];
@@ -853,6 +853,7 @@ describe("T-575 M — the migrations layout lane + deriveTargetRef", () => {
       "0035_placement_year_and_level.sql",
       "0036_workstation_class_names.sql",
       "0037_aging_reversal_references.sql",
+      "0038_academic_continuity.sql",
     ]);
 
     expect(evaluateMigrationsLayout(["0002_next.sql"]).ok).toBe(false); // the baseline is missing

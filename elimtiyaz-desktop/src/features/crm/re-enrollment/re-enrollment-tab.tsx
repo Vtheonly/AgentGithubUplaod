@@ -18,7 +18,7 @@
  *  - the freeze: refuses while waiting candidates remain (INV-23b).
  */
 import { nextSchoolYearCode } from "../../../domain/calc/academics/school-year";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RefreshCw, Snowflake, UserCheck, UserX, Undo2, CalendarPlus } from "lucide-react";
 import { useRepositories } from "../../../app/providers/repository-provider";
 import { useToast } from "../../../app/providers/toast-provider";
@@ -73,7 +73,6 @@ export function ReEnrollmentTab({
   const sortedYears = useMemo(
     () =>
       [...(years ?? [])]
-        .filter((y) => !y.isArchived)
         .sort((a, b) => a.startDate.localeCompare(b.startDate)),
     [years],
   );
@@ -82,14 +81,14 @@ export function ReEnrollmentTab({
   useEffect(() => {
     if (!sourceYearId && sortedYears.length > 0) {
       const current =
-        sortedYears.find((y) => y.isCurrent) ?? sortedYears[sortedYears.length - 1];
+        sortedYears.find((y) => y.isCurrent && !y.isArchived) ?? sortedYears[sortedYears.length - 1];
       setSourceYearId(current.id);
     }
   }, [sortedYears, sourceYearId]);
 
   const sourceYear = sortedYears.find((y) => y.id === sourceYearId) ?? null;
   const targetCandidates = useMemo(
-    () => sortedYears.filter((y) => y.startDate > (sourceYear?.startDate ?? "9999")),
+    () => sortedYears.filter((y) => !y.isArchived && y.startDate > (sourceYear?.startDate ?? "9999")),
     [sortedYears, sourceYear],
   );
 
@@ -106,8 +105,11 @@ export function ReEnrollmentTab({
     !!nextYearCode &&
     sortedYears.some((y) => (y.code ?? y.label) === nextYearCode);
 
+  const generation = useRef(0);
   const refresh = useCallback(async () => {
+    const id = ++generation.current;
     if (!targetYearId) {
+      setLoading(false);
       setList(null);
       onWaitingCountChange?.(0);
       return;
@@ -115,6 +117,13 @@ export function ReEnrollmentTab({
     setLoading(true);
     try {
       const res = await repos.reEnrollment.listCandidates(targetYearId);
+      if (generation.current !== id) return;
+      if (res.ok && res.value.candidates.some(c => c.sourceAcademicYear !== sourceYear?.code)) {
+        setList(null);
+        onWaitingCountChange?.(0);
+        toast.showError("Année source différente","Cette liste appartient à une autre année source.");
+        return;
+      }
       if (res.ok) {
         setList(res.value);
         onWaitingCountChange?.(res.value.waitingCount);
@@ -122,9 +131,9 @@ export function ReEnrollmentTab({
         toast.showError("Chargement impossible", res.error.userMessage);
       }
     } finally {
-      setLoading(false);
+      if (generation.current === id) setLoading(false);
     }
-  }, [repos, targetYearId, toast, onWaitingCountChange]);
+  }, [repos, sourceYear?.code, targetYearId, toast, onWaitingCountChange]);
 
   useEffect(() => {
     void refresh();
@@ -360,12 +369,12 @@ export function ReEnrollmentTab({
   return (
     <div className="space-y-3">
       {/* The year bar */}
-      <Card>
+      <Card className="border-0 shadow-sm">
         <CardContent className="p-3 space-y-3">
           <div className="flex flex-wrap items-end gap-3">
             <div className="min-w-44">
               <p className="text-xs text-muted-foreground mb-1">Année source (à finaliser)</p>
-              <Select value={sourceYearId || undefined} onValueChange={(v) => setSourceYearId(v)}>
+              <Select value={sourceYearId} disabled={busy || generating} onValueChange={(v) => {setSourceYearId(v); setTargetYearId(""); setList(null); setReEnrollCandidate(null);}}>
                 <SelectTrigger><SelectValue placeholder="Année source…" /></SelectTrigger>
                 <SelectContent>
                   {sortedYears.map((y: AcademicYear) => (
@@ -378,7 +387,7 @@ export function ReEnrollmentTab({
             </div>
             <div className="min-w-44">
               <p className="text-xs text-muted-foreground mb-1">Année cible</p>
-              <Select value={targetYearId || undefined} onValueChange={(v) => setTargetYearId(v)}>
+              <Select value={targetYearId} disabled={busy || generating} onValueChange={(v) => {setList(null); setTargetYearId(v); setReEnrollCandidate(null);}}>
                 <SelectTrigger><SelectValue placeholder="Année cible…" /></SelectTrigger>
                 <SelectContent>
                   {targetCandidates.map((y) => (
@@ -429,9 +438,8 @@ export function ReEnrollmentTab({
           )}
           {!list?.frozen && (
             <p className="text-[11px] text-muted-foreground">
-              La liste se génère à partir des résultats pédagogiques FINALISÉS de l'année
-              source (cycles de promotion). Les élèves sans résultat finalisé apparaissent
-              avec « Non finalisé » — le niveau proposé est alors une dérivation.
+              Les résultats pédagogiques finalisés déterminent le niveau proposé. Pour un dossier « Non finalisé »,
+              vérifiez le niveau avant de confirmer la réinscription.
             </p>
           )}
         </CardContent>
@@ -439,7 +447,7 @@ export function ReEnrollmentTab({
 
       {/* The worklist */}
       {list && list.candidates.length > 0 ? (
-        <Card>
+        <Card className="border-0 shadow-sm">
           <CardContent className="p-3">
             <DataTable<ReEnrollmentCandidate>
               data={list.candidates}
@@ -459,7 +467,7 @@ export function ReEnrollmentTab({
           </CardContent>
         </Card>
       ) : (
-        <Card>
+        <Card className="border-0 shadow-sm">
           <CardContent className="p-6">
             <EmptyState
               title={targetYearId ? "Aucun candidat généré" : "Sélectionnez l'année source et l'année cible"}

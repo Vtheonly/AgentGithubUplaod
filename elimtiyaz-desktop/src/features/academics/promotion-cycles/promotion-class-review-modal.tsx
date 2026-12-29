@@ -66,13 +66,15 @@ export function PromotionClassReviewModal({
   const toast = useToast();
   const { session } = useAuth();
 
-  const students = useObservable(
+  const roster = useObservable(
     () => repos.students.observeByClass(cycleClass.classId),
     [cycleClass.classId],
   );
+  const students = useMemo(() => roster.filter(s => s.status === "active" && s.classId === cycleClass.classId), [roster,cycleClass.classId]);
+  const configurations = useObservable(() => repos.subjects.observeConfigurations(), []);
   const assessments = useObservable(
-    () => repos.grades.observeForClass(cycleClass.classId),
-    [cycleClass.classId],
+    () => repos.grades.observeForClass(cycleClass.classId, cycle.sourceAcademicYear),
+    [cycleClass.classId, cycle.sourceAcademicYear],
   );
   const subjects = useObservable(() => repos.subjects.observe(), []);
   const cls = useObservable(
@@ -83,7 +85,9 @@ export function PromotionClassReviewModal({
   const sourceAcademicYear = cycle.sourceAcademicYear;
   const targetAcademicYear = cycle.targetAcademicYear;
 
-  const [threshold, setThreshold] = useState<number>(DEFAULT_PASSING_GRADE);
+  const [thresholdText, setThreshold] = useState(String(DEFAULT_PASSING_GRADE));
+  const threshold = Number(thresholdText);
+  const invalid = !thresholdText.trim() || !Number.isFinite(threshold) || threshold < 0 || threshold > 20;
   const [overrides, setOverrides] = useState<Map<string, PromotionDecision>>(new Map());
   const [confirming, setConfirming] = useState(false);
   const [warning, setWarning] = useState<string | null>(null);
@@ -92,7 +96,7 @@ export function PromotionClassReviewModal({
     // Reset the review state whenever the class changes.
     setOverrides(new Map());
     setWarning(null);
-    setThreshold(DEFAULT_PASSING_GRADE);
+    setThreshold(String(DEFAULT_PASSING_GRADE));
   }, [cycleClass.classId, cycle.id]);
 
   const reviewQueue = useMemo(
@@ -103,14 +107,16 @@ export function PromotionClassReviewModal({
         subjects,
         academicYear: sourceAcademicYear,
         targetAcademicYear,
-        passingThreshold: threshold,
+        passingThreshold: invalid ? DEFAULT_PASSING_GRADE : threshold,
+        sourceClassId: cycleClass.classId, sourceClassName: cycleClass.className,
+        subjectConfigurations: configurations,
         // BUG-002: the class context so Layer-2 subject configurations
         // (year × level) actually match instead of falling to legacy.
         classContext: cls
-          ? { academicLevelId: cls.academicLevelId, academicYearId: cls.academicYearId }
+          ? { academicLevelId: cls.academicLevelId, academicYearId: cls.academicYearId, direction: cls.filiereCode || "general" }
           : undefined,
       }),
-    [students, assessments, subjects, sourceAcademicYear, targetAcademicYear, threshold, cls],
+    [students, assessments, subjects, sourceAcademicYear, targetAcademicYear, threshold, invalid, cls, cycleClass, configurations],
   );
 
   const candidates: PromotionCandidate[] = useMemo(
@@ -130,15 +136,17 @@ export function PromotionClassReviewModal({
   // The client-side pre-visualization of the incomplete-notes warning (the
   // server enforces the same rule — the two-phase ack).
   const incomplete = useMemo(
-    () => findStudentsWithIncompleteNotes(students, assessments as never, sourceAcademicYear),
+    () => findStudentsWithIncompleteNotes(students, assessments, sourceAcademicYear),
     [students, assessments, sourceAcademicYear],
   );
 
   const setStudentDecisionOverride = (studentId: string, decision: PromotionDecision) => {
+    setWarning(null);
     setOverrides((prev) => new Map(prev).set(studentId, decision));
   };
 
   async function confirm(ackIncompleteNotes: boolean) {
+    if (invalid || confirming || !candidates.length) return;
     if (!session) {
       toast.showError("Erreur d'authentification", "Vous devez être connecté.");
       return;
@@ -202,7 +210,7 @@ export function PromotionClassReviewModal({
       submitIcon={GraduationCap}
       onSubmit={() => confirm(false)}
       submitLoading={confirming}
-      submitDisabled={confirming || isProcessed}
+      submitDisabled={invalid || confirming || isProcessed || !candidates.length}
     >
       <div className="space-y-3">
         {/* The threshold control (the same review lever as the batch flow). */}
@@ -217,12 +225,15 @@ export function PromotionClassReviewModal({
               min={0}
               max={20}
               step={0.25}
-              value={threshold}
-              onChange={(e) => setThreshold(Number(e.target.value) || 0)}
+              value={thresholdText}
+              disabled={confirming}
+              aria-invalid={invalid}
+              onChange={(e) => { setThreshold(e.target.value); setWarning(null); }}
             />
           </FormField>
           <div className="text-xs text-muted-foreground pb-2">
-            Année archivée : <span className="font-mono">{sourceAcademicYear}</span> →
+            {invalid && <p role="alert" className="text-destructive">Seuil requis entre 0 et 20.</p>}
+            Année évaluée : <span className="font-mono">{sourceAcademicYear}</span> →
             destination : <span className="font-mono">{targetAcademicYear}</span>
           </div>
         </div>
@@ -234,9 +245,8 @@ export function PromotionClassReviewModal({
             <div>
               <p className="font-medium">{incompleteNotesWarning(incomplete)}</p>
               <p className="text-muted-foreground mt-1">
-                Les moyennes manquantes ne sont jamais traitées comme zéro — la décision
-                proposée pour ces élèves est « Redoublement » tant que les notes ne sont
-                pas complètes.
+                Les moyennes manquantes ne sont jamais traitées comme zéro. Vérifiez chaque décision avant
+                de confirmer. Sans modification, un élève sans moyenne redoublera.
               </p>
             </div>
           </div>
@@ -250,6 +260,9 @@ export function PromotionClassReviewModal({
               Les notes ne sont pas toutes renseignées
             </p>
             <p className="mt-1 text-xs text-muted-foreground">{warning}</p>
+            <p className="mt-1 text-xs">Redoublements à confirmer sans moyenne disponible · {
+              candidates.filter(c => c.yearlyGpa == null && (c.overrideDecision ?? c.suggestedDecision) === "repeated").length
+            }</p>
             <div className="mt-2 flex gap-2">
               <Button
                 size="sm"
@@ -298,9 +311,9 @@ export function PromotionClassReviewModal({
                     <td className="p-2 font-mono">
                       {c.yearlyGpa != null ? c.yearlyGpa.toFixed(2) : "— à paraître"}
                     </td>
-                    <td className="p-2 font-mono">{c.isPassing ? "Admis" : "Non admis"}</td>
+                    <td className="p-2 font-mono">{c.yearlyGpa == null ? "À décider" : c.isPassing ? "Admis" : "Non admis"}</td>
                     <td className="p-2">
-                      {c.nextGradeLevel ? (
+                      {decision === "transferred" ? "Transfert" : c.nextGradeLevel ? (
                         <Badge variant="outline">{c.nextGradeLevel}</Badge>
                       ) : (
                         <Badge variant="secondary">Fin de scolarité</Badge>
@@ -308,6 +321,7 @@ export function PromotionClassReviewModal({
                     </td>
                     <td className="p-2 w-44">
                       <Select
+                        disabled={confirming}
                         value={decision}
                         onValueChange={(v) =>
                           setStudentDecisionOverride(c.student.id, v as PromotionDecision)
@@ -317,7 +331,7 @@ export function PromotionClassReviewModal({
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          {(Object.keys(PROMOTION_DECISION_LABELS_FR) as PromotionDecision[]).map(
+                          {(Object.keys(PROMOTION_DECISION_LABELS_FR) as PromotionDecision[]).filter(d => d !== (c.student.gradeLevel === "3eme_annee" ? "promoted" : "graduated")).map(
                             (d) => (
                               <SelectItem key={d} value={d}>
                                 {PROMOTION_DECISION_LABELS_FR[d]}
@@ -343,11 +357,8 @@ export function PromotionClassReviewModal({
         </div>
 
         <p className="text-[11px] text-muted-foreground">
-          La confirmation traite la classe entière dans UNE transaction (historique
-          append-only + niveau suivant + désaffectation de la classe). Les décisions
-          individuelles restent modifiables avant la confirmation ; après confirmation,
-          la classe peut être rouverte tant que le cycle n'est pas terminé.
-          {cls ? "" : ""}
+          La confirmation enregistre le parcours de chaque élève et libère sa place dans la classe.
+          Vous pouvez rouvrir la classe avant la clôture du cycle.
         </p>
       </div>
     </UnifiedModal>

@@ -9,6 +9,7 @@
  *   - Conduct-session action (managers)
  *   - Create-report action (managers)
  */
+import { useCurrentAcademicYear } from "../hooks/use-current-academic-year";
 import { useState } from "react";
 import {
   Brain,
@@ -571,7 +572,9 @@ function CreateReportModal({
   const toast = useToast();
   const { session } = useAuth();
   const [title, setTitle] = useState("");
-  const [period, setPeriod] = useState("T1 2025-2026");
+  const year = useCurrentAcademicYear();
+  const [period, setPeriod] = useState<string | null>(null);
+  const reportPeriod = period ?? (year.code ? "T1 " + year.code : "");
   const [content, setContent] = useState("");
   const [sharedParent, setSharedParent] = useState(false);
   const [sharedAdmin, setSharedAdmin] = useState(true);
@@ -585,7 +588,7 @@ function CreateReportModal({
     const res = await repos.psychology.createReport({
       followUpId: followUp.id,
       title: title.trim(),
-      period: period.trim(),
+      period: reportPeriod.trim(),
       content: content.trim(),
       sharedWithParent: sharedParent,
       sharedWithAdministration: sharedAdmin,
@@ -634,7 +637,7 @@ function CreateReportModal({
           </FormField>
           <FormField label="Période" required>
             <Input
-              value={period}
+              value={reportPeriod}
               onChange={(e) => setPeriod(e.target.value)}
             />
           </FormField>

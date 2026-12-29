@@ -4,7 +4,7 @@
 
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Plus,
   Eye,
@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { useRepositories } from "../../app/providers/repository-provider";
 import { useAuth } from "../../app/providers/auth-provider";
+import { DEFAULT_PASSING_GRADE } from "../../domain/model/academic";
 import { Permission } from "../../core/rbac/permissions";
 import {
   LEVEL_LABELS_FR,
@@ -70,6 +71,8 @@ import {
 type CrmTab = "parents" | "students" | "reenrollment" | "batch" | "portalmessages";
 
 export function CrmPage() {
+  const navigate = useNavigate();
+  const { session } = useAuth();
   const { t } = useTranslation();
   const repos = useRepositories();
   const toast = useToast();
@@ -81,12 +84,13 @@ export function CrmPage() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [tab, setTab] = useState<CrmTab>("parents");
-  const [batchOpen, setBatchOpen] = useState(false);
+  const [registration, setRegistration] = useState<"batch" | "direct" | null>(null);
+  const batchOpen = registration != null;
   const [importOpen, setImportOpen] = useState(false);
   // T-463 / CHAT-300: the portal-conversation deep link (from the parent
   // drawer's "Messager" action) — the channel to select on the portal tab.
   const [portalChannelId, setPortalChannelId] = useState<string | null>(null);
-  const [directAddOpen, setDirectAddOpen] = useState(false);
+
   const [reEnrollmentWaiting, setReEnrollmentWaiting] = useState(0);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -108,9 +112,12 @@ export function CrmPage() {
     const studentId = searchParams.get("studentId");
     const action = searchParams.get("action");
 
-    if (action === "add-child" && parentId) {
+    if (searchParams.get("tab") === "reenrollment") {
+      setTab("reenrollment");
+      setSearchParams(prev => { const next = new URLSearchParams(prev); next.delete("tab"); return next; }, {replace:true});
+    } else if (action === "add-child" && parentId) {
       setPresetParentId(parentId);
-      setBatchOpen(true);
+      setRegistration("batch");
       setSearchParams(
         (prev) => {
           const next = new URLSearchParams(prev);
@@ -216,13 +223,6 @@ export function CrmPage() {
         actions={
           tab === "batch" ? (
             <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setImportOpen(true)}
-              >
-                <Upload className="h-4 w-4" /> Import Excel
-              </Button>
               {/* T-444/UI-324 restored: the export dropdown (XLSX / JSON /
                   CSV) — 1cead9d deleted the menu and left the three
                   handlers as dead code. The click-away + dropdown pattern
@@ -282,9 +282,6 @@ export function CrmPage() {
                   </>
                 )}
               </div>
-              <Button size="sm" onClick={() => setBatchOpen(true)}>
-                <Plus className="h-4 w-4" /> Nouvelle inscription
-              </Button>
             </div>
           ) : null
         }
@@ -332,7 +329,7 @@ export function CrmPage() {
         <PageTabContent value="students">
           <StudentsTab
             onOpenStudent={openStudent}
-            onAddStudent={() => setDirectAddOpen(true)}
+            onAddStudent={() => setRegistration("direct")}
           />
         </PageTabContent>
 
@@ -342,8 +339,11 @@ export function CrmPage() {
 
         <PageTabContent value="batch">
           <BatchTab
-            onBatch={() => setBatchOpen(true)}
+            onBatch={() => setRegistration("batch")}
             onImport={() => setImportOpen(true)}
+            onReturning={() => setTab("reenrollment")}
+            onReview={session?.permissions.has(Permission.PromoteStudent) ?
+              () => navigate("/academics?tab=promotion_cycles") : undefined}
           />
         </PageTabContent>
 
@@ -358,16 +358,10 @@ export function CrmPage() {
 
       <BatchRegistrationModal
         open={batchOpen}
-        onOpenChange={setBatchOpen}
+        onOpenChange={o => {if (!o) setRegistration(null);}}
         onSubmitted={(parentId) => openParent(parentId)}
         presetParent={presetParent}
-      />
-
-      <BatchRegistrationModal
-        open={directAddOpen}
-        onOpenChange={setDirectAddOpen}
-        onSubmitted={(parentId) => openParent(parentId)}
-        mode="direct"
+        mode={registration ?? "batch"}
       />
 
       <ExcelImportModal open={importOpen} onOpenChange={setImportOpen} />
@@ -375,65 +369,31 @@ export function CrmPage() {
   );
 }
 
-function BatchTab({
-  onBatch,
-  onImport,
-}: {
-  onBatch: () => void;
-  onImport: () => void;
+function BatchTab({ onBatch, onImport, onReturning, onReview }: {
+  onBatch: () => void; onImport: () => void; onReturning: () => void; onReview?: () => void;
 }) {
-  return (
-    <Card>
-      <CardContent className="p-6 space-y-4">
-        <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-md bg-primary/10 text-primary">
-            <FileSpreadsheet className="h-5 w-5" />
-          </div>
-          <div className="flex-1">
-            <p className="text-sm font-medium">
-              Inscription groupée (Parent + N élèves)
-            </p>
-            <p className="text-xs text-muted-foreground mt-1">
-              Assistant d'inscription atomique ou import massif de fichiers
-              Excel.
-            </p>
-          </div>
-        </div>
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          <Button
-            variant="outline"
-            className="justify-start h-auto py-3 text-left"
-            onClick={onBatch}
-          >
-            <div className="flex items-start gap-2">
-              <Plus className="h-4 w-4 mt-0.5" />
-              <div>
-                <p className="text-sm font-medium">Assistant 4 étapes</p>
-                <p className="text-xs text-muted-foreground">
-                  Inscription manuelle d'un parent + enfants
-                </p>
-              </div>
-            </div>
-          </Button>
-          <Button
-            variant="outline"
-            className="justify-start h-auto py-3 text-left"
-            onClick={onImport}
-          >
-            <div className="flex items-start gap-2">
-              <Upload className="h-4 w-4 mt-0.5" />
-              <div>
-                <p className="text-sm font-medium">Import Excel bulk</p>
-                <p className="text-xs text-muted-foreground">
-                  Pipeline d'importation automatisé
-                </p>
-              </div>
-            </div>
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
-  );
+  const actions = [
+    { title:"Nouvelle inscription", icon:UserPlus, open:onBatch,
+      detail:"Nouvelle famille ou nouvel enfant. Vérifiez le niveau et la classe avant le devis." },
+    { title:"Réinscription", icon:RefreshCw, open:onReturning,
+      detail:"Élève déjà scolarisé ici. Conservez son dossier, son responsable et son historique." },
+    { title:"Import Excel", icon:Upload, open:onImport,
+      detail:"Contrôlez les données du classeur avant de les intégrer." },
+  ];
+  return <section className="space-y-5">
+    <h2 className="text-lg font-semibold">Préparer les inscriptions</h2>
+    <div className="grid gap-4 md:grid-cols-3">
+      {actions.map(({title,icon:Icon,open,detail}) =>
+        <button key={title} onClick={open} className="rounded-2xl bg-card p-5 text-start shadow-sm transition-shadow hover:shadow-md focus-visible:ring-2 focus-visible:ring-primary">
+          <Icon className="mb-4 size-6 text-primary"/><span className="block font-semibold">{title}</span>
+          <span className="mt-2 block text-sm text-muted-foreground">{detail}</span>
+        </button>)}
+    </div>
+    {onReview && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-primary/5 p-4">
+      <p className="text-sm">Le seuil de passage par défaut est de {DEFAULT_PASSING_GRADE}/20. Vérifiez la décision du conseil dans Pédagogie avant de réinscrire un élève.</p>
+      <Button size="sm" onClick={onReview}>Examiner les passages</Button>
+    </div>}
+  </section>;
 }
 
 function ParentsTab({ onOpenParent }: { onOpenParent: (id: string) => void }) {

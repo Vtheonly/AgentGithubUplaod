@@ -1453,11 +1453,13 @@ export class MockPromotionCycleRepository implements PromotionCycleRepository {
       const next: Student = {
         ...student,
         ...(decision === "promoted" && typeof d.next_grade_code === "string"
-          ? { gradeLevel: d.next_grade_code as Student["gradeLevel"], classId: null }
+          ? { gradeLevel: d.next_grade_code as Student["gradeLevel"], classId: null,
+              level: academicLevelFromGradeLevel(d.next_grade_code as Student["gradeLevel"]),
+              gradeYear: gradeYearFromGradeLevel(d.next_grade_code as Student["gradeLevel"]) }
           : {}),
         ...(decision === "graduated" ? { status: "graduated" as const, classId: null } : {}),
         academicHistory: [
-          ...(student.academicHistory ?? []),
+          ...(student.academicHistory ?? []).filter(h => h.academicYear !== state.cycle.sourceAcademicYear),
         {
           id: `hist-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
           studentId: student.id,
@@ -1468,7 +1470,8 @@ export class MockPromotionCycleRepository implements PromotionCycleRepository {
           gradeYear: Number(d.grade_year ?? 0),
           classId: (d.class_id as string | null) ?? null,
           className: (d.class_name as string | null) ?? null,
-          gpa: Number(d.gpa ?? 0),
+          gpa: d.gpa == null ? null : Number(d.gpa),
+          filiereCode: student.filiereCode, specialiteCode: student.specialiteCode,
           rank: (d.rank as number | null) ?? null,
           decision,
           narrative: (d.narrative as string | null) ?? null,

@@ -76,6 +76,7 @@ export function useClassPlacementStudio(initialGradeLevel: GradeLevel = "1ap") {
     [],
   );
   const allSubjects = useObservable(() => repos.subjects.observe(), []);
+  const configurations = useObservable(() => repos.subjects.observeConfigurations(), []);
   const allAssessments = useObservable(() => repos.grades.observeAll(), []);
   const allPersonnel = useObservable(() => repos.personnel.observe(), []);
 
@@ -609,7 +610,8 @@ export function useClassPlacementStudio(initialGradeLevel: GradeLevel = "1ap") {
       targetGradeLevel,
       targetAcademicYear: targetYearCode,
       existingTargetClasses,
-      previousAcademicYearCode: currentYear?.code,
+      previousAcademicYearCode: allAcademicYears.find(y => nextSchoolYearCode(y.code) === targetYearCode)?.code,
+      configurations,
       previousClasses: allClasses,
       assessments: allAssessments,
       subjects: allSubjects,
@@ -619,7 +621,8 @@ export function useClassPlacementStudio(initialGradeLevel: GradeLevel = "1ap") {
     targetGradeLevel,
     targetYearCode,
     existingTargetClasses,
-    currentYear?.code,
+    allAcademicYears,
+    configurations,
     allClasses,
     allAssessments,
     allSubjects,

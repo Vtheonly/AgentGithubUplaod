@@ -75,6 +75,8 @@ export function RollCallScreen({ classId: classIdProp, onExit }: RollCallScreenP
     () => repos.classes.observeById(classId ?? ""),
     [classId],
   );
+  const years = useObservable(() => repos.academicYears.observeAll(), []);
+  const archived = years.some(y => y.id === cls?.academicYearId && y.isArchived);
   const students = useObservable(
     () => repos.students.observeByClass(classId ?? ""),
     [classId],
@@ -136,6 +138,7 @@ export function RollCallScreen({ classId: classIdProp, onExit }: RollCallScreenP
   ).length;
 
   async function save() {
+    if (archived) return;
     if (!authSession || !classId) return;
     setSaving(true);
     try {
@@ -170,6 +173,7 @@ export function RollCallScreen({ classId: classIdProp, onExit }: RollCallScreenP
     }
   }
 
+  if (archived) return <p className="p-6">Année archivée · Consultez les présences dans le dossier de la classe.</p>;
   if (!cls) {
     return (
       <div className="flex flex-col h-full">

@@ -244,7 +244,7 @@ export function TeachersTab({ canManage }: { canManage: boolean }) {
 
   return (
     <div className="space-y-4">
-      <Card>
+      <Card className="border-0 shadow-sm">
         <CardContent className="p-3 flex items-center justify-between gap-3 flex-wrap">
           <div className="relative flex-1 min-w-[240px]">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -275,7 +275,7 @@ export function TeachersTab({ canManage }: { canManage: boolean }) {
       </Card>
 
       {filtered.length === 0 ? (
-        <Card>
+        <Card className="border-0 shadow-sm">
           <CardContent className="py-12 text-center text-sm text-muted-foreground">
             Aucun enseignant trouvé. Cliquez sur « Ajouter un enseignant » pour
             enregistrer un membre du personnel comme enseignant.
@@ -286,7 +286,7 @@ export function TeachersTab({ canManage }: { canManage: boolean }) {
           {filtered.map((t) => (
             <Card
               key={t.id}
-              className="p-4 space-y-3 hover:border-primary/40 transition-colors"
+              className="p-4 space-y-3 border-0 shadow-sm hover:shadow-md transition-colors"
             >
               <div className="flex items-start justify-between gap-2">
                 <div>

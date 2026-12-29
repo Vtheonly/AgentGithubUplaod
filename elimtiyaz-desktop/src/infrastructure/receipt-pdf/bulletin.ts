@@ -78,7 +78,8 @@ export async function generateBulletinPdf(input: {
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
 
-  let page = drawHeader(doc, font, TITLE);
+  const year = input.assessments[0]?.academicYear;
+  let page = drawHeader(doc, font, year ? TITLE + " · " + year : TITLE);
 
   let y = PAGE_H - 130;
 
@@ -87,7 +88,7 @@ export async function generateBulletinPdf(input: {
   drawKeyValue(page, font, MARGIN + 15, y - 18, "Élève:", `${input.student.firstName} ${input.student.lastName}`);
   drawKeyValue(page, font, MARGIN + 15, y - 36, "Code:", input.student.code);
   drawKeyValue(page, font, MARGIN + 280, y - 18, "Niveau:", `${LEVEL_LABELS_FR[input.student.level]} · A${input.student.gradeYear}`);
-  drawKeyValue(page, font, MARGIN + 280, y - 36, "Classe:", input.className ?? input.student.classId ?? "—");
+  drawKeyValue(page, font, MARGIN + 280, y - 36, "Classe:", input.className ?? "—");
   drawKeyValue(page, font, MARGIN + 440, y - 18, "Trimestre:", input.term);
   drawKeyValue(page, font, MARGIN + 440, y - 36, "Émis le:", formatDate(new Date().toISOString()));
 

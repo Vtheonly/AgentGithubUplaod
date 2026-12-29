@@ -1,3 +1,5 @@
+import { DEFAULT_PASSING_GRADE } from "../../../domain/model/academic";
+import { pupilYearMarks, schoolPath } from "../../../domain/calc/academics/continuity";
 import { evaluateStudentTermPerformance } from "../../../domain/calc/academics/gpa";
 /**
  * Tab 2 — Pédagogique (grade book per term + academic history + class summary).
@@ -126,10 +128,17 @@ export function AcademicTab({
     [studentId],
   );
 
-  const termAssessments = assessments.filter(a => a.term === term && (!assignedClass ||
-    (a.classId === assignedClass.id && a.academicYear === assignedClass.academicYear)));
+  const availableYears = [...new Set([assignedClass?.academicYear, ...history.map(h => h.academicYear),
+    ...assessments.map(a => a.academicYear)].filter((y): y is string => !!y))].sort().reverse();
+  const [selectedYear, selectYear] = useState("");
+  const year = availableYears.includes(selectedYear) ? selectedYear : assignedClass?.academicYear || availableYears[0];
+  const yearMarks = pupilYearMarks(assessments,studentId,year);
+  const yearHistory = history.find(h => h.academicYear === year);
+  const yearClass = assignedClass?.academicYear === year ? assignedClass :
+    classes.find(c => c.academicYear === year && c.id === (yearHistory?.classId ?? yearMarks[0]?.classId));
+  const termAssessments = yearMarks.filter(a => a.term === term);
   const gpa = evaluateStudentTermPerformance(studentId, termAssessments, subjects,
-    subjectConfigurations, undefined, {...assignedClass, direction: assignedClass?.filiereCode || "general"}).gpa;
+    subjectConfigurations, undefined, {...yearClass, direction: yearClass?.filiereCode || "general"}).gpa;
 
   // BUG-016 (E2.6): the formula caption must DERIVE from the recipes in
   // play, not hardcode the default — a subject configured with custom
@@ -144,9 +153,9 @@ export function AcademicTab({
         const recipe = resolveSubjectConfiguration({
           subject,
           configurations: subjectConfigurations,
-          direction: assignedClass?.filiereCode || "general",
-          academicLevelId: assignedClass?.academicLevelId ?? null,
-          academicYearId: assignedClass?.academicYearId ?? null,
+          direction: yearClass?.filiereCode || "general",
+          academicLevelId: yearClass?.academicLevelId ?? null,
+          academicYearId: yearClass?.academicYearId ?? null,
         }).gradingRecipe;
         return (
           recipe.devoir1 !== DEFAULT_GRADING_RECIPE.devoir1 ||
@@ -155,7 +164,7 @@ export function AcademicTab({
           recipe.cc !== DEFAULT_GRADING_RECIPE.cc
         );
       }),
-    [termAssessments, subjects, subjectConfigurations, assignedClass],
+    [termAssessments, subjects, subjectConfigurations, yearClass],
   );
 
   /**
@@ -197,14 +206,16 @@ export function AcademicTab({
     setDownloading(true);
     try {
       const pdfBytes = await generateBulletinPdf({
-        student,
+        student: {...student, level:yearHistory?.level ?? yearClass?.level ?? student.level,
+          gradeYear:yearHistory?.gradeYear ?? yearClass?.gradeYear ?? student.gradeYear,
+          classId:yearHistory?.classId ?? yearClass?.id ?? null},
         term,
         assessments: termAssessments,
         gpa,
         subjects,
-        className: assignedClass?.name,
+        className: yearHistory?.className ?? yearClass?.name,
       });
-      const fileName = `bulletin-${student.code}-${term}-${new Date().toISOString().slice(0, 10)}.pdf`;
+      const fileName = `bulletin-${student.code}-${year}-${term}-${new Date().toISOString().slice(0, 10)}.pdf`;
       downloadPdf(pdfBytes, fileName);
       toast.showSuccess("Bulletin téléchargé", fileName);
     } catch (e) {
@@ -219,6 +230,16 @@ export function AcademicTab({
 
   return (
     <div className="space-y-4">
+      {student && schoolPath(student, assignedClass).filter(step => step.expected).map(step =>
+        <p key={step.year} className="rounded-xl bg-muted px-4 py-3 text-sm">
+          Niveau prévu en {step.year} · {GRADE_LEVEL_LABELS_FR[step.grade]} · Affectation à vérifier
+        </p>)}
+      {availableYears.length > 0 && <label className="flex flex-wrap items-center gap-3 text-sm font-medium">
+        Année du bulletin
+        <select value={year} onChange={e=>selectYear(e.target.value)} className="rounded-lg bg-muted px-3 py-2">
+          {availableYears.map(y => <option key={y} value={y}>Année {y}</option>)}
+        </select>
+      </label>}
       {/* Pedagogical summary + deep-link to the student's class space */}
       <Card className="border-primary/30 bg-primary/5">
         <CardContent className="p-4 space-y-3">
@@ -227,30 +248,31 @@ export function AcademicTab({
               <div className="flex items-center gap-2">
                 <School className="h-4 w-4 text-primary" />
                 <span className="font-semibold text-sm text-foreground">
-                  {assignedClass ? assignedClass.name : "Classe non assignée"}
+                  {yearHistory?.className ?? yearClass?.name ?? "Classe non assignée"}
                 </span>
-                {assignedClass?.room && (
+                {yearClass?.room && (
                   <Badge variant="outline" className="text-[10px]">
-                    Salle {assignedClass.room}
+                    Salle {yearClass.room}
                   </Badge>
                 )}
               </div>
               <p className="text-xs text-muted-foreground">
-                {student?.gradeLevel
+                {yearHistory ? GRADE_LEVEL_LABELS_FR[yearHistory.gradeCode] : student?.gradeLevel
                   ? (GRADE_LEVEL_LABELS_FR[student.gradeLevel] ??
                     student.gradeLevel)
                   : student?.level
                     ? LEVEL_LABELS_FR[student.level]
                     : "—"}
-                {student?.filiereCode && student.filiereCode !== "general"
+                {yearHistory ? (yearHistory.filiereCode ? " · "+trackLabelFr(yearHistory.filiereCode) : "") : student?.filiereCode && student.filiereCode !== "general"
                   ? ` · ${trackLabelFr(student.filiereCode)}${student.specialiteCode ? ` — ${trackLabelFr(student.specialiteCode)}` : ""}`
                   : ""}{" "}
-                · Année scolaire {assignedClass?.academicYear ?? "—"}
+                · Année scolaire {year ?? "—"}
               </p>
             </div>
 
             <Button
               size="sm"
+              disabled={!!year && !!assignedClass && assignedClass.academicYear !== year}
               onClick={handleNavigateToPedagogique}
               className="h-8 gap-1 text-xs shrink-0"
             >
@@ -264,7 +286,7 @@ export function AcademicTab({
                 Enseignant responsable :
               </span>{" "}
               <span className="font-medium text-foreground">
-                {assignedClass?.homeroomTeacherName ?? "Non désigné"}
+                {yearClass?.homeroomTeacherName ?? "Non désigné"}
               </span>
             </div>
             <div>
@@ -319,7 +341,7 @@ export function AcademicTab({
           </CardTitle>
           <CardDescription>
             {customRecipeInPlay
-              ? "Moyenne pondérée = Σ(note × poids) / Σ des poids — au moins une matière suit une formule spécifique (T-345) ; les autres suivent (D1 + D2 + 2·Examen) / 4."
+              ? "Moyenne pondérée = Σ(note × poids) / Σ des poids — au moins une matière suit une formule spécifique. Les autres suivent (D1 + D2 + 2·Examen) / 4."
               : "Moyenne = (D1 + D2 + 2·Examen) / 4 — chaque note sur 20 (plan §06.02)"}
           </CardDescription>
         </CardHeader>
@@ -383,7 +405,7 @@ export function AcademicTab({
                   Moyenne générale pondérée
                 </span>
                 <span
-                  className={`font-mono font-bold text-lg ${gpa != null && gpa >= 10 ? "text-status-success" : "text-status-danger"}`}
+                  className={`font-mono font-bold text-lg ${gpa == null ? "text-muted-foreground" : gpa >= DEFAULT_PASSING_GRADE ? "text-status-success" : "text-status-danger"}`}
                 >
                   {gpa != null ? gpa.toFixed(2) : "—"} / 20
                 </span>
@@ -397,8 +419,7 @@ export function AcademicTab({
         <CardHeader>
           <CardTitle className="text-sm">Historique académique</CardTitle>
           <CardDescription>
-            Append-only — cliquez sur une année pour révèler le bulletin complet
-            (plan §04.07)
+            Sélectionnez une année pour consulter les résultats et la décision du conseil.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -500,7 +521,7 @@ function HistoryYearItem({
                 {entry.className ? ` · ${entry.className}` : ""}
               </span>
               <span>
-                Moy. {entry.gpa.toFixed(2)}
+                {entry.gpa == null ? "Moyenne indisponible" : `Moy. ${entry.gpa.toFixed(2)}`}
                 {entry.rank ? ` · Rang ${entry.rank}` : ""}
               </span>
             </div>
@@ -603,7 +624,7 @@ function HistoryYearItem({
 
           <p className="text-[10px] text-muted-foreground flex items-center gap-1">
             <FileText className="h-3 w-3" />
-            Année archivée — lecture seule (append-only). Toute correction exige
+            Année archivée — lecture seule. Toute correction exige
             une nouvelle entrée auditée.
           </p>
         </CollapsibleContent>

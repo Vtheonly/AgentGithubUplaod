@@ -1,3 +1,4 @@
+import { gradeCourses } from "../../domain/calc/academics/followup";
 import { useState } from "react";
 import { Send, Upload, X, BookOpen, Loader2 } from "lucide-react";
 import { useRepositories } from "../../app/providers/repository-provider";
@@ -36,10 +37,17 @@ export function HomeworkPushModal({
   const toast = useToast();
   const { session } = useAuth();
 
-  const classes = useObservable(() => repos.classes.observe(), []);
-  const subjects = useObservable(() => repos.subjects.observe(), []);
+  const allClasses = useObservable(() => repos.classes.observe(), []);
+  const years = useObservable(() => repos.academicYears.observeAll(), []);
+  const classes = allClasses.filter(c => c.isActive &&
+    years.some(y => y.id === c.academicYearId && !y.isArchived));
+  const catalog = useObservable(() => repos.subjects.observe(), []);
+  const assignments = useObservable(() => repos.subjects.observeAllClassSubjects(), []);
+  const configs = useObservable(() => repos.subjects.observeConfigurations(), []);
 
   const [classId, setClassId] = useState(presetClassId ?? "");
+  const subjects = gradeCourses(classes.find(c => c.id === classId), assignments, catalog, configs)
+    .filter(s => s.isActive);
   const [subjectId, setSubjectId] = useState("");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -64,7 +72,7 @@ export function HomeworkPushModal({
 
   async function submit() {
     if (!session) return;
-    if (!classId || !subjectId || !title.trim()) {
+    if (!classes.some(c => c.id === classId) || !subjects.some(s => s.id === subjectId) || !title.trim()) {
       setAlert({
         tone: "warning",
         title: "Champs requis",
@@ -165,14 +173,14 @@ export function HomeworkPushModal({
       <div className="space-y-4">
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <FormField label="Classe" required>
-            <Select value={classId} onValueChange={setClassId}>
+            <Select value={classId} onValueChange={id => { setClassId(id); setSubjectId(""); }}>
               <SelectTrigger>
                 <SelectValue placeholder="Sélectionner la classe…" />
               </SelectTrigger>
               <SelectContent>
                 {classes.map((c) => (
                   <SelectItem key={c.id} value={c.id}>
-                    {c.name}
+                    {c.name} · {c.academicYear}
                   </SelectItem>
                 ))}
               </SelectContent>

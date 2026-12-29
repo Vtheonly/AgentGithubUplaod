@@ -675,7 +675,11 @@ describe("T-370 useClassPlacementStudio (the hook wiring)", () => {
       store.students = Array.from({ length: 50 }, (_, i): Student => ({
         ...ACTIVE_4AP_STUDENT, id: "bulk-" + i, code: "B-" + i,
         gender: i % 3 === 0 ? "unspecified" : i % 3 === 1 ? "female" : "male",
-        gradeLevel: "3ap", gradeYear: 3, academicHistory: [],
+        gradeLevel: "4ap", gradeYear: 4, academicHistory: [{
+          studentId: "bulk-" + i, academicYear: "2024-2025", decision: "promoted",
+          gradeCode: "3ap", gradeYear: 3, level: "primaire", cycle: "primaire",
+          classId: null, className: null, gpa: 12, rank: null, narrative: null,
+        }],
       }));
       store.notifyStudents();
       const { hook } = renderStudioHarness(placement);

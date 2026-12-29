@@ -70,7 +70,13 @@ type Alert = NonNullable<UnifiedModalProps["alert"]>;
 export function GradeLevelsClassView({ canCreate }: { canCreate: boolean }) {
   const navigate = useNavigate();
   const repos = useRepositories();
-  const classes = useObservable(() => repos.classes.observe(), []) ?? [];
+  const allClasses = useObservable(() => repos.classes.observe(), []) ?? [];
+  const years = useObservable(() => repos.academicYears.observeAll(), []);
+  const current = years.find(y => y.isCurrent && !y.isArchived);
+  const [yearFilter, setYearFilter] = useState("");
+  const yearId = yearFilter || current?.id || "all";
+  const classes = allClasses.filter(c => yearId === "all" || c.academicYearId === yearId);
+  const allowCreate = canCreate && !!current && yearId === current.id;
   const [cycleFilter, setCycleFilter] = useState<string>("all");
   const [collapsedLevels, setCollapsedLevels] = useState<
     Record<string, boolean>
@@ -91,8 +97,8 @@ export function GradeLevelsClassView({ canCreate }: { canCreate: boolean }) {
     {} as Record<GradeLevel, AcademicClass[]>,
   );
 
-  function toggleLevelCollapse(gradeCode: string) {
-    setCollapsedLevels((prev) => ({ ...prev, [gradeCode]: !prev[gradeCode] }));
+  function toggleLevelCollapse(gradeCode: string, collapsed: boolean) {
+    setCollapsedLevels((prev) => ({ ...prev, [gradeCode]: !collapsed }));
   }
 
   function openCreateForGrade(gradeCode?: GradeLevel) {
@@ -111,14 +117,19 @@ export function GradeLevelsClassView({ canCreate }: { canCreate: boolean }) {
 
   return (
     <div className="space-y-4">
-      <Card>
+      <Card className="border-0 shadow-sm">
         <CardContent className="p-3 flex items-center justify-between gap-3 flex-wrap">
-          <div className="flex items-center gap-2">
+          <select className="rounded-lg bg-muted px-3 py-2 text-sm" aria-label="Année des classes"
+            value={yearId} onChange={e => setYearFilter(e.target.value)}>
+            <option value="all">Toutes les années</option>
+            {years.map(y => <option key={y.id} value={y.id}>{y.code || y.label}{y.isArchived ? " · Archivée" : y.isCurrent ? " · En cours" : ""}</option>)}
+          </select>
+          <div className="flex flex-wrap items-center gap-2">
             <Filter className="h-4 w-4 text-muted-foreground ml-1" />
             <span className="text-xs font-medium text-muted-foreground">
               Filtrer par cycle :
             </span>
-            <div className="flex gap-1">
+            <div className="flex flex-wrap gap-1">
               {[
                 { id: "all", label: "Tous les cycles" },
                 { id: "prescolaire", label: "Préscolaire" },
@@ -129,7 +140,7 @@ export function GradeLevelsClassView({ canCreate }: { canCreate: boolean }) {
                 <Button
                   key={c.id}
                   size="sm"
-                  variant={cycleFilter === c.id ? "default" : "outline"}
+                  variant={cycleFilter === c.id ? "default" : "ghost"}
                   className="h-7 text-xs"
                   onClick={() => setCycleFilter(c.id)}
                 >
@@ -138,7 +149,7 @@ export function GradeLevelsClassView({ canCreate }: { canCreate: boolean }) {
               ))}
             </div>
           </div>
-          {canCreate ? (
+          {allowCreate ? (
             <div className="flex items-center gap-2">
               <Button
                 size="sm"
@@ -150,7 +161,7 @@ export function GradeLevelsClassView({ canCreate }: { canCreate: boolean }) {
                 }}
               >
                 <Sparkles className="h-3.5 w-3.5 mr-1" />
-                Constitution des Classes & Répartition
+                Répartition des élèves
               </Button>
               <Button
                 size="sm"
@@ -163,7 +174,7 @@ export function GradeLevelsClassView({ canCreate }: { canCreate: boolean }) {
             </div>
           ) : null}
           <span className="text-xs text-muted-foreground font-mono">
-            {classes.length} classe(s) active(s) au total
+            {classes.length} classe(s) affichée(s)
           </span>
         </CardContent>
       </Card>
@@ -171,21 +182,21 @@ export function GradeLevelsClassView({ canCreate }: { canCreate: boolean }) {
       <div className="space-y-3">
         {visibleGradeLevels.map((gradeCode) => {
           const levelClasses = classesByGrade[gradeCode] ?? [];
-          const isCollapsed = !!collapsedLevels[gradeCode];
+          const isCollapsed = collapsedLevels[gradeCode] ?? (levelClasses.length === 0);
           const label = GRADE_LEVEL_LABELS_FR[gradeCode] ?? gradeCode;
           return (
-            <Collapsible
+            <Collapsible key={gradeCode}
               asChild
               open={!isCollapsed}
-              onOpenChange={() => toggleLevelCollapse(gradeCode)}
+              onOpenChange={() => toggleLevelCollapse(gradeCode, isCollapsed)}
             >
-              <Card key={gradeCode} className="overflow-hidden">
+              <Card key={gradeCode} className="overflow-hidden border-0 shadow-sm">
                 {/* asChild: the trigger is the header DIV (role=button via
                   Radix) — a native <button> trigger would nest the header's
                   action buttons inside a button (invalid HTML, the inner
                   buttons unclickable — the t-474 catch). */}
                 <CollapsibleTrigger asChild>
-                  <div className="flex items-center justify-between p-3.5 bg-muted/20 border-b border-border cursor-pointer select-none hover:bg-muted/30 transition-colors text-left w-full">
+                  <div className="flex items-center justify-between p-3.5 gap-2 flex-wrap cursor-pointer select-none hover:bg-muted/30 transition-colors text-left w-full">
                     <div className="flex items-center gap-3">
                       <span className="p-0.5 rounded text-muted-foreground">
                         {isCollapsed ? (
@@ -227,7 +238,7 @@ export function GradeLevelsClassView({ canCreate }: { canCreate: boolean }) {
                       </h3>
                     </div>
                     <div className="flex items-center gap-1">
-                      {canCreate && (
+                      {allowCreate && (
                         <Button
                           size="sm"
                           variant="ghost"
@@ -240,10 +251,10 @@ export function GradeLevelsClassView({ canCreate }: { canCreate: boolean }) {
                           title={`Répartir les élèves de ${label}`}
                         >
                           <Users className="h-3.5 w-3.5 mr-1" />
-                          Répartir ({gradeCode.toUpperCase()})
+                          Répartir
                         </Button>
                       )}
-                      {canCreate && (
+                      {allowCreate && (
                         <Button
                           size="sm"
                           variant="outline"
@@ -254,7 +265,7 @@ export function GradeLevelsClassView({ canCreate }: { canCreate: boolean }) {
                           }}
                         >
                           <Plus className="h-3.5 w-3.5 mr-1" />
-                          Ajouter une classe à ce niveau
+                          Ajouter une classe à ce niveau<span className="sr-only"> · {label}</span>
                         </Button>
                       )}
                     </div>
@@ -263,9 +274,9 @@ export function GradeLevelsClassView({ canCreate }: { canCreate: boolean }) {
                 <CollapsibleContent asChild>
                   <CardContent className="p-4">
                     {levelClasses.length === 0 ? (
-                      <div className="py-6 text-center text-xs text-muted-foreground border border-dashed border-border rounded-lg">
+                      <div className="py-6 text-center text-xs text-muted-foreground bg-muted/30 rounded-lg">
                         Aucune classe créée pour le niveau {label}.
-                        {canCreate && (
+                        {allowCreate && (
                           <div className="mt-2">
                             <Button
                               size="sm"
@@ -286,7 +297,7 @@ export function GradeLevelsClassView({ canCreate }: { canCreate: boolean }) {
                             onClick={() =>
                               navigate(`/academics/class/${cls.id}`)
                             }
-                            className="rounded-lg border border-border bg-card p-3.5 hover:border-primary/50 hover:bg-accent/5 transition-all cursor-pointer flex flex-col justify-between space-y-3 group"
+                            className="rounded-xl bg-card p-4 shadow-sm hover:shadow-md hover:bg-accent/5 transition-all cursor-pointer flex flex-col justify-between space-y-3 group"
                           >
                             <div className="space-y-1">
                               <div className="flex items-start justify-between gap-2">
@@ -297,7 +308,7 @@ export function GradeLevelsClassView({ canCreate }: { canCreate: boolean }) {
                                   variant="secondary"
                                   className="text-[10px] shrink-0 font-mono"
                                 >
-                                  {cls.code}
+                                  {cls.academicYear}
                                 </Badge>
                               </div>
                               <p className="text-xs text-muted-foreground flex items-center gap-1.5">

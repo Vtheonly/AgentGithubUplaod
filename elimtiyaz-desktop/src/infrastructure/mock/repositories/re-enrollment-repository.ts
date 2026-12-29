@@ -30,8 +30,8 @@ import {
   type ReEnrollmentStatus,
 } from "../../../domain/model/re-enrollment";
 import type { ReEnrollmentRepository } from "../../../domain/repository/academic-repository";
-import type { AcademicLevel, GradeLevel } from "../../../domain/model/student";
-import { GRADE_LEVELS } from "../../../domain/model/student";
+import type { GradeLevel } from "../../../domain/model/student";
+import { academicLevelFromGradeLevel, gradeYearFromGradeLevel, GRADE_LEVELS } from "../../../domain/model/student";
 import { isReEnrollmentClass } from "../../../domain/calc/academics/class-placement";
 import { getNextGradeProgression } from "../../../domain/calc/academics/promotion";
 import { deriveAccountId } from "../../../domain/calc/ledger/account-id";
@@ -85,9 +85,11 @@ export class MockReEnrollmentRepository implements ReEnrollmentRepository {
     if (!source || !target) {
       return Err(Errors.validation("L'année source et l'année cible doivent exister."));
     }
-    if (source.id === target.id) {
-      return Err(Errors.validation("L'année cible doit différer de l'année source."));
+    if (source.startDate >= target.startDate || target.isArchived) {
+      return Err(Errors.validation("Choisissez une année cible ultérieure et non archivée."));
     }
+    if (rows.some(r => r.targetAcademicYearId === target.id && r.sourceAcademicYearId !== source.id))
+      return Err(Errors.validation("La liste cible existe déjà pour une autre année source."));
     // The freeze guard (INV-23b): a frozen list is FINAL.
     if (rows.some((r) => r.targetAcademicYearId === target.id && r.frozenAt)) {
       return Err(
@@ -117,12 +119,12 @@ export class MockReEnrollmentRepository implements ReEnrollmentRepository {
           : hist
             ? student.gradeLevel
             : getNextGradeProgression(student.gradeLevel).nextGradeCode;
+      const sourceClass = store.classes.find(c => c.id === (hist?.classId ?? student.classId)
+        && c.academicYearId === source.id && c.tenantId === student.tenantId);
       const snapshot = {
         sourceGradeLevelCode: hist?.gradeCode ?? student.gradeLevel,
-        sourceClassId: hist?.classId ?? student.classId,
-        sourceClassName:
-          hist?.className ?? store.classes.find((c) =>
-            c.id === (hist?.classId ?? student.classId) && c.academicYearId === source.id)?.name ?? null,
+        sourceClassId: hist?.classId ?? sourceClass?.id ?? null,
+        sourceClassName: hist?.className ?? sourceClass?.name ?? null,
         finalDecision: hist?.decision ?? null,
         finalAverage: hist?.gpa ?? null,
         expectedGradeLevelCode: expected,
@@ -296,7 +298,8 @@ export class MockReEnrollmentRepository implements ReEnrollmentRepository {
       store.students[idx] = {
         ...student,
         gradeLevel: input.gradeLevelCode,
-        level: academicLevelFromGrade(input.gradeLevelCode),
+        level: academicLevelFromGradeLevel(input.gradeLevelCode),
+        gradeYear: gradeYearFromGradeLevel(input.gradeLevelCode),
         classId: input.classId,
         paymentPlan: input.paymentPlan,
         transportTier: input.transportTier ?? student.transportTier,
@@ -453,13 +456,7 @@ export class MockReEnrollmentRepository implements ReEnrollmentRepository {
   }
 }
 
-/** The mock's grade-code → AcademicLevel derivation (mock parity helper). */
-function academicLevelFromGrade(grade: GradeLevel): AcademicLevel {
-  if (grade.startsWith("prescolaire")) return "primaire";
-  if (grade.endsWith("ap")) return "primaire";
-  if (grade.endsWith("am")) return "cem";
-  return "lycee";
-}
+
 
 export const mockReEnrollmentRepository = new MockReEnrollmentRepository();
 

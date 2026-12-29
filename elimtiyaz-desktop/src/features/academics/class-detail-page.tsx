@@ -1,6 +1,7 @@
 // ============================================================================
 // FILE: src/features/academics/class-detail-page.tsx
 // ============================================================================
+import { belongsToClass } from "../../domain/calc/academics/continuity";
 import { useEffect, useState, useMemo } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
@@ -13,7 +14,6 @@ import {
   Award,
   StickyNote,
   UserCheck,
-  UserPlus,
   Pencil,
 } from "lucide-react";
 import { useRepositories } from "../../app/providers/repository-provider";
@@ -120,11 +120,16 @@ export function ClassDetailPage() {
     () => repos.classes.observeById(classId ?? ""),
     [classId],
   );
-  const students = useObservable(
+  const currentStudents = useObservable(
     () => repos.students.observeByClass(classId ?? ""),
     [classId],
   );
   const allStudents = useObservable(() => repos.students.observe(), []);
+  const years = useObservable(() => repos.academicYears.observeAll(), []);
+  const archived = years.some(y => y.id === cls?.academicYearId && y.isArchived);
+  const students = useMemo(() => archived && cls
+    ? allStudents.filter(s => belongsToClass(s, cls)) : currentStudents,
+    [archived, cls, allStudents, currentStudents]);
   const classSubjects = useObservable(
     () => repos.subjects.observeByClass(classId ?? ""),
     [classId],
@@ -192,8 +197,6 @@ export function ClassDetailPage() {
   }
   const [assignHomeroomOpen, setAssignHomeroomOpen] = useState(false);
   const [editClassOpen, setEditClassOpen] = useState(false);
-  const [addStudentOpen, setAddStudentOpen] = useState(false);
-  const [selectedStudentToAdd, setSelectedStudentToAdd] = useState("");
   const [selectedHomeroomId, setSelectedHomeroomId] = useState("");
   const [customRoom, setCustomRoom] = useState("");
   const [classNameInput, setClassNameInput] = useState("");
@@ -231,13 +234,6 @@ export function ClassDetailPage() {
     );
   }, [personnel]);
 
-  // Students not currently in this class
-  const unassignedStudents = useMemo(() => {
-    return allStudents.filter(
-      (s) => s.classId !== classId && s.status === "active",
-    );
-  }, [allStudents, classId]);
-
   // Deep-link from the student drawer's Pédagogique tab: scroll the
   // highlighted student into view once the roster has loaded.
   useEffect(() => {
@@ -264,12 +260,12 @@ export function ClassDetailPage() {
     );
   }
 
-  const canRollCall = can(session, Permission.RollCall);
-  const canGrade = can(session, Permission.EnterGrades);
+  const canRollCall = !archived && can(session, Permission.RollCall);
+  const canGrade = !archived && can(session, Permission.EnterGrades);
 
-  const canHomework = can(session, Permission.AssignHomework);
-  const canPromote = can(session, Permission.PromoteStudent);
-  const canManageClass = can(session, Permission.ManageClasses);
+  const canHomework = !archived && can(session, Permission.AssignHomework);
+  const canPromote = !archived && can(session, Permission.PromoteStudent);
+  const canManageClass = !archived && can(session, Permission.ManageClasses);
 
   async function handleSaveHomeroom() {
     if (!cls) return;
@@ -370,30 +366,6 @@ export function ClassDetailPage() {
       }
     } finally {
       setSubmittingClassEdit(false);
-    }
-  }
-
-  async function handleAddStudentToClass() {
-    if (!selectedStudentToAdd || !classId || !cls) return;
-    const stu = allStudents.find((s) => s.id === selectedStudentToAdd);
-    if (!stu) return;
-
-    const result = await repos.students.updateStudent(stu.id, {
-      classId: classId,
-    });
-
-    if (result.ok) {
-      // DATA-064 (T-532): same roster-write seam — the class card count
-      // follows the roster in the same cycle.
-      void (repos.classes as { refresh?: () => Promise<void> }).refresh?.();
-      toast.showSuccess(
-        "Élève ajouté",
-        `${stu.firstName} ${stu.lastName} a été affecté(e) à ${cls.name}.`,
-      );
-      setAddStudentOpen(false);
-      setSelectedStudentToAdd("");
-    } else {
-      toast.showError("Échec", result.error.userMessage);
     }
   }
 
@@ -528,17 +500,6 @@ export function ClassDetailPage() {
                     <>
                       <Button
                         size="sm"
-                        variant="outline"
-                        className="h-7 text-xs"
-                        onClick={() => {
-                          setSelectedStudentToAdd("");
-                          setAddStudentOpen(true);
-                        }}
-                      >
-                        <UserPlus className="h-3 w-3 mr-1" /> Ajouter un élève
-                      </Button>
-                      <Button
-                        size="sm"
                         variant="ghost"
                         className="h-7 text-xs text-primary"
                         onClick={() => {
@@ -554,7 +515,7 @@ export function ClassDetailPage() {
                           setEditClassOpen(true);
                         }}
                       >
-                        <Pencil className="h-3 w-3 mr-1" /> Modifier la classe
+                        <Pencil className="h-3 w-3 mr-1" /> Modifier la classe et son effectif
                       </Button>
                     </>
                   )}
@@ -563,8 +524,7 @@ export function ClassDetailPage() {
               <ul className="divide-y divide-border">
                 {students.length === 0 ? (
                   <li className="p-6 text-center text-xs text-muted-foreground">
-                    Aucun élève affecté à cette classe. Utilisez « Ajouter un
-                    élève » pour inscrire des élèves.
+                    Aucun élève affecté à cette classe.{canManageClass && " Utilisez « Modifier la classe » pour gérer les élèves."}
                   </li>
                 ) : (
                   students.map((s) => (
@@ -603,11 +563,11 @@ export function ClassDetailPage() {
                             ` · Notes médicales : ${s.medicalNotes}`}
                         </p>
                       </div>
-                      <StudentActionsMenu student={s} />
-                      <NarrativeGeneratorButton
+                      {!archived && <StudentActionsMenu student={s} />}
+                      {!archived && <NarrativeGeneratorButton
                         student={s}
                         classId={classId!}
-                      />
+                      />}
                       <Button
                         variant="ghost"
                         size="sm"
@@ -630,7 +590,7 @@ export function ClassDetailPage() {
         </PageTabContent>
 
         <PageTabContent value="subjects">
-          <ClassSubjectsTab classId={classId!} />
+          <ClassSubjectsTab classId={classId!} readOnly={!canManageClass} />
         </PageTabContent>
 
         <PageTabContent value="attendance">
@@ -776,38 +736,6 @@ export function ClassDetailPage() {
         </div>
       </UnifiedModal>
 
-      {/* Modal: Add Student to Class */}
-      <UnifiedModal
-        open={addStudentOpen}
-        onOpenChange={setAddStudentOpen}
-        size="md"
-        icon={UserPlus}
-        iconTone="primary"
-        title={`Ajouter un élève à ${cls.name}`}
-        description="Affectez un élève inscrit dans l'établissement à cette classe."
-        submitLabel="Ajouter l'élève"
-        onSubmit={handleAddStudentToClass}
-      >
-        <div className="space-y-3">
-          <FormField label="Sélectionner l'élève" required>
-            <Select
-              value={selectedStudentToAdd}
-              onValueChange={setSelectedStudentToAdd}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Choisir un élève…" />
-              </SelectTrigger>
-              <SelectContent>
-                {unassignedStudents.map((s) => (
-                  <SelectItem key={s.id} value={s.id}>
-                    {s.firstName} {s.lastName} ({s.code}) · {s.gradeLevel}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </FormField>
-        </div>
-      </UnifiedModal>
     </div>
   );
 }

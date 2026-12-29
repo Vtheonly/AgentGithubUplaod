@@ -46,7 +46,9 @@ import {
   gradeYearFromGradeLevel,
 } from "../../model/student";
 import type { AcademicClass, Assessment, Subject } from "../../model/academic";
-import { computeOverallGpa, computeSubjectAverage } from "../../model/academic";
+import { evaluateStudentTermPerformance } from "./gpa";
+import type { SubjectConfiguration } from "../../model/academic";
+import { previousSchoolYearCode } from "./school-year";
 import { getNextGradeProgression } from "./promotion";
 import { trackCompatible, trackIncompatibilityReason } from "../../model/filiere";
 
@@ -175,38 +177,7 @@ export interface PlacementPoolSummary {
  *   1ere_annee (Lycée 1) -> 4AM (CEM 4)
  */
 export function getPreviousGrade(grade: GradeLevel): GradeLevel | null {
-  switch (grade) {
-    case "prescolaire_1":
-      return null;
-    case "prescolaire_2":
-      return "prescolaire_1";
-    case "1ap":
-      return "prescolaire_2";
-    case "2ap":
-      return "1ap";
-    case "3ap":
-      return "2ap";
-    case "4ap":
-      return "3ap";
-    case "5ap":
-      return "4ap";
-    case "1am":
-      return "5ap";
-    case "2am":
-      return "1am";
-    case "3am":
-      return "2am";
-    case "4am":
-      return "3am";
-    case "1ere_annee":
-      return "4am";
-    case "2eme_annee":
-      return "1ere_annee";
-    case "3eme_annee":
-      return "2eme_annee";
-    default:
-      return null;
-  }
+  return GRADE_LEVELS.find(g => getNextGradeProgression(g).nextGradeCode === grade) ?? null;
 }
 
 /**
@@ -229,8 +200,7 @@ export function determineStudentProvenance(
 
   // Look for the most relevant history entry
   const relevantEntry = previousYearCode
-    ? (history.find((h) => h.academicYear === previousYearCode) ??
-      history[history.length - 1])
+    ? history.find((h) => h.academicYear === previousYearCode)
     : history[history.length - 1];
 
   if (relevantEntry) {
@@ -279,12 +249,12 @@ export function determineStudentProvenance(
   const prevGradeOfTarget = getPreviousGrade(targetGrade);
   if (student.gradeLevel === prevGradeOfTarget) {
     return {
-      provenance: "promoted",
+      provenance: "administrative",
       originGradeLevel: prevGradeOfTarget,
       previousGpa: null,
       previousRank: null,
       originClassName: null,
-      isPassing: true,
+      isPassing: null,
     };
   }
 
@@ -322,21 +292,22 @@ export function buildPlacementCandidatesPool(params: {
   readonly previousClasses?: readonly AcademicClass[];
   readonly assessments?: readonly Assessment[];
   readonly subjects?: readonly Subject[];
+  readonly configurations?: readonly SubjectConfiguration[];
 }): PlacementCandidate[] {
   const {
     students,
     targetGradeLevel,
     targetAcademicYear,
     existingTargetClasses,
-    previousAcademicYearCode,
+    previousAcademicYearCode = previousSchoolYearCode(targetAcademicYear) ?? undefined,
     previousClasses = [],
     assessments = [],
     subjects = [],
   } = params;
 
-  const prevGrade = getPreviousGrade(targetGradeLevel);
+
   const targetClassIds = new Set(existingTargetClasses.map((c) => c.id));
-  const prevClassMap = new Map(previousClasses.map((c) => [c.id, c.name]));
+
 
   const candidates: PlacementCandidate[] = [];
 
@@ -346,13 +317,13 @@ export function buildPlacementCandidatesPool(params: {
     // Check if the student is eligible for targetGradeLevel
     const history = s.academicHistory ?? [];
     const latestHistory = previousAcademicYearCode
-      ? (history.find((h) => h.academicYear === previousAcademicYearCode) ??
-        history[history.length - 1])
+      ? history.find((h) => h.academicYear === previousAcademicYearCode)
       : history[history.length - 1];
 
     let isEligible = false;
 
     if (latestHistory) {
+      if (latestHistory.decision === "graduated" || latestHistory.decision === "transferred") continue;
       // 1. Promoted into target grade
       if (
         latestHistory.decision === "promoted" &&
@@ -369,17 +340,12 @@ export function buildPlacementCandidatesPool(params: {
         isEligible = true;
       }
       // 3. Transferred or registered with target grade
-      else if (s.gradeLevel === targetGradeLevel) {
+      else if (s.gradeLevel === targetGradeLevel && s.classId && targetClassIds.has(s.classId)) {
         isEligible = true;
       }
     } else {
-      // No history recorded yet: check student's current gradeLevel or lower grade
-      if (
-        s.gradeLevel === targetGradeLevel ||
-        (prevGrade && s.gradeLevel === prevGrade)
-      ) {
-        isEligible = true;
-      }
+      // A grade difference alone cannot authorize advancement.
+      isEligible = s.gradeLevel === targetGradeLevel;
     }
 
     if (!isEligible) continue;
@@ -397,34 +363,21 @@ export function buildPlacementCandidatesPool(params: {
       previousAcademicYearCode,
     );
 
-    // If GPA wasn't stored on history, calculate it from assessments if available
-    let resolvedGpa = previousGpa;
-    if (resolvedGpa === null && assessments.length > 0 && subjects.length > 0) {
-      const studentAssessments = assessments.filter(
-        (a) => a.studentId === s.id,
-      );
-      if (studentAssessments.length > 0) {
-        const mapped = studentAssessments.map((a) => ({
-          subjectAverage:
-            a.subjectAverage ??
-            computeSubjectAverage(a.devoir1, a.devoir2, a.examen),
-          coefficient: a.coefficient || 1,
-          isExtracurricular:
-            subjects.find((sub) => sub.id === a.subjectId)?.isExtracurricular ??
-            false,
-        }));
-        resolvedGpa = computeOverallGpa(mapped);
-      }
-    }
+    // A projection must never borrow a grade from an unrelated school year.
+    const source = previousClasses.find(c => c.id === (latestHistory?.classId ?? s.classId)
+      && c.academicYear === previousAcademicYearCode);
+    const sourceMarks = assessments.filter(a => a.studentId === s.id &&
+      a.academicYear === previousAcademicYearCode && (!source || a.classId === source.id));
+    const resolvedGpa = latestHistory ? previousGpa : evaluateStudentTermPerformance(
+      s.id, sourceMarks, subjects, params.configurations, undefined,
+      {...source, direction: source?.filiereCode || "general"},
+    ).gpa;
 
     // Determine current assignment in target year
     const assignedClassId =
       s.classId && targetClassIds.has(s.classId) ? s.classId : null;
     const resolvedOriginClassName =
-      originClassName ??
-      (s.classId && prevClassMap.get(s.classId)
-        ? prevClassMap.get(s.classId)!
-        : null);
+      originClassName ?? source?.name ?? null;
 
     candidates.push({
       student: s,

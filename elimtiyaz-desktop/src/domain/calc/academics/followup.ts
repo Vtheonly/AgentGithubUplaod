@@ -1,3 +1,4 @@
+import { belongsToClass } from "./continuity";
 import type { AcademicClass, Assessment, ClassSubject, Subject, SubjectConfiguration } from "../../model/academic";
 import type { Student } from "../../model/student";
 import { evaluateStudentTermPerformance } from "./gpa";
@@ -46,7 +47,7 @@ export function buildRegister(cls: AcademicClass, students: readonly Student[],
     if (relevant.has(s.id) && !courses.some(c => c.id === s.id))
       courses.push({...courseDetails(cls,s,assigned,applicable),editable:false});
   }
-  const rows = students.filter(s => s.classId === cls.id && s.tenantId === cls.tenantId).map(s => {
+  const rows = students.filter(s => belongsToClass(s, cls)).map(s => {
     const own = grades.filter(g => g.studentId === s.id);
     return {
       id: s.id, name: s.displayName || [s.firstName, s.lastName].join(" "), code: s.code,

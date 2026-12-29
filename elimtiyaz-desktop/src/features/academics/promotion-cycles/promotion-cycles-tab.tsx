@@ -137,13 +137,12 @@ export function PromotionCyclesTab() {
 
   return (
     <div className="space-y-4">
-      <Card>
+      <Card className="border-0 shadow-sm">
         <CardContent className="p-3 flex items-center justify-between gap-3 flex-wrap">
           <div className="text-xs text-muted-foreground">
             <p className="font-medium text-foreground">Cycles de promotion par année scolaire</p>
             <p>
-              Chaque année se traite comme UN cycle : chaque classe est examinée puis
-              confirmée une à une (jamais en un seul clic global).
+              Un cycle par année scolaire. Confirmez les décisions classe par classe.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -161,7 +160,7 @@ export function PromotionCyclesTab() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="border-0 shadow-sm">
         <CardContent role="region" aria-label={tableLabel("cycles")} tabIndex={0}
           className="overflow-x-auto min-w-0 max-w-full focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring p-0">
           {loading ? (
@@ -247,13 +246,11 @@ export function PromotionCyclesTab() {
         </CardContent>
       </Card>
 
-      <p className="text-[11px] text-muted-foreground flex items-center gap-1.5">
+      <p className="text-xs text-muted-foreground grid grid-cols-[auto_1fr] items-center gap-2">
         <CheckCircle2 className="h-3.5 w-3.5" />
-        Un cycle ne peut être terminé que lorsque TOUTES ses classes sont traitées (ou
-        explicitement en dérogation / ignorées).
-        <XCircle className="h-3.5 w-3.5 ml-2" />
-        L'archivage de l'historique est append-only : annuler un cycle n'efface jamais
-        les décisions déjà confirmées.
+        Pour clôturer le cycle, traitez chaque classe ou indiquez une dérogation.
+        <XCircle className="h-3.5 w-3.5" />
+        Les décisions confirmées restent dans le dossier de l’élève en cas d’annulation.
       </p>
     </div>
   );

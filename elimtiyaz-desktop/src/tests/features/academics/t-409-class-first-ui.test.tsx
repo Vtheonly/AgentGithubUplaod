@@ -282,11 +282,11 @@ describe("T-409 — three classes with overlapping periods never overwrite (SCHE
           editable={false}
         />,
       );
-      // The monday row, S3 cell: periods S1..S6 are tbody rows 0..5;
-      // td[0] = the period label, td[1] = Dimanche, td[2] = Lundi.
-      const rows = container.querySelectorAll("tbody tr");
-      const s3row = rows[2]; // S1, S2, S3 → index 2
-      const mondayCell = s3row.querySelectorAll("td")[2];
+      // The grid has one row per school day and a column per period.
+      const monday = Array.from(container.querySelectorAll("tbody tr"))
+        .find(row => row.querySelector('th[scope="row"]')?.textContent === "Lundi");
+      expect(monday).toBeDefined();
+      const mondayCell = monday!.querySelectorAll("td")[2];
       return Array.from(mondayCell.querySelectorAll("button")).map(
         (b) => b.textContent ?? "",
       );
@@ -338,12 +338,13 @@ describe("T-409 — class cells identify subject, teacher and room", () => {
         editable={false}
       />,
     );
-    expect(screen.getAllByText("Mathématiques").length).toBeGreaterThan(0);
-    expect(
-      screen.getAllByText(
-        `${TEACHER_BY_CLASS["cls-a"]} · ${ROOM_BY_CLASS["cls-a"]}`,
-      ).length,
-    ).toBe(SHARED_SLOTS.length + 1);
+    const lessons = screen.getAllByText("Mathématiques");
+    expect(lessons).toHaveLength(SHARED_SLOTS.length + 1);
+    for (const lesson of lessons) {
+      const slot = lesson.closest("button");
+      expect(slot?.textContent).toContain(TEACHER_BY_CLASS["cls-a"]);
+      expect(slot?.textContent).toContain(ROOM_BY_CLASS["cls-a"]);
+    }
   });
 });
 

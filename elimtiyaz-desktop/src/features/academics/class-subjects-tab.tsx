@@ -37,7 +37,7 @@ import type { Subject } from "../../domain/model/academic";
 
 type Alert = NonNullable<UnifiedModalProps["alert"]>;
 
-export function ClassSubjectsTab({ classId }: { classId: string }) {
+export function ClassSubjectsTab({ classId, readOnly = false }: { classId: string; readOnly?: boolean }) {
   const repos = useRepositories();
   const toast = useToast();
   const classSubjects = useObservable(
@@ -212,7 +212,7 @@ export function ClassSubjectsTab({ classId }: { classId: string }) {
                 : "Aucune matière assignée"}
           </CardDescription>
         </div>
-        <Button size="sm" onClick={() => setAssignOpen(true)}>
+        <Button disabled={readOnly} size="sm" onClick={() => setAssignOpen(true)}>
           <Plus className="h-4 w-4" /> Assigner une matière
         </Button>
       </CardHeader>
@@ -306,7 +306,7 @@ export function ClassSubjectsTab({ classId }: { classId: string }) {
                           variant="ghost"
                           size="sm"
                           className="h-7 text-xs text-status-danger hover:bg-status-danger/10"
-                          onClick={() => handleRemoveSubject(cs.id)}
+                          disabled={readOnly} onClick={() => handleRemoveSubject(cs.id)}
                         >
                           <Trash2 className="h-3 w-3" />
                         </Button>

@@ -1,3 +1,5 @@
+import { acceptsRegistration } from "../../../domain/calc/academics/continuity";
+import { useCurrentAcademicYear } from "../../academics/hooks/use-current-academic-year";
 /**
  * Step 2 — Students form (1 → N, unlimited per Plan §04.02).
  *
@@ -61,6 +63,7 @@ export function Step2({
   parentTransportDestination: TransportDestination | "";
 }) {
   const repos = useRepositories();
+  const year = useCurrentAcademicYear();
   // vault §04.03 — "Assigned Academic Level & Class": offer the class roster
   // filtered by the selected level so children can be placed in a section at
   // registration time (previously class assignment required a later edit).
@@ -125,7 +128,7 @@ export function Step2({
             <FormField label="Niveau scolaire">
               <Select
                 value={s.level}
-                onValueChange={(v) => update(i, { level: v as AcademicLevel, gradeYear: 1 })}
+                onValueChange={(v) => update(i, { level: v as AcademicLevel, gradeYear: 1, classId:"", filiereCode:"", specialiteCode:"" })}
               >
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -138,7 +141,7 @@ export function Step2({
             <FormField label="Année">
               <Select
                 value={String(s.gradeYear)}
-                onValueChange={(v) => update(i, { gradeYear: Number(v), classId: "" })}
+                onValueChange={(v) => update(i, { gradeYear: Number(v), classId: "", filiereCode:"", specialiteCode:"" })}
               >
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -153,7 +156,7 @@ export function Step2({
               <Select
                 value={s.filiereCode || NO_FILIERE}
                 onValueChange={(v) =>
-                  update(i, { filiereCode: v === NO_FILIERE ? "" : v, specialiteCode: "" })
+                  update(i, { classId:"", filiereCode: v === NO_FILIERE ? "" : v, specialiteCode: "" })
                 }
               >
                 <SelectTrigger><SelectValue /></SelectTrigger>
@@ -174,7 +177,7 @@ export function Step2({
                 <Select
                   value={s.specialiteCode || NO_SPECIALITE}
                   onValueChange={(v) =>
-                    update(i, { specialiteCode: v === NO_SPECIALITE ? "" : v })
+                    update(i, { classId:"", specialiteCode: v === NO_SPECIALITE ? "" : v })
                   }
                 >
                   <SelectTrigger><SelectValue /></SelectTrigger>
@@ -188,7 +191,7 @@ export function Step2({
               </FormField>
             )}
             {/* vault §04.03 — class assignment within the selected level. */}
-            <FormField label="Classe" hint="Optionnel — filtré par niveau">
+            <FormField label="Classe" hint={year.code ? "Facultatif · "+year.code : "Année active requise"}>
               <Select
                 value={s.classId || NO_CLASS}
                 onValueChange={(v) => update(i, { classId: v === NO_CLASS ? "" : v })}
@@ -197,7 +200,7 @@ export function Step2({
                 <SelectContent>
                   <SelectItem value={NO_CLASS}>Non assignée</SelectItem>
                   {classes
-                    .filter((c) => c.level === s.level && c.gradeYear === s.gradeYear)
+                    .filter(c => acceptsRegistration(c,year.id,gradeLevelFromLevelYear(s.level,s.gradeYear),s.filiereCode,s.specialiteCode))
                     .map((c) => (
                       <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
                     ))}

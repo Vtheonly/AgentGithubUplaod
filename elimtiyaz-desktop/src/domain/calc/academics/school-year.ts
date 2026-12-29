@@ -28,6 +28,12 @@ export function nextSchoolYearCode(code?: string | null): string | null {
   return `${start}-${start + 1}`;
 }
 
+export function previousSchoolYearCode(code: string): string | null {
+  if (!validateSchoolYearCode(code).isValid) return null;
+  const start = Number(code.slice(0,4));
+  return `${start - 1}-${start}`;
+}
+
 /** Validate the school year code format, e.g. "2026-2027". */
 export function validateSchoolYearCode(code: string): ValidationResult {
   if (!code || code.trim().length === 0) {

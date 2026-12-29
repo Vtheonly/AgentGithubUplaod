@@ -252,7 +252,7 @@ export function SchoolYearsTab() {
 
   return (
     <div className="space-y-4">
-      <Card>
+      <Card className="border-0 shadow-sm">
         <CardContent className="p-3 flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-2">
             <Calendar className="size-4 text-muted-foreground ml-1" />
@@ -281,7 +281,7 @@ export function SchoolYearsTab() {
       </Card>
 
       {sorted.length === 0 ? (
-        <Card>
+        <Card className="border-0 shadow-sm">
           <CardContent className="py-12 text-center text-sm text-muted-foreground">
             Aucune année scolaire. Cliquez sur « Nouvelle année » pour créer la
             première.
@@ -372,7 +372,7 @@ function YearCard({
 }) {
   return (
     <Card
-      className={`${year.isArchived ? "opacity-60" : ""} hover:border-primary/40 transition-all cursor-pointer group`}
+      className={`${year.isArchived ? "opacity-60" : ""} border-0 shadow-sm hover:shadow-md transition-all cursor-pointer group`}
       onClick={onOpenDetail}
     >
       <CardContent className="p-4 space-y-3">

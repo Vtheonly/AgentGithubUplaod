@@ -12,6 +12,7 @@ import { evaluateStudentTermPerformance, rankClassPerformance, type GpaClassCont
 
 export interface PromotionCandidate {
   readonly student: Student;
+  readonly sourceClassName?: string | null;
   readonly yearlyGpa: number | null;
   readonly suggestedDecision: PromotionDecision;
   readonly isPassing: boolean;
@@ -96,6 +97,8 @@ export function buildPromotionReviewQueue(input: {
   academicYear: string;
   targetAcademicYear: string;
   passingThreshold?: number;
+  sourceClassName?: string;
+  sourceClassId?: string;
   /** BUG-002: the class context (level/year ids) so Layer-2 configuration
    *  rows can actually match (optional — legacy callers keep the legacy
    *  fallback). */
@@ -103,8 +106,12 @@ export function buildPromotionReviewQueue(input: {
 }): PromotionReviewQueue {
   const threshold = input.passingThreshold ?? DEFAULT_PASSING_GRADE;
 
+  if (!Number.isFinite(threshold) || threshold < 0 || threshold > 20)
+    throw new RangeError("Le seuil de passage doit être compris entre 0 et 20.");
+  const sourceMarks = input.assessments.filter(a => a.academicYear === input.academicYear &&
+    (!input.sourceClassId || a.classId === input.sourceClassId));
   const perStudentEvals = input.students.map((student) => {
-    const studentAssessments = input.assessments.filter((a) => a.studentId === student.id);
+    const studentAssessments = sourceMarks.filter((a) => a.studentId === student.id);
     return evaluateStudentTermPerformance(
       student.id,
       studentAssessments,
@@ -121,7 +128,7 @@ export function buildPromotionReviewQueue(input: {
   const candidates: PromotionCandidate[] = input.students.map((student) => {
     const evalResult = rankMap.get(student.id);
     const gpa = evalResult?.gpa ?? null;
-    const isPass = gpa !== null && gpa >= threshold;
+    const isPass = evalResult?.isPassing ?? false;
 
     const progression = getNextGradeProgression(student.gradeLevel);
 
@@ -139,6 +146,7 @@ export function buildPromotionReviewQueue(input: {
     return {
       student,
       yearlyGpa: gpa,
+      sourceClassName: input.sourceClassName,
       isPassing: isPass,
       suggestedDecision,
       // T-407 fix: a GRADUATED candidate has NO next grade — null, exactly
@@ -200,7 +208,9 @@ export function createAcademicHistoryEntry(
     gradeYear: candidate.student.gradeYear,
     classId: candidate.student.classId,
     className,
-    gpa: candidate.yearlyGpa ?? 0,
+    gpa: candidate.yearlyGpa,
+    filiereCode: candidate.student.filiereCode,
+    specialiteCode: candidate.student.specialiteCode,
     rank: null,
     decision: finalDecision,
     narrative: narrative ?? null,
@@ -259,7 +269,7 @@ export function buildPromotionDecisionPayload(
     );
     if (!isRealId) continue;
 
-    const history = createAcademicHistoryEntry(candidate, completedYear, null, finalDecision);
+    const history = createAcademicHistoryEntry(candidate, completedYear, candidate.sourceClassName ?? null, finalDecision);
     decisions.push({
       student_id: candidate.student.id,
       decision: finalDecision,
