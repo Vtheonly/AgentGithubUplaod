@@ -1,3 +1,4 @@
+import { evaluateStudentTermPerformance } from "../../../domain/calc/academics/gpa";
 /**
  * Tab 2 — Pédagogique (grade book per term + academic history + class summary).
  *
@@ -62,8 +63,7 @@ import {
   downloadPdf,
 } from "../../../infrastructure/receipt-pdf";
 import {
-  computeOverallGpa,
-  computeSubjectAverage,
+
   calculateAttendanceRate,
   DEFAULT_GRADING_RECIPE,
 } from "../../../domain/model/academic";
@@ -126,43 +126,10 @@ export function AcademicTab({
     [studentId],
   );
 
-  const termAssessments = assessments.filter((a) => a.term === term);
-
-  // FIX (§06.03): canonical coefficient-weighted GPA — extracurricular
-  // subjects are excluded and assessments without a computable subject
-  // average are skipped, exactly like `fn_calculate_student_term_gpa`.
-  const gpa = useMemo(
-    () =>
-      computeOverallGpa(
-        termAssessments.map((a) => {
-          const subject = subjects.find((s) => s.id === a.subjectId);
-          return {
-            subjectAverage:
-              a.subjectAverage ??
-              computeSubjectAverage(a.devoir1, a.devoir2, a.examen),
-            // T-345 (ADR-018): the assessment snapshot first (non-retroactive),
-            // then the canonical resolver — ONE rule. The class context
-            // (level + year) is REQUIRED for a configuration row to match
-            // at all (the BUG-002 lesson) — without it every assessment
-            // silently fell to the legacy subject columns.
-            coefficient:
-              a.coefficient ||
-              resolveSubjectConfiguration({
-                subject,
-                configurations: subjectConfigurations,
-                academicLevelId: assignedClass?.academicLevelId ?? null,
-                academicYearId: assignedClass?.academicYearId ?? null,
-              }).coefficient,
-            isExtracurricular: subject?.isExtracurricular ?? false,
-          };
-        }),
-      ),
-    // BUG-016 (E2.6): subjectConfigurations was missing from the deps — the
-    // memo read it inside resolveSubjectConfiguration (line ~147) but never
-    // re-ran when a configuration landed, so the GPA rendered stale until
-    // some OTHER dep happened to change.
-    [termAssessments, subjects, subjectConfigurations],
-  );
+  const termAssessments = assessments.filter(a => a.term === term && (!assignedClass ||
+    (a.classId === assignedClass.id && a.academicYear === assignedClass.academicYear)));
+  const gpa = evaluateStudentTermPerformance(studentId, termAssessments, subjects,
+    subjectConfigurations, undefined, {...assignedClass, direction: assignedClass?.filiereCode || "general"}).gpa;
 
   // BUG-016 (E2.6): the formula caption must DERIVE from the recipes in
   // play, not hardcode the default — a subject configured with custom
@@ -177,6 +144,7 @@ export function AcademicTab({
         const recipe = resolveSubjectConfiguration({
           subject,
           configurations: subjectConfigurations,
+          direction: assignedClass?.filiereCode || "general",
           academicLevelId: assignedClass?.academicLevelId ?? null,
           academicYearId: assignedClass?.academicYearId ?? null,
         }).gradingRecipe;
@@ -204,7 +172,7 @@ export function AcademicTab({
   function handleNavigateToPedagogique() {
     if (onClose) onClose();
     if (assignedClass) {
-      navigate(`/academics/class/${assignedClass.id}?studentId=${studentId}`);
+      navigate(`/academics/class/${assignedClass.id}?studentId=${studentId}&tab=grades&term=${term}`);
     } else {
       navigate(`/academics`);
       toast.showInfo(
@@ -277,7 +245,7 @@ export function AcademicTab({
                 {student?.filiereCode && student.filiereCode !== "general"
                   ? ` · ${trackLabelFr(student.filiereCode)}${student.specialiteCode ? ` — ${trackLabelFr(student.specialiteCode)}` : ""}`
                   : ""}{" "}
-                · Année scolaire {assignedClass?.academicYear ?? "2025-2026"}
+                · Année scolaire {assignedClass?.academicYear ?? "—"}
               </p>
             </div>
 

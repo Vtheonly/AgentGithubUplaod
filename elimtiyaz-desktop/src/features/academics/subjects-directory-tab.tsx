@@ -133,12 +133,13 @@ export function SubjectsDirectoryTab() {
           <span className="font-mono text-xs bg-primary/10 text-primary rounded px-1.5 py-0.5">
             {s.code}
           </span>
-          <span className="font-medium">{s.name}</span>
+          <div className="min-w-0"><span className="block font-medium">{s.name}</span>
           {s.nameAr && (
-            <span className="text-xs text-muted-foreground" dir="rtl">
+            <span className="school-arabic block text-sm text-muted-foreground" lang="ar" dir="rtl">
               {s.nameAr}
             </span>
           )}
+          </div>
         </div>
       ),
     },
@@ -294,7 +295,7 @@ export function SubjectsDirectoryTab() {
             {(Object.keys(disciplines) as Discipline[]).map(code => {
               const exists = subjects.some(s => s.isActive && matchesDiscipline(s,code));
               return <option key={code} value={code} disabled={exists}>
-                {disciplines[code][0]} · {disciplines[code][2]}{code === "ESP" && " (à confirmer)"}{exists && " — existe déjà"}
+                {disciplines[code][0]}{code === "ESP" && " (à confirmer)"}{exists && " — existe déjà"}
               </option>;
             })}
           </select>

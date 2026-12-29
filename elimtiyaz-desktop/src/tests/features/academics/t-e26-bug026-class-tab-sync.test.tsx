@@ -134,4 +134,11 @@ describe("E2.6 / BUG-026 — ClassDetailPage ?tab= syncs on same-page navigation
       expect(selectedTabName()).toContain("Élèves");
     });
   });
+
+  it.each(["suivi","notes","grades"])("opens one gradebook for ?tab=%s", async tab => {
+    renderAt(`/academics/class/${CLASS_ID}?tab=${tab}`);
+    await waitFor(() => expect(selectedTabName()).toContain("Notes et suivi"));
+    expect(screen.getAllByRole("tab", {name:/Notes|Suivi/i})).toHaveLength(1);
+    expect(screen.getAllByText("Carnet de classe")).toHaveLength(1);
+  });
 });

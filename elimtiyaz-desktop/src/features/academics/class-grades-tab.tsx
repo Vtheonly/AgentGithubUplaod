@@ -1,257 +1,204 @@
-// ============================================================================
-// FILE: src/features/academics/class-grades-tab.tsx
-// ============================================================================
-import { tableLabel } from "../../shared/ui/table-label";
-import { useState, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { GraduationCap, Plus, BookOpen } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { Download, Pencil, Search, ArrowLeft, ArrowRight, Languages } from "lucide-react";
 import { useRepositories } from "../../app/providers/repository-provider";
 import { useObservable } from "../../shared/hooks/use-observable";
-import { resolveSubjectConfiguration } from "../../domain/calc/academics/subject-config";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "../../shared/ui/card";
-import { Badge } from "../../shared/ui/badge";
 import { Button } from "../../shared/ui/button";
-import { EmptyState } from "../../shared/layout/state-views";
-import { StatusChip } from "../../shared/ui/status-chip";
 import { formatDate } from "../../core/format/date";
-import type { AcademicLevel } from "../../domain/model/student";
+import { buildRegister, cellKey, terms, type SchoolRegister } from "../../domain/calc/academics/followup";
+import { indicatorNames, courseLabel, disciplines, matchesDiscipline, templateFor } from "../../domain/model/school-followup";
+import { useClassFollowup } from "./class-followup";
 
-export function ClassGradesTab({ classId }: { classId: string }) {
+type Sources = Parameters<typeof buildRegister>;
+type Access = {canGrade:boolean; user?:string; studentId?:string|null; initialTerm?:string|null; initialCourse?:string|null};
+type Props = Access & {
+  cls: Sources[0]; students: Sources[1]; assignments: Sources[2];
+  subjects: Sources[3]; configs: Sources[4];
+};
+
+export function ClassGradesTab({cls, students, assignments, subjects, configs, ...access}: Props) {
   const repos = useRepositories();
+  const assessments = useObservable(() => repos.grades.observeForClass(cls.id, cls.academicYear),
+    [cls.id, cls.academicYear]);
+  const register = useMemo(() => buildRegister(cls, students, assignments, subjects, configs, assessments),
+    [cls, students, assignments, subjects, configs, assessments]);
+  return <GradeBook register={register} {...access} />;
+}
+
+const number = new Intl.NumberFormat("fr-DZ", {maximumFractionDigits:2});
+const mark = (n?: number | null) => n == null ? "—" : number.format(n);
+const field = "min-w-0 max-w-full rounded-lg bg-muted/65 px-3 py-2 text-sm";
+export function GradeBook({register, user, studentId, initialTerm, initialCourse, canGrade}: Access & {register:SchoolRegister}) {
+  const {cls, rows, courses, missing} = register;
+  const {i18n} = useTranslation();
+  const [language, setLanguage] = useState<"fr"|"ar">();
+  const ar = (language ?? i18n.language?.split("-")[0]) === "ar";
+  const t = (fr:string, arabic:string) => ar ? arabic : fr;
   const navigate = useNavigate();
-  const [activeTerm, setActiveTerm] = useState<"T1" | "T2" | "T3">("T1");
+  const model = templateFor(cls);
+  const [courseId, select] = useState(initialCourse ?? "");
+  const course = courses.find(c => c.id === courseId) ?? courses[0];
+  const [student, choose] = useState(studentId);
+  const [search, filter] = useState("");
+  const [group, setGroup] = useState(-1);
+  const [term, changeTerm] = useState(Math.max(0, terms.findIndex(v => v === initialTerm)));
+  useEffect(() => {choose(studentId);},[studentId]);
+  useEffect(() => {changeTerm(Math.max(0, terms.findIndex(v => v === initialTerm)));},[initialTerm]);
+  const current = rows.find(s => s.id === student);
+  const visible = rows.filter(s => (s.name+" "+s.code).toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
+  const {data, ready, failed, pending, exporting, exportError, edit, download} = useClassFollowup(register,user);
+  const labels = indicatorNames(ar);
+  const termName = (i:number) => t("Trimestre "+(i+1),["الفصل الأول","الفصل الثاني","الفصل الثالث"][i]);
+  const records = rows.flatMap(s => s.results[term].records);
+  const scores = records.flatMap(r => r.subjectAverage == null ? [] : [r.subjectAverage]);
+  const mean = scores.length ? scores.reduce((sum,n) => sum+n,0)/scores.length : null;
+  const passing = scores.filter(n => n>=10).length;
+  const summary = [
+    [t("Évaluations de la classe","تقييمات القسم"),records.length],
+    [t("Moyenne des notes","متوسط العلامات"),mark(mean)],
+    [t("Notes ≥ 10 / 20","عشر نقاط فأكثر"), passing],
+    [t("Notes < 10 / 20","أقل من عشر نقاط"),scores.length-passing],
+  ];
+  const back = t("Toute la classe","كل القسم");
+  const components = [t("Devoir 1","الفرض الأول"),t("Devoir 2","الفرض الثاني"),t("Contrôle continu","التقويم المستمر"),t("Examen","الاختبار")];
+  const result = t("Moyenne","المعدل");
+  const local = t("Suivi annuel","المتابعة السنوية");
+  const lang = t("fr","ar");
+  const enter = () => {
+    const query = new URLSearchParams({term:terms[term]});
+    if (current) query.set("studentId",current.id);
+    navigate(`/academics/class/${cls.id}/grades/${course.id}?${query}`);
+  };
 
-  const cls = useObservable(() => repos.classes.observeById(classId), [classId]);
-  const assessments = useObservable(() => repos.grades.observeForClass(classId), [classId]);
-  const allSubjects = useObservable(() => repos.subjects.observe(), []);
-  const classSubjects = useObservable(() => repos.subjects.observeByClass(classId), [classId]);
-
-  // T-345 (ADR-018): the coefficient comes from the ONE canonical resolver
-  // (configuration context -> legacy directory -> default); the catalogue is
-  // config-driven when no class-subject assignments exist.
-  const subjectConfigurations = useObservable(
-    () => repos.subjects.observeConfigurations(),
-    [],
-  );
-  const levelSubjects = useMemo(() => {
-    const classLevelId = cls?.academicLevelId ?? null;
-    const classYearId = cls?.academicYearId ?? null;
-    const resolveCoef = (sub: typeof allSubjects[number]): number =>
-      resolveSubjectConfiguration({
-        subject: sub,
-        configurations: subjectConfigurations,
-        academicLevelId: classLevelId,
-        academicYearId: classYearId,
-      }).coefficient;
-    if (classSubjects.length > 0) {
-      return classSubjects.map((cs) => {
-        const s = allSubjects.find((sub) => sub.id === cs.subjectId);
-        return {
-          id: cs.subjectId,
-          name: s?.name ?? cs.subjectId,
-          code: s?.code ?? "",
-          coefficient: s ? resolveCoef(s) : cs.coefficient,
-        };
-      });
-    }
-    const configDriven = allSubjects.filter((s) =>
-      subjectConfigurations.some(
-        (c) =>
-          c.subjectId === s.id &&
-          c.academicLevelId === classLevelId &&
-          c.academicYearId === classYearId &&
-          c.isActive,
-      ),
-    );
-    if (configDriven.length > 0) {
-      return configDriven.map((s) => ({
-        id: s.id,
-        name: s.name,
-        code: s.code,
-        coefficient: resolveCoef(s),
-      }));
-    }
-    const level = cls?.level as AcademicLevel;
-    const levelSubjs = allSubjects.filter((s) => s.level === level);
-    return (levelSubjs.length > 0 ? levelSubjs : allSubjects).map((s) => ({
-      id: s.id,
-      name: s.name,
-      code: s.code,
-      coefficient: resolveCoef(s),
-    }));
-  }, [classSubjects, allSubjects, subjectConfigurations, cls?.academicLevelId, cls?.academicYearId, cls?.level]);
-
-  const filteredAssessments = assessments.filter((a) => a.term === activeTerm);
-
-  const bySubject = new Map<string, typeof assessments>();
-  for (const a of filteredAssessments) {
-    if (!bySubject.has(a.subjectId)) bySubject.set(a.subjectId, []);
-    bySubject.get(a.subjectId)!.push(a);
-  }
-
-  const latestPerSubject = Array.from(bySubject.entries()).map(([subjectId, list]) => {
-    const sorted = list.slice().sort(
-      (a, b) => new Date(b.enteredAt).getTime() - new Date(a.enteredAt).getTime(),
-    );
-    return { subjectId, latest: sorted[0], count: list.length };
-  });
-
-  const validAverages = filteredAssessments
-    .map((a) => a.subjectAverage)
-    .filter((v): v is number => v != null);
-  const classAvg = validAverages.length > 0
-    ? validAverages.reduce((s, v) => s + v, 0) / validAverages.length
-    : null;
-  const passingCount = validAverages.filter((v) => v >= 10).length;
-  const failingCount = validAverages.filter((v) => v < 10).length;
-
-  return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between pb-3 flex-wrap gap-2">
-        <div>
-          <CardTitle className="text-sm flex items-center gap-2">
-            <GraduationCap className="h-4 w-4 text-primary" /> Notes et Moyennes — Trimestre {activeTerm}
-          </CardTitle>
-          <CardDescription>
-            {filteredAssessments.length > 0
-              ? `${filteredAssessments.length} évaluation(s) · ${latestPerSubject.length} matière(s) · Moyenne classe: ${classAvg != null ? classAvg.toFixed(2) : "—"}/20`
-              : "Aucune note saisie pour ce trimestre"}
-          </CardDescription>
+  return <section lang={lang} dir={ar?"rtl":"ltr"} className="school-register min-w-0 space-y-5 rounded-2xl bg-card p-4 text-sm sm:p-6">
+    <header className="flex flex-wrap items-center justify-between gap-3">
+      <div className="min-w-0">
+        <h2 className="text-lg font-semibold">{t("Carnet de classe","دفتر القسم")}</h2>
+        <div className="flex flex-wrap gap-x-3 text-muted-foreground">
+          <bdi className="break-words">{cls.name}</bdi><bdi>{cls.academicYear}</bdi>
+          <span>{t("Élèves","التلاميذ")} {rows.length}</span><span>{t("Matières","المواد")} {courses.length}</span>
         </div>
-
-        <div className="flex items-center gap-2">
-          <div className="flex gap-1 bg-muted/40 p-1 rounded-md border border-border">
-            {(["T1", "T2", "T3"] as const).map((t) => (
-              <button
-                key={t}
-                type="button"
-                onClick={() => setActiveTerm(t)}
-                className={`px-2.5 py-1 text-xs font-semibold rounded transition-colors ${
-                  activeTerm === t
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                Trimestre {t}
-              </button>
-            ))}
-          </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" variant="ghost" onClick={() => setLanguage(ar?"fr":"ar")}>
+          <Languages className="size-4"/><span lang={ar?"fr":"ar"}>{ar?"Français":"العربية"}</span>
+        </Button>
+        {user && <Button variant="secondary" size="sm" disabled={!ready || !course || !rows.length || !!missing || exporting || !!pending} onClick={() => download(ar)}>
+          <Download className="size-4"/>{t("Exporter la classe","تصدير القسم")}
+        </Button>}
+      </div>
+    </header>
+    {!current && <>
+    <div className="flex flex-wrap gap-2" role="group" aria-label={t("Trimestre","الفصل")}>
+      {terms.map((v,i) => <button key={v} aria-pressed={term===i} onClick={() => changeTerm(i)}
+        className={"rounded-full px-4 py-2 text-sm font-medium "+(term===i?"bg-primary text-primary-foreground":"bg-muted/60 text-muted-foreground hover:text-foreground")}>{termName(i)}</button>)}
+    </div>
+    <div className="grid grid-cols-2 gap-4 rounded-xl bg-muted/40 p-4 sm:grid-cols-4">
+      {summary.map(([name,value],i) => <div key={name}>
+        <p className="text-xs text-muted-foreground">{name}</p>
+        <strong className={"mt-1 block text-xl tabular-nums "+["","text-primary","text-status-success","text-status-danger"][i]}>{value}</strong>
+      </div>)}
+    </div>
+    </>}
+    {user && !current && model && <details className="text-sm">
+      <summary className="cursor-pointer font-medium text-primary">{t("Comparer au programme de référence","مقارنة بالبرنامج المرجعي")}</summary>
+      <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{model.subjects.map(d => {
+        const matches = courses.filter(c => matchesDiscipline(c,d));
+        const status = model.warning || d==="ESP" || matches.length>1 ? t("À vérifier","للمراجعة") :
+          matches.length ? t("Présente","موجودة") : t("À rapprocher","للمطابقة");
+        return <li key={d} className="flex flex-wrap justify-between gap-1 rounded-lg bg-muted/40 px-3 py-2">
+          {disciplines[d][ar?1:0]}<span className="text-muted-foreground">{status}</span></li>;
+      })}</ul>
+    </details>}
+    {model?.warning && <p role="alert">{t(model.warning,"يرجى مراجعة مواد التسيير والاقتصاد لأنها تطابق مواد التقني الرياضي في الملف.")}</p>}
+    {!!missing && <p role="alert">{t("Vérifiez les matières manquantes avant l’export.","يرجى مراجعة المواد الناقصة قبل التصدير.")}</p>}
+    {failed && <p role="alert" className="text-destructive">{t("Stockage indisponible ou conflit. Exportez les saisies avant de rouvrir le carnet.","تعذر الحفظ أو حدث تعارض. صدّر البيانات قبل إعادة فتح الدفتر.")}</p>}
+    {exportError && <p role="alert">{t("Échec de l’export Excel.","تعذر تصدير الملف.")}</p>}
+    {!course ? <p>{t("Ajoutez une matière à cette classe.","أضف مادة إلى هذا القسم.")}</p> : <>
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="min-w-0 flex-1 basis-52 text-xs font-medium">{t("Matière","المادة")}
+          <select className={field+" mt-1 block w-full"} value={course.id} onChange={e => select(e.target.value)}>
+            {courses.map(c => <option key={c.id} value={c.id}>{courseLabel(c,ar)}</option>)}
+          </select>
+        </label>
+        {!current && user && <label className="min-w-0 flex-1 basis-48 text-xs font-medium">{t("Affichage","العرض")}
+          <select className={field+" mt-1 block w-full"} value={group} onChange={e => setGroup(Number(e.target.value))}>
+            <option value={-1}>{t("Notes détaillées","العلامات المفصلة")}</option>
+            <optgroup label={local}>{labels.map((name,i) => <option key={i} value={i}>{name}</option>)}</optgroup>
+          </select>
+        </label>}
+        {!current && <label className="relative min-w-0 flex-1 basis-48"><Search className="absolute start-3 top-2.5 size-4 text-muted-foreground"/>
+          <input className={field+" w-full ps-9"} aria-label={t("Rechercher un élève","بحث عن تلميذ")} placeholder={t("Nom ou matricule","الاسم أو الرقم")} value={search} onChange={e => filter(e.target.value)} />
+        </label>}
+        {canGrade && course.editable && <Button onClick={enter}><Pencil className="size-4"/>{t("Saisir les notes","إدخال العلامات")}</Button>}
+      </div>
+      <div className="flex flex-wrap gap-x-4 text-xs text-muted-foreground">
+        <bdi>{course.teacher || t("Enseignant non renseigné","الأستاذ غير محدد")}</bdi>
+        {course.hours != null && <span>{course.hours} {t("h par semaine","ساعة أسبوعيا")}</span>}
+        <span>{t("Coefficient","المعامل")} {course.coefficient}</span>
+      </div>
+      {current ? <div className="space-y-4">
+        <button className="flex items-center gap-2 text-primary" onClick={() => choose(null)}>
+          {ar?<ArrowRight className="size-4"/>:<ArrowLeft className="size-4"/>}{back}</button>
+        <h3 className="break-words text-lg font-semibold"><bdi>{current.name}</bdi> <small className="font-normal text-muted-foreground"><bdi>{current.code}</bdi></small></h3>
+        <div className="grid gap-2 sm:grid-cols-3">
+          {current.results.map((r,i) => <button key={r.term} onClick={() => changeTerm(i)}
+            className={"rounded-xl p-3 text-start "+(term===i?"bg-primary/10 text-primary":"bg-muted/50")}>
+            <div className="flex flex-wrap items-center justify-between gap-1">{termName(i)}<strong className="text-lg">{mark(r.marks.get(course.id))}</strong></div>
+            <span className="text-xs">{t("Moyenne générale","المعدل العام")} {mark(r.average)}</span>
+          </button>)}
         </div>
-      </CardHeader>
-
-      <CardContent>
-        {filteredAssessments.length === 0 ? (
-          <div className="space-y-4 py-6 text-center">
-            <EmptyState
-              title={`Aucune note pour le trimestre ${activeTerm}`}
-              description="Sélectionnez une matière ci-dessous pour procéder à la saisie des notes de la classe."
-            />
-            <div className="flex flex-wrap items-center justify-center gap-2 max-w-lg mx-auto">
-              {levelSubjects.map((s) => (
-                <Button
-                  key={s.id}
-                  size="sm"
-                  variant="outline"
-                  onClick={() => navigate(`/academics/class/${classId}/grades/${s.id}`)}
-                >
-                  <Plus className="h-3.5 w-3.5 mr-1" /> Noter {s.name}
-                </Button>
-              ))}
-            </div>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            <div className="grid grid-cols-3 gap-3">
-              <div className="rounded-md border border-border p-3 text-center bg-surface-panel/40">
-                <p className="text-xs uppercase tracking-wide text-muted-foreground">Évaluations ({activeTerm})</p>
-                <p className="text-2xl font-mono font-bold mt-1">{filteredAssessments.length}</p>
-              </div>
-              <div className="rounded-md border border-status-success/30 bg-status-success/5 p-3 text-center">
-                <p className="text-xs uppercase tracking-wide text-status-success">≥ 10/20 (Admis)</p>
-                <p className="text-2xl font-mono font-bold text-status-success mt-1">{passingCount}</p>
-              </div>
-              <div className="rounded-md border border-status-danger/30 bg-status-danger/5 p-3 text-center">
-                <p className="text-xs uppercase tracking-wide text-status-danger">&lt; 10/20 (Ajournés)</p>
-                <p className="text-2xl font-mono font-bold text-status-danger mt-1">{failingCount}</p>
-              </div>
-            </div>
-
-            <div role="region" aria-label={tableLabel("grades")} tabIndex={0}
-              className="min-w-0 max-w-full focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring rounded-md border border-border overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-muted/30 text-xs uppercase text-muted-foreground">
-                  <tr>
-                    <th className="text-left p-2.5">Matière</th>
-                    <th className="text-center p-2.5">Devoir 1</th>
-                    <th className="text-center p-2.5">Devoir 2</th>
-                    <th className="text-center p-2.5">Examen</th>
-                    <th className="text-center p-2.5">Coef.</th>
-                    <th className="text-center p-2.5">Moyenne</th>
-                    <th className="text-center p-2.5">Date saisie</th>
-                    <th className="text-right p-2.5">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {latestPerSubject.map(({ subjectId, latest }) => {
-                    const subj = allSubjects.find((s) => s.id === subjectId);
-                    const passing = latest.subjectAverage != null && latest.subjectAverage >= 10;
-                    return (
-                      <tr key={subjectId} className="hover:bg-accent/5">
-                        <td className="p-2.5 font-medium">
-                          <div className="flex items-center gap-2">
-                            <BookOpen className="h-3.5 w-3.5 text-muted-foreground" />
-                            <span>{subj?.name ?? subjectId}</span>
-                            {subj?.code && <Badge variant="outline" className="text-[10px] font-mono">{subj.code}</Badge>}
-                          </div>
-                        </td>
-                        <td className="p-2.5 text-center font-mono">{latest.devoir1 ?? "—"}</td>
-                        <td className="p-2.5 text-center font-mono">{latest.devoir2 ?? "—"}</td>
-                        <td className="p-2.5 text-center font-mono">{latest.examen ?? "—"}</td>
-                        <td className="p-2.5 text-center text-muted-foreground font-mono">{latest.coefficient}</td>
-                        <td className="p-2.5 text-center">
-                          {latest.subjectAverage != null ? (
-                            <StatusChip
-                              label={`${latest.subjectAverage.toFixed(2)} / 20`}
-                              tone={passing ? "success" : "danger"}
-                            />
-                          ) : "—"}
-                        </td>
-                        <td className="p-2.5 text-center text-xs text-muted-foreground">
-                          {formatDate(latest.enteredAt)}
-                        </td>
-                        <td className="p-2.5 text-right">
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="h-7 text-xs"
-                            onClick={() => navigate(`/academics/class/${classId}/grades/${subjectId}`)}
-                          >
-                            Modifier
-                          </Button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="flex justify-end pt-2">
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  // Go back to the class Notes tab so the teacher picks a
-                  // matière there — never silently jump to the first subject.
-                  navigate(`/academics/class/${classId}?tab=notes`);
-                }}
-              >
-                <Plus className="h-4 w-4 mr-1" /> Choisir une autre matière
-              </Button>
-            </div>
-          </div>
-        )}
-      </CardContent>
-    </Card>
-  );
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {components.map((label,i) => {
+            const a = current.results[term].records.find(r => r.subjectId===course.id);
+            return <div key={label}><dt className="text-xs text-muted-foreground">{label}</dt>
+              <dd className="font-semibold">{mark([a?.devoir1,a?.devoir2,a?.cc,a?.examen][i])}</dd></div>;
+          })}
+        </dl>
+        {user && <fieldset disabled={!ready || failed} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <legend className="mb-3 font-semibold">{local}</legend>
+          {labels.map((name,i) => {
+            const key = cellKey(current.id,course.id,i);
+            return <label className="min-w-0 text-sm" key={key}>{name}
+              <input dir="auto" className={field+" mt-1 w-full"} value={data[key] ?? ""} maxLength={32767} onChange={e => edit(key,e.target.value)}/>
+            </label>;
+          })}
+          <label className="col-span-full">{t("Observations générales","ملاحظات عامة")}
+            <textarea dir="auto" className={field+" mt-1 w-full"} value={data[cellKey(current.id)] ?? ""} maxLength={32767} onChange={e => edit(cellKey(current.id),e.target.value)}/>
+          </label>
+        </fieldset>}
+      </div> : !visible.length ? <p>{t("Aucun élève trouvé.","لم يتم العثور على تلميذ.")}</p> :
+      <div className="overflow-auto" role="region" aria-label={t("Notes de la classe","علامات القسم")} tabIndex={0}>
+        <table className="w-full text-start text-sm tabular-nums">
+          <thead className="bg-muted/50 text-xs text-muted-foreground"><tr>
+            <th className="text-start">{t("Élève","التلميذ")}</th>
+            {(group<0 ? [...components,result,t("Saisie","تاريخ الإدخال")] :
+              [labels[group],...terms.map((_,i)=>termName(i))]).map(h => <th key={h}>{h}</th>)}
+          </tr></thead>
+          <tbody className="divide-y divide-border/50">{visible.map(s => {
+            const key = cellKey(s.id,course.id,group);
+            const a = s.results[term].records.find(r => r.subjectId===course.id);
+            return <tr key={s.id} className="text-center hover:bg-muted/30">
+              <td className="min-w-40 text-start"><button className="text-start font-medium text-primary hover:underline" onClick={() => choose(s.id)}>
+                <bdi>{s.name}</bdi><bdi className="block text-xs font-normal text-muted-foreground">{s.code}</bdi></button></td>
+              {group<0 ? <>
+                <td>{mark(a?.devoir1)}</td><td>{mark(a?.devoir2)}</td><td>{mark(a?.cc)}</td><td>{mark(a?.examen)}</td>
+                <td className="font-semibold">{mark(a?.subjectAverage)}</td><td className="text-xs">{a?.enteredAt ? formatDate(a.enteredAt) : "—"}</td>
+              </> : <>
+                <td><input dir="auto" disabled={!ready || failed} maxLength={32767} className={field+" min-w-32 w-full"}
+                  aria-label={labels[group]+" · "+s.name+" · "+s.code} value={data[key] ?? ""} onChange={e => edit(key,e.target.value)} /></td>
+                {s.results.map(r => <td key={r.term}>{mark(r.marks.get(course.id))}</td>)}
+              </>}
+            </tr>;
+          })}</tbody>
+        </table>
+      </div>}
+    </>}
+    {user && <footer className="space-y-1 text-xs text-muted-foreground">
+      <p>{t("Le suivi annuel ne modifie ni les notes ni l’appel.","لا تغيّر المتابعة السنوية العلامات أو سجل الحضور.")}</p>
+      <p role="status">{failed ? t("Saisie suspendue","الإدخال متوقف") : !ready ? t("Chargement…","جار التحميل…") : pending ?
+        t("Enregistrement…","جار الحفظ…") : t("Suivi enregistré sur ce poste pour votre compte.","حُفظت المتابعة على هذا الجهاز لحسابك.")}</p>
+    </footer>}
+  </section>;
 }

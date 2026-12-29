@@ -78,3 +78,17 @@ export function matchesDiscipline(subject: Pick<Subject,"name"|"nameAr">, code: 
   const labels = disciplines[code].map(normalize);
   return [subject.name,subject.nameAr].some(n => n && labels.includes(normalize(n)));
 }
+
+// Display wording is distinct from the exact workbook spellings used for parity.
+const arabicIndicators = ["التقويم التشخيصي","الكراس","المشاركة","الواجبات","السلوك","الاختبارات الكتابية","الاختبارات الشفهية","الغيابات"];
+
+export function indicatorNames(ar: boolean) {
+  return indicators.map(([fr],i) => ar ? arabicIndicators[i] : i===3 ? "Devoirs" : fr);
+}
+
+export function courseLabel(course: Pick<Subject,"name"|"nameAr">, ar:boolean) {
+  if (!ar) return course.name;
+  if (course.nameAr) return course.nameAr;
+  const alias = (Object.keys(disciplines) as Discipline[]).find(d => matchesDiscipline(course,d));
+  return alias ? disciplines[alias][1] : course.name;
+}

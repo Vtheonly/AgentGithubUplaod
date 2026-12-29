@@ -13,16 +13,26 @@ Aucune identité incomplète ne sert à créer un dossier.
 2. Dans le répertoire des matières, utiliser « Créer depuis le suivi du lycée »
    si nécessaire. Vérifier le code, le coefficient et le seuil avant de valider.
    Affecter les matières, les enseignants et les horaires à la classe.
-3. Ouvrir la classe puis **Suivi pédagogique** avec le droit de saisie des notes.
-   Le volet Programme compare les noms français et arabes aux intitulés
+3. Ouvrir la classe puis **Notes et suivi** avec le droit de saisie des notes.
+   Le volet « Comparer au programme de référence » compare les noms français et arabes aux intitulés
    du modèle. Il ne crée aucune affectation. Les matières locales restent disponibles.
-4. Choisir une matière. Utiliser la fiche individuelle ou le mode Classe pour
-   saisir le même indicateur pour plusieurs élèves. Les observations générales
+4. Choisir une matière et un trimestre. Cliquer sur le nom pour ouvrir la fiche
+   individuelle ou choisir un indicateur dans Affichage pour toute la classe. Les observations générales
    suivent l’élève dans la classe, indépendamment de la matière.
 5. Exporter la classe entière, même après une recherche. Le fichier contient
-   la grille annuelle de droite à gauche et la liste des matières avec
+   la grille annuelle dans la langue du carnet et la liste des matières avec
    enseignants, heures hebdomadaires et coefficients disponibles. Conserver
    ce fichier nominatif dans un emplacement autorisé par l’établissement.
+
+Le sélecteur de langue du carnet bascule entre le français et l’arabe.
+Les libellés et le sens de lecture du fichier Excel suivent ce choix. Les noms
+et observations restent tels que saisis. La police arabe Noto Kufi Arabic
+est disponible hors ligne.
+
+Les liens existants vers les onglets notes, grades et suivi ouvrent le même
+carnet. Le bouton « Plus de détails » de la fiche pédagogique ouvre le carnet
+sur l’élève et le trimestre choisis. « Saisir les notes » ouvre la grille officielle.
+Les comptes sans droit de saisie voient les résultats sans les annotations privées.
 
 ## Lecture de la source
 

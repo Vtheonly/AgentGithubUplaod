@@ -80,6 +80,12 @@ it("exports RTL, all subjects and terms, preserving zeros and excluding other ye
   await wb.xlsx.load(bytes.buffer as ArrayBuffer);
   const ws = wb.worksheets[0];
   expect(ws.views[0].rightToLeft).toBe(true);
+  expect(ws.getCell("C2").text).toBe("التقويم التشخيصي");
+  const french = new ExcelJS.Workbook();
+  const fr = await exportFollowup(register,{},false);
+  await french.xlsx.load(fr.buffer as ArrayBuffer);
+  expect(french.worksheets[0].views[0].rightToLeft).toBeFalsy();
+  expect(french.worksheets[0].getCell("C2").text).toBe("Diagnostic");
   expect(ws.getRow(4).getCell(18).text).toBe("2");
   expect([19,20,21,24,27,28].map(n=>ws.getCell(4,n).value)).toEqual([0,12,8,null,null,"=texte"]);
   expect(wb.worksheets[1].getCell("D2").text).toBe("Prof");

@@ -227,9 +227,8 @@
   body {
     background-color: var(--surface-background);
     color: hsl(var(--foreground));
-    /* T-388: local @fontsource bundles — Arabic codepoints in LTR screens fall
-       back to IBM Plex Sans Arabic (same face the RTL layout uses, offline). */
-    font-family: "Inter", "IBM Plex Sans Arabic", system-ui, sans-serif;
+    /* The Kufi subset covers Arabic only. Latin labels retain Inter. */
+    font-family: "School Kufi", "Inter", "IBM Plex Sans Arabic", system-ui, sans-serif;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -237,9 +236,7 @@
   }
 
   [dir="rtl"] {
-    /* T-388 (I18N-501): IBM Plex Sans Arabic replaces Noto Sans Arabic — clean,
-     professional Arabic with matched Latin, bundled locally for offline Electron. */
-    font-family: "IBM Plex Sans Arabic", "Inter", sans-serif;
+    font-family: "School Kufi", "Inter", "IBM Plex Sans Arabic", sans-serif;
   }
 
   ::-webkit-scrollbar {
@@ -446,3 +443,22 @@ body {
 /* T-531/T-589: preserve the canonical mark without an opaque canvas box. */
 .brand-particle-fallback { opacity: 1; pointer-events: none; }
 .brand-particle-field:has(canvas[data-particles-ready="true"]) > .brand-particle-fallback { opacity: 0; }
+
+/* Only Arabic glyphs use Kufi. Keep numerals and French labels in Inter. */
+@font-face {
+  font-family: "School Kufi";
+  src: url("./assets/fonts/kufi-ar.woff") format("woff");
+  font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
+}
+.school-register, .school-arabic {
+  font-family: "School Kufi", "Inter", "IBM Plex Sans Arabic", sans-serif;
+}
+.school-register:lang(ar), .school-arabic { line-height: 2; letter-spacing: normal; }
+.school-register :is(input, textarea, select, button) { font-family: inherit; }
+.school-register :is(td, th) { padding: .8rem .75rem; }
+.school-register th { font-weight: 500; }
+.school-register :is(input, textarea, select, button):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+}

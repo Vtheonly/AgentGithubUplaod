@@ -363,7 +363,6 @@ export function ClassSubjectsTab({ classId }: { classId: string }) {
                 {levelSubjects.map((s) => (
                   <SelectItem key={s.id} value={s.id}>
                     {s.name} ({s.code}) · coef {s.coefficient}
-                    {model && s.nameAr && " · " + s.nameAr}
                     {model && !model.warning && model.subjects.some(d => d !== "ESP" && matchesDiscipline(s,d)) && " · Suivi lycée"}
                   </SelectItem>
                 ))}

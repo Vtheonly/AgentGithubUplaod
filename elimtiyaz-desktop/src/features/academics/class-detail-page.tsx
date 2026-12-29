@@ -20,12 +20,12 @@ import { useRepositories } from "../../app/providers/repository-provider";
 import { useAuth } from "../../app/providers/auth-provider";
 import { useToast } from "../../app/providers/toast-provider";
 import { useObservable } from "../../shared/hooks/use-observable";
-import { resolveSubjectConfiguration } from "../../domain/calc/academics/subject-config";
+
 import { can } from "../../core/rbac/session";
 import {
   GRADE_LEVEL_LABELS_FR,
   LEVEL_LABELS_FR,
-  type AcademicLevel,
+
 } from "../../domain/model/student";
 import { PageHeader } from "../../shared/layout/page-header";
 import { cn } from "../../shared/ui/cn";
@@ -55,7 +55,7 @@ import { Textarea } from "../../shared/ui/textarea";
 import { Permission } from "../../core/rbac/permissions";
 import { ClassSubjectsTab } from "./class-subjects-tab";
 import { ClassAttendanceTab } from "./class-attendance-tab";
-import { ClassFollowup } from "./class-followup";
+
 import { ClassGradesTab } from "./class-grades-tab";
 // T-474: the shared student multi-select (the owner's class-roster mandate).
 import { ClassStudentMultiSelect } from "./placement/class-student-multi-select";
@@ -71,7 +71,7 @@ import type {
   PromotionCycleClass,
 } from "../../domain/model/promotion-cycle";
 
-const NO_SUBJECT = "__pick__";
+
 
 export function ClassDetailPage() {
   const { classId } = useParams<{ classId: string }>();
@@ -85,10 +85,9 @@ export function ClassDetailPage() {
   const initialTab =
     tabParam === "subjects" ||
     tabParam === "attendance" ||
-    tabParam === "suivi" ||
     tabParam === "grades"
       ? tabParam
-      : tabParam === "notes"
+      : tabParam === "notes" || tabParam === "suivi"
         ? "grades"
         : "students";
   const [activeTab, setActiveTab] = useState<string>(initialTab);
@@ -199,7 +198,7 @@ export function ClassDetailPage() {
   const [customRoom, setCustomRoom] = useState("");
   const [classNameInput, setClassNameInput] = useState("");
   const [classNotesInput, setClassNotesInput] = useState("");
-  const [gradeSubject, setGradeSubject] = useState<string>(NO_SUBJECT);
+
   // T-474 — the owner's class-roster mandate: the edit modal's student
   // multi-select. The selection is seeded from the CURRENT roster each time
   // the modal opens (see the open handler below) so the pre-checked state is
@@ -231,32 +230,6 @@ export function ClassDetailPage() {
       (p) => p.staffCategory === "teacher" || p.roleId === "teacher",
     );
   }, [personnel]);
-
-  // Available subjects for this level (shown if classSubjects is empty so grade entry is never blocked)
-  const availableGradeSubjects = useMemo(() => {
-    if (classSubjects.length > 0) {
-      return classSubjects.map((cs) => {
-        const s = allSubjects.find((sub) => sub.id === cs.subjectId);
-        return {
-          id: cs.subjectId,
-          name: s?.name ?? cs.subjectId,
-          code: s?.code ?? "",
-          // T-345 (ADR-018): the canonical resolver replaces the fallback chain.
-          coefficient: s
-            ? resolveSubjectConfiguration({
-                subject: s,
-                configurations: subjectConfigurations,
-                academicLevelId: cls?.academicLevelId ?? null,
-                academicYearId: cls?.academicYearId ?? null,
-              }).coefficient
-            : cs.coefficient,
-        };
-      });
-    }
-    const level = cls?.level as AcademicLevel;
-    const levelSubjs = allSubjects.filter((s) => s.level === level);
-    return levelSubjs.length > 0 ? levelSubjs : allSubjects;
-  }, [classSubjects, allSubjects, cls?.level]);
 
   // Students not currently in this class
   const unassignedStudents = useMemo(() => {
@@ -293,7 +266,7 @@ export function ClassDetailPage() {
 
   const canRollCall = can(session, Permission.RollCall);
   const canGrade = can(session, Permission.EnterGrades);
-  const followup = cls.level === "lycee" && canGrade && session;
+
   const canHomework = can(session, Permission.AssignHomework);
   const canPromote = can(session, Permission.PromoteStudent);
   const canManageClass = can(session, Permission.ManageClasses);
@@ -463,37 +436,10 @@ export function ClassDetailPage() {
           <ClipboardCheck className="h-4 w-4" /> Appel (30 sec)
         </Button>
 
-        {/* Grade Entry selector & button — always populated with available subjects */}
-        <div className="flex items-center gap-1.5">
-          <Select
-            value={gradeSubject}
-            onValueChange={setGradeSubject}
-            disabled={!canGrade || availableGradeSubjects.length === 0}
-          >
-            <SelectTrigger className="h-8 w-56 text-xs">
-              <SelectValue placeholder="Choisir une matière à noter…" />
-            </SelectTrigger>
-            <SelectContent>
-              {availableGradeSubjects.map((s) => (
-                <SelectItem key={s.id} value={s.id}>
-                  {s.name} {s.code ? `(${s.code})` : ""} · Coef. {s.coefficient}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={!canGrade || gradeSubject === NO_SUBJECT}
-            onClick={() => {
-              if (gradeSubject && gradeSubject !== NO_SUBJECT) {
-                navigate(`/academics/class/${classId}/grades/${gradeSubject}`);
-              }
-            }}
-          >
-            <GraduationCap className="h-4 w-4" /> Saisir des notes
-          </Button>
-        </div>
+        <Button variant="outline" size="sm" disabled={!canGrade}
+          onClick={() => setActiveTab("grades")}>
+          <GraduationCap className="h-4 w-4" /> Saisir des notes
+        </Button>
 
         <Button
           variant="outline"
@@ -532,7 +478,7 @@ export function ClassDetailPage() {
       </div>
 
       <PageTabs
-        value={activeTab === "suivi" && !followup ? "students" : activeTab}
+        value={activeTab}
         onValueChange={setActiveTab}
         className="flex-1 flex flex-col px-6 pb-6 min-h-0"
       >
@@ -550,8 +496,7 @@ export function ClassDetailPage() {
             count={classSubjects.length}
           />
           <PageTab value="attendance" label="Présences" icon={Calendar} />
-          <PageTab value="grades" label="Notes" icon={GraduationCap} />
-          {followup && <PageTab value="suivi" label="Suivi pédagogique" icon={StickyNote} />}
+          <PageTab value="grades" label="Notes et suivi" icon={GraduationCap} />
         </PageTabList>
 
         <PageTabContent value="students">
@@ -667,26 +612,8 @@ export function ClassDetailPage() {
                         variant="ghost"
                         size="sm"
                         className="h-7 px-2 text-xs"
-                        disabled={
-                          !canGrade ||
-                          !gradeSubject ||
-                          gradeSubject === NO_SUBJECT
-                        }
-                        onClick={() => {
-                          if (
-                            gradeSubject &&
-                            gradeSubject !== NO_SUBJECT
-                          ) {
-                            navigate(
-                              `/academics/class/${classId}/grades/${gradeSubject}`,
-                            );
-                          } else {
-                            toast.showWarning(
-                              "Choisissez une matière",
-                              "Sélectionnez d'abord une matière dans la liste ci-dessus.",
-                            );
-                          }
-                        }}
+                        aria-label={`Notes de ${s.firstName} ${s.lastName}`}
+                        onClick={() => setSearchParams({tab:"grades",studentId:s.id})}
                       >
                         <GraduationCap className="h-3.5 w-3.5" />
                       </Button>
@@ -710,15 +637,12 @@ export function ClassDetailPage() {
           <ClassAttendanceTab classId={classId!} />
         </PageTabContent>
 
-        {followup && activeTab === "suivi" && (
-          <PageTabContent value="suivi">
-            <ClassFollowup key={JSON.stringify([cls.tenantId,followup.userId,cls.academicYearId,cls.id])}
-              cls={cls} students={students} assignments={classSubjects} user={followup.userId}
-              subjects={allSubjects} configs={subjectConfigurations} />
-          </PageTabContent>
-        )}
         <PageTabContent value="grades">
-          <ClassGradesTab classId={classId!} />
+          <ClassGradesTab key={JSON.stringify([cls.tenantId,session?.userId,cls.academicYearId,cls.id])}
+            cls={cls} students={students} assignments={classSubjects} canGrade={canGrade}
+            user={canGrade && cls.level === "lycee" ? session?.userId : undefined}
+            studentId={highlightedStudentId} initialTerm={searchParams.get("term")} initialCourse={searchParams.get("subjectId")}
+            subjects={allSubjects} configs={subjectConfigurations} />
         </PageTabContent>
       </PageTabs>
 

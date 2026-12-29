@@ -6,8 +6,7 @@ import { initUserPreferences } from "./app/providers/user-preferences-provider";
 // T-388 (I18N-501): the webfonts are BUNDLED LOCALLY via @fontsource — the
 // Google Fonts CDN <link> is gone. The Electron app renders identical type
 // fully offline (the CDN 404/fallback was the owner's font complaint).
-// Arabic UI = IBM Plex Sans Arabic (clean, professional, excellent Arabic +
-// Latin harmony); Latin UI = Inter; code/tabular = JetBrains Mono.
+// Noto Kufi Arabic is bundled in index.css. IBM Plex covers missing glyphs.
 import "@fontsource/inter/400.css";
 import "@fontsource/inter/500.css";
 import "@fontsource/inter/600.css";

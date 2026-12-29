@@ -60,6 +60,7 @@ import {
   getSpecialitesForFiliere,
   normalizeTrackCode,
   trackLabelFr,
+  findSpecialite,
 } from "../../domain/model/filiere";
 import { ClassPlacementStudioModal } from "./placement/class-placement-studio-modal";
 import { ClassStudentMultiSelect } from "./placement/class-student-multi-select";
@@ -638,11 +639,11 @@ function CreateClassModal({
                 if (!model) return;
                 setFiliereCode(model.stream);
                 setSpecialiteCode(model.specialty);
-                setSection(model.specialty ? model.section + " · " + trackLabelFr(model.specialty) : model.section);
+                setSection(model.specialty ? model.section + " · " + findSpecialite(model.specialty)?.labelAr : model.section);
               }}>
               <option value="">Préremplir la section, la filière et la spécialité…</option>
               {schoolTemplates.filter(t => t.grade === gradeCode).map(t =>
-                <option key={t.label} value={t.label}>{t.label}{t.warning && " ⚠"}</option>)}
+                <option key={t.label} value={t.label}>{trackLabelFr(t.stream)}{t.specialty && " · " + trackLabelFr(t.specialty)} · Groupe {t.section.match(/\d+$/)?.[0] ?? "1"}{t.warning && " ⚠"}</option>)}
             </select>
           </FormField>
         )}

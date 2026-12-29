@@ -1,6 +1,7 @@
+import { gradeCourses } from "../../domain/calc/academics/followup";
 import { tableLabel } from "../../shared/ui/table-label";
 import { useState, useMemo, useEffect, useRef } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
   Save,
@@ -18,7 +19,7 @@ import {
   isPassing,
   validateScore,
   type AcademicTerm,
-  type Subject,
+
 } from "../../domain/model/academic";
 // T-345 (MATIERE-500/ADR-018): the canonical resolution — ONE rule for the
 // coefficient + the grading recipe, replacing the per-screen fallback chains.
@@ -88,7 +89,11 @@ export function GradeEntryScreen({
     if (onExit) {
       onExit();
     } else {
-      navigate(`/academics/class/${classId}`);
+      const query = new URLSearchParams({tab:"grades",term});
+      if (effectiveSubjectId) query.set("subjectId",effectiveSubjectId);
+      const student = params.get("studentId");
+      if (student) query.set("studentId",student);
+      navigate(`/academics/class/${classId}?${query}`);
     }
   };
 
@@ -118,8 +123,8 @@ export function GradeEntryScreen({
     [],
   );
   const classAssessments = useObservable(
-    () => repos.grades.observeForClass(classId ?? ""),
-    [classId],
+    () => repos.grades.observeForClass(classId ?? "", cls?.academicYear || undefined),
+    [classId, cls?.academicYear],
   );
 
   // FIX (subject picker — the screen used to lock on the subjectId from the
@@ -135,70 +140,21 @@ export function GradeEntryScreen({
   }, [subjectId]);
   const effectiveSubjectId = activeSubjectId ?? subjectId;
 
-  // Same catalogue rule as ClassDetailPage / ClassGradesTab: assigned
-  // class-subjects first, else the CONFIG-DRIVEN list (subjects carrying a
-  // subject_configuration for this class's level+year — the T-345 way a
-  // CEM class gets its Arabe once the admin adds the configuration), else
-  // the legacy level-filtered directory, else the full directory — so the
-  // switcher never shows an empty list while entry stays possible.
-  const availableSubjects = useMemo(() => {
-    const classLevelId = cls?.academicLevelId ?? null;
-    const classYearId = cls?.academicYearId ?? null;
-    const resolveCoef = (sub: Subject | undefined): number =>
-      resolveSubjectConfiguration({
-        subject: sub,
-        configurations: subjectConfigurations,
-        academicLevelId: classLevelId,
-        academicYearId: classYearId,
-      }).coefficient;
-    if (classSubjects.length > 0) {
-      return classSubjects.map((cs) => {
-        const s = subjects.find((sub) => sub.id === cs.subjectId);
-        return {
-          id: cs.subjectId,
-          name: s?.name ?? cs.subjectId,
-          code: s?.code ?? "",
-          coefficient: resolveCoef(s),
-        };
-      });
-    }
-    const configDriven = subjects.filter((s) =>
-      subjectConfigurations.some(
-        (c) =>
-          c.subjectId === s.id &&
-          c.academicLevelId === classLevelId &&
-          c.academicYearId === classYearId &&
-          c.isActive,
-      ),
-    );
-    if (configDriven.length > 0) {
-      return configDriven.map((s) => ({
-        id: s.id,
-        name: s.name,
-        code: s.code,
-        coefficient: resolveCoef(s),
-      }));
-    }
-    const level = cls?.level as
-      | import("../../domain/model/student").AcademicLevel
-      | undefined;
-    const levelSubjs = level
-      ? subjects.filter((s) => s.level === level)
-      : [];
-    return (levelSubjs.length > 0 ? levelSubjs : subjects).map((s) => ({
-      id: s.id,
-      name: s.name,
-      code: s.code,
-      coefficient: resolveCoef(s),
-    }));
-  }, [classSubjects, subjects, subjectConfigurations, cls?.academicLevelId, cls?.academicYearId, cls?.level]);
+  const availableSubjects = useMemo(() =>
+    gradeCourses(cls, classSubjects, subjects, subjectConfigurations),
+    [cls, classSubjects, subjects, subjectConfigurations]);
+  const [params] = useSearchParams();
+  const requestedTerm = params.get("term");
+  const [term, setTerm] = useState<AcademicTerm>(
+    !onExit && (requestedTerm === "T2" || requestedTerm === "T3") ? requestedTerm : "T1",
+  );
 
   const handleSubjectChange = (nextId: string) => {
     if (!nextId || nextId === effectiveSubjectId) return;
     if (onExit) {
       setActiveSubjectId(nextId);
     } else {
-      navigate(`/academics/class/${classId}/grades/${nextId}`);
+      navigate(`/academics/class/${classId}/grades/${nextId}?term=${term}`);
     }
   };
 
@@ -211,13 +167,14 @@ export function GradeEntryScreen({
       resolveSubjectConfiguration({
         subject,
         configurations: subjectConfigurations,
+        direction: cls?.filiereCode || "general",
         academicLevelId: cls?.academicLevelId ?? null,
         academicYearId: cls?.academicYearId ?? null,
       }),
-    [subject, subjectConfigurations, cls?.academicLevelId, cls?.academicYearId],
+    [subject, subjectConfigurations, cls?.academicLevelId, cls?.academicYearId, cls?.filiereCode],
   );
   const recipe = resolved.gradingRecipe;
-  const [term, setTerm] = useState<AcademicTerm>("T1");
+
   const [rows, setRows] = useState<Row[]>([]);
   const [saving, setSaving] = useState(false);
 
