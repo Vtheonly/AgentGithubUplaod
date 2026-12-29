@@ -55,6 +55,7 @@ import { Textarea } from "../../shared/ui/textarea";
 import { Permission } from "../../core/rbac/permissions";
 import { ClassSubjectsTab } from "./class-subjects-tab";
 import { ClassAttendanceTab } from "./class-attendance-tab";
+import { ClassFollowup } from "./class-followup";
 import { ClassGradesTab } from "./class-grades-tab";
 // T-474: the shared student multi-select (the owner's class-roster mandate).
 import { ClassStudentMultiSelect } from "./placement/class-student-multi-select";
@@ -84,6 +85,7 @@ export function ClassDetailPage() {
   const initialTab =
     tabParam === "subjects" ||
     tabParam === "attendance" ||
+    tabParam === "suivi" ||
     tabParam === "grades"
       ? tabParam
       : tabParam === "notes"
@@ -291,6 +293,7 @@ export function ClassDetailPage() {
 
   const canRollCall = can(session, Permission.RollCall);
   const canGrade = can(session, Permission.EnterGrades);
+  const followup = cls.level === "lycee" && canGrade && session;
   const canHomework = can(session, Permission.AssignHomework);
   const canPromote = can(session, Permission.PromoteStudent);
   const canManageClass = can(session, Permission.ManageClasses);
@@ -529,7 +532,7 @@ export function ClassDetailPage() {
       </div>
 
       <PageTabs
-        value={activeTab}
+        value={activeTab === "suivi" && !followup ? "students" : activeTab}
         onValueChange={setActiveTab}
         className="flex-1 flex flex-col px-6 pb-6 min-h-0"
       >
@@ -548,6 +551,7 @@ export function ClassDetailPage() {
           />
           <PageTab value="attendance" label="Présences" icon={Calendar} />
           <PageTab value="grades" label="Notes" icon={GraduationCap} />
+          {followup && <PageTab value="suivi" label="Suivi pédagogique" icon={StickyNote} />}
         </PageTabList>
 
         <PageTabContent value="students">
@@ -706,6 +710,13 @@ export function ClassDetailPage() {
           <ClassAttendanceTab classId={classId!} />
         </PageTabContent>
 
+        {followup && activeTab === "suivi" && (
+          <PageTabContent value="suivi">
+            <ClassFollowup key={JSON.stringify([cls.tenantId,followup.userId,cls.academicYearId,cls.id])}
+              cls={cls} students={students} assignments={classSubjects} user={followup.userId}
+              subjects={allSubjects} configs={subjectConfigurations} />
+          </PageTabContent>
+        )}
         <PageTabContent value="grades">
           <ClassGradesTab classId={classId!} />
         </PageTabContent>

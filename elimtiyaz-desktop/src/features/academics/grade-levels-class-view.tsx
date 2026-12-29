@@ -1,3 +1,4 @@
+import { schoolTemplates } from "../../domain/model/school-followup";
 // ============================================================================
 // FILE: src/features/academics/grade-levels-class-view.tsx
 // ============================================================================
@@ -629,6 +630,22 @@ function CreateClassModal({
             />
           </FormField>
         </div>
+        {derivedLevel === "lycee" && (
+          <FormField label="Modèle du classeur de suivi (facultatif)">
+            <select className="w-full bg-muted rounded-lg p-2 text-sm" value="" disabled={submitting}
+              onChange={e => {
+                const model = schoolTemplates.find(t => t.grade === gradeCode && t.label === e.target.value);
+                if (!model) return;
+                setFiliereCode(model.stream);
+                setSpecialiteCode(model.specialty);
+                setSection(model.specialty ? model.section + " · " + trackLabelFr(model.specialty) : model.section);
+              }}>
+              <option value="">Préremplir la section, la filière et la spécialité…</option>
+              {schoolTemplates.filter(t => t.grade === gradeCode).map(t =>
+                <option key={t.label} value={t.label}>{t.label}{t.warning && " ⚠"}</option>)}
+            </select>
+          </FormField>
+        )}
         <FormField
           label="Nom de la classe (optionnel)"
           hint="Aperçu auto : '3ème AP - Section A'"

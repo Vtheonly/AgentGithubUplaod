@@ -1,3 +1,4 @@
+import { disciplines, matchesDiscipline, type Discipline } from "../../domain/model/school-followup";
 // ============================================================================
 // FILE: src/features/academics/subjects-directory-tab.tsx
 // ============================================================================
@@ -113,6 +114,7 @@ export function SubjectsDirectoryTab() {
   const subjects = useObservable(() => repos.subjects.observe(), []) ?? [];
   const currentYear = useCurrentAcademicYear();
 
+  const [preset, setPreset] = useState<Discipline | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [editingSubject, setEditingSubject] = useState<Subject | null>(null);
   const [archivingSubject, setArchivingSubject] = useState<Subject | null>(
@@ -275,13 +277,30 @@ export function SubjectsDirectoryTab() {
         nameAr: editingSubject.nameAr ?? "",
         isExtracurricular: editingSubject.isExtracurricular,
       }
-    : undefined;
+    : preset ? { name: disciplines[preset][0], nameAr: disciplines[preset][1],
+        code: preset, cycle: "lycee" as const } : undefined;
 
   return (
     <div className="space-y-3">
-      <div className="flex justify-end">
+      <div className="flex flex-wrap gap-2 justify-end">
         {canManage && (
-          <Button size="sm" onClick={() => setCreateOpen(true)}>
+          <select aria-label="Matière du classeur de suivi" className="bg-muted rounded-lg p-2 text-sm" value=""
+            onChange={e => {
+              if (!e.target.value) return;
+              setPreset(e.target.value as Discipline);
+              setCreateOpen(true);
+            }}>
+            <option value="">Créer depuis le suivi du lycée…</option>
+            {(Object.keys(disciplines) as Discipline[]).map(code => {
+              const exists = subjects.some(s => s.isActive && matchesDiscipline(s,code));
+              return <option key={code} value={code} disabled={exists}>
+                {disciplines[code][0]} · {disciplines[code][2]}{code === "ESP" && " (à confirmer)"}{exists && " — existe déjà"}
+              </option>;
+            })}
+          </select>
+        )}
+        {canManage && (
+          <Button size="sm" onClick={() => { setPreset(null); setCreateOpen(true); }}>
             <Plus className="size-4" /> Nouvelle matière
           </Button>
         )}

@@ -1,3 +1,4 @@
+import { templateFor, matchesDiscipline } from "../../domain/model/school-followup";
 // ============================================================================
 // FILE: src/features/academics/class-subjects-tab.tsx
 // ============================================================================
@@ -64,8 +65,12 @@ export function ClassSubjectsTab({ classId }: { classId: string }) {
     () => repos.subjects.observeConfigurations(),
     [],
   );
+  const model = cls && templateFor(cls);
   const levelSubjects = cls
-    ? allSubjects.filter((s) => s.level === (cls.level as AcademicLevel))
+    ? allSubjects.filter((s) => s.level === (cls.level as AcademicLevel) ||
+        subjectConfigurations.some(c => c.isActive && c.subjectId === s.id &&
+          c.academicYearId === cls.academicYearId && c.academicLevelId === cls.academicLevelId &&
+          c.direction === "general"))
     : allSubjects;
 
   // SCHED-117: the level's contextual program (ADR-018 configurations) —
@@ -358,6 +363,8 @@ export function ClassSubjectsTab({ classId }: { classId: string }) {
                 {levelSubjects.map((s) => (
                   <SelectItem key={s.id} value={s.id}>
                     {s.name} ({s.code}) · coef {s.coefficient}
+                    {model && s.nameAr && " · " + s.nameAr}
+                    {model && !model.warning && model.subjects.some(d => d !== "ESP" && matchesDiscipline(s,d)) && " · Suivi lycée"}
                   </SelectItem>
                 ))}
               </SelectContent>
