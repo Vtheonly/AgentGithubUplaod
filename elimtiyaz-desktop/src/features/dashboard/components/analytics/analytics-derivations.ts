@@ -29,9 +29,7 @@
  *   within the academic-year range (see MockDashboardRepository /
  *   SupabaseDashboardRepository). The Analytics tab's MONETARY aggregates
  *   use the SAME definition so the stat strip reconciles with the KPI
- *   cards. (The weekly-rhythm chart on Overview keeps its own
- *   counter-activity convention — skip-refunded — documented in T-243;
- *   the two views answer different questions.)
+ *   cards and the weekday chart.
  *
  * All functions are exported for the analytics-visuals test suite.
  */
@@ -300,9 +298,10 @@ export function derivePaymentStats(
   const total = amounts.reduce((s, a) => s + a, 0);
   const count = amounts.length;
   const sorted = [...amounts].sort((a, b) => a - b);
-  const mean = count > 0 ? Math.round(total / count) : 0;
+  const exactMean = count > 0 ? total / count : 0;
+  const mean = Math.round(exactMean);
   const variance = count > 1
-    ? amounts.reduce((s, a) => s + (a - mean) * (a - mean), 0) / (count - 1)
+    ? amounts.reduce((s, a) => s + (a - exactMean) * (a - exactMean), 0) / (count - 1)
     : 0;
   const stdDev = Math.round(Math.sqrt(variance));
 

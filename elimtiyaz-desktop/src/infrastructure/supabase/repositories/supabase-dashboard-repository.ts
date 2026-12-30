@@ -275,7 +275,7 @@ export class SupabaseDashboardRepository implements DashboardRepository {
       }, 0);
 
       const attendanceRecords = attendanceRes.data ?? [];
-      let attendanceRateToday = 1.0;
+      let attendanceRateToday: number | null = null;
       if (attendanceRecords.length > 0) {
         const presentCount = attendanceRecords.filter(
           (r) => r.status === "present" || r.status === "late",
@@ -903,7 +903,7 @@ export class SupabaseDashboardRepository implements DashboardRepository {
   private mapKpiRpcRow(row: KpiRpcRow): DashboardKpi {
     const present = Number(row.attendancePresent) || 0;
     const total = Number(row.attendanceTotal) || 0;
-    const attendanceRateToday = total > 0 ? Number(((present / total).toFixed(2))) : 1.0;
+    const attendanceRateToday = total > 0 ? Number(((present / total).toFixed(2))) : null;
     return {
       totalStudents: Number(row.totalStudents) || 0,
       totalParents: Number(row.totalParents) || 0,

@@ -1,64 +1,13 @@
-/**
- * TripleRiskSummaryCard — E6.8 (UI-U7b / DUP-027): extracted verbatim from the
- * former executive-cards.tsx monolith (1,098 L) into its own module;
- * the barrel re-exports it so import sites are unchanged.
- */
-// ============================================================================
-// FILE: elimtiyaz-desktop/src/features/dashboard/components/analytics/executive-cards.tsx
-// ============================================================================
-
-import { useMemo, type ReactNode } from "react";
-import {
-  Waves,
-  Percent,
-  PhoneCall,
-  Users,
-  Bus,
-  Stethoscope,
-  Scale,
-  Radar,
-  AlertTriangle,
-  CheckCircle2,
-  Clock,
-} from "lucide-react";
+import type { ReactNode } from "react";
+import { Radar } from "lucide-react";
 import { Button } from "../../../../shared/ui/button";
 import { ExecutiveCard } from "./executive-card";
-import { formatDzd, formatDzdPlain } from "../../../../core/format/currency";
-import { formatDueDateRange } from "../../../../core/format/date";
-import { PAYMENT_CATEGORY_LABELS_FR } from "../../../../domain/model/payment";
-import { personDisplayName } from "../../../../domain/model/person";
-import type { LedgerEntry } from "../../../../domain/model/ledger";
-import type { Parent } from "../../../../domain/model/parent";
-import {
-  deriveDiscountErosion,
-  deriveServiceYield,
-  deriveTripleRiskSummary,
-  daysBetweenFloor,
-  type TrancheWave,
-  type DebtTriage,
-  type FamilyConcentration,
-  type FamilyExposure,
-  type TransportYield,
-  type EnrollmentDynamics,
-} from "./executive-statistics";
+import type { deriveTripleRiskSummary } from "./executive-statistics";
 import type { StudentRiskProfile } from "./operational-query-engine";
 import { InfoTip } from "./info-tip";
-import { CardHeaderActions } from "./card-header-actions";
-import {
-  ReferencePopulationSelector,
-  type ReferencePopulationMode,
-} from "./reference-population-selector";
-import { useState } from "react";
-import {
-  emptyPooledWave,
-  type PooledTrancheWave,
-  type NonWaveCategoryStats,
-} from "../../../../domain/calc/payment/tranche-waves";
-import { TRANSPORT_DESTINATION_LABELS_FR } from "../../../../domain/model/parent";
 
 export function TripleRiskSummaryCard({
   summary,
-  profiles,
   headerActions,
   onInvestigate,
 }: {
@@ -85,16 +34,16 @@ export function TripleRiskSummaryCard({
       headerActions={headerActions}
       contentClassName="p-4 space-y-3.5 flex-1 flex flex-col justify-between"
     >
-      <div className="flex items-baseline justify-between">
+      <div className="flex flex-wrap gap-2 items-baseline justify-between">
         <div>
-          <span className="text-3xl font-bold font-mono text-status-danger tabular-nums">
+          <span className={`text-3xl font-semibold tabular-nums ${tripleCount ? "text-status-danger" : "text-foreground"}`}>
             {tripleCount}
           </span>
           <span className="text-xs text-muted-foreground block mt-0.5">
             élèves cumulant le triple risque critique
           </span>
         </div>
-        <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-full bg-status-danger/20 text-status-danger border border-status-danger/30">
+        <span className="text-xs font-medium text-muted-foreground">
           {summary.tripleCriticalPct}% cohorte
         </span>
       </div>

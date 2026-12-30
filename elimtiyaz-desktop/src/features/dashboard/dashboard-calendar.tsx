@@ -254,8 +254,8 @@ export function DashboardCalendar() {
       <CardHeader className="py-3 px-4 border-b border-border/50 flex flex-row items-center justify-between">
         <div className="flex items-center gap-2">
           <CalendarIcon className="h-4 w-4 text-primary" />
-          <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            Calendrier Opérationnel des Flux & Événements
+          <CardTitle className="text-sm font-semibold text-foreground">
+            Calendrier des opérations
           </CardTitle>
         </div>
 
@@ -293,7 +293,7 @@ export function DashboardCalendar() {
         </div>
       </CardHeader>
 
-      <CardContent className="p-4 grid grid-cols-1 lg:grid-cols-12 gap-5 flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
+      <CardContent className="calendar-body p-4 grid grid-cols-1 lg:grid-cols-12 gap-5 flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
         {/* Month sheet (7 cols) — a real calendar page: an attached weekday
             header, a hairline grid, borrowed adjacent-month days instead of
             blank voids, weekend shading and a today marker. */}

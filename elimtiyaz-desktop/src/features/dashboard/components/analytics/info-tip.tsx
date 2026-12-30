@@ -76,14 +76,14 @@ export function InfoTip({ tip, className, size = 12 }: InfoTipProps) {
         <TooltipTrigger asChild>
           <button
             type="button"
-            onClick={() => { setOpen(true); setHoverOpen(false); setShowCalculation(false); }}
+            aria-haspopup="dialog" onClick={(event) => { event.stopPropagation(); setOpen(true); setHoverOpen(false); setShowCalculation(false); }}
             aria-label={title}
             data-testid={`stat-tip-${tip.replace(/\./g, "-")}`}
             className={cn(
               "inline-flex items-center justify-center rounded-full text-muted-foreground/70 hover:text-primary hover:bg-primary/10 transition-colors shrink-0",
               className,
             )}
-            style={{ width: size + 6, height: size + 6 }}
+            style={{ width: Math.max(20, size + 6), height: Math.max(20, size + 6) }}
             tabIndex={0}
           >
             <Info style={{ width: size, height: size }} aria-hidden />
@@ -91,7 +91,7 @@ export function InfoTip({ tip, className, size = 12 }: InfoTipProps) {
         </TooltipTrigger>
         <TooltipContent
           side="top"
-          className="w-max max-w-[380px] px-3 py-2.5 space-y-1.5 text-left leading-relaxed"
+          className="w-max max-w-[min(380px,85vw)] px-3 py-2.5 space-y-1.5 text-left leading-relaxed"
         >
           <p className="text-xs font-semibold text-popover-foreground">
             {title}
@@ -101,7 +101,7 @@ export function InfoTip({ tip, className, size = 12 }: InfoTipProps) {
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>
-    <UnifiedModal open={open} onOpenChange={setOpen} title={title} size="sm" hideFooter>
+    {open && <UnifiedModal open={open} onOpenChange={setOpen} title={title} size="sm" hideFooter>
       <div className="space-y-4 text-sm">
         <p className="leading-relaxed" data-testid="stat-tip-reading">{reading}</p>
         <button type="button" aria-expanded={showCalculation}
@@ -112,10 +112,10 @@ export function InfoTip({ tip, className, size = 12 }: InfoTipProps) {
         {showCalculation && <div className="space-y-3" data-testid="stat-tip-calculation">
           {META_FIELDS.map((field) => {
             const value = t(`statsTips.${tip}.${field}`, { defaultValue: "" });
-            if (!value) return null;
+            if (!value || value === reading) return null;
             const label = t(`statsTips._meta.${field}`, { defaultValue: "" });
             return (
-              <p key={field} className="text-[11px] text-popover-foreground/90">
+              <p key={field} className="text-sm leading-relaxed text-foreground">
                 {label && (
                   <span className="font-semibold uppercase tracking-wide text-[9px] text-muted-foreground mr-1">
                     {label}
@@ -128,7 +128,7 @@ export function InfoTip({ tip, className, size = 12 }: InfoTipProps) {
           {/* The formula block: typeset math (KaTeX) + the symbol legend. */}
           {formula && (
             <div
-              className="mt-1 rounded-md border border-border/70 bg-muted/40 px-2 py-1.5"
+              className="mt-1 overflow-x-auto rounded-md border border-border/70 bg-muted/40 px-2 py-1.5"
               data-testid={`stat-tip-formula-${tip.replace(/\./g, "-")}`}
             >
               <span className="font-semibold uppercase tracking-wide text-[9px] text-muted-foreground mr-1">
@@ -152,7 +152,7 @@ export function InfoTip({ tip, className, size = 12 }: InfoTipProps) {
 
         </div>}
       </div>
-    </UnifiedModal>
+    </UnifiedModal>}
     </>
   );
 }

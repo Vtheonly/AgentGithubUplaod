@@ -195,14 +195,14 @@ export function YoYComparisonCard({
                       name,
                     ]}
                   />
-                  <Bar
+                  <Bar isAnimationActive={false}
                     dataKey="previous"
                     name={mockActive ? "N−1 (simulé)" : `N−1 (${previousYear})`}
                     fill={mockActive ? chartPalette.gold : chartPalette.slate}
                     radius={[3, 3, 0, 0]}
                     barSize={14}
                   />
-                  <Bar
+                  <Bar isAnimationActive={false}
                     dataKey="current"
                     name={`N (${currentYear})`}
                     fill={chartPalette.primary}

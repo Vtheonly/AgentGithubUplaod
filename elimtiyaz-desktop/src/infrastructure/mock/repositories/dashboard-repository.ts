@@ -28,6 +28,7 @@ import { GRADE_LEVELS, GRADE_LEVEL_LABELS_FR, IMPORTED_BIRTH_DATE_PLACEHOLDER } 
 import {
   agingBucketFromDays,
   monthlyRevenue,
+  totalOutstanding as sumOutstanding,
   overdueAmount,
   revenueByMonth,
 } from "../../../domain/calc/payment";
@@ -233,30 +234,14 @@ export class MockDashboardRepository implements DashboardRepository {
     // preset range. computeRange(academicYear, undefined) = the pure year
     // window (Sept 1 → Sept 1), immune to the month/quarter presets.
     const yearMs = this.computeRange(academicYear, undefined);
-    const inYear = (ts: string) => {
-      const t = new Date(ts).getTime();
-      return t >= yearMs.fromMs && t < yearMs.toMs;
-    };
-    const totalOutstanding = store.parents.reduce((sum, p) => {
-      const entries = store.ledger.filter((e) => e.parentId === p.id && inYear(e.at));
-      const dueDateMap = buildOverdueDueDateMap(entries);
-      return sum + computeParentSummary(entries, p.id, "", dueDateMap).totalOutstanding;
-    }, 0);
-
+    const billed = store.installments.filter((item) => {
+      const due = Date.parse(item.dueDate);
+      return item.status !== "paid" && due >= yearMs.fromMs && due < yearMs.toMs;
+    });
+    const totalOutstanding = sumOutstanding(billed);
     const today = new Date().toISOString().slice(0, 10);
-    let recentAttendance = store.attendance.filter((r) => r.date === today);
-    if (recentAttendance.length === 0) {
-      const sortedDates = [...new Set(store.attendance.map((r) => r.date))].sort().reverse();
-      if (sortedDates.length > 0) {
-        recentAttendance = store.attendance.filter((r) => r.date === sortedDates[0]);
-      }
-    }
-    const attendanceRateToday =
-      recentAttendance.length === 0
-        ? 0
-        : // T-498 (WEAK-019 family): canonical (present + late) / total —
-          // the Supabase twin's formula (academic-rules §3).
-          calculateAttendanceRate(recentAttendance);
+    const records = store.attendance.filter((r) => r.date === today);
+    const attendanceRateToday = records.length ? Number(calculateAttendanceRate(records).toFixed(2)) : null;
 
     return Ok({
       totalStudents: store.students.length,
@@ -266,7 +251,7 @@ export class MockDashboardRepository implements DashboardRepository {
       outstandingDebt: totalOutstanding,
       // T-426 (DATA-045): the canonical dynamic-overdue amount (parity with
       // the Supabase repo's new KPI field).
-      overdueAmount: overdueInstallmentAmountFromStore(),
+      overdueAmount: overdueAmount(billed),
       pendingExpenses: store.expenses.filter((e) => e.status === "submitted").length,
       attendanceRateToday,
       overdueAlerts: store.notifications.filter((n) => n.type === "payment_overdue" && !n.readAt).length,
@@ -279,22 +264,22 @@ export class MockDashboardRepository implements DashboardRepository {
     const monthLabels = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Août", "Sep", "Oct", "Nov", "Déc"];
     const buckets: Array<{ label: string; year: number; month: number; amount: number }> = [];
     const cursor = new Date(fromMs);
-    cursor.setDate(1);
+    cursor.setUTCDate(1);
     while (cursor.getTime() < toMs) {
       buckets.push({
-        label: monthLabels[cursor.getMonth()],
-        year: cursor.getFullYear(),
-        month: cursor.getMonth(),
+        label: monthLabels[cursor.getUTCMonth()],
+        year: cursor.getUTCFullYear(),
+        month: cursor.getUTCMonth(),
         amount: 0,
       });
-      cursor.setMonth(cursor.getMonth() + 1);
+      cursor.setUTCMonth(cursor.getUTCMonth() + 1);
     }
     for (const p of store.payments) {
       if (p.status !== "paid") continue;
       const d = new Date(p.collectedAt);
       const t = d.getTime();
       if (t < fromMs || t >= toMs) continue;
-      const bucket = buckets.find((b) => b.year === d.getFullYear() && b.month === d.getMonth());
+      const bucket = buckets.find((b) => b.year === d.getUTCFullYear() && b.month === d.getUTCMonth());
       if (bucket) bucket.amount += p.amount;
     }
     return Ok(buckets.map((b) => ({ label: b.label, amount: b.amount })));
@@ -363,14 +348,14 @@ export class MockDashboardRepository implements DashboardRepository {
     let yearEnd: number;
     if (m) {
       const startYear = parseInt(m[1], 10);
-      yearStart = new Date(startYear, 8, 1).getTime(); // Sep 1
-      yearEnd = new Date(startYear + 1, 8, 1).getTime(); // Sep 1 next year
+      yearStart = Date.UTC(startYear, 8, 1); // Sep 1
+      yearEnd = Date.UTC(startYear + 1, 8, 1); // Sep 1 next year
     } else {
       // Fallback: current academic year (Sep → Aug).
       const now = new Date();
       const startYear = now.getMonth() >= 8 ? now.getFullYear() : now.getFullYear() - 1;
-      yearStart = new Date(startYear, 8, 1).getTime();
-      yearEnd = new Date(startYear + 1, 8, 1).getTime();
+      yearStart = Date.UTC(startYear, 8, 1);
+      yearEnd = Date.UTC(startYear + 1, 8, 1);
     }
     if (range) {
       const rFrom = new Date(range.from).getTime();

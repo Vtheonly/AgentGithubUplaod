@@ -1,23 +1,5 @@
-/**
- * WeeklyOperatingRhythm — Screen-1/3-style day-of-week stacked bars
- * (T-243, 2026-09-09).
- *
- * Source: the owner's AI-review blueprint "Algerian School-Week Rhythm
- * Chart (Screen 1 & 3 Adapted)" — honor the Algerian educational operating
- * rhythm (Dimanche à Jeudi, NOT Mon–Sun), volumes stacked by payment
- * method.
- *
- * Adaptation (documented in UI-306, §15.16):
- *   - The review's WEEK_DATA hardcoded per-day amounts. The REAL stream
- *     exists: the canonical `Payment[]` observable (collectedAt + method +
- *     status), which the page subscribes to once (T-088 single-fetch
- *     pipeline) and passes down. This component derives the weekday ×
- *     method matrix from those REAL rows — nothing synthesized.
- *   - Payments are counted when recorded at the counter (status
- *     "refunded" excluded — no net movement).
- *   - Empty state: an honest message when no payment falls inside the
- *     selected period.
- */
+/** Cleared payments by method, Sunday through Thursday in Algiers. */
+import { SCHOOL_WEEK_ROWS as SCHOOL_WEEK } from "./analytics/analytics-derivations";
 import { useMemo } from "react";
 import {
   ResponsiveContainer,
@@ -45,15 +27,6 @@ import { PAYMENT_METHOD_LABELS_FR, type Payment, type PaymentMethod } from "../.
 // the school's calendar, never the machine's zone and never raw UTC).
 import { schoolLocalWeekdayIndex } from "../../../domain/calc/shared/dates";
 
-/** Algerian school week — Sunday → Thursday (Dimanche à Jeudi). */
-const SCHOOL_WEEK: { key: string; jsDay: number }[] = [
-  { key: "Dim", jsDay: 0 },
-  { key: "Lun", jsDay: 1 },
-  { key: "Mar", jsDay: 2 },
-  { key: "Mer", jsDay: 3 },
-  { key: "Jeu", jsDay: 4 },
-];
-
 const METHODS: PaymentMethod[] = ["cash", "check", "transfer"];
 
 export interface WeeklyRhythmDatum {
@@ -80,14 +53,14 @@ export function deriveWeeklyRhythm(
   range?: { from: string; to: string },
 ): WeeklyRhythmDatum[] {
   const fromTs = range ? Date.parse(`${range.from}T00:00:00Z`) : null;
-  const toTs = range ? Date.parse(`${range.to}T23:59:59Z`) : null;
+  const toTs = range ? Date.parse(`${range.to}T00:00:00Z`) : null;
   const cells = SCHOOL_WEEK.map(() => ({ cash: 0, check: 0, transfer: 0 }));
   for (const p of payments) {
-    if (p.status === "refunded") continue;
+    if (p.status !== "paid") continue;
     const ts = Date.parse(p.collectedAt);
     if (Number.isNaN(ts)) continue;
     if (fromTs !== null && ts < fromTs) continue;
-    if (toTs !== null && ts > toTs) continue;
+    if (toTs !== null && ts >= toTs) continue;
     const jsDay = schoolLocalWeekdayIndex(p.collectedAt);
     if (jsDay === null) continue; // unparseable date — skipped, never guessed
     const idx = SCHOOL_WEEK.findIndex((d) => d.jsDay === jsDay);
@@ -110,10 +83,10 @@ export function WeeklyOperatingRhythm({
   return (
     <Card className="h-full border-border bg-surface-panel flex flex-col justify-between">
       <CardHeader className="pb-2 border-b border-border/50">
-        <div className="flex items-center justify-between gap-2">
-          <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardTitle className="text-sm font-semibold text-foreground flex items-center gap-2">
             <CalendarCheck className="h-3.5 w-3.5 text-primary" />
-            Rythme d'Encaissement Hebdomadaire
+            Encaissements par jour
             <InfoTip tip="rhythm.card" />
           </CardTitle>
           <div className="flex items-center gap-3 text-[10px] font-mono text-muted-foreground shrink-0">
@@ -168,9 +141,9 @@ export function WeeklyOperatingRhythm({
                     PAYMENT_METHOD_LABELS_FR[name as PaymentMethod] ?? name,
                   ]}
                 />
-                <Bar dataKey="cash" stackId="a" fill={chartPalette.primary} radius={[0, 0, 0, 0]} />
-                <Bar dataKey="check" stackId="a" fill={chartPalette.gold} radius={[0, 0, 0, 0]} />
-                <Bar dataKey="transfer" stackId="a" fill={chartPalette.cyan} radius={[4, 4, 0, 0]} />
+                <Bar isAnimationActive={false} dataKey="cash" stackId="a" fill={chartPalette.primary} radius={[0, 0, 0, 0]} />
+                <Bar isAnimationActive={false} dataKey="check" stackId="a" fill={chartPalette.gold} radius={[0, 0, 0, 0]} />
+                <Bar isAnimationActive={false} dataKey="transfer" stackId="a" fill={chartPalette.cyan} radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>

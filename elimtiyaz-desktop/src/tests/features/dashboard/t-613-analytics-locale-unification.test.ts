@@ -172,9 +172,10 @@ describe("Session-70 task 5 (T-613/§16.2.5) — the locale/formatter unificatio
       `observeByStudent(\n        profile?.studentId ?? "",\n        "2020-01-01",\n        "2035-12-31",\n      )`,
     );
     // The inspector's default range fallback.
-    const inspector = read(INSPECTOR);
-    expect(inspector).toContain(`range?.from ?? "2020-01-01"`);
-    expect(inspector).toContain(`range?.to ?? "2035-12-31"`);
+    for (const source of [INSPECTOR, "features/dashboard/tabs/analytics-tab.tsx"]) {
+      expect(read(source)).toContain(`range?.from ?? "2020-01-01"`);
+      expect(read(source)).toContain(`range ? inclusiveLastDay(range.to) : "2035-12-31"`);
+    }
     // No stray 2030 sentinel anywhere in the family.
     for (const f of [ENGINE, CONSOLE, INSPECTOR]) {
       expect(read(f)).not.toContain("2030-12-31");

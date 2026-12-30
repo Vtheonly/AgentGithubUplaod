@@ -2,16 +2,13 @@
 // FILE: elimtiyaz-desktop/src/features/dashboard/tabs/alerts-tab.tsx
 // ============================================================================
 
+import { InfoTip } from "../components/analytics/info-tip";
 import { useEffect, useMemo, useState } from "react";
 import {
   Plus,
   Filter,
   ArrowDownUp,
   CheckCheck,
-  AlertTriangle,
-  Bell,
-  Clock,
-  ShieldAlert,
   Inbox,
 } from "lucide-react";
 import { useRepositories } from "../../../app/providers/repository-provider";
@@ -43,11 +40,12 @@ import { AlertDetailModal } from "../alert-detail-modal";
 
 const SOURCE_LABEL = "Alertes — Manuelle";
 
-export function AlertsTab() {
+export function AlertsTab({ notifications }: { notifications?: AppNotification[] } = {}) {
   const repos = useRepositories();
   const { session } = useAuth();
   const toast = useToast();
-  const [items, setItems] = useState<AppNotification[]>([]);
+  const [local, setItems] = useState<AppNotification[]>([]);
+  const items = notifications ?? local;
   const [selected, setSelected] = useState<AppNotification | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [creatorOpen, setCreatorOpen] = useState(false);
@@ -58,14 +56,14 @@ export function AlertsTab() {
   );
 
   useEffect(() => {
-    if (!session) return;
+    if (!session || notifications) return;
     const unsub = repos.notifications
       .observeForSession({ userId: session.userId, role: session.role })
       .subscribe((n) => {
         setItems([...n]);
       });
     return unsub;
-  }, [repos.notifications, session]);
+  }, [repos.notifications, session, notifications]);
 
   const filtered = useMemo(() => {
     let list = items;
@@ -79,7 +77,7 @@ export function AlertsTab() {
       list = [...list].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     } else if (sortBy === "unread") {
       list = [...list].sort((a, b) => {
-        if (!!a.readAt === !b.readAt)
+        if (!!a.readAt === !!b.readAt)
           return b.createdAt.localeCompare(a.createdAt);
         return a.readAt ? 1 : -1;
       });
@@ -112,67 +110,16 @@ export function AlertsTab() {
 
   return (
     <div className="space-y-4 pb-8" data-testid="alerts-tab">
-      {/* 1. Header Overview Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <div className="rounded-xl border border-border/70 bg-surface-panel p-3.5 flex items-center justify-between shadow-sm">
-          <div>
-            <span className="text-[10px] font-bold uppercase text-muted-foreground tracking-wider block">
-              Total Notifications
-            </span>
-            <span className="text-xl font-bold font-mono text-foreground tabular-nums">
-              {counts.total}
-            </span>
-          </div>
-          <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
-            <Bell className="h-4 w-4" />
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-border/70 bg-surface-panel p-3.5 flex items-center justify-between shadow-sm">
-          <div>
-            <span className="text-[10px] font-bold uppercase text-muted-foreground tracking-wider block">
-              Non Lues
-            </span>
-            <span className="text-xl font-bold font-mono text-status-warning tabular-nums">
-              {counts.unread}
-            </span>
-          </div>
-          <div className="h-8 w-8 rounded-lg bg-status-warning/10 text-status-warning flex items-center justify-center">
-            <Clock className="h-4 w-4" />
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-border/70 bg-surface-panel p-3.5 flex items-center justify-between shadow-sm">
-          <div>
-            <span className="text-[10px] font-bold uppercase text-muted-foreground tracking-wider block">
-              Urgentes
-            </span>
-            <span className="text-xl font-bold font-mono text-status-danger tabular-nums">
-              {counts.urgent}
-            </span>
-          </div>
-          <div className="h-8 w-8 rounded-lg bg-status-danger/10 text-status-danger flex items-center justify-center">
-            <ShieldAlert className="h-4 w-4" />
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-border/70 bg-surface-panel p-3.5 flex items-center justify-between shadow-sm">
-          <div>
-            <span className="text-[10px] font-bold uppercase text-muted-foreground tracking-wider block">
-              Priorité Haute
-            </span>
-            <span className="text-xl font-bold font-mono text-foreground tabular-nums">
-              {counts.high}
-            </span>
-          </div>
-          <div className="h-8 w-8 rounded-lg bg-surface-elevated text-muted-foreground flex items-center justify-center">
-            <AlertTriangle className="h-4 w-4" />
-          </div>
-        </div>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl bg-surface-panel px-4 py-3 text-sm">
+        <span>Notifications <strong>{counts.total}</strong></span>
+        <span>Non lues <strong>{counts.unread}</strong></span>
+        <span>Urgentes <strong className={counts.urgent ? "text-status-danger" : ""}>{counts.urgent}</strong></span>
+        <span>Priorité haute <strong>{counts.high}</strong></span>
+        <InfoTip tip="overview.alerts" />
       </div>
 
       {/* 2. Control Toolbar */}
-      <div className="flex items-center justify-between gap-3 flex-wrap rounded-xl border border-border/70 bg-surface-panel p-3 shadow-sm">
+      <div className="flex items-center justify-between gap-3 flex-wrap py-1">
         <div className="flex items-center gap-2 flex-wrap">
           <Select value={priorityFilter} onValueChange={setPriorityFilter}>
             <SelectTrigger className="w-36 h-8 text-xs bg-surface-elevated/40">

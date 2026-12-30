@@ -103,10 +103,10 @@ export function WaveVelocityCard({
       infoTip="waveVelocity.card"
       description="Progression des versements trimestriels (Scolarité, Transport et Services)"
       headerExtra={
-        hasAnyRow ? (
+        totalDue > 0 ? (
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 font-semibold">
-              {globalPct}% collecté global
+              {globalPct}% des tranches réglées
             </span>
             <InfoTip tip="waveVelocity.globalBadges" size={11} />
             {totalPending > 0 && (

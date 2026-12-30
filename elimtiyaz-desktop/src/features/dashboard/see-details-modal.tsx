@@ -45,9 +45,7 @@ import {
   Line,
 } from "recharts";
 import type {
-  DashboardKpi,
   RevenuePoint,
-  DebtByAgingBucket,
 } from "../../domain/model/operations";
 import type { Payment } from "../../domain/model/payment";
 import { formatDzd, formatDzdPlain } from "../../core/format/currency";
@@ -58,7 +56,6 @@ import {
   PAYMENT_STATUS_LABELS_FR,
   PAYMENT_METHOD_LABELS_FR,
   type PaymentCategory,
-  type DebtSummary,
   type AgingBucket,
 } from "../../domain/model/payment";
 import { UnifiedModal } from "../../shared/ui/unified-modal";
@@ -78,7 +75,10 @@ import {
   CardDescription,
 } from "../../shared/ui/card";
 import { DASHBOARD_THEME, chartPalette } from "../../shared/ui/dashboard-theme";
-import type { Demographics } from "./tabs/types";
+import type { DashboardData } from "./tabs/overview-tab";
+export type { DashboardData } from "./tabs/overview-tab";
+import type { AnnualCoverage } from "./components/annual-coverage";
+import { InfoTip } from "./components/analytics/info-tip";
 
 const OPERATIONAL_UNITS: readonly {
   key: string;
@@ -180,6 +180,7 @@ function formatPaymentDate(value: string): string {
 }
 
 function MetricSummaryTile({
+  tip,
   label,
   value,
   subtext,
@@ -187,6 +188,7 @@ function MetricSummaryTile({
 }: {
   label: string;
   value: string;
+  tip?: string;
   subtext?: string;
   tone?: "default" | "primary" | "success" | "danger" | "warning";
 }) {
@@ -200,11 +202,11 @@ function MetricSummaryTile({
 
   return (
     <div className="rounded-xl border border-border/70 bg-surface-elevated/40 p-3.5 space-y-1">
-      <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block truncate">
-        {label}
+      <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+        {label} {tip && <InfoTip tip={tip} />}
       </span>
       <p
-        className={`text-xl font-mono font-bold ${toneClasses[tone]} tabular-nums truncate`}
+        className={`text-xl font-mono font-bold ${toneClasses[tone]} tabular-nums [overflow-wrap:anywhere]`}
       >
         {value}
       </p>
@@ -215,13 +217,15 @@ function MetricSummaryTile({
   );
 }
 
-/** The dashboard's read-side payload (owned by the Overview tab; see tabs/types.ts). */
-export interface DashboardData {
-  kpis: DashboardKpi | null;
-  revenue: RevenuePoint[];
-  debtAging: DebtByAgingBucket[];
-  demographics: Demographics;
-  topDebtors: DebtSummary[];
+export function medianAgeGroup(groups: DashboardData["demographics"]["age"]) {
+  const known = groups.filter(g => !/non renseign|inconnu|unknown/i.test(g.label));
+  const total = known.reduce((sum, g) => sum + g.count, 0);
+  let cumulative = 0;
+  for (const group of known) {
+    cumulative += group.count;
+    if (total && cumulative * 2 >= total) return group.label;
+  }
+  return "—";
 }
 
 /** Section card header with icon — the 360° investigation-modal standard. */
@@ -255,6 +259,7 @@ export function deriveTrancheProjection(
 }
 
 export function SeeDetailsModal({
+  coverage,
   open,
   onOpenChange,
   initialTab = "revenue",
@@ -264,19 +269,19 @@ export function SeeDetailsModal({
   open: boolean;
   onOpenChange: (o: boolean) => void;
   initialTab?: "revenue" | "departments" | "demographics" | "debt";
+  coverage?: AnnualCoverage;
   data: DashboardData;
   payments?: readonly Payment[];
 }) {
   const { t } = useTranslation();
 
-  const annualRevenue = useMemo(
+  const periodRevenue = useMemo(
     () => data.revenue.reduce((s, r) => s + r.amount, 0),
     [data.revenue],
   );
   const outstanding = data.kpis?.outstandingDebt ?? 0;
-  const totalExpected = annualRevenue + outstanding;
-  const collectionRate =
-    totalExpected > 0 ? Math.round((annualRevenue / totalExpected) * 100) : 0;
+  const totalExpected = coverage?.billed ?? 0;
+  const collectionRate = coverage?.rate;
 
   const projection = useMemo(
     () =>
@@ -307,10 +312,7 @@ export function SeeDetailsModal({
     () => data.debtAging.reduce((s, b) => s + b.amount, 0),
     [data.debtAging],
   );
-  const totalDebtFamilies = useMemo(
-    () => data.debtAging.reduce((s, b) => s + b.debtorCount, 0),
-    [data.debtAging],
-  );
+  const totalDebtFamilies = coverage?.overdueFamilies ?? "—";
 
   return (
     <UnifiedModal
@@ -357,20 +359,20 @@ export function SeeDetailsModal({
                 count) removed — one number, one home.) */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <MetricSummaryTile
-                label="Paiements validés"
-                value={formatDzd(annualRevenue)}
-                subtext="Total annuel"
+                tip="overview.revenue" label="Paiements validés"
+                value={formatDzd(periodRevenue)}
+                subtext="Période sélectionnée"
                 tone="success"
               />
               <MetricSummaryTile
-                label="Reste à payer annuel"
+                tip="overview.debt" label="Reste à payer annuel"
                 value={data.kpis ? formatDzd(outstanding) : "—"}
                 subtext="Toutes les familles"
                 tone="danger"
               />
               <MetricSummaryTile
-                label="Taux d'Atteinte Annuel"
-                value={data.kpis ? `${collectionRate}%` : "—"}
+                tip="overview.coverage" label="Recouvrement annuel"
+                value={collectionRate != null ? `${collectionRate}%` : "—"}
                 subtext="Encaissé sur total attendu"
                 tone="primary"
               />
@@ -417,7 +419,7 @@ export function SeeDetailsModal({
                           name === "amount" ? "Encaissé" : "Jalon cible",
                         ]}
                       />
-                      <Bar
+                      <Bar isAnimationActive={false}
                         dataKey="amount"
                         name="amount"
                         fill={chartPalette.primary}
@@ -425,7 +427,7 @@ export function SeeDetailsModal({
                         barSize={24}
                       />
                       {data.kpis && (
-                        <Line
+                        <Line isAnimationActive={false}
                           type="monotone"
                           dataKey="targetProjection"
                           name="targetProjection"
@@ -523,16 +525,13 @@ export function SeeDetailsModal({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <MetricSummaryTile
                 label="Paliers Représentés"
-                value={String(data.demographics.grade.length)}
+                value={String(data.demographics.grade.filter(g => g.count > 0).length)}
                 subtext="Niveaux pédagogiques actifs"
               />
               <MetricSummaryTile
-                label="Âge Médian"
-                value={
-                  data.demographics.age.length > 0
-                    ? `${data.demographics.age[Math.floor(data.demographics.age.length / 2)].label} ans`
-                    : "—"
-                }
+                tip="overview.medianAge"
+                label="Tranche d’âge médiane"
+                value={medianAgeGroup(data.demographics.age)}
                 subtext="Cohorte centrale des effectifs"
               />
             </div>
@@ -576,7 +575,7 @@ export function SeeDetailsModal({
                             contentStyle={DASHBOARD_THEME.tooltipStyle}
                             formatter={(v: number) => [`${v} élèves`, "Inscrits"]}
                           />
-                          <Bar
+                          <Bar isAnimationActive={false}
                             dataKey="count"
                             fill={chartPalette.primary}
                             radius={[4, 4, 0, 0]}
@@ -600,7 +599,7 @@ export function SeeDetailsModal({
                     <div className="relative flex h-[130px] w-[130px] items-center justify-center shrink-0">
                       <ResponsiveContainer width="100%" height="100%">
                         <PieChart>
-                          <Pie
+                          <Pie isAnimationActive={false}
                             data={data.demographics.gender}
                             dataKey="count"
                             nameKey="label"
@@ -673,7 +672,7 @@ export function SeeDetailsModal({
                             allowDecimals={false}
                           />
                           <RTooltip contentStyle={DASHBOARD_THEME.tooltipStyle} />
-                          <Bar
+                          <Bar isAnimationActive={false}
                             dataKey="count"
                             fill={chartPalette.cyan}
                             radius={[3, 3, 0, 0]}
@@ -698,13 +697,10 @@ export function SeeDetailsModal({
                 table row carries directly. */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <MetricSummaryTile
-                label="Retards Critiques (> 60j)"
-                value={String(
-                  (data.debtAging.find((b) => b.bucket === "61_90")?.debtorCount ?? 0) +
-                  (data.debtAging.find((b) => b.bucket === "91_180")?.debtorCount ?? 0) +
-                  (data.debtAging.find((b) => b.bucket === "180_plus")?.debtorCount ?? 0),
-                )}
-                subtext="Familles en phase d'arbitrage"
+                label="Retards de plus de 60 jours"
+                tip="aging.card"
+                value={String(coverage?.over60Families ?? "—")}
+                subtext="Ancienneté des soldes"
                 tone="danger"
               />
               <MetricSummaryTile
@@ -714,7 +710,7 @@ export function SeeDetailsModal({
                     ? `${Math.round(data.topDebtors.reduce((s, d) => s + d.daysOverdue, 0) / data.topDebtors.length)} jours`
                     : "—"
                 }
-                subtext="Sur les débiteurs principaux"
+                subtext="Dix soldes principaux · toutes années"
                 tone="warning"
               />
             </div>
@@ -785,10 +781,10 @@ export function SeeDetailsModal({
                 <Card className="border-border/70 bg-surface-panel shadow-sm h-full">
                   <CardHeader className="border-b border-border/50 px-4 py-3">
                     <SectionCardTitle icon={Landmark}>
-                      Top 10 Débiteurs Prioritaires
+                      Dix soldes les plus élevés
                     </SectionCardTitle>
                     <CardDescription className="text-xs text-muted-foreground">
-                      Dossiers nécessitant une relance active de trésorerie
+                      Toutes années confondues, échéances futures comprises
                     </CardDescription>
                   </CardHeader>
                   <CardContent role="region" aria-label={tableLabel("debtors")} tabIndex={0}

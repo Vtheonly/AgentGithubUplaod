@@ -121,14 +121,14 @@ export function PayrollCostTrendCard({ trend }: { trend: PayrollCostTrend }) {
                       name,
                     ]}
                   />
-                  <Bar
+                  <Bar isAnimationActive={false}
                     dataKey="actualPaid"
                     name="Réalisé (versements)"
                     fill={chartPalette.primary}
                     radius={[3, 3, 0, 0]}
                     barSize={16}
                   />
-                  <Bar
+                  <Bar isAnimationActive={false}
                     dataKey="projectedCost"
                     name="Projeté (prévision)"
                     fill={chartPalette.slate}
@@ -138,7 +138,7 @@ export function PayrollCostTrendCard({ trend }: { trend: PayrollCostTrend }) {
                     radius={[3, 3, 0, 0]}
                     barSize={16}
                   />
-                  <Line
+                  <Line isAnimationActive={false}
                     type="monotone"
                     dataKey="fundingRequirement"
                     name="Besoin de financement"

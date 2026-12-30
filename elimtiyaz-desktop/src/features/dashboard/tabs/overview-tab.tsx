@@ -2,6 +2,9 @@
 // FILE: elimtiyaz-desktop/src/features/dashboard/tabs/overview-tab.tsx
 // ============================================================================
 
+import { useMemo, useState, type ReactNode } from "react";
+import { ChevronDown } from "lucide-react";
+import { annualCoverage, type AnnualCoverage } from "../components/annual-coverage";
 import { fr } from "@/i18n/fr";
 import { useTranslation } from "react-i18next";
 import { SparklineKpiCard } from "../components/sparkline-kpi-card";
@@ -13,7 +16,7 @@ import { WeeklyOperatingRhythm } from "../components/weekly-operating-rhythm";
 import { InsightsRail } from "../components/insights-rail";
 import { DashboardCalendar } from "../dashboard-calendar";
 import { WaveVelocityCard } from "../components/analytics/executive-cards";
-import { deriveTrancheWaves, deriveDebtTriage } from "../components/analytics/executive-statistics";
+import { deriveDebtTriage } from "../components/analytics/executive-statistics";
 import {
   derivePooledTrancheWaves,
   deriveNonWaveSummary,
@@ -55,7 +58,39 @@ const RECOVERY_FUNNEL_SCOPE: ThresholdsConfigScope = {
   hint: "L’escalade des phases suit la hiérarchie de seuils en jours configurée ; les bandes de montant par famille suivent les seuils DZD configurés.",
 };
 
+// Derive wave totals only after the operator opens the breakdown.
+function OverviewWaves({ installments, thresholds, config }: {
+  installments: readonly Installment[];
+  thresholds?: DebtAgingThresholds;
+  config?: ThresholdsConfigApi | null;
+}) {
+  const totals = useMemo(() => {
+    const nowEpochMs = Date.now();
+    return {
+      nowEpochMs,
+      pooled: derivePooledTrancheWaves(installments, nowEpochMs, thresholds),
+      nonWave: deriveNonWaveSummary(installments, nowEpochMs, thresholds),
+    };
+  }, [installments, thresholds]);
+  return <WaveVelocityCard {...totals} waves={[]} variant="hero"
+    headerActions={<ThresholdsConfigTrigger scope={WAVE_METER_SCOPE} config={config} />} />;
+}
+
+function Breakdown({ title, children }: { title: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return <section className="rounded-xl bg-surface-panel">
+    <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}
+      className="flex w-full items-center justify-between p-4 text-left text-sm font-medium hover:text-primary">
+      {title}<ChevronDown size={16} className={open ? "rotate-180" : ""} />
+    </button>
+    {open && children}
+  </section>;
+}
+
 export function OverviewTab({
+  coverage,
+  debtSummaries,
+  onOpenParent,
   data,
   payments,
   installments,
@@ -67,6 +102,9 @@ export function OverviewTab({
   thresholdsConfig,
 }: {
   data: DashboardData;
+  coverage?: AnnualCoverage;
+  debtSummaries?: readonly DebtSummary[];
+  onOpenParent?: (id: string) => void;
   payments: readonly Payment[];
   installments: readonly Installment[];
   range?: { from: string; to: string };
@@ -77,26 +115,25 @@ export function OverviewTab({
   thresholdsConfig?: ThresholdsConfigApi | null;
 }) {
   const { t } = useTranslation();
-  const { kpis, revenue, debtAging, topDebtors } = data;
+  const { kpis, revenue, topDebtors } = data;
+  const contacts = useMemo(() => new Map((debtSummaries ?? topDebtors).map(d => [d.parentId, d])), [debtSummaries, topDebtors]);
+  const triage = useMemo(
+    () => deriveDebtTriage(installments, Date.now(), debtThresholds),
+    [installments, debtThresholds],
+  );
+  const funnelStages = useMemo(() => deriveRecoveryFunnel(triage), [triage]);
 
-  const nowEpochMs = Date.now();
-  const waves = deriveTrancheWaves(installments, nowEpochMs, debtThresholds);
-  const pooledWaves = derivePooledTrancheWaves(installments, nowEpochMs, debtThresholds);
-  const nonWaveSummary = deriveNonWaveSummary(installments, nowEpochMs, debtThresholds);
-  const triage = deriveDebtTriage(installments, nowEpochMs, debtThresholds);
-  const chronicAmount = triage.buckets.find((b) => b.bucket === "chronic")?.amount ?? 0;
-  const chronicFamilies = triage.buckets.find((b) => b.bucket === "chronic")?.familyCount ?? 0;
-  const annualRevenue = revenue.reduce((s, r) => s + r.amount, 0);
-  const trendSeries = revenue.length >= 2 ? revenue.map((r) => r.amount) : undefined;
-  const last = revenue.length >= 2 ? revenue[revenue.length - 1] : null;
-  const prev = revenue.length >= 2 ? revenue[revenue.length - 2] : null;
+  // Compare only complete months. Future zero buckets are not a decline.
+  const complete = revenue.filter((_, index) => {
+    if (!range) return true;
+    const start = new Date(range.from);
+    const month = Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + index, 1);
+    const end = Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + index + 1, 1);
+    return month >= start.getTime() && end <= Math.min(Date.now(), Date.parse(range.to));
+  });
+  const last = complete.at(-1);
+  const prev = complete.at(-2);
   const momDelta = last && prev && prev.amount > 0 ? Math.round(((last.amount - prev.amount) / prev.amount) * 100) : undefined;
-  const funnelStages = deriveRecoveryFunnel(triage);
-  const overdueFamilies = debtAging.reduce((s, b) => s + b.debtorCount, 0);
-  const deepOverdueFamilies =
-    (debtAging.find((b) => b.bucket === "61_90")?.debtorCount ?? 0) +
-    (debtAging.find((b) => b.bucket === "91_180")?.debtorCount ?? 0) +
-    (debtAging.find((b) => b.bucket === "180_plus")?.debtorCount ?? 0);
   const outstanding = kpis?.outstandingDebt ?? 0;
   const overdueNow = kpis?.overdueAmount ?? 0;
 
@@ -116,8 +153,8 @@ export function OverviewTab({
         <SparklineKpiCard
           label={t("dashboard.kpi.totalStudents")}
           tip="overview.students"
-          value={kpis ? String(kpis.totalStudents) : "—"}
-          subValue={kpis ? `${kpis.totalParents} familles` : undefined}
+          value={kpis ? kpis.totalStudents.toLocaleString("fr-FR") : "—"}
+          subValue={kpis ? `${kpis.totalParents.toLocaleString("fr-FR")} familles` : undefined}
           tone="primary"
           gradientKey="students"
           onClick={() => onDrillDown("students")}
@@ -126,7 +163,7 @@ export function OverviewTab({
     },
     {
       id: "kpi-revenue",
-      label: "Chiffre d’affaires mensuel",
+      label: "Encaissements",
       x: 3,
       y: 0,
       w: 3,
@@ -137,11 +174,13 @@ export function OverviewTab({
       maxH: 8,
       content: (
         <SparklineKpiCard
-          label={t("dashboard.kpi.monthlyRevenue")}
+          label="Encaissements"
           tip="overview.revenue"
           value={kpis ? formatDzd(kpis.monthlyRevenue, { compact: true }) : "—"}
           deltaPercent={momDelta}
-          trend={trendSeries}
+          trend={complete.map(point => point.amount)}
+          deltaPeriod={last && prev ? last.label + " / " + prev.label : undefined}
+          subValue={momDelta === undefined ? "Période sélectionnée" : undefined}
           tone="success"
           gradientKey="monthly-revenue"
           onClick={() => onDrillDown("monthlyRevenue")}
@@ -164,15 +203,7 @@ export function OverviewTab({
           label={t("dashboard.kpi.outstandingDebt")}
           tip="overview.debt"
           value={kpis ? formatDzd(outstanding, { compact: true }) : "—"}
-          subValue={
-            overdueNow > 0
-              ? `${formatDzd(overdueNow, { compact: true })} en retard · ${overdueFamilies} f.`
-              : chronicAmount > 0
-                ? `${formatDzd(chronicAmount, { compact: true })} urgents (${chronicFamilies} f.)`
-                : debtAging.length > 0
-                  ? `${overdueFamilies} f. en retard`
-                  : undefined
-          }
+          subValue={overdueNow > 0 && overdueNow === outstanding ? "Totalité en retard" : overdueNow > 0 ? formatDzd(overdueNow, { compact: true }) + " en retard" : "Aucun retard"}
           tone="danger"
           gradientKey="outstanding-debt"
           onClick={() => onDrillDown("outstandingDebt")}
@@ -181,7 +212,7 @@ export function OverviewTab({
     },
     {
       id: "kpi-attendance",
-      label: "Assiduité globale",
+      label: "Présence du jour",
       x: 9,
       y: 0,
       w: 3,
@@ -192,20 +223,25 @@ export function OverviewTab({
       maxH: 8,
       content: (
         <SparklineKpiCard
-          label="Assiduité Globale"
+          label="Présence du jour"
           tip="overview.attendance"
-          value={kpis ? `${Math.round(kpis.attendanceRateToday * 100)}%` : "—"}
+          value={kpis?.attendanceRateToday != null ? `${Math.round(kpis.attendanceRateToday * 100)}%` : "—"}
           tone="primary"
           gradientKey="attendance-today"
-          onClick={() => onDrillDown("staff")}
+          subValue={kpis?.attendanceRateToday == null ? "Aucun pointage" : "Retards inclus"}
         />
       ),
     },
     {
+      id: "insights", label: "Recouvrement et relances", x: 0, y: 3, w: 12, h: 5, minW: 4, minH: 4,
+      content: <InsightsRail coverage={coverage ?? annualCoverage(installments)} triage={triage}
+        contacts={contacts} onOpenParent={onOpenParent} onNavigateAlerts={onGoToAlerts} />,
+    },
+    {
       id: "wave-velocity",
-      label: "Vitesse des tranches",
+      label: "Échéancier",
       x: 0,
-      y: 3,
+      y: 8,
       w: 8,
       h: 12,
       minW: 5,
@@ -213,23 +249,16 @@ export function OverviewTab({
       minH: 10,
       maxH: 22,
       content: (
-        <WaveVelocityCard
-          waves={waves}
-          pooled={pooledWaves}
-          nonWave={nonWaveSummary}
-          nowEpochMs={nowEpochMs}
-          variant="hero"
-          headerActions={
-            <ThresholdsConfigTrigger scope={WAVE_METER_SCOPE} config={thresholdsConfig} />
-          }
-        />
+        <Breakdown title="Détail des tranches et services">
+          <OverviewWaves installments={installments} thresholds={debtThresholds} config={thresholdsConfig} />
+        </Breakdown>
       ),
     },
     {
       id: "recovery-funnel",
-      label: "Funnel de recouvrement",
+      label: "Étapes de relance",
       x: 8,
-      y: 3,
+      y: 8,
       w: 4,
       h: 12,
       minW: 3,
@@ -237,6 +266,7 @@ export function OverviewTab({
       minH: 8,
       maxH: 22,
       content: (
+        <Breakdown title="Étapes de relance">
         <RecoveryFunnelCard
           stages={funnelStages}
           installments={installments}
@@ -245,13 +275,14 @@ export function OverviewTab({
             <ThresholdsConfigTrigger scope={RECOVERY_FUNNEL_SCOPE} config={thresholdsConfig} />
           }
         />
+        </Breakdown>
       ),
     },
     {
       id: "weekly-rhythm",
       label: "Rythme hebdomadaire",
       x: 0,
-      y: 15,
+      y: 20,
       w: 4,
       h: 10,
       minW: 3,
@@ -264,7 +295,7 @@ export function OverviewTab({
       id: "calendar",
       label: "Calendrier opérationnel",
       x: 4,
-      y: 15,
+      y: 20,
       w: 8,
       h: 10,
       minW: 4,
@@ -272,28 +303,6 @@ export function OverviewTab({
       minH: 8,
       maxH: 22,
       content: <DashboardCalendar />,
-    },
-    {
-      id: "insights",
-      label: "Rail contextuel",
-      x: 0,
-      y: 25,
-      w: 12,
-      h: 14,
-      minW: 4,
-      maxW: 12,
-      minH: 10,
-      maxH: 26,
-      content: (
-        <InsightsRail
-          achieved={annualRevenue}
-          outstanding={outstanding}
-          overdueFamilies={overdueFamilies}
-          deepOverdueFamilies={deepOverdueFamilies}
-          topDebtors={topDebtors}
-          onNavigateAlerts={onGoToAlerts}
-        />
-      ),
     },
   ];
 

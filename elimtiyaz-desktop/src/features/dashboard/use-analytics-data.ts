@@ -36,7 +36,7 @@ export function useAnalyticsData(
   availableYears: readonly string[],
 ): AnalyticsViewModel {
   const repos = useRepositories();
-  const [prevRevenue, setPrevRevenue] = useState<RevenuePoint[]>([]);
+  const [result, setResult] = useState<{ range: AcademicYearRange; revenue: RevenuePoint[] }>();
 
   const prevYearCode = previousAcademicYear(yearRange.academicYear);
   const loadablePrevYear =
@@ -47,9 +47,10 @@ export function useAnalyticsData(
   useEffect(() => {
     const currentRange = yearRange.range;
     if (!loadablePrevYear || !currentRange) {
-      setPrevRevenue([]);
+      setResult(undefined);
       return;
     }
+    let cancelled = false;
     void (async () => {
       const shifted = {
         from: shiftIsoYearBack(currentRange.from),
@@ -59,9 +60,10 @@ export function useAnalyticsData(
         loadablePrevYear,
         shifted,
       );
-      setPrevRevenue(prev.ok ? prev.value : []);
-    })();
-  }, [repos.dashboard, loadablePrevYear, yearRange.range]);
+      if (!cancelled) setResult({ range: yearRange, revenue: prev.ok ? prev.value : [] });
+    })().catch(() => { if (!cancelled) setResult(undefined); });
+    return () => { cancelled = true; };
+  }, [repos.dashboard, loadablePrevYear, yearRange]);
 
-  return { prevRevenue, prevAcademicYear: loadablePrevYear };
+  return { prevRevenue: result?.range === yearRange ? result.revenue : [], prevAcademicYear: loadablePrevYear };
 }

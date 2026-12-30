@@ -648,7 +648,7 @@ export function buildResolution(
         : "Nombre d'ENREGISTREMENTS de présence sur la fenêtre (présents, retards et absences confondus).";
     for (const record of input.attendance) {
       const student = studentMap.get(record.studentId);
-      if (!student || (range && (record.date < range.from || record.date > range.to))) continue;
+      if (!student || (range && (record.date < range.from || record.date >= range.to))) continue;
       const isAbsence = record.status === "absent_excused" || record.status === "absent_unexcused";
       if (mode === "absences" && !isAbsence) continue;
       const parent = parentMap.get(student.parentId);

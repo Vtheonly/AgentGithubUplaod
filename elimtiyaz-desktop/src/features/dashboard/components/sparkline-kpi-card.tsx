@@ -98,9 +98,10 @@ export function SparklineKpiCard({
   const isPositive = hasDelta && (deltaPercent as number) > 0;
   const isZero = hasDelta && deltaPercent === 0;
   // T-546: resolved per render — follows the active palette.
-  const color = toneStroke(tone);
+
   const hasSparkline = Array.isArray(trend) && trend.length >= 2;
 
+  const color = hasSparkline ? toneStroke(tone) : undefined;
   // Normalized geometry in a 92x36 viewBox
   const width = 92;
   const height = 36;
@@ -143,8 +144,8 @@ export function SparklineKpiCard({
         />
       )}
 
-      <CardContent className="p-4 flex items-end justify-between gap-3">
-        <div className="space-y-1.5 min-w-0 flex-1">
+      <CardContent className="p-4 flex flex-wrap items-end justify-between gap-2">
+        <div className="space-y-1.5 min-w-0 flex-1 basis-36">
           <div className="flex items-center gap-1.5">
             <p className="text-xs font-medium text-muted-foreground break-words">
               {label}
@@ -152,12 +153,12 @@ export function SparklineKpiCard({
             {tip && <span className="relative z-20"><InfoTip tip={tip} /></span>}
           </div>
 
-          <div className="flex items-baseline gap-2 flex-wrap">
-            <span className="text-2xl font-semibold tracking-tight text-foreground tabular-nums break-words [overflow-wrap:anywhere]">
+          <div className="space-y-1">
+            <span className="block text-2xl font-semibold tracking-tight text-foreground tabular-nums break-words [overflow-wrap:anywhere]">
               {value}
             </span>
             {subValue && (
-              <span className="text-xs text-muted-foreground tabular-nums break-words">
+              <span className="block text-xs text-muted-foreground tabular-nums [overflow-wrap:anywhere]">
                 {subValue}
               </span>
             )}
@@ -192,7 +193,7 @@ export function SparklineKpiCard({
         </div>
 
         {hasSparkline && (
-          <div className="hidden 2xl:block w-[92px] h-[36px] shrink-0 mb-1" aria-hidden="true">
+          <div className="kpi-trend w-[92px] h-[36px] shrink-0 mb-1" aria-hidden="true">
             <svg width={width} height={height} className="overflow-visible">
               <defs>
                 <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">

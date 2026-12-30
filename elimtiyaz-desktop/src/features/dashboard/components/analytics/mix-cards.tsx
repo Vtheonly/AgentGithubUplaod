@@ -115,7 +115,7 @@ export function MethodMixCard({
             >
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
-                  <Pie
+                  <Pie isAnimationActive={false}
                     data={mix}
                     dataKey="amount"
                     nameKey="label"
@@ -284,7 +284,7 @@ export function CategoryMixCard({
                     "Volume",
                   ]}
                 />
-                <Bar dataKey={metric} radius={[0, 4, 4, 0]} barSize={16}>
+                <Bar isAnimationActive={false} dataKey={metric} radius={[0, 4, 4, 0]} barSize={16}>
                   {mix.map((m, i) => (
                     <Cell key={m.key} fill={categoryColor(i)} />
                   ))}

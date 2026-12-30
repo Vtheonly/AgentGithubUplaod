@@ -32,12 +32,14 @@ import { Input } from "../../../../shared/ui/input";
 import { Badge } from "../../../../shared/ui/badge";
 import { UnifiedModal } from "../../../../shared/ui/unified-modal";
 import { formatDzdPlain } from "../../../../core/format/currency";
+import { InfoTip } from "./info-tip";
 import { useAICopilot } from "../../../../ai/ui/ai-copilot-provider";
 import { isInstallmentSettled } from "../../../../domain/calc/payment/queries";
 import { useRepositories } from "../../../../app/providers/repository-provider";
 import { useObservable } from "../../../../shared/hooks/use-observable";
 import {
   operationalPresetsFor,
+  distinctFamilyDebt,
   type StudentRiskProfile,
 } from "./operational-query-engine";
 // T-502 (DEBT-104): the CONFIGURED severe-debt edge's documented default —
@@ -976,7 +978,7 @@ export function OperationalQueryConsole({
   classes,
   riskHeaderActions,
 }: Props & { children?: ReactNode }) {
-  const { askAgent, setIsOpen: openCopilot } = useAICopilot();
+  const { askAgent, canUse, setIsOpen: openCopilot } = useAICopilot();
   const { openStudent, openParent } = usePersonNavigation();
 
   // T-502 (DEBT-104): the quick queries parameterized by the CONFIGURED
@@ -1080,7 +1082,7 @@ export function OperationalQueryConsole({
 
   const queryStats = useMemo(() => {
     const count = filteredProfiles.length;
-    const totalDebt = filteredProfiles.reduce((s, p) => s + p.debtAmount, 0);
+    const totalDebt = distinctFamilyDebt(filteredProfiles);
     const gpas = filteredProfiles
       .map((p) => p.gpa)
       .filter((g): g is number => g !== null);
@@ -1091,25 +1093,23 @@ export function OperationalQueryConsole({
 
   const handleAskAIAboutCohort = () => {
     if (filteredProfiles.length === 0) return;
-    const topSample = filteredProfiles
-      .slice(0, 5)
-      .map(
-        (p) =>
-          `- ${p.studentName} (${p.className}) : GPA ${p.gpa ?? "N/A"}/20, ${p.unexcusedAbsences} abs., Reste à payer : ${formatDzdPlain(p.debtAmount)} DZD`,
-      )
-      .join("\n");
-    const prompt =
-      `Analyse de la cohorte sous le filtre « ${activePreset ?? effectiveSelectedCategory} » (${filteredProfiles.length} élèves identifiés, reste à payer cumulé : ${formatDzdPlain(queryStats.totalDebt)} DZD) :\n${topSample}\n\n` +
-      `Donne un diagnostic synthétique et 3 actions prioritaires.`;
+    const preset = presets.find(item => item.id === activePreset);
+    const prompt = [
+      `Analyse de la sélection « ${preset?.title ?? "Dossiers filtrés"} » (${queryStats.count} élèves).`,
+      `Solde familial toutes années, chaque famille comptée une fois : ${formatDzdPlain(queryStats.totalDebt)} DZD.`,
+      `Moyenne des élèves notés : ${queryStats.avgGpa?.toFixed(2) ?? "indisponible"}.`,
+      `Absences non justifiées : ${filteredProfiles.reduce((n, profile) => n + profile.unexcusedAbsences, 0)}.`,
+      "Propose trois actions prioritaires pour ce groupe sans déduire de cas individuels.",
+    ].join("\n");
     openCopilot(true);
     void askAgent(prompt);
   };
 
   const handleAskAIAboutStudent = (profile: StudentRiskProfile) => {
     const prompt =
-      `Diagnostic personnalisé pour l'élève ${profile.studentName} (${profile.className}) :\n` +
+      `Diagnostic personnalisé pour l'élève ${profile.studentName.slice(0, 160)} (${profile.className.slice(0, 120)}) :\n` +
       `- Moyenne : ${profile.gpa ?? "N/A"}/20\n` +
-      `- Assiduité : ${(profile.attendanceRate * 100).toFixed(0)}% (${profile.unexcusedAbsences} absences)\n` +
+      `- Assiduité : ${profile.attendanceCount === 0 ? "non renseignée" : (profile.attendanceRate * 100).toFixed(0) + "%"} (${profile.unexcusedAbsences} absences)\n` +
       `- Reste à payer : ${formatDzdPlain(profile.debtAmount)} DZD (${profile.daysOverdue} j retard)\n` +
       `Propose une recommandation concrète pour la direction.`;
     openCopilot(true);
@@ -1131,16 +1131,15 @@ export function OperationalQueryConsole({
               </CardDescription>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
-              {filteredProfiles.length > 0 && (
+              {canUse && filteredProfiles.length > 0 && (
                 <Button
                   size="sm"
                   variant="outline"
                   onClick={handleAskAIAboutCohort}
-                  className="h-8 gap-1.5 border-primary/40 bg-primary/5 text-primary text-xs"
+                  className="h-auto whitespace-normal gap-1.5 border-0 bg-primary/10 py-2 text-primary text-xs"
                 >
                   <Bot className="h-3.5 w-3.5" />
-                  Interroger l'IA sur cette sélection ({filteredProfiles.length}
-                  )
+                  Analyser la sélection avec l’IA
                 </Button>
               )}
               {/* T-503 (UI-334): the inspection controls live ON the console. */}
@@ -1189,7 +1188,7 @@ export function OperationalQueryConsole({
                 className="h-8 pl-8 text-xs bg-surface-elevated/40"
               />
             </div>
-            <div className="flex items-center gap-1.5 text-xs">
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
               <span className="text-muted-foreground">Trier :</span>
               <Button
                 variant={sortField === "riskScore" ? "default" : "outline"}
@@ -1251,17 +1250,17 @@ export function OperationalQueryConsole({
 
           {/* T-444/UI-324 restored: the filtered-cohort stats bar (dossiers
               filtrés / créances cumulées / moyenne cohorte). */}
-          <div className="flex items-center justify-between text-xs px-3 py-2 rounded-lg bg-surface-elevated/40 border border-border/50 text-muted-foreground">
+          <div className="flex flex-wrap items-center justify-between text-xs px-3 py-2 rounded-lg bg-surface-elevated/40 border border-border/50 text-muted-foreground">
             <span>
-              Dossiers filtrés :{" "}
+              <InfoTip tip="console.stats" /> Dossiers filtrés :{" "}
               <strong className="text-foreground font-mono">
                 {queryStats.count}
               </strong>
             </span>
-            <div className="flex items-center gap-4">
+            <div className="flex flex-wrap items-center gap-4">
               {queryStats.totalDebt > 0 && (
                 <span>
-                  Reste à payer cumulé :{" "}
+                  Solde des familles · toutes années :{" "}
                   <strong className="text-status-danger font-mono font-bold">
                     {formatDzdPlain(queryStats.totalDebt)} DA
                   </strong>
@@ -1397,7 +1396,7 @@ export function OperationalQueryConsole({
                         </td>
 
                         <td className="py-2 px-2 text-center font-mono">
-                          <div>{(p.attendanceRate * 100).toFixed(0)}%</div>
+                          <div>{p.attendanceCount === 0 ? "—" : (p.attendanceRate * 100).toFixed(0) + "%"}</div>
                           {p.unexcusedAbsences > 0 && (
                             <span className="text-[10px] text-status-danger font-semibold">
                               {p.unexcusedAbsences} abs.
@@ -1451,7 +1450,7 @@ export function OperationalQueryConsole({
                               <ExternalLink className="h-3 w-3" />
                               Vue 360°
                             </Button>
-                            <Button
+                            {canUse && <Button
                               size="sm"
                               variant="ghost"
                               className="h-7 text-[10px]"
@@ -1459,7 +1458,7 @@ export function OperationalQueryConsole({
                             >
                               <Bot className="h-3 w-3" />
                               IA
-                            </Button>
+                            </Button>}
                           </div>
                         </td>
                       </tr>

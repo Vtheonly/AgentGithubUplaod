@@ -889,6 +889,11 @@ function DashboardLayoutSession({
 
       <div
         ref={gridRef}
+        data-flow={!editing && displayItems.every(item => {
+          const rect = layout[item.id];
+          return rect && rect.x === item.x && rect.y === item.y && rect.w === item.w && rect.h === item.h;
+        }) ? storageKey : undefined}
+        data-statistics-grid={editing ? "edit" : "view"}
         className={`relative grid grid-cols-12 gap-3 pb-8 ${editing ? "rounded-xl border border-dashed border-primary/30 bg-[linear-gradient(to_right,hsl(var(--primary)/0.06)_1px,transparent_1px),linear-gradient(to_bottom,hsl(var(--primary)/0.06)_1px,transparent_1px)] bg-[size:8.333%_32px] p-2" : ""}`}
         style={{
           // T-536 (UI-349): BOTH modes place cards at their saved gridRow —

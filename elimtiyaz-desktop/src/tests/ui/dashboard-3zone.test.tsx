@@ -1,44 +1,6 @@
-/**
- * Dashboard 3-zone integration tests (T-243, 2026-09-09 — UI-306).
- *
- * Supersedes the T-088 `dashboard-restructure.test.tsx` suite: the owner's
- * AI-review blueprint restructures the Overview into the 12-column
- * Zone A (analytical stage) / Zone B (contextual command rail) layout.
- *
- * What is STILL guarded from T-088 (the invariants that survive the
- * redesign):
- *   - The DashboardCalendar stays embedded on the Overview.
- *   - Demographics detail charts stay drill-down-ONLY.
- *   - Every KPI card drills into the SeeDetailsModal sub-tabs.
- *
- * What is NEW here (T-243):
- *   - The 4 sparkline KPI cards render from REAL data only — no
- *     sparkline/delta without a real series (§15.16).
- *   - The macro spline renders the real revenue series, with an honest
- *     empty state when absent.
- *   - `deriveRecoveryFunnel` — the funnel stages derive from the CANONICAL
- *     triage over the CONFIGURED thresholds (T-469: no hardcoded aging
- *     edges, no admissions fabrication).
- *   - `deriveWeeklyRhythm` — the weekday × method matrix derives from the
- *     REAL payments stream: Algerian school week (Dim→Jeu), Friday/Saturday
- *     excluded, refunded excluded, academic-year range respected.
- *   - The InsightsRail shows the REAL collection-rate gauge, the overdue
- *     census and the "à relancer" feed, routing to the alerts workspace.
- *
- * T-469 REALIGNMENT (2026-10-03): the render assertions were STALE against
- * the current intentional UI — the owner's 32be0c8 "okay" dashboard rewrite
- * renamed the funnel card / the rail gauge, T-426 renamed the debt KPI
- * ("Créances en retard" → "Reste à payer annuel"), and the sparkline moved
- * from <polyline> to a bezier <path>. The suite had been RED on main since;
- * this repair re-pins the SAME invariants onto the current texts (TEST-501
- * in the problem registry — never a silent green).
- *
- * Recharts is mocked (jsdom renders ResponsiveContainer at 0×0 — the
- * derivations are tested as pure functions instead). The calendar is
- * mocked as in the T-088 suite (provider-stack isolation).
- */
+/** Overview rendering, disclosure controls, drill-downs and scoped totals. */
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, fireEvent } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { ToastProvider } from "../../app/providers/toast-provider";
 import type { ReactNode } from "react";
@@ -351,11 +313,11 @@ describe("OverviewTab — T-243 3-zone layout", () => {
     setup(POPULATED_DATA);
     expect(screen.getByText("Élèves")).toBeInTheDocument();
     expect(screen.getByText("389")).toBeInTheDocument();
-    expect(screen.getByText("Revenu mensuel")).toBeInTheDocument();
+    expect(screen.getByText("Encaissements")).toBeInTheDocument();
     // T-426/T-469: the debt KPI is the TOTAL receivables ("Encours total
     // annuel") — "Créances en retard" was the pre-T-426 mislabel.
     expect(screen.getByText("Reste à payer annuel")).toBeInTheDocument();
-    expect(screen.getByText("Assiduité Globale")).toBeInTheDocument();
+    expect(screen.getByText("Présence du jour")).toBeInTheDocument();
     expect(screen.getByText("94%")).toBeInTheDocument();
   });
 
@@ -380,6 +342,8 @@ describe("OverviewTab — T-243 3-zone layout", () => {
   it("renders the hero Wave Velocity meters from the REAL installment waves (T-339)", () => {
     setup(POPULATED_DATA);
     // The staircase hero replaces the removed smooth spline.
+    expect(screen.queryByTestId("wave-velocity-card")).toBeNull();
+    fireEvent.click(screen.getByText("Détail des tranches et services"));
     expect(screen.getByTestId("wave-velocity-card")).toBeInTheDocument();
     expect(screen.getByTestId("wave-meter-1")).toBeInTheDocument();
     expect(screen.getByTestId("wave-meter-2")).toBeInTheDocument();
@@ -390,6 +354,7 @@ describe("OverviewTab — T-243 3-zone layout", () => {
 
   it("renders the hero's honest empty state when no tranche is billed", () => {
     setup(EMPTY_DATA, [], undefined, []);
+    fireEvent.click(screen.getByText("Détail des tranches et services"));
     expect(screen.getByTestId("wave-velocity-empty")).toBeInTheDocument();
   });
 
@@ -399,8 +364,9 @@ describe("OverviewTab — T-243 3-zone layout", () => {
     // stages now derive from the canonical triage (the WAVES fixture: one
     // family, worst tranche ~383 days → chronic) and carry the CONFIGURED
     // edges in their labels.
+    fireEvent.click(screen.getByText("Étapes de relance"));
     expect(screen.getByText("Suivi du reste à payer")).toBeInTheDocument();
-    expect(screen.getByText("Rythme d'Encaissement Hebdomadaire")).toBeInTheDocument();
+    expect(screen.getByText("Encaissements par jour")).toBeInTheDocument();
     expect(screen.getByTestId("dashboard-calendar-stub")).toBeInTheDocument();
     // Funnel stages from the canonical triage over the real installments.
     expect(screen.getByText("Familles avec un reste à payer")).toBeInTheDocument();
@@ -416,31 +382,20 @@ describe("OverviewTab — T-243 3-zone layout", () => {
     ).toBeInTheDocument();
   });
 
-  it("renders the Zone B rail: gauge, AI card and relance feed from REAL data", () => {
+  it("uses annual billed rows and distinct overdue families instead of mixing periods", () => {
     setup(POPULATED_DATA);
-    // Gauge: 17.4M encaissé / (17.4M + 4.6M) = 79%.
-    expect(screen.getByText("79%")).toBeInTheDocument();
-    // T-469/TEST-501: the owner's "okay" rewrite renamed the gauge card.
-    expect(screen.getByText("Part encaissée")).toBeInTheDocument();
-    // AI card: 20 familles en retard dont 7 critiques (> 60 j). The count
-    // sits inside <strong> nodes (split text — match each element's own
-    // text, never a cross-element phrase).
-    expect(screen.getByText("20 familles")).toBeInTheDocument();
-    expect(screen.getByText(/cumulent un retard/)).toBeInTheDocument();
-    expect(screen.getByText(/7 critiques \(> 60 j\)/)).toBeInTheDocument();
-    // Relance feed: the two worst families (each also named once in the AI
-    // card's "Priorité haute" line — hence the plural query).
-    expect(screen.getAllByText("Famille Test").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Famille Grave").length).toBeGreaterThan(0);
-    expect(screen.getByText("À Relancer en Priorité")).toBeInTheDocument();
+    // 230,000 paid on 440,000 billed. One family spans multiple installments.
+    expect(screen.getByText("52 %")).toBeInTheDocument();
+    expect(screen.getByText(/1 famille en retard/)).toBeInTheDocument();
+    expect(screen.getByText("Famille Test")).toBeInTheDocument();
+    expect(screen.queryByText("Famille Grave")).toBeNull();
   });
 
-  it("renders the rail's honest zero state when nothing is overdue", () => {
-    setup(EMPTY_DATA);
-    // T-469/TEST-501: the owner's "okay" rewrite reworded both zero states.
-    expect(screen.getByText("Priorités de recouvrement")).toBeInTheDocument();
+  it("does not invent a collection rate, attendance or a reminder", () => {
+    setup({...EMPTY_DATA, kpis: {...EMPTY_DATA.kpis!, attendanceRateToday: null}}, [], undefined, []);
+    expect(screen.getByText("Aucun pointage")).toBeInTheDocument();
     expect(screen.getByText(/Aucun retard enregistré/)).toBeInTheDocument();
-    expect(screen.getByText("Aucun dossier en attente de relance.")).toBeInTheDocument();
+    expect(screen.getByText("Aucune échéance facturée.")).toBeInTheDocument();
   });
 
   it("still guards T-088 invariants: demographics charts stay drill-down-only", () => {
@@ -487,11 +442,8 @@ describe("OverviewTab — T-243 3-zone layout", () => {
         </ToastProvider>
       </MemoryRouter>,
     );
-    // T-469/TEST-501: the debtor row is no longer itself a button — the
-    // rail's primary CTA (and the per-row "Ouvrir le dossier" arrow) route
-    // to the alerts workspace.
     const relance = screen
-      .getByText("Voir les relances")
+      .getByText("Voir les alertes")
       .closest("button");
     expect(relance).toBeTruthy();
     (relance as HTMLButtonElement).click();

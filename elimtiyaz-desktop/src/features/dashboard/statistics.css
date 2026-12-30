@@ -1,0 +1,49 @@
+.statistics-page {
+  container: statistics / inline-size;
+  min-width: 0;
+}
+.statistics-page [data-statistics-grid="view"] > div {
+  container: panel / inline-size;
+  overflow-wrap: anywhere;
+}
+.statistics-page :is(.text-card-foreground, .collection-summary) {
+  border-width: 0;
+  box-shadow: none;
+}
+.statistics-page .text-card-foreground > .border-b { border-color: transparent; }
+.collection-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: clamp(24px, 6cqi, 80px);
+  align-items: center;
+}
+.statistics-page [data-flow] { grid-auto-rows: auto !important; align-items: start; }
+.statistics-page [data-flow] > div { grid-row: auto !important; }
+.statistics-page [data-flow="overview"] { align-items: stretch; }
+.statistics-page [data-dashboard-layout-id^="kpi-"] .text-card-foreground { border-radius: 12px; }
+.statistics-page [data-testid="wave-pooled-grid"] { grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px),1fr)); }
+.statistics-page [data-testid^="wave-meter-"] { border: 0; padding: 4px; }
+.statistics-page [data-statistics-grid] .text-card-foreground > .flex { flex-wrap: wrap; }
+.statistics-page [data-statistics-grid="edit"] > div > div:last-child { overflow: auto; }
+@container panel (max-width: 295px) {
+  .kpi-trend { display: none; }
+}
+@container panel (max-width: 645px) {
+  .collection-summary { grid-template-columns: 1fr; }
+  .statistics-page .calendar-body { display: flex; flex-direction: column; }
+}
+@container statistics (max-width: 980px) {
+  .statistics-page [data-statistics-grid="view"] { grid-auto-rows: auto !important; }
+  .statistics-page [data-statistics-grid="view"] > div { grid-column: 1 / -1 !important; grid-row: auto !important; }
+}
+@container statistics (min-width: 535px) and (max-width: 980px) {
+  .statistics-page [data-statistics-grid="view"] > [data-dashboard-layout-id^="kpi-"] { grid-column: span 6 !important; }
+}
+.statistics-page > .statistics-header > :last-child { min-width: 0; max-width: 100%; flex-shrink: 1; }
+.statistics-page [data-dashboard-layout-id="pilotage-risk"] .text-card-foreground { min-height: auto; }
+.statistics-page [data-dashboard-layout-id="pilotage-waves"] .text-card-foreground > :first-child > :first-child { flex-basis: 220px; }
+.statistics-page [data-dashboard-layout-id="diagnostic-console"] [data-testid="investigation-pagination"] { flex-wrap: wrap; }
+@container statistics (max-width: 540px) {
+  .statistics-page .statistics-header { gap: 8px; padding: 12px; }
+  .statistics-page .statistics-header > :last-child { width: 100%; }
+}

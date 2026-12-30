@@ -67,7 +67,12 @@ describe("T-632 — complete inspector exports", () => {
   it("the clicked PDF contains every filtered record beyond row 80 and real continuation content", async () => {
     showInspector();
     fireEvent.click(screen.getByRole("button", { name: "PDF" }));
-    await waitFor(() => expect(state.blobs).toHaveLength(1));
+    // First export loads the adapter and embeds fonts. Wait for the actual
+    // download on busy workers before validating every receipt in the PDF.
+    await waitFor(() => {
+      expect(state.error).not.toHaveBeenCalled();
+      expect(state.blobs).toHaveLength(1);
+    }, { timeout: 5000 });
     const bytes = new Uint8Array(await state.blobs[0].arrayBuffer());
     const pdf = await PDFDocument.load(bytes);
     expect(pdf.getPageCount()).toBeGreaterThan(1);

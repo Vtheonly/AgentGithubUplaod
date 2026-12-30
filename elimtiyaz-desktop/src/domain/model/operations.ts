@@ -105,7 +105,7 @@ export interface DashboardKpi {
    */
   readonly overdueAmount: number;
   readonly pendingExpenses: number;
-  readonly attendanceRateToday: number;
+  readonly attendanceRateToday: number | null;
   readonly overdueAlerts: number;
 }
 

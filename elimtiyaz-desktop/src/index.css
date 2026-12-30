@@ -462,3 +462,12 @@ body {
   outline: 2px solid currentColor;
   outline-offset: 1px;
 }
+
+.app-toolstrip { container: toolstrip / inline-size; }
+@container toolstrip (max-width: 850px) {
+  .assistant-shortcut, .app-search kbd { display: none; }
+}
+@container toolstrip (max-width: 650px) {
+  .app-search { width: auto; min-width: 32px; padding-inline: 6px; }
+  .app-search span { display: none; }
+}

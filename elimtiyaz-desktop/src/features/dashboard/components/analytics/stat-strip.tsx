@@ -2,6 +2,7 @@
 // FILE: elimtiyaz-desktop/src/features/dashboard/components/analytics/stat-strip.tsx
 // ============================================================================
 
+import { useMemo } from "react";
 import {
   Wallet,
   Receipt,
@@ -38,9 +39,9 @@ function StatTile({
   tip?: string;
 }) {
   return (
-    <div className="rounded-xl border border-border/70 bg-surface-panel p-3 flex flex-col justify-between space-y-1 shadow-sm">
+    <div className="min-w-0 p-3 flex flex-col justify-between space-y-1">
       <div className="flex items-center justify-between">
-        <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground truncate flex items-center gap-0.5">
+        <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground [overflow-wrap:anywhere] flex items-center gap-0.5">
           {label}
           {tip && <InfoTip tip={tip} size={10} className="shrink-0" />}
         </span>
@@ -55,23 +56,23 @@ function StatTile({
         </div>
       </div>
       <TooltipHint content={value}><div
-        className="font-mono text-base font-bold text-foreground tabular-nums truncate"
+        className="font-mono text-base font-bold text-foreground tabular-nums [overflow-wrap:anywhere]"
       >
         {value}
       </div></TooltipHint>
       {sub && (
-        <div className="text-[10px] text-muted-foreground truncate">{sub}</div>
+        <div className="text-[10px] text-muted-foreground [overflow-wrap:anywhere]">{sub}</div>
       )}
     </div>
   );
 }
 
 export function StatStrip({ slice }: StatStripProps) {
-  const stats = derivePaymentStats(slice);
+  const stats = useMemo(() => derivePaymentStats(slice), [slice]);
 
   return (
     <div
-      className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3"
+      className="grid rounded-xl bg-surface-panel [grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr))]"
       data-testid="analytics-stat-strip"
       data-count={stats.count}
       data-total={stats.total}
@@ -81,7 +82,6 @@ export function StatStrip({ slice }: StatStripProps) {
         label="Total Encaissé"
         tip="statStrip.total"
         value={formatDzd(stats.total, { compact: true })}
-        sub={`${stats.count} versements`}
         color="var(--brand-blue, #349bd4)"
       />
       <StatTile
@@ -89,7 +89,7 @@ export function StatStrip({ slice }: StatStripProps) {
         label="Volume Transactions"
         tip="statStrip.count"
         value={String(stats.count)}
-        sub="reçus émis"
+        sub="versements validés"
         color="var(--brand-cyan, #3dd6d0)"
       />
       <StatTile

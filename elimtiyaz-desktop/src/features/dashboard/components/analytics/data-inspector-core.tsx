@@ -1,3 +1,4 @@
+import { inclusiveLastDay } from "../../academic-year-selector";
 // ============================================================================
 // FILE: elimtiyaz-desktop/src/features/dashboard/components/analytics/data-inspector-core.tsx
 // ============================================================================
@@ -218,12 +219,12 @@ export function DataInspectorProvider({
     sourceData?.subjectConfigurations, () => repos.subjects.observeConfigurations(),
     [],
   );
-  const assessments = useInspectionSource(sourceData?.assessments, () => repos.grades.observeAll(), [repos.grades]);
+  const assessments = useInspectionSource(sourceData?.assessments, () => repos.grades.observeAll(academicYear), [repos.grades, academicYear]);
   const attendance = useInspectionSource(
     sourceData?.attendance, () =>
       repos.attendance.observeAll(
         range?.from ?? "2020-01-01",
-        range?.to ?? "2035-12-31",
+        range ? inclusiveLastDay(range.to) : "2035-12-31",
       ),
     [range?.from, range?.to],
   );

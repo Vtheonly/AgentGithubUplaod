@@ -576,41 +576,62 @@ const FR = {
     },
   },
   overview: {
-    students: {
-      title: "Élèves actifs",
-      measures: "Nombre d’élèves actifs et de familles.",
-      calc: "Les élèves actifs et les parents distincts sont comptés séparément.",
-      status: "« — » = flux non encore chargé (jamais un zéro fabriqué).",
-    },
-    revenue: {
-      title: "Chiffre d'affaires mensuel",
-      measures: "Les encaissements réglés du mois en cours (toutes catégories).",
-      calc: "Σ des paiements statut « payé » du mois — la même définition « encaissé » que les KPI et la vue Flux Financiers.",
-      formula: "R_m=\\sum_{i\\in m} a_i",
-      vars: "$a_i$ = montant du versement réglé $i$ du mois calendaire courant (toutes catégories).",
-      status: "La pastille de variation compare au mois précédent (null quand il vaut 0 — jamais de −100% fallacieux).",
-    },
     debt: {
       title: "Reste à payer annuel",
       measures: "Ce que les familles doivent encore sur l'année scolaire sélectionnée.",
       calc: "Σ du reste à payer (max(0, dû − payé − en attente)) sur les tranches non soldées de la fenêtre de facturation de l'année.", // (INV-4 — the zero-floored per-row remainder)
       formula: "E=\\sum_{i\\in A} \\max\\!\\left(0,\\ d_i-p_i-\\pi_i\\right)",
       vars: "$A$ = tranches non soldées de la fenêtre de facturation de l'année sélectionnée (1er sept → 1er sept suivant) · plancher zéro par ligne.", // (INV-4 — the zero-floored per-row remainder)
-      status: "Le sous-texte énumère l'échéant (en retard) ou les urgents (au-delà du seuil rouge) ; les familles concernées sont comptées.",
+      status: "Le solde inclut les échéances futures. Relancez uniquement les montants en retard.",
+    },
+    students: {
+      title: "Élèves",
+      measures: "Dossiers de l’établissement, toutes années confondues.",
+      calc: "Élèves et familles sont comptés séparément, hors dossiers supprimés.",
+      status: "Une hausse peut refléter un import. Vérifiez les inscriptions avant de prévoir des places.",
+    },
+    revenue: {
+      title: "Encaissements",
+      measures: "Paiements validés sur la période choisie.",
+      calc: "Somme des règlements de toutes catégories, hors remboursements et sommes en attente.",
+      status: "La variation compare les deux derniers mois complets si le premier est positif. Vérifiez les dates de rentrée avant de conclure à une baisse.",
     },
     attendance: {
-      title: "Assiduité globale",
-      measures: "Le taux de présence du jour (tous niveaux).",
-      calc: "Présences ÷ (présences + absences) du jour — la même définition que le domaine académique.",
-      formula: "\\tau=\\frac{n_{\\text{présent}}}{n_{\\text{présent}}+n_{\\text{absent}}}",
-      vars: "Les relevés du JOUR courant, tous niveaux · même convention que le domaine académique.",
+      title: "Présence du jour",
+      measures: "Part des pointages du jour indiquant une présence.",
+      calc: "Présences et retards divisés par tous les pointages du jour. Les élèves non pointés sont exclus.",
+      status: "Un tiret signale une absence de relevés. Si le taux baisse, vérifiez les appels manquants puis les absences.",
+    },
+    coverage: {
+      title: "Recouvrement annuel",
+      measures: "Part des échéances de l’année scolaire déjà réglée, même si la période affichée est plus courte.",
+      calc: "Montants réglés plafonnés à chaque échéance, divisés par le total facturé. Les paiements en attente sont exclus.",
+      status: "Une baisse peut venir de nouvelles factures. Vérifiez les retards avant toute relance.",
+    },
+    followUp: {
+      title: "Relances prioritaires",
+      measures: "Familles avec au moins une échéance passée et un solde positif sur l’année.",
+      calc: "Chaque famille compte une fois. Les trois retards les plus anciens sont affichés avec leur montant échu, déduction faite des paiements en attente.",
+      status: "Le seuil critique dépend des réglages. Ouvrez le dossier pour vérifier les derniers règlements avant de contacter la famille.",
+    },
+    alerts: {
+      title: "Notifications",
+      measures: "Toutes les alertes accessibles à votre compte, avant filtrage.",
+      calc: "Chaque alerte compte une fois dans le total. Une alerte urgente peut aussi être non lue.",
+      status: "Traitez les urgences en premier. Une alerte lue peut encore nécessiter une intervention.",
+    },
+    medianAge: {
+      title: "Tranche d’âge médiane",
+      measures: "Groupe qui contient le milieu de l’effectif d’âge connu.",
+      calc: "On cumule les effectifs par âge croissant jusqu’à atteindre la moitié. Les âges inconnus sont exclus.",
+      status: "La tranche inférieure est retenue en cas d’égalité. Vérifiez les dates manquantes avant de comparer.",
     },
   },
   rhythm: {
     card: {
       title: "Rythme opérationnel hebdomadaire",
       measures: "Le volume d'encaissements par jour de la semaine scolaire algérienne (Dimanche → Jeudi), empilé par méthode.",
-      calc: "Σ des paiements (statut ≠ remboursé) groupés par jour de collectedAt et par méthode — le flux canonique, jamais de données synthétiques. Le jour est résolu dans le fuseau de l'école (Africa/Algiers), jamais en UTC brut.", // (T-502 — the timezone/attribution rule)
+      calc: "Σ des paiements (statut payé) groupés par jour de collectedAt et par méthode — le flux canonique, jamais de données synthétiques. Le jour est résolu dans le fuseau de l'école (Africa/Algiers), jamais en UTC brut.", // (T-502 — the timezone/attribution rule)
       status: "La semaine scolaire exclut Vendredi/Samedi ; un jour vide = aucun encaissement ce jour-là (état vide honnête). Les paiements importés du classeur Excel sont attribués à la période enregistrée de leur tranche (l'ETAT ne consigne pas de dates exactes par paiement) : les encaissements au guichet, eux, portent leur horodatage réel.", // (T-502 — the timezone/attribution rule)
     },
   },
@@ -678,7 +699,7 @@ const FR = {
     stats: {
       title: "Barre de statistiques de la console",
       measures: "Dossiers filtrés, reste à payer cumulé de la sélection, moyenne de cohorte.",
-      calc: "Comptage/Σ sur les profils filtrés — mêmes définitions que le radar multi-critères.",
+      calc: "La moyenne exclut les élèves sans note. Le solde couvre toutes les années et compte chaque famille une seule fois, même pour plusieurs enfants. Vérifiez les échéances avant de relancer.",
     },
   },
   crossRisk: {
@@ -1259,41 +1280,62 @@ export const STAT_TIPS_EN: StatsTipDictionary = {
     },
   },
   overview: {
-    students: {
-      title: "Active students",
-      measures: "The school's active student count (+ the family/guardian count).",
-      calc: "Count over the canonical students stream (status = active); families = the distinct parents.",
-      status: "“—” = stream not loaded yet (never a fabricated zero).",
-    },
-    revenue: {
-      title: "Monthly revenue",
-      measures: "The current month's cleared collections (all categories).",
-      calc: "Σ of the month's status-“paid” payments — the SAME “encaissé” definition as the KPIs and the Financial Flows view.",
-      formula: "R_m=\\sum_{i\\in m} a_i",
-      vars: "$a_i$ = the settled payment's amount in the current calendar month (all categories).",
-      status: "The delta pill compares to the previous month (null when it is 0 — never a spurious −100%).",
-    },
     debt: {
       title: "Annual outstanding",
       measures: "What families still owe over the selected academic year.",
       calc: "Σ of the remaining (max(0, due − paid − pending)) over the year's billing-window unsettled tranches.", // (INV-4 — the zero-floored per-row remainder)
       formula: "E=\\sum_{i\\in A} \\max\\!\\left(0,\\ d_i-p_i-\\pi_i\\right)",
       vars: "$A$ = the selected year's unsettled tranches in its billing window (Sept 1 → next Sept 1) · zero floor per row.", // (INV-4 — the zero-floored per-row remainder)
-      status: "The sub-line enumerates the overdue or the urgent (beyond the red threshold) amounts; the affected families are counted.",
+      status: "Includes future bills. Follow up on overdue amounts only.",
+    },
+    students: {
+      title: "Students",
+      measures: "School records across years.",
+      calc: "Students and families counted separately, excluding deleted records.",
+      status: "Check enrolments before interpreting growth.",
+    },
+    revenue: {
+      title: "Collections",
+      measures: "Cleared payments in the selected period.",
+      calc: "Sum across categories excluding refunds and pending payments.",
+      status: "The change compares the last two complete months with a positive baseline. Check seasonal effects.",
     },
     attendance: {
-      title: "Overall attendance",
-      measures: "Today's presence rate (all levels).",
-      calc: "Present ÷ (present + absent) for the day — the academic domain's own definition.",
-      formula: "\\tau=\\frac{n_{\\text{present}}}{n_{\\text{present}}+n_{\\text{absent}}}",
-      vars: "The CURRENT day's records, every level · the academic domain's convention.",
+      title: "Attendance today",
+      measures: "Share of today’s recorded marks.",
+      calc: "Present and late divided by all marks today. Missing marks are excluded.",
+      status: "A dash means no records. Check roll calls before following up.",
+    },
+    coverage: {
+      title: "Annual collection",
+      measures: "Settled share of this school year’s bills.",
+      calc: "Paid amounts capped per bill divided by billed amounts, excluding pending funds.",
+      status: "New bills can lower this rate. Check overdue balances.",
+    },
+    followUp: {
+      title: "Follow-up",
+      measures: "Families with past-due balances this school year.",
+      calc: "Each family once. The three oldest delays show overdue sums net of pending payments.",
+      status: "Check configured thresholds and recent payments before contact.",
+    },
+    alerts: {
+      title: "Notifications",
+      measures: "All alerts visible before filters.",
+      calc: "Unread and urgent groups may overlap.",
+      status: "Review urgent alerts first.",
+    },
+    medianAge: {
+      title: "Median age group",
+      measures: "Middle group of pupils with known ages.",
+      calc: "First cumulative group reaching half the known population.",
+      status: "Check missing birth dates before comparing.",
     },
   },
   rhythm: {
     card: {
       title: "Weekly operating rhythm",
       measures: "The collections volume per Algerian school-week day (Sunday → Thursday), stacked by method.",
-      calc: "Σ of payments (status ≠ refunded) grouped by collectedAt's weekday and method — the canonical stream, never synthetic data. The weekday resolves in the school's timezone (Africa/Algiers), never raw UTC.", // (T-502 — the timezone/attribution rule)
+      calc: "Σ of payments (status paid) grouped by collectedAt's weekday and method — the canonical stream, never synthetic data. The weekday resolves in the school's timezone (Africa/Algiers), never raw UTC.", // (T-502 — the timezone/attribution rule)
       status: "The school week excludes Friday/Saturday; an empty day = no collection that day (an honest empty state). Payments imported from the Excel workbook are attributed to their tranche's recorded period (the ETAT sheet records no per-payment exact dates); counter collections carry their real timestamps.", // (T-502 — the timezone/attribution rule)
     },
   },
@@ -1361,7 +1403,7 @@ export const STAT_TIPS_EN: StatsTipDictionary = {
     stats: {
       title: "Console stats bar",
       measures: "Filtered files, the selection's cumulated receivables, the cohort average.",
-      calc: "Counting/Σ over the filtered profiles — the same definitions as the multi-criteria radar.",
+      calc: "The average excludes ungraded pupils. Each family balance is counted once across all years. Check due dates before following up.",
     },
   },
   crossRisk: {
@@ -1916,41 +1958,62 @@ export const STAT_TIPS_AR: StatsTipDictionary = {
     },
   },
   overview: {
-    students: {
-      title: "التلاميذ النشطون",
-      measures: "عدد التلاميذ النشطين في المؤسسة (+ عدد الأسر/الأولياء).",
-      calc: "عدّ تدفق التلاميذ القانوني (الحالة = نشط)؛ الأسر = الأولياء المميزون.",
-      status: "« — » = التدفق لم يُحمَّل بعد (أبدًا ليس صفرًا مُختلَقًا).",
-    },
-    revenue: {
-      title: "الإيراد الشهري",
-      measures: "تحصيلات الشهر الحالي المُصفّاة (كل الفئات).",
-      calc: "Σ مدفوعات الشهر بحالة «مدفوع» — نفس تعريف «المُحصَّل» في مؤشرات الأداء وعرض التدفقات المالية.",
-      formula: "R_m=\\sum_{i\\in m} a_i",
-      vars: "$a_i$ = مبلغ الدفعة المسدَّدة في الشهر التقويمي الجاري (كل الفئات).",
-      status: "تشبه شريط المقارنة الشهر السابق (null إذا كان صفرًا — أبدًا ليس −100% زائفًا).",
-    },
     debt: {
       title: "الرصيد السنوي المستحق",
       measures: "ما تدين به الأسر بعد على السنة الدراسية المختارة.",
       calc: "Σ الباقي (max(0, المستحق − المدفوع − المعلّق)) على الدفعات غير المسدَّدة في نطاق فوترة السنة.", // (INV-4 — the zero-floored per-row remainder)
       formula: "E=\\sum_{i\\in A} \\max\\!\\left(0,\\ d_i-p_i-\\pi_i\\right)",
       vars: "$A$ = الدفعات غير المسدَّدة ضمن نطاق فوترة السنة المختارة (1 سبتمبر → 1 سبتمبر التالي) · أرضية صفر لكل سطر.", // (INV-4 — the zero-floored per-row remainder)
-      status: "السطر الفرعي يُعدّد المتأخر أو العاجل (ما وراء العتبة الحمراء)؛ وتُعَدّ الأسر المعنية.",
+      status: "يشمل الأقساط المقبلة. تابع المتأخر فقط.",
+    },
+    students: {
+      title: "التلاميذ",
+      measures: "سجلات المؤسسة لكل السنوات.",
+      calc: "نعد التلاميذ والأسر بشكل منفصل دون السجلات المحذوفة.",
+      status: "راجع التسجيلات قبل تقدير الحاجة للمقاعد.",
+    },
+    revenue: {
+      title: "المقبوضات",
+      measures: "الدفعات المؤكدة في الفترة المحددة.",
+      calc: "مجموع المدفوعات دون المستردة والمعلقة.",
+      status: "نقارن آخر شهرين كاملين إذا كان الأول موجبا. تحقق من مواعيد الدفع.",
     },
     attendance: {
-      title: "الحضور الإجمالي",
-      measures: "معدل حضور اليوم (كل المستويات).",
-      calc: "الحاضرون ÷ (الحاضرون + الغائبون) لليوم — نفس تعريف النطاق الأكاديمي.",
-      formula: "\\tau=\\frac{n_{\\text{حاضر}}}{n_{\\text{حاضر}}+n_{\\text{غائب}}}",
-      vars: "سجلات اليوم الجاري بكل المستويات · اصطلاح المجال الأكاديمي.",
+      title: "حضور اليوم",
+      measures: "نسبة الحضور المسجل اليوم.",
+      calc: "الحاضرون والمتأخرون على مجموع سجلات اليوم دون غير المسجلين.",
+      status: "الشرطة تعني غياب البيانات. راجع التسجيل قبل متابعة الغياب.",
+    },
+    coverage: {
+      title: "التحصيل السنوي",
+      measures: "نسبة المبالغ المسددة للسنة الدراسية.",
+      calc: "المسدد في حدود كل فاتورة على مجموع الفواتير دون المدفوعات المعلقة.",
+      status: "قد تنخفض النسبة عند إضافة فواتير. تحقق من المتأخرات.",
+    },
+    followUp: {
+      title: "أولوية المتابعة",
+      measures: "الأسر ذات الأقساط المتأخرة هذه السنة.",
+      calc: "كل أسرة مرة واحدة ونعرض أقدم ثلاث حالات بعد خصم المعلق.",
+      status: "راجع العتبة والدفعات قبل الاتصال.",
+    },
+    alerts: {
+      title: "الإشعارات",
+      measures: "كل التنبيهات المتاحة قبل التصفية.",
+      calc: "قد يكون التنبيه عاجلا وغير مقروء في الوقت نفسه.",
+      status: "راجع العاجل أولا.",
+    },
+    medianAge: {
+      title: "الفئة العمرية الوسيطة",
+      measures: "الفئة التي تضم منتصف التلاميذ المعروف عمرهم.",
+      calc: "أول فئة يبلغ فيها المجموع التراكمي نصف العدد دون الأعمار المجهولة.",
+      status: "تحقق من تواريخ الميلاد الناقصة.",
     },
   },
   rhythm: {
     card: {
       title: "الإيقاع الأسبوعي التشغيلي",
       measures: "حجم التحصيلات لكل يوم من الأسبوع المدرسي الجزائري (الأحد → الخميس)، مكدّسًا حسب الطريقة.",
-      calc: "Σ المدفوعات (الحالة ≠ مُسترد) مجمّعة حسب يوم collectedAt والطريقة — التدفق القانوني، أبدًا لا بيانات مُصطنعة. يُحلّ اليوم في منطقة المدرسة الزمنية (Africa/Algiers)، وليس UTC الخام.", // (T-502 — the timezone/attribution rule)
+      calc: "Σ المدفوعات (الحالة مدفوع) مجمّعة حسب يوم collectedAt والطريقة — التدفق القانوني، أبدًا لا بيانات مُصطنعة. يُحلّ اليوم في منطقة المدرسة الزمنية (Africa/Algiers)، وليس UTC الخام.", // (T-502 — the timezone/attribution rule)
       status: "الأسبوع المدرسي يستثني الجمعة/السبت؛ اليوم الفارغ = لا تحصيل ذلك اليوم (حالة فراغ صادقة). المدفوعات المستوردة من مصنف Excel تُنسب إلى الفترة المسجلة لترانشها (ورقة ETAT لا تسجّل تواريخ دقيقة لكل دفعة)؛ تحصيلات الشبّاك تحمل طوابعها الزمنية الحقيقية.", // (T-502 — the timezone/attribution rule)
     },
   },
@@ -2018,7 +2081,7 @@ export const STAT_TIPS_AR: StatsTipDictionary = {
     stats: {
       title: "شريط إحصاء الوحدة",
       measures: "الملفات المُرشَّحة، الذمم التراكمية للتحديد، متوسط الدفعة.",
-      calc: "عدّ/Σ على الملفات المُرشَّحة — نفس تعريفات الرادار متعدد المعايير.",
+      calc: "المعدل يستثني من لا يملك علامات. نحسب رصيد كل أسرة مرة واحدة لكل السنوات. راجع التواريخ قبل التذكير.",
     },
   },
   crossRisk: {

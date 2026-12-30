@@ -364,10 +364,10 @@ export function ReportsTab() {
   return (
     <div className="space-y-4 pb-8" data-testid="reports-tab">
       {/* 1. Master Export Banner */}
-      <Card className="rounded-xl border border-primary/40 bg-gradient-to-r from-primary/15 via-primary/5 to-surface-panel p-0 overflow-hidden shadow-sm">
+      <Card className="rounded-xl border-0 bg-surface-panel p-0 overflow-hidden shadow-sm">
         <CardContent className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-start gap-4">
-            <div className="h-12 w-12 rounded-xl bg-primary/20 text-primary flex items-center justify-center shrink-0 border border-primary/30 shadow-inner">
+            <div className="h-12 w-12 rounded-xl bg-primary/20 text-primary flex items-center justify-center shrink-0 ">
               <Database className="h-6 w-6" />
             </div>
             <div className="space-y-1">
@@ -411,7 +411,7 @@ export function ReportsTab() {
           return (
             <Card
               key={r.code}
-              className="rounded-xl border border-border/70 bg-surface-panel hover:border-primary/40 hover:bg-surface-elevated/30 transition-all shadow-sm"
+              className="rounded-xl border border-border/70 bg-surface-panel hover:border-primary/40 hover:bg-surface-elevated/30 transition-colors"
             >
               <CardContent className="p-4 flex flex-col justify-between h-full space-y-4">
                 <div className="flex items-start gap-3">
@@ -425,16 +425,16 @@ export function ReportsTab() {
                     <Icon className="h-5 w-5" />
                   </div>
                   <div className="space-y-1 min-w-0">
-                    <h4 className="text-sm font-bold text-foreground truncate">
+                    <h4 className="text-sm font-semibold text-foreground [overflow-wrap:anywhere]">
                       {r.title}
                     </h4>
-                    <p className="text-xs text-muted-foreground leading-relaxed line-clamp-2">
+                    <p className="text-xs text-muted-foreground leading-relaxed">
                       {r.desc}
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between pt-2 border-t border-border/40">
+                <div className="flex flex-wrap gap-2 items-center justify-between pt-2 border-t border-border/40">
                   <span className="text-[11px] font-mono text-muted-foreground uppercase">
                     Formats disponibles
                   </span>

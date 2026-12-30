@@ -425,6 +425,8 @@ export interface DebtTriage {
    * and lists reconcile BY CONSTRUCTION.
    */
   readonly funnelFamilyCounts: DebtTriageFunnelFamilyCounts;
+  /** Three oldest past-due families, ranked by late amount on ties. */
+  readonly priorities: { parentId: string; late: number; worstDaysOverdue: number }[];
 }
 
 /**
@@ -460,7 +462,7 @@ export function deriveDebtTriage(
   const acc = new Map<TriageBucket, { amount: number; installmentCount: number; families: Set<string> }>();
   for (const b of bucketOrder) acc.set(b, { amount: 0, installmentCount: 0, families: new Set() });
   // Per-family outstanding + worst overdue age across ALL their installments.
-  const perFamily = new Map<string, { outstanding: number; worstDaysOverdue: number }>();
+  const perFamily = new Map<string, { outstanding: number; worstDaysOverdue: number; late: number }>();
   const labels = debtTriageLabels(thresholds);
 
   for (const i of installments) {
@@ -498,7 +500,8 @@ export function deriveDebtTriage(
     a.amount += remaining;
     a.installmentCount += 1;
     a.families.add(i.parentId);
-    const fam = perFamily.get(i.parentId) ?? { outstanding: 0, worstDaysOverdue: 0 };
+    const fam = perFamily.get(i.parentId) ?? { outstanding: 0, worstDaysOverdue: 0, late: 0 };
+    if (days > 0) fam.late += remaining;
     fam.outstanding += remaining;
     if (days > fam.worstDaysOverdue) fam.worstDaysOverdue = days;
     perFamily.set(i.parentId, fam);
@@ -519,7 +522,7 @@ export function deriveDebtTriage(
 
   const chronicFamilies = [...perFamily.entries()]
     .filter(([, f]) => f.worstDaysOverdue > thresholds.redDays)
-    .map(([parentId, f]) => ({ parentId, ...f }))
+    .map(([parentId, f]) => ({ parentId, outstanding: f.outstanding, worstDaysOverdue: f.worstDaysOverdue }))
     .sort((a, b) => b.outstanding - a.outstanding)
     .slice(0, 10);
 
@@ -529,7 +532,13 @@ export function deriveDebtTriage(
   let pastDue = 0;
   let beyondYellow = 0;
   let critical = 0;
-  for (const f of perFamily.values()) {
+  const priorities: DebtTriage["priorities"] = [];
+  for (const [parentId, f] of perFamily) {
+    if (f.late > 0) {
+      priorities.push({ parentId, late: f.late, worstDaysOverdue: f.worstDaysOverdue });
+      priorities.sort((a,b) => b.worstDaysOverdue - a.worstDaysOverdue || b.late - a.late);
+      if (priorities.length > 3) priorities.pop();
+    }
     if (f.worstDaysOverdue > 0) pastDue += 1;
     if (f.worstDaysOverdue > thresholds.yellowDays) beyondYellow += 1;
     if (f.worstDaysOverdue > thresholds.redDays) critical += 1;
@@ -541,7 +550,7 @@ export function deriveDebtTriage(
     critical,
   };
 
-  return { buckets, totalOutstanding, callList: chronicFamilies, funnelFamilyCounts };
+  return { priorities, buckets, totalOutstanding, callList: chronicFamilies, funnelFamilyCounts };
 }
 
 // ============================================================================

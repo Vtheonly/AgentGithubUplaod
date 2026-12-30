@@ -21,7 +21,11 @@ export function recentMessages(messages: readonly AIChatMessage[]): AIChatMessag
     )
       continue;
     const cost = JSON.stringify(m).length;
-    if (cost > left) break;
+    // One oversized attachment must not evict the question it answers.
+    if (cost > left) {
+      if (m.role === "tool") continue;
+      break;
+    }
     kept.push(m);
     left -= cost;
   }
@@ -84,7 +88,13 @@ export function wireContext(system: string, conversation: readonly AIChatMessage
         !m.id.startsWith("ast-error-"),
     )
     .slice(small ? -2 : -6)
-    .map((m) => ({ role: m.role, content: m.content!.slice(0, small ? 180 : 600) }));
+    .map((m) => {
+      const text = m.content!;
+      const limit = small ? 180 : 600;
+      // Keep trailing filters and conclusions, marking any omission.
+      return { role: m.role, content: text.length <= limit ? text :
+        text.slice(0, limit / 2) + " […] " + text.slice(-limit / 2) };
+    });
   const messages: {
     role: string;
     content: string | null;
@@ -107,13 +117,29 @@ export function wireContext(system: string, conversation: readonly AIChatMessage
       });
     }
   }
-  let budget = small ? 12000 : 18000;
+  // Budget serialized messages together. Leave room for schemas and output
+  // separately in the runtime. The latest question is never shortened.
+  const encoder = new TextEncoder();
+  const bytes = (value: unknown) => encoder.encode(JSON.stringify(value)).length;
+  let budget = Math.max(small ? 3500 : 6000, (small ? 8500 : 17500) - bytes(messages));
   const kept: typeof messages = [];
   for (const group of groups.reverse()) {
     if (group.length !== (group[0].tool_calls?.length ?? 0) + 1) continue;
     const ids = new Set(group[0].tool_calls?.map(call => call.id));
     if (group.slice(1).some(m => !m.tool_call_id || !ids.delete(m.tool_call_id)) || ids.size) continue;
-    const size = JSON.stringify(group).length;
+    let size = bytes(group);
+    if (size > budget && !kept.length) {
+      // Preserve call IDs and all parallel results. Only compact the outbound
+      // copy after execution. Original arguments and exports stay local.
+      group[0].tool_calls = group[0].tool_calls?.map(call => ({
+        ...call, function: { ...call.function,
+          arguments: summarizeTool(call.function.arguments || "{}", 200) },
+      }));
+      for (const result of group.slice(1)) {
+        result.content = summarizeTool(result.content ?? "", small ? 240 : 480);
+      }
+      size = bytes(group);
+    }
     if (size > budget) {
       if (!kept.length) throw Error("Résultat trop volumineux. Précisez un filtre ou une période.");
       break;

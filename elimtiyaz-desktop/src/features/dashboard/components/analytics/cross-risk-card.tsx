@@ -43,7 +43,7 @@ export function CrossRiskCard({
   headerActions,
   embedded = false,
 }: Props) {
-  const { askAgent, setIsOpen: openCopilot } = useAICopilot();
+  const { askAgent, canUse, setIsOpen: openCopilot } = useAICopilot();
 
   // T-503 (UI-335): ONE derivation — the counts come from the canonical
   // summary object (the tab's single deriveTripleRiskSummary call), never
@@ -61,7 +61,7 @@ export function CrossRiskCard({
       `- ${counts.triple} élève(s) en Triple Risque critique\n` +
       `- ${counts.academic} élève(s) en difficulté académique (GPA < 10)\n` +
       `- ${counts.attendance} élève(s) en alerte assiduité\n` +
-      `- ${counts.financial} famille(s) en tension financière élevée\n\n` +
+      `- ${counts.financial} élève(s) dont la famille présente une tension financière élevée\n\n` +
       `Construis un plan de remédiation opérationnel avec priorisation et actions immédiates.`;
 
     openCopilot(true);
@@ -83,7 +83,7 @@ export function CrossRiskCard({
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          <Button
+          {canUse && <Button
             size="sm"
             variant="outline"
             onClick={handleLaunchEmergencyInvestigation}
@@ -91,7 +91,7 @@ export function CrossRiskCard({
           >
             <Bot className="h-3.5 w-3.5" />
             Audit IA
-          </Button>
+          </Button>}
           {/* T-503 (UI-334): the inspection controls live ON the matrix. */}
           <CardHeaderActions>{headerActions}</CardHeaderActions>
         </div>

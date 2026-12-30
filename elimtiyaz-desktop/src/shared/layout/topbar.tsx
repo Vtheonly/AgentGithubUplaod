@@ -259,13 +259,14 @@ function SessionTopbar() {
   return (
     <>
       <header
-        className="flex h-[var(--topbar-height)] shrink-0 items-center gap-3 border-b border-border bg-surface-panel px-4"
+        className="app-toolstrip flex h-[var(--topbar-height)] shrink-0 items-center gap-3 border-b border-border bg-surface-panel px-4"
       >
         {/* Search trigger */}
         <button
           type="button"
           onClick={() => setSearchOpen(true)}
-          className="group flex h-9 w-full max-w-md items-center gap-2 rounded-md border border-border bg-muted/30 px-3 text-sm text-muted-foreground transition-colors hover:border-primary/50"
+          aria-label="Rechercher"
+          className="app-search group flex min-w-0 h-9 w-full max-w-md items-center gap-2 rounded-md border border-border bg-muted/30 px-3 text-sm text-muted-foreground transition-colors hover:border-primary/50"
         >
           <Search className="h-4 w-4" />
           <span className="flex-1 text-start">Rechercher…</span>
@@ -279,14 +280,19 @@ function SessionTopbar() {
         {/* T-261: AI Copilot trigger (Ctrl+J / Cmd+J). */}
         {copilot.canUse && (
           <Button
-            variant="outline"
+            variant="default"
             size="sm"
+            aria-haspopup="dialog"
+            aria-expanded={copilot.isOpen}
+            aria-keyshortcuts="Control+j Meta+j"
+            aria-label="Assistant IA"
             onClick={copilot.toggleCopilot}
-            className="gap-1.5 border-primary/40 text-primary hover:bg-primary/10"
+            className="h-9 shrink-0 gap-2 rounded-lg bg-primary px-3 font-semibold text-primary-foreground shadow-none hover:bg-primary/90"
             title="Ouvrir le Copilot IA (Ctrl+J / Cmd+J)"
           >
             <Sparkles className="h-3.5 w-3.5" />
-            <span className="hidden text-xs font-semibold md:inline">Assistant IA</span>
+            <span className="text-xs">Assistant IA</span>
+            <kbd className="assistant-shortcut text-[10px] font-medium opacity-80">Ctrl J</kbd>
           </Button>
         )}
 

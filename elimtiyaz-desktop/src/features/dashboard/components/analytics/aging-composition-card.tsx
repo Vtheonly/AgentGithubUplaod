@@ -21,10 +21,12 @@ import { deriveAgingComposition } from "./analytics-derivations";
 
 export function AgingCompositionCard({
   debtAging,
+  distinctFamilies,
   headerActions,
   rowActions,
 }: {
   debtAging: DebtByAgingBucket[];
+  distinctFamilies?: number;
   headerActions?: ReactNode;
   rowActions?: Partial<Record<DebtByAgingBucket["bucket"], ReactNode>>;
 }) {
@@ -34,7 +36,7 @@ export function AgingCompositionCard({
   );
   const [hover, setHover] = useState<string | null>(null);
   const total = segments.reduce((s, x) => s + x.amount, 0);
-  const totalFamilies = segments.reduce((s, x) => s + x.debtorCount, 0);
+
 
   return (
     <Card
@@ -49,14 +51,14 @@ export function AgingCompositionCard({
             <InfoTip tip="aging.card" />
           </CardTitle>
           <CardDescription className="text-xs text-muted-foreground">
-            Reste à payer de l’année sélectionnée : les retards les plus anciens sont à droite
+            Une famille peut figurer dans plusieurs tranches. Le total la compte une seule fois.
           </CardDescription>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
           {segments.length > 0 && (
             <span className="text-xs font-mono font-bold text-status-danger">
-              {formatDzd(total, { compact: true })} · {totalFamilies} familles
+              {formatDzd(total, { compact: true })}
             </span>
           )}
           <CardHeaderActions>{headerActions}</CardHeaderActions>
@@ -167,7 +169,7 @@ export function AgingCompositionCard({
                       )}
                     </td>
                     <td className="text-right font-mono py-2 px-2">
-                      {segments.reduce((s, seg) => s + seg.debtorCount, 0)}
+                      {distinctFamilies ?? "—"}
                     </td>
                     <td className="text-right font-mono py-2 px-2">100%</td>
                     <td />

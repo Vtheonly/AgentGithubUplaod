@@ -83,6 +83,7 @@ export interface StudentRiskProfile {
   gpa: number | null;
   isPassing: boolean | null;
   attendanceRate: number;
+  attendanceCount?: number;
   unexcusedAbsences: number;
   debtAmount: number;
   daysOverdue: number;
@@ -92,6 +93,18 @@ export interface StudentRiskProfile {
 }
 
 export type PivotDimension = "cycle" | "grade" | "class" | "transport_zone";
+
+/** Each sibling carries the full family balance. Count it once per selection. */
+export function distinctFamilyDebt(profiles: readonly Pick<StudentRiskProfile, "parentId" | "debtAmount">[]) {
+  const seen = new Set<string>();
+  let total = 0;
+  for (const profile of profiles) {
+    if (seen.has(profile.parentId)) continue;
+    total += profile.debtAmount;
+    seen.add(profile.parentId);
+  }
+  return total;
+}
 
 export interface PivotRow {
   dimensionKey: string;
@@ -174,7 +187,7 @@ export function operationalPresetsFor(
       customFilter: (p) =>
         p.gpa !== null &&
         p.gpa >= thresholds.exemplaryGpa &&
-        p.attendanceRate >= thresholds.exemplaryAttendanceRate &&
+        p.attendanceCount !== 0 && p.attendanceRate >= thresholds.exemplaryAttendanceRate &&
         p.debtAmount === 0,
     },
   ];
@@ -352,6 +365,7 @@ export function evaluateStudentRiskProfiles(params: {
       gpa,
       isPassing: gpa !== null ? gpa >= thresholds.academicAlertGpa : null,
       attendanceRate,
+      attendanceCount: studentAttendance.length,
       unexcusedAbsences,
       debtAmount,
       daysOverdue,
@@ -414,10 +428,7 @@ export function computeMultiDimensionalPivot(params: {
   return Array.from(groups.entries())
     .map(([key, group]) => {
       const totalStudents = group.students.length;
-      const totalDebt = group.students.reduce(
-        (sum, s) => sum + s.debtAmount,
-        0,
-      );
+      const totalDebt = distinctFamilyDebt(group.students);
 
       const evaluatedGpas = group.students
         .map((s) => s.gpa)

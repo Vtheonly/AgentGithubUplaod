@@ -170,13 +170,13 @@ describe("T-261 — copilot drawer render + RBAC gating", () => {
     await gate;
 
     // Closed → no drawer.
-    expect(screen.queryByText("Copilot Éducatif")).toBeNull();
+    expect(screen.queryByText("Assistant IA")).toBeNull();
 
     await act(async () => {
       fireEvent.click(screen.getByTestId("toggle"));
     });
-    expect(screen.getByText("Copilot Éducatif")).toBeTruthy();
-    expect(screen.getByText("Comment puis-je vous assister ?")).toBeTruthy();
+    expect(screen.getByText("Assistant IA")).toBeTruthy();
+    expect(screen.getByText("Que souhaitez-vous vérifier ?")).toBeTruthy();
     // T-272: the starter suggestions now showcase the capability suites
     // (trends, campaigns, interventions, comparisons) — AI-311.
     expect(

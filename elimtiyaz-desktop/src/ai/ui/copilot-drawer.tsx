@@ -138,7 +138,7 @@ export function AICopilotDrawer() {
       hideCloseButton
     >
       {/* Header */}
-      <div className="flex h-14 shrink-0 items-center justify-between border-b border-border px-4">
+      <div className="flex min-h-16 py-2 shrink-0 items-center justify-between border-b border-border px-4">
         <div className="flex items-center gap-2">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
             <Bot className="h-5 w-5" />
@@ -146,7 +146,7 @@ export function AICopilotDrawer() {
           <div>
             <div className="flex items-center gap-2">
               <DialogPrimitive.Title className="text-sm font-semibold">
-                Copilot Éducatif
+                Assistant IA
               </DialogPrimitive.Title>
               {/* T-572 / BUG-044 — the HONEST header badge: unconfigured
                   shows "Non configuré" in warning tone (the old badge
@@ -168,7 +168,7 @@ export function AICopilotDrawer() {
               )}
             </div>
             <DialogPrimitive.Description className="text-[11px] text-muted-foreground">
-              Raisonnement &amp; Analyse Système
+              El-Imtiyaz · Ctrl J
             </DialogPrimitive.Description>
           </div>
         </div>
@@ -195,14 +195,14 @@ export function AICopilotDrawer() {
       </div>
 
       {/* Messages area */}
-      <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto p-4">
+      <div ref={scrollRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 [overflow-wrap:anywhere]">
         {messages.length === 0 && (
-          <div className="flex h-full flex-col items-center justify-center space-y-3 p-6 text-center">
+          <div className="flex min-h-full flex-col items-start justify-center space-y-3 p-4 text-start">
             <div className="rounded-full bg-primary/10 p-3 text-primary">
               <Sparkles className="h-6 w-6" />
             </div>
-            <h3 className="text-sm font-medium">Comment puis-je vous assister ?</h3>
-            <p className="max-w-xs text-xs text-muted-foreground">
+            <h3 className="text-sm font-medium">Que souhaitez-vous vérifier ?</h3>
+            <p className="max-w-sm text-sm text-muted-foreground">
               Posez-moi des questions sur les élèves, vérifiez les impayés, ou demandez une
               analyse globale.
             </p>
@@ -224,9 +224,9 @@ export function AICopilotDrawer() {
                   key={suggestion}
                   type="button"
                   onClick={() => void askAgent(suggestion)}
-                  className="flex w-full items-center justify-between rounded-md border border-border/80 bg-background/50 p-2.5 text-start text-xs text-muted-foreground transition-colors hover:bg-accent/10 hover:text-foreground"
+                  className="flex w-full items-center justify-between rounded-lg bg-muted/50 p-3 text-start text-sm text-foreground transition-colors hover:bg-accent/10 hover:text-foreground"
                 >
-                  <span className="truncate">{suggestion}</span>
+                  <span>{suggestion}</span>
                   <ChevronRight className="ml-1 h-3 w-3 shrink-0 opacity-50" />
                 </button>
               ))}
@@ -376,6 +376,7 @@ export function AICopilotDrawer() {
       )}
 
       {input.trim().length > QUERY_LIMIT && <p role="alert" className="p-2 text-xs">{SHORTEN_QUERY}</p>}
+      {input.length > 500 && <p className="px-4 text-xs text-muted-foreground">{input.trim().length.toLocaleString("fr-FR")} / 8 000 caractères · Maj + Entrée pour une nouvelle ligne</p>}
       {/* Input bar */}
       <div className="border-t border-border bg-surface-panel p-3">
         <select
@@ -397,11 +398,19 @@ export function AICopilotDrawer() {
           }}
           className="flex items-center gap-2"
         >
-          <Input
+          <textarea
+            rows={input.includes("\n") || input.length > 75 ? 4 : 1}
+            aria-label="Question pour l’assistant"
+            onKeyDown={event => {
+              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                handleSend();
+              }
+            }}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Posez une question à l'assistant…"
-            className="h-10 flex-1 bg-surface-background text-xs"
+            className="min-w-0 min-h-10 max-h-40 flex-1 resize-y rounded-lg bg-surface-background p-3 text-sm focus-visible:ring-2 focus-visible:ring-primary"
             disabled={isStreaming}
           />
           {isStreaming ? (
@@ -419,7 +428,7 @@ export function AICopilotDrawer() {
               type="submit"
               size="icon"
               className="h-10 w-10 shrink-0"
-              disabled={!input.trim() || isStreaming}
+              aria-label="Envoyer" disabled={!input.trim() || input.trim().length > QUERY_LIMIT || isStreaming}
             >
               <Send className="h-4 w-4" />
             </Button>

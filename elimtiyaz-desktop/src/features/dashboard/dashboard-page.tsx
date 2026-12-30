@@ -2,6 +2,8 @@
 // FILE: elimtiyaz-desktop/src/features/dashboard/dashboard-page.tsx
 // ============================================================================
 
+import "./statistics.css";
+import type { AppNotification } from "../../domain/model/operations";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
@@ -86,7 +88,8 @@ export function DashboardPage() {
   const [seeDetailsOpen, setSeeDetailsOpen] = useState(false);
   const [seeDetailsTab, setSeeDetailsTab] = useState<SeeDetailsTab>("revenue");
   const [tab, setTab] = useState<DashboardTab>("overview");
-  const [unreadAlerts, setUnreadAlerts] = useState(0);
+  const [alerts, setAlerts] = useState<AppNotification[]>([]);
+  const unreadAlerts = useMemo(() => alerts.filter(x => !x.readAt).length, [alerts]);
   const [layoutEditing, setLayoutEditing] = useState(false);
 
   // T-412: `/?tab=<dashboardTab>` routes cross-page links to a specific
@@ -145,6 +148,7 @@ export function DashboardPage() {
   // derivation live in use-overview-data; the previous-year comparison
   // lane lives in use-analytics-data.
   const overview = useOverviewData(yearRange);
+  const { coverage } = overview;
   const analytics = useAnalyticsData(yearRange, availableYears);
 
   // T-443 (DEBT-101, INV-16f): the tenant's ACTIVE debt-aging thresholds —
@@ -172,7 +176,7 @@ export function DashboardPage() {
     const unsub = repos.notifications
       .observeForSession({ userId: session.userId, role: session.role })
       .subscribe((n) => {
-        setUnreadAlerts(n.filter((x) => !x.readAt).length);
+        setAlerts([...n]);
       });
     return unsub;
   }, [repos.notifications, session]);
@@ -185,7 +189,7 @@ export function DashboardPage() {
   const drillByKpi: Record<string, SeeDetailsTab> = {
     students: "demographics",
     parents: "demographics",
-    staff: "demographics",
+
     monthlyRevenue: "revenue",
     todayRevenue: "revenue",
     outstandingDebt: "debt",
@@ -208,21 +212,24 @@ export function DashboardPage() {
     }
   };
 
+  const status = overview.loading ? <p role="status" className="p-6 text-sm">Chargement des statistiques…</p>
+    : overview.failed ? <div role="alert" className="p-6 text-sm">Données indisponibles. <Button onClick={overview.retry}>Réessayer</Button></div> : null;
+
   return (
-    <div className="flex flex-col h-full bg-surface-background">
+    <div className="statistics-page flex flex-col h-full bg-surface-background">
       <PageHeader
         title={
           <div className="flex items-baseline gap-3 flex-wrap">
             <span>{t("dashboard.title")}</span>
           </div>
         }
-        className="flex-wrap"
+        className="statistics-header flex-wrap"
         actions={
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex min-w-0 max-w-full items-center gap-2 flex-wrap">
             {layoutSupported && (
               <Button
                 size="sm"
-                variant={layoutEditing ? "default" : "outline"}
+                variant={layoutEditing ? "default" : "ghost"}
                 className="gap-1 shadow-sm text-xs"
                 aria-pressed={layoutEditing}
                 onClick={() => setLayoutEditing((value) => !value)}
@@ -233,17 +240,17 @@ export function DashboardPage() {
                   : "Personnaliser"}
               </Button>
             )}
-            <AcademicYearSelector
+            {layoutSupported && <AcademicYearSelector
               value={yearRange}
               onChange={setYearRange}
               availableYears={availableYears}
-            />
+            />}
             {tab === "overview" && (
               <Button
                 size="sm"
                 variant="default"
                 className="gap-1 shadow-sm text-xs"
-                onClick={() => openSeeDetails("revenue")}
+                disabled={!!status} onClick={() => openSeeDetails("revenue")}
               >
                 {t("dashboard.seeDetails")}
                 <ChevronRight className="h-4 w-4" />
@@ -284,7 +291,10 @@ export function DashboardPage() {
         </PageTabList>
 
         <PageTabContent value="overview">
-          <OverviewTab
+          {status ?? <OverviewTab
+            coverage={coverage}
+            onOpenParent={openParent}
+            debtSummaries={overview.debtSummaries}
             data={overview.data}
             payments={overview.payments}
             installments={overview.installments}
@@ -294,11 +304,11 @@ export function DashboardPage() {
             editing={layoutEditing}
             debtThresholds={thresholdsCfg.effective}
             thresholdsConfig={thresholdsCfg.config}
-          />
+          />}
         </PageTabContent>
 
         <PageTabContent value="analytics">
-          <AnalyticsTab
+          {status ?? <AnalyticsTab
             revenue={overview.data.revenue}
             prevRevenue={analytics.prevRevenue}
             onOpenParent={openParent}
@@ -313,11 +323,11 @@ export function DashboardPage() {
             editing={layoutEditing}
             debtThresholds={thresholdsCfg.effective}
             thresholdsConfig={thresholdsCfg.config}
-          />
+          />}
         </PageTabContent>
 
         <PageTabContent value="alerts">
-          <AlertsTab />
+          <AlertsTab notifications={alerts} />
         </PageTabContent>
 
         <PageTabContent value="reports">
@@ -325,13 +335,14 @@ export function DashboardPage() {
         </PageTabContent>
       </PageTabs>
 
-      <SeeDetailsModal
+      {seeDetailsOpen && <SeeDetailsModal
+        coverage={coverage}
         open={seeDetailsOpen}
         onOpenChange={setSeeDetailsOpen}
         initialTab={seeDetailsTab}
         data={overview.data}
         payments={overview.rangePayments}
-      />
+      />}
 
       {/* T-507 (UI-338): the ONE contextual thresholds editor for the page. */}
       {thresholdsCfg.modal}

@@ -1,3 +1,4 @@
+import { inclusiveLastDay } from "../academic-year-selector";
 // ============================================================================
 // FILE: elimtiyaz-desktop/src/features/dashboard/tabs/analytics-tab.tsx
 // ============================================================================
@@ -139,15 +140,17 @@ export function AnalyticsTab({
     () => repos.subjects.observeConfigurations(),
     [],
   );
-  const assessments = useObservable(() => repos.grades.observeAll(), []);
-  const attendance = useObservable(
+  const gradeStream = useMemo(() => repos.grades.observeAll(academicYear), [repos.grades, academicYear]);
+  const assessments = useObservable(() => gradeStream, [gradeStream]);
+  const attendanceStream = useMemo(
     () =>
       repos.attendance.observeAll(
         range?.from ?? "2020-01-01",
-        range?.to ?? "2030-12-31",
+        range ? inclusiveLastDay(range.to) : "2035-12-31",
       ),
-    [range?.from, range?.to],
+    [repos.attendance, range?.from, range?.to],
   );
+  const attendance = useObservable(() => attendanceStream, [attendanceStream]);
   // T-590 (E7A-1): the internal fallback subscribes ONLY when the page does
   // not provide the scoped stream. The dashboard page now feeds the tab the
   // year-bounded set (installmentsForYear — the server-side T-353 window);
@@ -162,7 +165,9 @@ export function AnalyticsTab({
     return unsub;
   }, [installmentsProp, repos.installments]);
   const installments = installmentsProp ?? internalInstallments;
-  const internalDebtThresholds = useObservable(() => repos.debt.observeThresholds(), []);
+  const internalDebtThresholds = useObservable(() => debtThresholds
+    ? { get: () => debtThresholds, subscribe: () => () => {} }
+    : repos.debt.observeThresholds(), [repos.debt, debtThresholds]);
   const debtThresholdsActive = debtThresholds ?? internalDebtThresholds;
   const ledger = useObservable(() => repos.ledger.observe(), []);
 
@@ -256,13 +261,14 @@ export function AnalyticsTab({
     () => deriveTransportYield({ students, installments }),
     [students, installments],
   );
+  const paid = useMemo(() => applyAnalyticsFilters(payments, range, NO_ANALYTICS_FILTERS), [payments, range]);
   const services = useMemo(
     () =>
       deriveServiceYield(
-        applyAnalyticsFilters(payments, range, NO_ANALYTICS_FILTERS),
+        paid,
         PAYMENT_CATEGORY_LABELS_FR,
       ),
-    [payments, range],
+    [paid],
   );
   const dynamics = useMemo(
     () => deriveEnrollmentDynamics({ students, parents, classes }),
@@ -306,13 +312,10 @@ export function AnalyticsTab({
 
   const resetFilters = useCallback(() => setFilters(NO_ANALYTICS_FILTERS), []);
   const slice = useMemo(
-    () => applyAnalyticsFilters(payments, range, filters),
-    [payments, range, filters],
+    () => filters.methods.size || filters.categories.size ? applyAnalyticsFilters(paid, undefined, filters) : paid,
+    [paid, filters],
   );
-  const unfilteredCount = useMemo(
-    () => applyAnalyticsFilters(payments, range, NO_ANALYTICS_FILTERS).length,
-    [payments, range],
-  );
+  const unfilteredCount = paid.length;
   const categories = useMemo(
     () => presentCategories(payments, range),
     [payments, range],
@@ -352,11 +355,11 @@ export function AnalyticsTab({
   );
   const servicePayments = useMemo(
     () =>
-      applyAnalyticsFilters(payments, range, {
+      applyAnalyticsFilters(paid, undefined, {
         methods: new Set(),
         categories: new Set(SERVICE_CATEGORIES),
       }).reduce((sum, payment) => sum + payment.amount, 0),
-    [payments, range],
+    [paid],
   );
   const remiseTotal = useMemo(
     () => deriveDiscountErosion(ledger).remiseTotal,
@@ -630,7 +633,7 @@ export function AnalyticsTab({
         <div className="h-full space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-foreground">Statistiques descriptives</span>
-            <InspectTrigger request={inspection({ domain: "revenue", title: "Statistiques sur les paiements filtrés", metric: "payment_stats_total", sourceValue: sliceTotal, filters: { from: range?.from, to: range?.to } })} />
+            <InspectTrigger request={inspection({ domain: "revenue", title: "Statistiques sur les paiements filtrés", metric: "payment_stats_total", sourceValue: sliceTotal, filters: { from: range?.from, to: range?.to, methods: [...filters.methods], categories: [...filters.categories] } })} />
           </div>
           <StatStrip slice={slice} />
         </div>
@@ -722,6 +725,7 @@ export function AnalyticsTab({
       content: (
         <AgingCompositionCard
           debtAging={debtAging}
+          distinctFamilies={triage.funnelFamilyCounts.pastDue}
           headerActions={<InspectTrigger request={inspection({ domain: "debt", title: "Ancienneté du reste à payer (total)", metric: "debt_aging", sourceValue: debtAging.reduce((sum, bucket) => sum + bucket.amount, 0), filters: { scope: "academic-year", overdueOnly: true } })} />}
           rowActions={{
             "0_30": <InspectTrigger request={inspection({ domain: "debt", title: "Reste à payer · 0–30 j", metric: "debt_aging_0_30", sourceValue: debtAging.find((bucket) => bucket.bucket === "0_30")?.amount ?? 0, filters: { agingBucket: "0_30", scope: "academic-year" } })} />,
@@ -790,9 +794,9 @@ export function AnalyticsTab({
             </PageTabList>
             <InfoTip tip={`viewMode.${viewMode}`} />
           </div>
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <span className="flex items-center gap-0.5">
-              Année active: <strong className="text-foreground font-mono">{academicYear}</strong>
+              Année sélectionnée <strong className="text-foreground font-mono">{academicYear}</strong>
               <InfoTip tip="header.academicYear" size={11} />
             </span>
             <InspectTrigger

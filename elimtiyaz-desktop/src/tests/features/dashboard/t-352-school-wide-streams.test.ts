@@ -162,7 +162,7 @@ describe("T-352 — SupabaseGradeRepository.observeAll query shape", () => {
     await new Promise((r) => setTimeout(r, 10));
     const filters = calls[0].filters;
     expect(filters).toContainEqual({ col: "academic_year", value: "2025-2026" });
-    expect(filters).toContainEqual({ col: "term", value: "T1" });
+    expect(filters).toContainEqual({ col: "term", value: 1 });
   });
 });
 
@@ -231,7 +231,7 @@ describe("T-352 — the Analytics tab consumes the school-wide streams", () => {
   });
 
   it("the tab wires observeAll for both streams", () => {
-    expect(TAB_SRC).toContain("repos.grades.observeAll()");
+    expect(TAB_SRC).toContain("repos.grades.observeAll(academicYear)");
     expect(TAB_SRC).toContain("repos.attendance.observeAll(");
   });
 });

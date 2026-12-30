@@ -1,24 +1,7 @@
-// ============================================================================
-// FILE: elimtiyaz-desktop/src/features/dashboard/use-overview-data.ts
-// ============================================================================
-/**
- * E6.9 (DUP-029, D-U1): the dashboard's Overview view-model — the ONE home
- * of the page's data acquisition, extracted from dashboard-page.tsx (which
- * becomes the pure composition/layout root it always wanted to be).
- *
- * Owns (previously inline in the page component):
- *   - the T-590 (E7A-1) aggregation fetch: the four compact RPC calls
- *     (kpis / revenue / debt-aging / demographics) + the two bounded
- *     row-level reads (paymentsForRange / installmentsForYear) in ONE
- *     Promise.all per year-range change;
- *   - the debt-summary subscription (the top-debtors derivation);
- *   - the T-353 year-window guard over the fetched installment stream
- *     (scopedInstallments) + the range-filtered payment slice
- *     (rangePayments — the SeeDetails modal's input).
- *
- * The hook is the D-U1 view-model the T-596 overhaul composes onto.
- */
-import { useEffect, useMemo, useState } from "react";
+// Range changes reuse the year snapshot. Revenue and payments follow the
+// date filter. Debt and aging always follow the billing year.
+import { annualCoverage, type AnnualCoverage } from "./components/annual-coverage";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { useRepositories } from "../../app/providers/repository-provider";
 import type { DebtSummary, Payment, Installment } from "../../domain/model/payment";
 import type { DashboardData } from "./tabs/overview-tab";
@@ -44,7 +27,10 @@ const EMPTY_DATA: DashboardData = {
 };
 
 export interface OverviewViewModel {
-  /** The KPI/aggregation bundle (the four RPC reads). */
+  loading: boolean;
+  failed: boolean;
+  retry: () => void;
+  coverage: AnnualCoverage;
   data: DashboardData;
   /** The bounded payment slice for the active range (the tabs' input). */
   payments: readonly Payment[];
@@ -63,9 +49,25 @@ export function useOverviewData(
 ): OverviewViewModel {
   const repos = useRepositories();
 
-  const [data, setData] = useState<DashboardData>(EMPTY_DATA);
-  const [payments, setPayments] = useState<readonly Payment[]>([]);
-  const [installments, setInstallments] = useState<readonly Installment[]>([]);
+  const [attempt, retry] = useState(0);
+  const [snapshot, setSnapshot] = useState<{
+    selection: AcademicYearRange;
+    attempt: number;
+    failed: boolean;
+    data: DashboardData;
+    payments: readonly Payment[];
+    installments: readonly Installment[];
+  }>();
+  const current = snapshot?.selection === yearRange && snapshot.attempt === attempt ? snapshot : undefined;
+  const payments = current?.payments ?? [];
+  const installments = current?.installments ?? [];
+  const dashboard = repos.dashboard;
+  const loadYear = (year: string) => Promise.all([
+    repos.dashboard.demographics(),
+    repos.dashboard.installmentsForYear(year),
+  ]);
+  const yearly = useRef<{ dashboard: typeof dashboard; year: string; attempt: number;
+    result: ReturnType<typeof loadYear> } | null>(null);
   const [debtSummaries, setDebtSummaries] = useState<readonly DebtSummary[]>(
     [],
   );
@@ -73,39 +75,33 @@ export function useOverviewData(
   useEffect(() => {
     const selectedRange = yearRange.range;
     if (!yearRange.academicYear || !selectedRange) return;
-    void (async () => {
-      // T-590 (E7A-1): the triple data path is gone — this ONE effect is
-      // the dashboard's data path: the four compact aggregation calls
-      // (the 0002 RPCs server-side) + the two bounded row-level reads
-      // (paymentsForRange / installmentsForYear — the range/year windows
-      // the tabs filter by anyway, now server-side). The full-tenant
-      // payments/installments observable subscriptions previously fired
-      // TWO whole-collection downloads on every dashboard mount — the
-      // ARCH-040 third path — and the collections re-seeded every 30 s /
-      // window-focus tick. The observable caches stay for the
-      // entity-detail surfaces (the Finance tab, the student drawers).
-      const [k, rev, debt, demo, pays, inst] = await Promise.all([
-        repos.dashboard.kpisForRange(yearRange.academicYear, selectedRange),
-        repos.dashboard.revenueForRange(yearRange.academicYear, selectedRange),
-        repos.dashboard.debtByAgingForRange(
-          yearRange.academicYear,
-          selectedRange,
-        ),
-        repos.dashboard.demographics(),
+    let cancelled = false;
+    const year = yearRange.academicYear;
+    const load = async () => {
+      if (yearly.current?.year !== year || yearly.current.dashboard !== dashboard || yearly.current.attempt !== attempt) {
+        yearly.current = { dashboard, year, attempt, result: loadYear(year) };
+      }
+      const [k, rev, pays, [demo, inst]] = await Promise.all([
+        repos.dashboard.kpisForRange(year, selectedRange),
+        repos.dashboard.revenueForRange(year, selectedRange),
         repos.dashboard.paymentsForRange(selectedRange),
-        repos.dashboard.installmentsForYear(yearRange.academicYear),
+        yearly.current.result,
       ]);
-      setData((prev) => ({
-        kpis: k.ok ? k.value : null,
-        revenue: rev.ok ? rev.value : [],
-        debtAging: debt.ok ? debt.value : [],
-        demographics: demo.ok ? demo.value : EMPTY_DEMOGRAPHICS,
-        topDebtors: prev.topDebtors,
-      }));
-      setPayments(pays.ok ? pays.value : []);
-      setInstallments(inst.ok ? inst.value : []);
-    })();
-  }, [repos.dashboard, yearRange]);
+      if (cancelled) return;
+      if (!k.ok || !rev.ok || !pays.ok || !demo.ok || !inst.ok) {
+        throw new Error("Incomplete dashboard");
+      }
+      setSnapshot({ selection: yearRange, attempt, failed: false,
+        data: { kpis: k.value, revenue: rev.value, debtAging: [],
+          demographics: demo.value, topDebtors: [] },
+        payments: pays.value, installments: inst.value });
+    };
+    void load().catch(() => {
+      if (!cancelled) setSnapshot({ selection: yearRange, attempt, failed: true,
+        data: EMPTY_DATA, payments: [], installments: [] });
+    });
+    return () => { cancelled = true; };
+  }, [dashboard, yearRange, attempt]);
 
   useEffect(() => {
     const unsub = repos.debt.observeSummary().subscribe((stream) => {
@@ -123,20 +119,19 @@ export function useOverviewData(
     [debtSummaries],
   );
 
-  useEffect(() => {
-    setData((prev) =>
-      prev.topDebtors === topDebtors ? prev : { ...prev, topDebtors },
-    );
-  }, [topDebtors]);
-
-  // T-590 (E7A-1): the memo keeps the T-353 year-window guard over the
-  // fetched stream (a no-op on the parsed-year fetch — the server already
-  // applied the same window — but it still re-scopes any in-flight stale
-  // slice instantly when the year selector moves).
   const scopedInstallments = useMemo(
     () => installmentsForAcademicYear(installments, yearRange.academicYear),
     [installments, yearRange.academicYear],
   );
+
+  const coverage = useMemo(() => annualCoverage(scopedInstallments), [scopedInstallments]);
+  const data = useMemo(() => {
+    const base = current?.data ?? EMPTY_DATA;
+    return {
+      ...base, topDebtors, debtAging: coverage.debtAging,
+      kpis: base.kpis && { ...base.kpis, outstandingDebt: coverage.outstanding, overdueAmount: coverage.overdueAmount },
+    };
+  }, [current, coverage, topDebtors]);
 
   const rangePayments = useMemo(
     () =>
@@ -145,6 +140,8 @@ export function useOverviewData(
   );
 
   return {
+    coverage,
+    loading: !current, failed: current?.failed ?? false, retry: () => retry((n) => n + 1),
     data,
     payments,
     rangePayments,

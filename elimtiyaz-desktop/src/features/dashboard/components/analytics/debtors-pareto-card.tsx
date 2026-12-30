@@ -201,7 +201,7 @@ export function DebtorsParetoCard({
                     ];
                   }}
                 />
-                <Bar
+                <Bar isAnimationActive={false}
                   yAxisId="amount"
                   dataKey="amount"
                   fill={chartPalette.danger}
@@ -211,7 +211,7 @@ export function DebtorsParetoCard({
                   className={clickable ? "cursor-pointer" : undefined}
                   data-testid="pareto-bar"
                 />
-                <Line
+                <Line isAnimationActive={false}
                   yAxisId="percent"
                   dataKey="cum"
                   type="monotone"

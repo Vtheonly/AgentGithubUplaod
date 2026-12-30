@@ -44,8 +44,8 @@ interface AcademicYearSelectorProps {
 
 const PRESET_LABELS_FR: Record<DateRangePreset, string> = {
   ytd: "Année complète",
-  month: "Mois courant",
-  quarter: "Trimestre courant",
+  month: "Même mois",
+  quarter: "Même trimestre",
   custom: "Personnalisé",
 };
 
@@ -70,7 +70,8 @@ export function getLatestAcademicYear(availableYears: readonly string[]): string
   }
 
   if (latest) return latest;
-  const currentYear = new Date().getFullYear();
+  const now = new Date();
+  const currentYear = now.getFullYear() - Number(now.getMonth() < 8);
   return `${currentYear}-${currentYear + 1}`;
 }
 
@@ -85,45 +86,18 @@ export function computeDateRange(
 ): { from: string; to: string } {
   const m = /^(\d{4})-(\d{4})$/.exec(academicYear);
   const startYear = m ? parseInt(m[1], 10) : now.getFullYear();
-  const yearStart = new Date(startYear, 8, 1); // Sep 1
-  const yearEnd = new Date(startYear + 1, 8, 1); // Sep 1 next year
+  // Calendar dates passed to the repository are UTC, end exclusive.
+  // Anchor historical presets to the selected school year.
+  const offset = (now.getMonth() + 4) % 12;
+  const months = preset === "ytd" ? 12 : preset === "quarter" ? 3 : 1;
+  const start = 8 + Math.floor(offset / months) * months;
+  const iso = (month: number) => new Date(Date.UTC(startYear, month, 1)).toISOString().slice(0, 10);
+  return { from: iso(start), to: iso(start + months) };
+}
 
-  if (preset === "ytd") {
-    return {
-      from: yearStart.toISOString().slice(0, 10),
-      to: yearEnd.toISOString().slice(0, 10),
-    };
-  }
-  if (preset === "month") {
-    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-    const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-    return {
-      from: monthStart.toISOString().slice(0, 10),
-      to: monthEnd.toISOString().slice(0, 10),
-    };
-  }
-  if (preset === "quarter") {
-    // Quarters: Q1 = Sep-Nov, Q2 = Dec-Feb, Q3 = Mar-May, Q4 = May-Jul (academic year aligned)
-    const month = now.getMonth();
-    let qStart: Date;
-    if (month >= 8 && month <= 10) qStart = new Date(now.getFullYear(), 8, 1);
-    else if (month === 11 || month <= 1) qStart = new Date(now.getFullYear() - (month === 11 ? 0 : 1), 11, 1);
-    else if (month >= 2 && month <= 4) qStart = new Date(now.getFullYear(), 2, 1);
-    else qStart = new Date(now.getFullYear(), 5, 1);
-    const qEnd = new Date(qStart);
-    qEnd.setMonth(qEnd.getMonth() + 3);
-    return {
-      from: qStart.toISOString().slice(0, 10),
-      to: qEnd.toISOString().slice(0, 10),
-    };
-  }
-  // custom — return current month range as a sensible default.
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-  const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-  return {
-    from: monthStart.toISOString().slice(0, 10),
-    to: monthEnd.toISOString().slice(0, 10),
-  };
+/** Attendance reads use inclusive dates. The dashboard range ends at midnight exclusive. */
+export function inclusiveLastDay(end: string) {
+  return new Date(Date.parse(end) - 86400000).toISOString().slice(0, 10);
 }
 
 export function AcademicYearSelector({
@@ -138,8 +112,10 @@ export function AcademicYearSelector({
   const showActiveFilter = value.preset !== "ytd";
 
   function selectYear(year: string) {
-    const range = computeDateRange(year, value.preset);
-    onChange({ academicYear: year, range, preset: value.preset });
+    const preset = value.preset === "custom" ? "ytd" : value.preset;
+    setCustomFrom("");
+    setCustomTo("");
+    onChange({ academicYear: year, range: computeDateRange(year, preset), preset });
   }
 
   function selectPreset(preset: DateRangePreset) {
@@ -147,11 +123,13 @@ export function AcademicYearSelector({
     onChange({ academicYear: value.academicYear, range, preset });
   }
 
+  const bounds = computeDateRange(value.academicYear, "ytd");
+  const valid = customFrom >= bounds.from && customFrom <= customTo && customTo < bounds.to;
   function applyCustom() {
-    if (!customFrom || !customTo) return;
+    if (!valid) return;
     onChange({
       academicYear: value.academicYear,
-      range: { from: customFrom, to: customTo },
+      range: { from: customFrom, to: new Date(Date.parse(customTo) + 86400000).toISOString().slice(0, 10) },
       preset: "custom",
     });
   }
@@ -165,11 +143,11 @@ export function AcademicYearSelector({
     <div className="flex items-center gap-1">
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="sm" className="gap-1.5">
+          <Button variant="outline" size="sm" className="max-w-full flex-wrap h-auto py-1.5 gap-1.5">
             <Calendar className="h-3.5 w-3.5" />
             <span className="font-mono text-xs">{value.academicYear}</span>
             <span className="text-[10px] text-muted-foreground">·</span>
-            <span className="text-[10px] text-muted-foreground">{presetLabel}</span>
+            <span className="text-[10px] text-muted-foreground">{value.preset === "custom" && value.range ? value.range.from.split("-").reverse().join("/") + " – " + inclusiveLastDay(value.range.to).split("-").reverse().join("/") : presetLabel}</span>
             <ChevronDown className="h-3 w-3 opacity-60" />
           </Button>
         </DropdownMenuTrigger>
@@ -218,7 +196,7 @@ export function AcademicYearSelector({
               />
             </div>
             <div className="flex flex-col gap-1">
-              <label className="text-[10px] uppercase text-muted-foreground">Au</label>
+              <label className="text-[10px] uppercase text-muted-foreground">Au (inclus)</label>
               <input
                 type="date"
                 value={customTo}
@@ -226,7 +204,8 @@ export function AcademicYearSelector({
                 className="text-xs rounded border border-border bg-background px-2 py-1"
               />
             </div>
-            <Button size="sm" className="w-full h-7 text-xs" onClick={applyCustom} disabled={!customFrom || !customTo}>
+            {customFrom && customTo && !valid && <p role="alert" className="text-xs text-destructive">Choisissez des dates dans l’ordre et dans l’année sélectionnée.</p>}
+            <Button size="sm" className="w-full h-7 text-xs" onClick={applyCustom} disabled={!valid}>
               Appliquer
             </Button>
           </div>

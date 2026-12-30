@@ -126,7 +126,10 @@ function payment(id: string, category: PaymentCategory, amount: number, collecte
 describe("T-447 (STATS-402 #1) — the service-yield card is RANGE-SCOPED like its siblings", () => {
   it("source pin: the tab's services derivation goes through applyAnalyticsFilters (the ONE cross-filtering engine)", () => {
     expect(TAB_SRC).toMatch(
-      /deriveServiceYield\(\s*applyAnalyticsFilters\(payments, range, NO_ANALYTICS_FILTERS\)/,
+      /const paid = useMemo\(\(\) => applyAnalyticsFilters\(payments, range, NO_ANALYTICS_FILTERS\)/,
+    );
+    expect(TAB_SRC).toMatch(
+      /deriveServiceYield\(\s*paid,/,
     );
     // and the RAW pass-through is gone
     expect(TAB_SRC).not.toMatch(/deriveServiceYield\(\s*payments,/);

@@ -46,7 +46,7 @@ function Chip({
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`px-3 py-1 rounded-full text-xs font-medium border transition-all ${
+      className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
         active
           ? "bg-primary text-primary-foreground border-primary shadow-sm font-semibold"
           : "bg-surface-elevated/40 border-border/70 text-muted-foreground hover:border-primary/40 hover:text-foreground"
@@ -73,7 +73,7 @@ export function AnalyticsSlicers({
 
   return (
     <div
-      className="rounded-xl border border-border/70 bg-surface-panel p-3.5 space-y-2.5 shadow-sm"
+      className="rounded-xl bg-surface-panel p-3.5 space-y-2.5"
       data-testid="analytics-slicers"
     >
       <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -86,15 +86,15 @@ export function AnalyticsSlicers({
         <div className="flex items-center gap-3 flex-wrap">
           <CardHeaderActions>{headerActions}</CardHeaderActions>
           <span
-            className="text-xs font-mono text-muted-foreground flex items-center gap-0.5"
+            className="text-xs font-mono text-muted-foreground flex flex-wrap items-center gap-0.5"
             data-testid="analytics-slicer-badge"
           >
             <InfoTip tip="slicers.badge" size={10} />
             <strong className="text-foreground">{filteredCount}</strong> /{" "}
-            {totalCount} opérations ·{" "}
-            <strong className="text-status-success font-bold">
+            {totalCount} opérations
+            {active && <strong className="text-status-success font-bold">
               {formatDzd(filteredTotal, { compact: true })}
-            </strong>
+            </strong>}
           </span>
           {active && (
             <span className="flex items-center gap-1">

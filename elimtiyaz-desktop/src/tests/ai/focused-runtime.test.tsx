@@ -315,3 +315,21 @@ describe("Published timetable shortcuts", () => {
     }
   });
 });
+
+it("compacts parallel tool requests without losing the latest question or mutating arguments", () => {
+  const args = JSON.stringify({ rows: Array(700).fill("montant") });
+  const calls = ["a", "b", "c", "d"].map(id => ({
+    type: "function" as const, id, function: { name: "export_data", arguments: args },
+  }));
+  const prompt = "تحليل".repeat(1000);
+  const messages = wireContext("system", [
+    user(prompt),
+    { ...user(""), role: "assistant", toolCalls: calls },
+    ...calls.map(call => ({ ...user(args), role: "tool" as const, toolCallId: call.id })),
+  ], true);
+  expect(messages[1].content).toBe(prompt);
+  expect(messages.slice(3).map(m => m.tool_call_id)).toEqual(["a", "b", "c", "d"]);
+  expect(JSON.parse(messages[2].tool_calls![0].function.arguments).truncated).toBe(true);
+  expect(calls[0].function.arguments).toBe(args);
+  expect(JSON.stringify(messages.slice(2)).length).toBeLessThan(3500);
+});
