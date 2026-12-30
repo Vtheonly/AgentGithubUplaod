@@ -109,9 +109,9 @@ export class ParticleEngine {
       );
 
       // Create particles from projected points.
-      const { projection } = this.pipelineResult;
+      const { projection, sampling } = this.pipelineResult;
       this.particles = projection.points.map((pt, i) =>
-        createParticle(i, pt.x, pt.y, this.palette, this.physicsConfig),
+        createParticle(i, pt.x, pt.y, this.palette, this.physicsConfig, sampling.points[i].color),
       );
 
       // Set initial targets for the chosen mode.

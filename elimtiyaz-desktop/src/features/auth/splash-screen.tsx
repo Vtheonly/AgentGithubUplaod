@@ -31,7 +31,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ParticleEngine, DEFAULT_PALETTE } from "../../shared/particle-engine";
 import type { LogoMode } from "../../shared/particle-engine";
-import { INTRO_LOGO_SRC } from "../../shared/ui/particle-canvas";
+import { SCHOOL_LOGO_SRC } from "../../shared/ui/particle-canvas";
 
 // T-583: the brand intro is capped at ONE second (was 2,200 ms).
 export const SPLASH_DURATION_MS = 1000;
@@ -80,9 +80,6 @@ export function SplashScreen({
     let disposed = false;
     const modeTimers: ReturnType<typeof setTimeout>[] = [];
 
-    // Option 2 static asset (`elimtiyaz-desktop/public/particle-intro.png`,
-    // copied as-is to `dist/`). Until the file exists the load fails and we
-    // keep the static identity and duration timer if loading fails.
     const physics = {
       damping: 0.86,
       stiffnessRange: [0.06, 0.1] as [number, number],
@@ -107,7 +104,7 @@ export function SplashScreen({
       try {
         await engine.initialize({
           pipeline: {
-            source: { url: INTRO_LOGO_SRC, alphaMask: true },
+            source: { url: SCHOOL_LOGO_SRC, alphaMask: true },
             canvasWidth: width,
             canvasHeight: height,
             // Lower density for the splash — produces a higher particle count
@@ -224,7 +221,7 @@ export function SplashScreen({
         school pictogram; particles repel the cursor
         with a near-white excitation pulse.
       */}
-      <img src={INTRO_LOGO_SRC} alt="" aria-hidden className="brand-particle-fallback absolute inset-0 h-full w-full object-contain p-[12vh]" />
+      <img src={SCHOOL_LOGO_SRC} alt="" aria-hidden className="brand-particle-fallback absolute inset-0 h-full w-full object-contain p-[12vh]" />
       <canvas
         ref={canvasRef}
         data-particles-ready={particlesReady}

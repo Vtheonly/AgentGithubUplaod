@@ -39,6 +39,7 @@ export function createParticle(
   y: number,
   palette: Palette = DEFAULT_PALETTE,
   physics: PhysicsConfig = {},
+  sourceColor?: RGB,
 ): ParticleState {
   const cfg = { ...DEFAULT_PHYSICS, ...physics };
 
@@ -52,7 +53,9 @@ export function createParticle(
   // Weighted colour assignment.
   const roll = Math.random();
   let baseColor: RGB;
-  if (roll < pPrimary) {
+  if (sourceColor) {
+    baseColor = sourceColor;
+  } else if (roll < pPrimary) {
     baseColor = [...palette.primary] as RGB;
   } else if (roll < pPrimary + pDeep) {
     baseColor = [...palette.deep] as RGB;

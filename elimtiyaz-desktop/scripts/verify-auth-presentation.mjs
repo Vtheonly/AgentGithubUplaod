@@ -31,7 +31,7 @@ const contrast = (a, b) => { const x = luminance(a), y = luminance(b); return (M
 async function openPage({ mode = 'light', reducedMotion = 'no-preference', width = 1440, height = 900, website = false, failLogo = false } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, reducedMotion });
   await context.route('**/*', (route) => {
-    if (failLogo && new URL(route.request().url()).pathname.endsWith(website ? '/intro-logo.png' : '/particle-intro.png')) return route.abort();
+    if (failLogo && new URL(route.request().url()).pathname.endsWith('/intro-logo.png')) return route.abort();
     if (/^https?:\/\/(127\.0\.0\.1|localhost)(:|\/)/.test(route.request().url())) return route.continue();
     report.requestsBlocked += 1; return route.abort();
   });

@@ -2,15 +2,21 @@ import { describe, it, expect } from "vitest";
 import { PDFDocument, PDFName, PDFDict, PDFRawStream } from "pdf-lib";
 import { flowDocument } from "../../infrastructure/receipt-pdf/flow-table";
 import { generateAccountStatementPdf } from "../../infrastructure/receipt-pdf/account-statement";
-import { readFileSync } from "node:fs";
-import { INTRO_LOGO_SRC, SCHOOL_LOGO_SRC } from "../../shared/ui/particle-canvas";
+import { samplePixels } from "../../shared/particle-engine/pipeline/sampler";
+import { createParticle } from "../../shared/particle-engine/physics/particle";
+import { SCHOOL_LOGO_SRC } from "../../shared/ui/particle-canvas";
 
 describe("El-Imtiyaz school logo", () => {
-  it("keeps the original animation separate from the school emblem", () => {
-    expect(INTRO_LOGO_SRC).toBe("./particle-intro.png");
+  it("uses the packaged school emblem", () => {
     expect(SCHOOL_LOGO_SRC).toBe("./intro-logo.png");
-    const asset = (url: string) => readFileSync("public/" + url.slice(2));
-    expect(asset(INTRO_LOGO_SRC)).not.toEqual(asset(SCHOOL_LOGO_SRC));
+  });
+
+  it("keeps the orange and blue particles and skips the transparent background", () => {
+    const pixels = new Uint8Array([255, 150, 0, 255, 0, 0, 0, 0, 0, 120, 230, 255]);
+    const { points } = samplePixels(pixels, 3, 1, { density: 1, alphaMask: true });
+    expect(points.map(({ x, y, color }, i) =>
+      createParticle(i, x, y, undefined, undefined, color).baseColor
+    )).toEqual([[255, 150, 0], [0, 120, 230]]);
   });
 
   it("shares one logo on every page of both PDF layouts", async () => {

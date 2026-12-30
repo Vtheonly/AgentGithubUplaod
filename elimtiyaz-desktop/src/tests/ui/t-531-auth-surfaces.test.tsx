@@ -26,6 +26,9 @@ describe("T-531/T-589 — cohesive auth surfaces", () => {
     render(surface === "login" ? <ParticleCanvas /> : <SplashScreen onDone={vi.fn()} durationMs={60000} />);
     await waitFor(() => { expect(frame).toBeDefined(); });
     act(() => { frame!(0); });
+    expect(ParticleEngine.prototype.initialize).toHaveBeenCalledWith(expect.objectContaining({
+      pipeline: expect.objectContaining({ source: { url: "./intro-logo.png", alphaMask: true } }),
+    }));
     expect(operations[0]).toBe("destination-out");
     expect(ctx.globalCompositeOperation).toBe("source-over");
   });

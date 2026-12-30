@@ -22,7 +22,7 @@ import { Button } from "../../shared/ui/button";
 import { Input } from "../../shared/ui/input";
 import { Label } from "../../shared/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../shared/ui/card";
-import { ParticleCanvas, INTRO_LOGO_SRC, SCHOOL_LOGO_SRC } from "../../shared/ui/particle-canvas";
+import { ParticleCanvas, SCHOOL_LOGO_SRC } from "../../shared/ui/particle-canvas";
 
 export function LoginScreen() {
   const { t } = useTranslation();
@@ -53,7 +53,7 @@ export function LoginScreen() {
           </div>
 
           <div className="brand-particle-field relative -mx-2 my-6 h-[42vh] min-h-[280px] max-h-[460px]">
-            <img src={INTRO_LOGO_SRC} alt="" aria-hidden className="brand-particle-fallback absolute inset-0 h-full w-full object-contain p-4" />
+            <img src={SCHOOL_LOGO_SRC} alt="" aria-hidden className="brand-particle-fallback absolute inset-0 h-full w-full object-contain p-4" />
             {/*
               Brand side-panel decoration — uses the new ParticleCanvas
               wrapper around the renderer-side ParticleEngine. Particles

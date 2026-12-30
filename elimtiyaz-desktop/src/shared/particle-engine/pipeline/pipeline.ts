@@ -59,6 +59,7 @@ export async function executePipeline(
     loaded.width,
     loaded.height,
     {
+      alphaMask: config.source.alphaMask,
       density: config.density,
       luminanceThreshold: config.luminanceThreshold,
     },

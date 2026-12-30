@@ -18,20 +18,14 @@ import type { ImageSource, LogoMode, Palette, PhysicsConfig } from "../particle-
 import { cn } from "../ui/cn";
 
 /**
- * Option 2 static asset — `elimtiyaz-desktop/public/particle-intro.png`.
  * Files in `public/` are copied as-is to the build output (`dist/`), so a
  * relative `./` URL resolves in the Vite dev server AND in the packaged
  * Electron app (`file://…/dist/index.html`).
  */
 export const SCHOOL_LOGO_SRC = "./intro-logo.png";
-export const INTRO_LOGO_SRC = "./particle-intro.png";
-
 export interface ParticleCanvasProps {
   /**
-   * Optional URL or Vite-imported asset string. Defaults to the Option 2
-   * static asset (`./particle-intro.png`). Pass `""` (or an explicit `source`)
-   * to skip the static file — an empty string resolves to `source` when
-   * provided, else the canonical pictogram.
+   * Defaults to the school emblem. Pass an empty string to use source.
    */
   imageSrc?: string;
   /** Explicit image source when `imageSrc` is empty. Lettermark fallback sources are ignored. */
@@ -57,7 +51,7 @@ export interface ParticleCanvasProps {
 }
 
 export function ParticleCanvas({
-  imageSrc = INTRO_LOGO_SRC,
+  imageSrc = SCHOOL_LOGO_SRC,
   source,
   mode = "logo",
   palette = DEFAULT_PALETTE,
@@ -101,7 +95,7 @@ export function ParticleCanvas({
     // Use the canonical pictogram (or an explicit image), never an initials fallback.
     const trimmedSrc = imageSrc?.trim() ?? "";
     const primarySource: ImageSource =
-      trimmedSrc.length > 0 ? { url: trimmedSrc } : (source ?? { url: INTRO_LOGO_SRC });
+      trimmedSrc.length > 0 ? { url: trimmedSrc } : (source ?? { url: SCHOOL_LOGO_SRC });
     if (primarySource.fallback) return; // The lettermark is retired from app surfaces.
 
     const startLoop = () => {
@@ -139,7 +133,7 @@ export function ParticleCanvas({
       try {
         await engine.initialize({
           pipeline: {
-            source: primarySource.url === INTRO_LOGO_SRC ? { ...primarySource, alphaMask: true } : primarySource,
+            source: primarySource.url === SCHOOL_LOGO_SRC ? { ...primarySource, alphaMask: true } : primarySource,
             canvasWidth: width,
             canvasHeight: height,
             density,
