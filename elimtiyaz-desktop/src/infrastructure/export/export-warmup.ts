@@ -132,6 +132,7 @@ async function settlePerCallStream<T>(
   source: string,
   subscribe: () => { get: () => T; subscribe: (fn: (v: T) => void) => () => void },
   report: ExportWarmupReport[],
+  asyncSeed: boolean,
 ): Promise<T> {
   let latest: T;
   let sawEmission = false;
@@ -139,11 +140,15 @@ async function settlePerCallStream<T>(
   const done = new Promise<void>((resolve) => { resolveDone = resolve; });
   const stream = subscribe();
   latest = stream.get();
+  // Remote subjects synchronously replay an empty placeholder before the query returns.
+  let subscribing = true;
   const unsub = stream.subscribe((v) => {
+    if (asyncSeed && subscribing) return;
     latest = v;
     sawEmission = true;
     resolveDone?.();
   });
+  subscribing = false;
   const timer = setTimeout(() => resolveDone?.(), PER_CALL_SETTLE_MS);
   try {
     await done;
@@ -172,16 +177,12 @@ export async function collectWarmedExportData(
   const warmup = await warmExportSources(repos);
 
   // The per-call fetch streams (grades/attendance) — settled during collection.
-  const assessments = await settlePerCallStream(
-    "assessments",
-    () => repos.grades.observeAll(),
-    warmup,
-  );
-  const attendance = await settlePerCallStream(
-    "attendance",
-    () => repos.attendance.observeAll("2020-01-01", "2030-12-31"),
-    warmup,
-  );
+  const [assessments, attendance] = await Promise.all([
+    settlePerCallStream("assessments", () => repos.grades.observeAll(), warmup,
+      "asyncSeed" in repos.grades && repos.grades.asyncSeed === true),
+    settlePerCallStream("attendance", () => repos.attendance.observeAll("0001-01-01", "9999-12-31"), warmup,
+      "asyncSeed" in repos.attendance && repos.attendance.asyncSeed === true),
+  ]);
 
   const pricingStream = repos.pricing.observe();
   const pricingRaw = pricingStream.get();

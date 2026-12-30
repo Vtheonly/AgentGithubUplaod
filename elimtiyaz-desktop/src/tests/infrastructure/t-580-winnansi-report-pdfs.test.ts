@@ -118,8 +118,7 @@ describe("T-580 — generateRevenueReportPdf filters by the labeled period", () 
     const bytes = await generateRevenueReportPdf(payments, window);
     const text = await extractText(bytes);
 
-    // The meta block (the sanitizer ASCII-folds the labels: "Periode").
-    expect(text).toContain("Periode");
+    expect(text).toContain("Période");
     expect(text).toContain("2026-01-01");
     expect(text).toContain("2026-06-30");
     // The drawn count/total (WinAnsi: spaces are regular after dzdPdf):

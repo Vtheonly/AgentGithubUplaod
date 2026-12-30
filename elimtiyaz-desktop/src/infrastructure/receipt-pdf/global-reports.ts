@@ -1,26 +1,7 @@
-import { selectRevenuePayments } from "../../domain/calc/payment/revenue-report";
-// ============================================================================
-// FILE: elimtiyaz-desktop/src/infrastructure/receipt-pdf/global-reports.ts
-// ============================================================================
-/**
- * Global report PDF generators — T-368 (67th session, REPT-504).
- *
- * The PDF twins of the five global XLSX exports (`excel/reports.ts`):
- * thin `ReportSpec` adapters over the SAME data the XLSX functions consume
- * (one data path, two renderers — no second data derivation, the §6/§9
- * reuse rule). The Reports tab gains an honest PDF button per report
- * instead of the T-088 "Bientôt disponible" gap.
- *
- *   - generateRevenueReportPdf         ↔ exportRevenueReport
- *   - generateOutstandingDebtReportPdf ↔ exportOutstandingDebtReport
- *   - generateStudentRosterPdf         ↔ exportStudentRoster
- *   - generatePersonnelDirectoryPdf    ↔ the tab's inline annuaire XLSX
- *   - generateExpensesByCategoryPdf    ↔ the tab's inline dépenses XLSX
- *
- * All rendering flows through the generic report-document engine (T-275)
- * which now paginates, sanitizes, and stamps true page counts (T-368a).
- */
-import { generateReportPdf, type ReportSpec } from "./report-document";
+import { disbursedAmount, expenseSummary } from "../../domain/calc/expense-summary";
+import { monthlyRevenue, selectRevenuePayments } from "../../domain/calc/payment/revenue-report";
+import type { ReportSpec } from "./report-document";
+import { flowDocument } from "./flow-table";
 import { dzdPdf } from "./shared";
 import type { Payment } from "../../domain/model/payment";
 import type { Student } from "../../domain/model/student";
@@ -28,12 +9,34 @@ import type { Personnel } from "../../domain/model/personnel";
 import type { Expense } from "../../domain/model/expense";
 import {
   PAYMENT_METHOD_LABELS_FR,
-  PAYMENT_CATEGORY_LABELS_FR,
+  paymentCategoryLabelFr,
   AGING_BUCKET_LABELS_FR,
 } from "../../domain/model/payment";
-import { LEVEL_LABELS_FR } from "../../domain/model/student";
+import { STUDENT_STATUS_LABELS_FR, LEVEL_LABELS_FR } from "../../domain/model/student";
 import { STAFF_CATEGORY_LABELS_FR, PERSONNEL_STATUS_LABELS_FR } from "../../domain/model/personnel";
-import { EXPENSE_CATEGORY_LABELS_FR, EXPENSE_STATUS_LABELS_FR } from "../../domain/model/expense";
+import { EXPENSE_STATUS_LABELS_FR } from "../../domain/model/expense";
+
+// Use the receipt layout engine for measured columns, repeated headings
+// and native Arabic shaping in the desktop renderer.
+export async function generateRegisterPdf(spec: ReportSpec) {
+  const doc = await flowDocument(new Date().toLocaleDateString("fr-FR"), false, "report");
+  doc.paragraph(spec.title, 15, true);
+  for (const [label, value] of spec.meta) doc.paragraph(label + " : " + value, 10);
+  for (const section of spec.sections) {
+    const table = section.table;
+    if (table) {
+      doc.table(section.heading, table.columns.map((title, i) => ({
+        title, weight: table.widths?.[i],
+        minWidth: /^(Date|Inscrit le|Échéance)$/.test(title) ? 60
+          : /^(Code|Reçu|Code élève)$/.test(title) ? 90 : undefined,
+        numeric: /DZD|^Demandé$|^Décaissé$/.test(title),
+      })), table.rows.map(row => row.map(value => String(value ?? ""))));
+    }
+    if (section.note) doc.paragraph(section.note, 9, false, doc.muted);
+  }
+  if (spec.footnote) doc.paragraph(spec.footnote, 9, false, doc.muted);
+  return doc.finish();
+}
 
 const dzd = (n: number) => dzdPdf(n);
 const lbl = (map: Record<string, string>, key: string | null | undefined): string =>
@@ -59,14 +62,14 @@ export async function generateRevenueReportPdf(
   const total = paid.reduce((s, p) => s + p.amount, 0);
 
   const byMethod = new Map<string, { count: number; total: number }>();
-  const byCategory = new Map<string, { count: number; total: number }>();
+  const byCategory = new Map<Payment["category"], { count: number; total: number }>();
   for (const p of paid) {
     const m = byMethod.get(p.method) ?? { count: 0, total: 0 };
     m.count += 1;
     m.total += p.amount;
     byMethod.set(p.method, m);
     // ADR-023: null = multi-service — its own bucket.
-    const catKey = p.category ?? "multi-services";
+    const catKey = p.category;
     const c = byCategory.get(catKey) ?? { count: 0, total: 0 };
     c.count += 1;
     c.total += p.amount;
@@ -80,11 +83,18 @@ export async function generateRevenueReportPdf(
   const spec: ReportSpec = {
     title: "RAPPORT DE REVENUS",
     meta: [
-      ["Période", `${options.from} → ${options.to}`],
+      ["Période", `${options.from} au ${options.to}`],
       ["Paiements encaissés", `${paid.length}`],
       ["Total encaissé", `${dzd(total)} DZD`],
     ],
     sections: [
+      {
+        heading: "Encaissements mensuels",
+        table: {
+          columns: ["Mois", "Nombre", "Total (DZD)"],
+          rows: monthlyRevenue(paid).map(m => [m.month, String(m.count), dzd(m.total)]),
+        },
+      },
       {
         heading: "Répartition par méthode",
         table:
@@ -108,7 +118,7 @@ export async function generateRevenueReportPdf(
                 columns: ["Catégorie", "Nombre", "Total (DZD)"],
                 widths: [2.6, 1, 1.6],
                 rows: Array.from(byCategory.entries()).map(([k, v]) => [
-                  lbl(PAYMENT_CATEGORY_LABELS_FR, k),
+                  paymentCategoryLabelFr(k),
                   String(v.count),
                   dzd(v.total),
                 ]),
@@ -124,17 +134,16 @@ export async function generateRevenueReportPdf(
             isoDate(p.collectedAt),
             p.receiptNumber,
             lbl(PAYMENT_METHOD_LABELS_FR, p.method),
-            lbl(PAYMENT_CATEGORY_LABELS_FR, p.category),
+            paymentCategoryLabelFr(p.category),
             dzd(p.amount),
           ]),
         },
         note: "Statut 'Payé' uniquement — les chèques en attente et les remboursements sont exclus des revenus.",
       },
     ],
-    footnote:
-      "Rapport global généré à partir des données réelles du système (flux canonique des paiements).",
+
   };
-  return generateReportPdf(spec);
+  return generateRegisterPdf(spec);
 }
 
 /* ------------------------------------------------------------------ */
@@ -203,14 +212,14 @@ export async function generateOutstandingDebtReportPdf(rows: readonly GlobalDebt
     footnote:
       "Les montants reflètent l'état du système au moment de la génération.",
   };
-  return generateReportPdf(spec);
+  return generateRegisterPdf(spec);
 }
 
 /* ------------------------------------------------------------------ */
 /*  3. Student roster (PDF twin of exportStudentRoster)                */
 /* ------------------------------------------------------------------ */
 
-export async function generateStudentRosterPdf(students: readonly Student[]): Promise<Uint8Array> {
+export async function generateStudentRosterPdf(students: readonly Student[], classes = new Map<string, string>()): Promise<Uint8Array> {
   const byLevel = new Map<string, number>();
   for (const s of students) {
     byLevel.set(s.level, (byLevel.get(s.level) ?? 0) + 1);
@@ -223,7 +232,7 @@ export async function generateStudentRosterPdf(students: readonly Student[]): Pr
     title: "EFFECTIFS PAR NIVEAU",
     meta: [
       ["Date", new Date().toLocaleDateString("fr-FR")],
-      ["Élèves inscrits", `${students.length}`],
+      ["Dossiers élèves", `${students.length}`],
       ["Niveaux", `${byLevel.size}`],
     ],
     sections: [
@@ -241,23 +250,24 @@ export async function generateStudentRosterPdf(students: readonly Student[]): Pr
       {
         heading: "Registre complet",
         table: {
-          columns: ["Code", "Prénom", "Nom", "Niveau", "Année", "Inscrit le", "Statut"],
-          widths: [1.6, 1.6, 1.7, 1.2, 0.7, 1.2, 1.2],
+          columns: ["Code", "Prénom", "Nom", "Niveau", "Année", "Classe", "Inscrit le", "Statut"],
+          widths: [2.2, 1.3, 1.5, 1.2, 0.9, 1.3, 1.4, 1.1],
           rows: sorted.map((s) => [
             s.code,
             s.firstName,
             s.lastName,
             lbl(LEVEL_LABELS_FR, s.level),
             String(s.gradeYear),
+            classes.get(s.classId ?? "") ?? "Non affecté",
             isoDate(s.enrollmentDate),
-            s.status,
+            STUDENT_STATUS_LABELS_FR[s.status] ?? s.status,
           ]),
         },
       },
     ],
-    footnote: "Registre global généré à partir du flux canonique des élèves.",
+
   };
-  return generateReportPdf(spec);
+  return generateRegisterPdf(spec);
 }
 
 /* ------------------------------------------------------------------ */
@@ -276,10 +286,9 @@ export async function generatePersonnelDirectoryPdf(personnel: readonly Personne
       {
         heading: "Registre du personnel",
         table: {
-          columns: ["Matricule", "Nom", "Catégorie", "Poste", "Téléphone", "Statut"],
-          widths: [1.3, 2.2, 1.4, 2.2, 1.6, 1.1],
+          columns: ["Nom", "Catégorie", "Poste", "Téléphone", "Statut"],
+          widths: [2.2, 1.4, 2.2, 1.6, 1.1],
           rows: sorted.map((p) => [
-            p.id,
             `${p.firstName} ${p.lastName}`,
             lbl(STAFF_CATEGORY_LABELS_FR, p.staffCategory),
             p.position ?? "—",
@@ -291,61 +300,44 @@ export async function generatePersonnelDirectoryPdf(personnel: readonly Personne
     ],
     footnote: "Annuaire interne — données de contact du personnel.",
   };
-  return generateReportPdf(spec);
+  return generateRegisterPdf(spec);
 }
 
 /* ------------------------------------------------------------------ */
 /*  5. Expenses by category (PDF twin of the tab's dépenses XLSX)      */
 /* ------------------------------------------------------------------ */
 
-export async function generateExpensesByCategoryPdf(expenses: readonly Expense[]): Promise<Uint8Array> {
-  const byCategory = new Map<string, { amount: number; count: number }>();
-  for (const e of expenses) {
-    const c = byCategory.get(e.category) ?? { amount: 0, count: 0 };
-    c.amount += e.finalSpentAmount ?? e.amount;
-    c.count += 1;
-    byCategory.set(e.category, c);
-  }
-  const total = Array.from(byCategory.values()).reduce((s, v) => s + v.amount, 0);
-  const sorted = [...expenses].sort((a, b) => (a.submittedAt < b.submittedAt ? 1 : -1));
-
-  const spec: ReportSpec = {
+export async function generateExpensesByCategoryPdf(
+  expenses: readonly Expense[], period = "Tout l’historique",
+): Promise<Uint8Array> {
+  const groups = expenseSummary(expenses);
+  return generateRegisterPdf({
     title: "DEPENSES PAR CATEGORIE",
     meta: [
-      ["Date", new Date().toLocaleDateString("fr-FR")],
-      ["Dépenses", `${expenses.length}`],
-      ["Total engagé", `${dzd(total)} DZD`],
+      ["Soumission", period],
+      ["Demandes", String(expenses.length)],
+      ["Total décaissé", dzd(groups.reduce((sum, g) => sum + g.paid, 0)) + " DZD"],
     ],
     sections: [
       {
-        heading: "Agrégat par catégorie",
+        heading: "Par catégorie",
         table: {
-          columns: ["Catégorie", "Nombre", "Montant total (DZD)"],
-          widths: [2.8, 1, 1.8],
-          rows: Array.from(byCategory.entries()).map(([k, v]) => [
-            lbl(EXPENSE_CATEGORY_LABELS_FR, k),
-            String(v.count),
-            dzd(v.amount),
-          ]),
+          columns: ["Catégorie", "Demandes", "Demandé (DZD)", "Décaissé (DZD)"],
+          rows: groups.map(g => [g.category, String(g.count), dzd(g.requested), dzd(g.paid)]),
         },
       },
       {
-        heading: "Tickets de dépense",
+        heading: "Demandes par date de soumission",
         table: {
-          columns: ["Code", "Titre", "Bénéficiaire", "Statut", "Montant (DZD)"],
-          widths: [1.4, 2.2, 2, 1.2, 1.4],
-          rows: sorted.map((e) => [
-            e.requestCode,
-            e.title,
-            e.payee,
-            lbl(EXPENSE_STATUS_LABELS_FR, e.status),
-            dzd(e.finalSpentAmount ?? e.amount),
+          columns: ["Date", "Code", "Titre", "Bénéficiaire", "Statut", "Demandé", "Décaissé"],
+          widths: [1.4, 1.4, 2, 1.7, 1.4, 1.4, 1.4],
+          rows: [...expenses].sort((a,b) => b.submittedAt.localeCompare(a.submittedAt)).map(e => [
+            isoDate(e.submittedAt), e.requestCode, e.title, e.payee,
+            lbl(EXPENSE_STATUS_LABELS_FR, e.status), dzd(e.amount), dzd(disbursedAmount(e)),
           ]),
         },
+        note: "Montants en DZD. Seules les demandes décaissées ou soldées sont comptées au montant final, ou au montant demandé si le montant final est inconnu.",
       },
     ],
-    footnote:
-      "Montant final retenu = finalSpentAmount quand il est saisi, sinon le montant demandé (convention des dépenses).",
-  };
-  return generateReportPdf(spec);
+  });
 }

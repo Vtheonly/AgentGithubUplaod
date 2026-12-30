@@ -195,6 +195,23 @@ describe("T-505 A. warmExportSources — the seam", () => {
 /* ================================================================== */
 
 describe("T-505 B. collectWarmedExportData — the cold-cache fix", () => {
+  it("ignores a remote subject's synchronous empty replay until the query returns", async () => {
+    const repos = fakeRepos();
+    const attendance = {
+      asyncSeed: true,
+      observeAll: () => ({
+        get: () => [],
+        subscribe: (fn: (rows: unknown[]) => void) => {
+          fn([]);
+          const timer = setTimeout(() => fn([{ id: "record" }]), 15);
+          return () => clearTimeout(timer);
+        },
+      }),
+    };
+    const { data } = await collectWarmedExportData({ ...repos, attendance } as unknown as Repositories);
+    expect(data.attendance).toEqual([{ id: "record" }]);
+  });
+
   afterEach(() => { vi.useRealTimers(); cleanup(); });
 
   it("THE FIX: a cold cache whose refresh() populates rows contributes them (the reactive read returned the EMPTY initial value)", async () => {
@@ -361,6 +378,8 @@ describe("T-505 D. the ExportDialog's warmed collection", () => {
     await waitFor(() => expect(collectSpy).toHaveBeenCalledTimes(1));
     // The refresh happened (the warmed collection ran against the cold repo).
     await waitFor(() => expect(parents.calls.refresh).toBe(1));
+    // Wait for the archive writer before the worker tears down JSZip.
+    await waitFor(() => expect(toasts.showSuccess).toHaveBeenCalled(), { timeout: 4000 });
     vi.doUnmock("../../app/providers/repository-provider");
     vi.doUnmock("../../app/providers/toast-provider");
     vi.doUnmock("../../app/providers/auth-provider");

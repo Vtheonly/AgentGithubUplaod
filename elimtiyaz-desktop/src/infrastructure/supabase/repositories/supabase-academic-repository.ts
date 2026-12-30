@@ -908,6 +908,7 @@ export class SupabaseSubjectRepository implements SubjectRepository {
 // 5. GRADE REPOSITORY
 // ============================================================================
 export class SupabaseGradeRepository implements GradeRepository {
+  readonly asyncSeed = true;
   constructor(private readonly client: SupabaseClient) {}
 
   observeForStudent(studentId: string): Observable<Assessment[]> {
@@ -959,18 +960,18 @@ export class SupabaseGradeRepository implements GradeRepository {
     term?: string,
   ): Observable<Assessment[]> {
     const sub = new SubjectBehavior<Assessment[]>([]);
-    const fetchAllGrades = async () => {
-      let query = this.client
-        .from("assessments")
-        .select("*")
-        .eq("tenant_id", getTenantId() ?? "");
+    const tenant = getTenantId();
+    void paginateKeyset<{ id: string; entered_at: string }>(async last => {
+      let query = this.client.from("assessments").select("*")
+        .eq("tenant_id", tenant ?? "").order("id", { ascending: true }).limit(1000);
       if (academicYear) query = query.eq("academic_year", academicYear);
       if (term) query = query.eq("term", termToWire(term));
-
-      const { data } = await query.order("entered_at", { ascending: false });
-      if (data) sub.set(data.map(mapAssessmentRow));
-    };
-    fetchAllGrades();
+      return await (last ? query.gt("id", last) : query);
+    }).then(rows => {
+      if (getTenantId() !== tenant) return;
+      rows.sort((a,b) => b.entered_at.localeCompare(a.entered_at));
+      sub.set(rows.map(mapAssessmentRow));
+    }).catch(() => console.warn("Lecture des notes interrompue."));
     return sub;
   }
 
@@ -1137,6 +1138,7 @@ export class SupabaseGradeRepository implements GradeRepository {
 // 6. ATTENDANCE REPOSITORY
 // ============================================================================
 export class SupabaseAttendanceRepository implements AttendanceRepository {
+  readonly asyncSeed = true;
   constructor(private readonly client: SupabaseClient) {}
 
   private readAttendance(from: string, to: string, scope?: { field: "class_id" | "student_id"; id: string }) {

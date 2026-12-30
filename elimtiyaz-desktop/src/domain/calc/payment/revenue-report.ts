@@ -12,3 +12,15 @@ export function selectRevenuePayments(
     return payment.status === "paid" && day >= period.from && day <= period.to;
   });
 }
+
+export function monthlyRevenue(paid: readonly Payment[]) {
+  const months = new Map<string, { month: string; count: number; total: number }>();
+  for (const p of paid) {
+    const month = p.collectedAt.slice(0, 7);
+    const entry = months.get(month) ?? { month, count: 0, total: 0 };
+    entry.count++;
+    entry.total += p.amount;
+    months.set(month, entry);
+  }
+  return [...months.values()].sort((a, b) => a.month.localeCompare(b.month));
+}

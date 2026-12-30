@@ -15,7 +15,7 @@
  */
 import { exportToXlsx, exportToCsv, type SheetSpec } from "./export-engine";
 import type { Payment } from "../../domain/model/payment";
-import { selectRevenuePayments } from "../../domain/calc/payment/revenue-report";
+import { monthlyRevenue, selectRevenuePayments } from "../../domain/calc/payment/revenue-report";
 import type { Student } from "../../domain/model/student";
 import { formatDzdPlain } from "../../core/format/currency";
 import { formatDate } from "../../core/format/date";
@@ -26,7 +26,7 @@ import {
   PAYMENT_STATUS_LABELS_FR,
   AGING_BUCKET_LABELS_FR,
 } from "../../domain/model/payment";
-import { LEVEL_LABELS_FR } from "../../domain/model/student";
+import { STUDENT_STATUS_LABELS_FR, LEVEL_LABELS_FR } from "../../domain/model/student";
 
 /* ------------------------------------------------------------------ */
 /*  1. Revenue Report                                                  */
@@ -35,6 +35,7 @@ import { LEVEL_LABELS_FR } from "../../domain/model/student";
 export async function exportRevenueReport(
   payments: readonly Payment[],
   options: { from: string; to: string },
+  write = exportToXlsx,
 ): Promise<void> {
   const paid = selectRevenuePayments(payments, options);
   const total = paid.reduce((s, p) => s + p.amount, 0);
@@ -112,7 +113,7 @@ export async function exportRevenueReport(
       .slice()
       .sort((a, b) => new Date(b.collectedAt).getTime() - new Date(a.collectedAt).getTime())
       .map((p) => ({
-        date: formatDate(p.collectedAt),
+        date: formatDate(p.collectedAt.slice(0, 10)),
         receipt: p.receiptNumber,
         method: PAYMENT_METHOD_LABELS_FR[p.method],
         category: paymentCategoryLabelFr(p.category),
@@ -122,8 +123,16 @@ export async function exportRevenueReport(
   };
 
   const stamp = new Date().toISOString().slice(0, 10);
-  await exportToXlsx(
-    [summary, methodSheet, categorySheet, transactionsSheet],
+  await write(
+    [summary, methodSheet, categorySheet, transactionsSheet, {
+      name: "Par mois",
+      columns: [
+        { header: "Mois", key: "month", width: 16 },
+        { header: "Paiements", key: "count", width: 14 },
+        { header: "Total (DZD)", key: "total", width: 22 },
+      ],
+      rows: monthlyRevenue(paid),
+    }],
     `el-imtiyaz-revenu-${stamp}.xlsx`,
   );
 }
@@ -144,6 +153,7 @@ export interface DebtRow {
 export async function exportOutstandingDebtReport(
   rows: readonly DebtRow[],
   format: "xlsx" | "csv" = "xlsx",
+  write = exportToXlsx,
 ): Promise<void> {
   const columns = [
     { header: "Code parent", key: "parentCode", width: 18 },
@@ -166,7 +176,7 @@ export async function exportOutstandingDebtReport(
   if (format === "csv") {
     exportToCsv(columns, data, `el-imtiyaz-creances-${stamp}.csv`);
   } else {
-    await exportToXlsx(
+    await write(
       [{ name: "Créances", columns, rows: data, accentColor: "C0504D" }],
       `el-imtiyaz-creances-${stamp}.xlsx`,
     );
@@ -177,13 +187,16 @@ export async function exportOutstandingDebtReport(
 /*  3. Student Roster Export                                           */
 /* ------------------------------------------------------------------ */
 
-export async function exportStudentRoster(students: readonly Student[]): Promise<void> {
+export async function exportStudentRoster(
+  students: readonly Student[], classes = new Map<string, string>(), write = exportToXlsx,
+): Promise<void> {
   const columns = [
     { header: "Code", key: "code", width: 18 },
     { header: "Prénom", key: "firstName", width: 16 },
     { header: "Nom", key: "lastName", width: 18 },
     { header: "Niveau", key: "level", width: 12 },
     { header: "Année", key: "gradeYear", width: 8 },
+    { header: "Classe", key: "className", width: 22 },
     { header: "Date de naissance", key: "birthDate", width: 16 },
     { header: "Date d'inscription", key: "enrollmentDate", width: 18 },
     { header: "Statut", key: "status", width: 14 },
@@ -196,11 +209,12 @@ export async function exportStudentRoster(students: readonly Student[]): Promise
     gradeYear: s.gradeYear,
     birthDate: formatDate(s.birthDate),
     enrollmentDate: formatDate(s.enrollmentDate),
-    status: s.status,
+    className: classes.get(s.classId ?? "") ?? "Non affecté",
+    status: STUDENT_STATUS_LABELS_FR[s.status],
   }));
 
   const stamp = new Date().toISOString().slice(0, 10);
-  await exportToXlsx(
+  await write(
     [{ name: "Élèves", columns, rows, accentColor: "349BD4" }],
     `el-imtiyaz-effectifs-${stamp}.xlsx`,
   );

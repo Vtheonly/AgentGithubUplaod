@@ -37,6 +37,7 @@ import type { Student } from "../../domain/model/student";
 import type { Personnel } from "../../domain/model/personnel";
 import type { Payment, Installment, DebtSummary } from "../../domain/model/payment";
 import type { LedgerEntry } from "../../domain/model/ledger";
+import { disbursedAmount } from "../../domain/calc/expense-summary";
 import type { Expense } from "../../domain/model/expense";
 import type { Assessment, Subject, AcademicClass, AttendanceRecord } from "../../domain/model/academic";
 import { calculateAttendanceRate } from "../../domain/model/academic";
@@ -46,15 +47,16 @@ import { studentDisplayName } from "../../domain/model/student";
 import { trackLabelFr } from "../../domain/model/filiere";
 import {
   PAYMENT_METHOD_LABELS_FR,
+  paymentCategoryLabelFr,
   PAYMENT_STATUS_LABELS_FR,
   PAYMENT_CATEGORY_LABELS_FR,
   AGING_BUCKET_LABELS_FR,
 } from "../../domain/model/payment";
-import { LEVEL_LABELS_FR } from "../../domain/model/student";
+import { STUDENT_STATUS_LABELS_FR, LEVEL_LABELS_FR } from "../../domain/model/student";
 import { STAFF_CATEGORY_LABELS_FR, PERSONNEL_STATUS_LABELS_FR } from "../../domain/model/personnel";
 import { EXPENSE_CATEGORY_LABELS_FR, EXPENSE_STATUS_LABELS_FR, EXPENSE_URGENCY_LABELS_FR } from "../../domain/model/expense";
-import { ATTENDANCE_STATUS_LABELS_FR } from "../../domain/model/academic";
-import { buildXlsxBuffer, downloadBlob, type SheetSpec } from "./export-engine";
+import { ATTENDANCE_STATUS_LABELS_FR, SESSION_LABELS_FR } from "../../domain/model/academic";
+import { buildXlsxBuffer, type SheetSpec } from "./export-engine";
 
 /* ------------------------------------------------------------------ */
 /*  Input contract                                                     */
@@ -114,7 +116,7 @@ function buildSummarySheet(data: FullExportData): SheetSpec {
   const debtors = data.debtSummaries.filter((d) => d.outstandingAmount > 0).length;
 
   const paidPayments = data.payments.filter((p) => p.status === "paid");
-  const expensesDisbursed = data.expenses.reduce((s, e) => s + (e.finalSpentAmount ?? e.amount), 0);
+  const expensesDisbursed = data.expenses.reduce((s, e) => s + disbursedAmount(e), 0);
 
   // T-498 (WEAK-019 family): the canonical attendance rate —
   // (present + late) / total ("late counts as attended", academic-rules
@@ -160,7 +162,7 @@ function buildSummarySheet(data: FullExportData): SheetSpec {
     { metric: "Créances: total dû", value: debtOutstanding },
     { metric: "Créances: familles débitrices", value: debtors },
     { metric: "Paiements au statut 'payé'", value: paidPayments.length },
-    { metric: "Dépenses: total engagé", value: expensesDisbursed },
+    { metric: "Dépenses: total décaissé", value: expensesDisbursed },
     { metric: "Présences: taux de présence (%)", value: Number(attendanceRate.toFixed(1)) },
     { metric: "— Facturé par catégorie (DZD) —", value: "" },
     ...Array.from(byCategory.entries()).map(([cat, amount]) => ({
@@ -256,14 +258,14 @@ function buildStudentsSheet(data: FullExportData): SheetSpec {
         specialite: s.specialiteCode ? trackLabelFr(s.specialiteCode) : "",
         className: classById.get(s.classId ?? "")?.name ?? "",
         transportTier: s.transportTier ?? "",
-        status: s.status,
+        status: STUDENT_STATUS_LABELS_FR[s.status],
         enrollmentDate: isoDate(s.enrollmentDate),
       };
     }),
   };
 }
 
-function buildPersonnelSheet(data: FullExportData): SheetSpec {
+export function buildPersonnelSheet(data: Pick<FullExportData, "personnel">): SheetSpec {
   return {
     name: "Personnel",
     accentColor: "2B7FB0",
@@ -293,7 +295,7 @@ function buildPersonnelSheet(data: FullExportData): SheetSpec {
       status: lbl(PERSONNEL_STATUS_LABELS_FR, p.status),
       hoursTarget: p.weeklyHoursTarget,
       hoursLogged: p.weeklyHoursLogged,
-      salary: p.salary ?? 0,
+      salary: p.salary ?? null,
     })),
   };
 }
@@ -326,14 +328,14 @@ function buildPaymentsSheet(data: FullExportData): SheetSpec {
         amount: p.amount,
         method: lbl(PAYMENT_METHOD_LABELS_FR, p.method),
         status: lbl(PAYMENT_STATUS_LABELS_FR, p.status),
-        category: lbl(PAYMENT_CATEGORY_LABELS_FR, p.category),
+        category: paymentCategoryLabelFr(p.category),
         collectedBy: p.collectedBy,
         notes: p.notes ?? "",
       })),
   };
 }
 
-function buildInstallmentsSheet(data: FullExportData): SheetSpec {
+export function buildInstallmentsSheet(data: Pick<FullExportData, "installments" | "parents" | "students">): SheetSpec {
   const parentById = new Map(data.parents.map((p) => [p.id, p]));
   const studentById = new Map(data.students.map((s) => [s.id, s]));
   return {
@@ -353,10 +355,10 @@ function buildInstallmentsSheet(data: FullExportData): SheetSpec {
       { header: "Statut", key: "status", width: 16 },
     ],
     rows: data.installments.map((i) => ({
-      parent: parentById.get(i.parentId) ? parentDisplayName(parentById.get(i.parentId)!) : i.parentId,
-      student: i.studentId ? (studentById.get(i.studentId) ? studentDisplayName(studentById.get(i.studentId)!) : i.studentId) : "",
+      parent: parentById.get(i.parentId) ? parentDisplayName(parentById.get(i.parentId)!) : "Famille inconnue",
+      student: i.studentId ? (studentById.get(i.studentId) ? studentDisplayName(studentById.get(i.studentId)!) : "Élève inconnu") : "",
       label: i.label,
-      wave: i.trancheNumber ?? 1,
+      wave: i.trancheNumber ?? null,
       category: lbl(PAYMENT_CATEGORY_LABELS_FR, i.category),
       due: i.amountDue,
       paid: i.amountPaid,
@@ -405,7 +407,7 @@ function buildLedgerSheet(data: FullExportData): SheetSpec {
   };
 }
 
-function buildExpensesSheet(data: FullExportData): SheetSpec {
+export function buildExpensesSheet(data: Pick<FullExportData, "expenses">): SheetSpec {
   return {
     name: "Dépenses",
     accentColor: "C0504D",
@@ -417,6 +419,7 @@ function buildExpensesSheet(data: FullExportData): SheetSpec {
       { header: "Urgence", key: "urgency", width: 12 },
       { header: "Montant demandé (DZD)", key: "amount", width: 18 },
       { header: "Montant final (DZD)", key: "final", width: 18 },
+      { header: "Décaissé (DZD)", key: "paid", width: 20 },
       { header: "Statut", key: "status", width: 16 },
       { header: "Soumis par", key: "submittedBy", width: 22 },
       { header: "Soumis le", key: "submittedAt", width: 14 },
@@ -432,7 +435,8 @@ function buildExpensesSheet(data: FullExportData): SheetSpec {
         category: lbl(EXPENSE_CATEGORY_LABELS_FR, e.category),
         urgency: lbl(EXPENSE_URGENCY_LABELS_FR, e.urgency),
         amount: e.amount,
-        final: e.finalSpentAmount ?? e.amount,
+        final: e.finalSpentAmount ?? null,
+        paid: disbursedAmount(e),
         status: lbl(EXPENSE_STATUS_LABELS_FR, e.status),
         submittedBy: e.submittedBy,
         submittedAt: isoDate(e.submittedAt),
@@ -480,8 +484,9 @@ function buildGradesSheet(data: FullExportData): SheetSpec {
   };
 }
 
-function buildAttendanceSheet(data: FullExportData): SheetSpec {
+export function buildAttendanceSheet(data: Pick<FullExportData, "attendance" | "students" | "classes">): SheetSpec {
   const studentById = new Map(data.students.map((s) => [s.id, s]));
+  const classes = new Map(data.classes.map(c => [c.id, c.name]));
   return {
     name: "Présences",
     accentColor: "2B7FB0",
@@ -500,11 +505,11 @@ function buildAttendanceSheet(data: FullExportData): SheetSpec {
       .map((r) => {
         const student = studentById.get(r.studentId);
         return {
-          student: student ? studentDisplayName(student) : r.studentId,
+          student: student ? studentDisplayName(student) : "Élève inconnu",
           studentCode: student?.code ?? "",
-          classId: r.classId,
+          classId: classes.get(r.classId) ?? "Classe inconnue",
           date: isoDate(r.date),
-          session: r.session,
+          session: SESSION_LABELS_FR[r.session],
           status: lbl(ATTENDANCE_STATUS_LABELS_FR, r.status),
           arrival: r.arrivalTime ?? "",
           note: r.note ?? "",
@@ -652,24 +657,4 @@ export function buildFullExportSheets(data: FullExportData): SheetSpec[] {
 /** Build the full workbook bytes (callers decide whether to download). */
 export async function buildFullWorkbook(data: FullExportData): Promise<Uint8Array> {
   return buildXlsxBuffer(buildFullExportSheets(data));
-}
-
-/**
- * Export the full workbook as a downloadable XLSX file. Returns the file
- * name used (timestamped so successive exports never overwrite).
- */
-export async function exportFullWorkbook(
-  data: FullExportData,
-  fileName?: string,
-): Promise<string> {
-  const bytes = await buildFullWorkbook(data);
-  const finalName =
-    fileName ??
-    `el-imtiyaz-export-complet-${data.exportedAt.replace(/[:.]/g, "-").slice(0, 19)}.xlsx`;
-  downloadBlob(
-    bytes,
-    finalName,
-    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  );
-  return finalName;
 }

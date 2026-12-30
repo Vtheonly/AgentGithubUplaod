@@ -277,7 +277,7 @@ describe("T-368 / REPT-503 — the full-application Excel export", () => {
     // attendance: 1 present of 2
     expect(row("Présences: taux de présence (%)")).toBe(50);
     // expenses: finalSpentAmount wins over requested
-    expect(row("Dépenses: total engagé")).toBe(43_500);
+    expect(row("Dépenses: total décaissé")).toBe(43_500);
   });
 
   it("cross-domain joins resolve (payments carry parent/child display names)", () => {

@@ -2,49 +2,45 @@
 // FILE: elimtiyaz-desktop/src/features/dashboard/tabs/reports-tab.tsx
 // ============================================================================
 
-import { useState } from "react";
-import {
-  Users,
-  Wallet,
-  AlertTriangle,
-  TrendingUp,
-  ScrollText,
-  Loader2,
-  FileText,
-  Download,
-  Database,
-  CheckCircle2,
-  ArrowRight,
-} from "lucide-react";
+import { useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { FileSpreadsheet, FileText, Loader2, ArrowRight } from "lucide-react";
 import { useRepositories } from "../../../app/providers/repository-provider";
 import { useToast } from "../../../app/providers/toast-provider";
 import { useAuth } from "../../../app/providers/auth-provider";
 import { useObservable } from "../../../shared/hooks/use-observable";
 import { AuditActions } from "../../../core/audit-actions";
-import {
-  exportRevenueReport,
-  exportOutstandingDebtReport,
-  exportStudentRoster,
-} from "../../../infrastructure/excel/reports";
-import { exportFullWorkbook } from "../../../infrastructure/excel/full-export";
-import {
-  generateRevenueReportPdf,
-  generateOutstandingDebtReportPdf,
-  generateStudentRosterPdf,
-  generatePersonnelDirectoryPdf,
-  generateExpensesByCategoryPdf,
-} from "../../../infrastructure/receipt-pdf/global-reports";
-import { downloadPdf } from "../../../infrastructure/receipt-pdf/download";
-import type { PricingConfig } from "../../../domain/model/pricing";
-import { Card, CardContent } from "../../../shared/ui/card";
+import { Role } from "../../../core/rbac/roles";
+import { Permission } from "../../../core/rbac/permissions";
+import { selectRevenuePayments } from "../../../domain/calc/payment/revenue-report";
+import { expenseSummary } from "../../../domain/calc/expense-summary";
 import { Button } from "../../../shared/ui/button";
-import { Badge } from "../../../shared/ui/badge";
+import type { SheetSpec } from "../../../infrastructure/excel/export-engine";
+
+const canceled = Symbol("export canceled");
+const excelMime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+type Format = "XLSX" | "PDF";
+type Report = {
+  code: string;
+  title: string;
+  description: string;
+  count: number;
+  allowed: boolean;
+  generate: (format: Format) => Promise<void>;
+};
 
 export function ReportsTab() {
   const repos = useRepositories();
   const toast = useToast();
   const { session } = useAuth();
+  const navigate = useNavigate();
   const [exporting, setExporting] = useState<string | null>(null);
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const invalid = !!(from && to && from > to);
+  const can = (permission: Permission) => !!session?.permissions.has(permission);
+  const finance = can(Permission.ViewFinancials);
+  const salary = can(Permission.ViewSalary);
 
   const payments = useObservable(() => repos.payments.observe(), []);
   const debtSummaries = useObservable(() => repos.debt.observeSummary(), []);
@@ -52,439 +48,296 @@ export function ReportsTab() {
   const personnel = useObservable(() => repos.personnel.observe(), []);
   const expenses = useObservable(() => repos.expenses.observe(), []);
   const parents = useObservable(() => repos.parents.observe(), []);
-
   const installments = useObservable(() => repos.installments.observe(), []);
-  const ledger = useObservable(() => repos.ledger.observe(), []);
   const classes = useObservable(() => repos.classes.observe(), []);
-  const subjects = useObservable(() => repos.subjects.observe(), []);
-  const assessments = useObservable(() => repos.grades.observeAll(), []);
-  const attendance = useObservable(
-    () => repos.attendance.observeAll("2020-01-01", "2030-12-31"),
-    [],
-  );
-  const pricing = useObservable(() => repos.pricing.observe(), []);
+  const attendanceSource = useMemo(() => repos.attendance.observeAll("0001-01-01", "9999-12-31"), [repos]);
+  const attendance = useObservable(() => attendanceSource, [attendanceSource]);
 
-  const pricingValue: PricingConfig | null =
-    pricing &&
-    (Object.keys(pricing.tuitionByGradeLevel ?? {}).length > 0 ||
-      Object.keys(pricing.monthlyByLevel ?? {}).length > 0 ||
-      (pricing.registrationFee ?? 0) > 0)
-      ? pricing
-      : null;
+  const period = useMemo(() => ({ from: from || "0001-01-01", to: to || "9999-12-31" }), [from, to]);
+  const label = from || to ? `${from || "Début"} au ${to || "dernier enregistrement"}` : "Tout l'historique";
+  const paid = useMemo(() => selectRevenuePayments(payments, period), [payments, period]);
+  const filtered = useMemo(() => {
+    const within = (date: string | null) => {
+      if (!from && !to) return true;
+      const day = date?.slice(0, 10);
+      return !!day && day >= period.from && day <= period.to;
+    };
+    return {
+      tickets: expenses.filter(e => within(e.submittedAt)),
+      schedule: installments.filter(i => within(i.dueDate)),
+      sessions: attendance.filter(r => within(r.date)),
+    };
+  }, [expenses, installments, attendance, period, from, to]);
+  const debts = useMemo(() => {
+    const families = new Map(parents.map(p => [p.id, p]));
+    return debtSummaries.filter(d => d.outstandingAmount > 0).map(d => ({
+      parentCode: families.get(d.parentId)?.code ?? "",
+      parentName: d.parentName,
+      parentPhone: d.parentPhone || families.get(d.parentId)?.phone || "",
+      bucket: d.bucket,
+      daysOverdue: d.daysOverdue,
+      outstandingAmount: d.outstandingAmount,
+    })).sort((a,b) => b.outstandingAmount - a.outstandingAmount);
+  }, [parents, debtSummaries]);
 
-  const standardReports = [
+  const stamp = new Date().toISOString().slice(0, 10);
+  async function save(bytes: Uint8Array, filename: string, mime: string) {
+    const { saveExportWithPicker } = await import("../../../infrastructure/export/export-target");
+    const result = await saveExportWithPicker(bytes, filename, mime);
+    if (result.canceled) throw canceled;
+    if (!result.saved) throw new Error("Le fichier n’a pas été enregistré.");
+    if (result.path) toast.showSuccess("Fichier enregistré", result.path);
+    else toast.showSuccess("Téléchargement lancé", filename);
+  }
+  async function pdf(name: string, bytes: Promise<Uint8Array>) {
+    await save(await bytes, `el-imtiyaz-${name}-${stamp}.pdf`, "application/pdf");
+  }
+  async function writeExcel(sheets: SheetSpec[], filename: string) {
+    const { buildXlsxBuffer } = await import("../../../infrastructure/excel/export-engine");
+    await save(await buildXlsxBuffer(sheets), filename, excelMime);
+  }
+  function excel(name: string, sheets: SheetSpec[]) {
+    return writeExcel(sheets, `el-imtiyaz-${name}-${stamp}.xlsx`);
+  }
+
+  // Use the same register rows for both formats. The printed version shows
+  // the columns needed on paper, while Excel retains all detail columns.
+  async function register(format: Format, sheet: SheetSpec, columns: string[], dateField: string) {
+    if (format === "XLSX") return excel(sheet.name, [sheet, {
+      name: "Période", columns: [{ header: dateField, key: "period", width: 36 }], rows: [{ period: label }],
+    }]);
+    const { generateRegisterPdf } = await import("../../../infrastructure/receipt-pdf/global-reports");
+    const selected = columns.map(key => sheet.columns.find(c => c.key === key)!);
+    await pdf(sheet.name, generateRegisterPdf({
+      title: sheet.name.toUpperCase(),
+      meta: [[dateField, label], ["Enregistrements", String(sheet.rows.length)]],
+      sections: [{ heading: sheet.name, table: {
+        columns: selected.map(c => c.header),
+        widths: selected.map(c => c.width ?? 16),
+        rows: sheet.rows.map(row => columns.map(key => String(row[key] ?? ""))),
+      } }],
+    }));
+  }
+
+  const dated: Report[] = [
     {
-      code: "revenu-mensuel",
-      title: "Rapport d'Encaissements Mensuels",
-      desc: "Historique complet, ventilation par canal de paiement et ventilation par pôle tarifaire.",
-      icon: TrendingUp,
-      formats: ["XLSX", "PDF"] as const,
-      color: "var(--brand-blue, #349bd4)",
+      code: "revenu-mensuel", title: "Encaissements", count: paid.length, allowed: finance,
+      description: "Paiements encaissés par mois, moyen de paiement et service, avec le détail des reçus.",
+      generate: async format => {
+        // Use the actual outer days for open bounds in the printed heading.
+        const bounds = paid.reduce((range, p) => {
+          const day = p.collectedAt.slice(0, 10);
+          if (!from && day < range.from) range.from = day;
+          if (!to && day > range.to) range.to = day;
+          return range;
+        }, { from: from || "9999-12-31", to: to || "0001-01-01" });
+        if (format === "PDF") {
+          const { generateRevenueReportPdf } = await import("../../../infrastructure/receipt-pdf/global-reports");
+          return pdf("revenu", generateRevenueReportPdf(paid, bounds));
+        }
+        const { exportRevenueReport } = await import("../../../infrastructure/excel/reports");
+        await exportRevenueReport(paid, bounds, writeExcel);
+      },
     },
     {
-      code: "creances-agees",
-      title: "Ancienneté du reste à payer",
-      desc: "Recensement exhaustif des impayés par famille, coordonnées, jours de retard et sévérité.",
-      icon: AlertTriangle,
-      formats: ["XLSX", "PDF"] as const,
-      color: "var(--status-danger, #ef4444)",
+      code: "tranches", title: "Échéancier des familles", count: filtered.schedule.length, allowed: finance,
+      description: "Par date d’échéance, famille et élève. Montants dus, réglés et en attente.",
+      generate: async format => {
+        const { buildInstallmentsSheet } = await import("../../../infrastructure/excel/full-export");
+        const sheet = buildInstallmentsSheet({ installments: filtered.schedule, parents, students });
+        sheet.rows.sort((a,b) => String(a.dueDate).localeCompare(String(b.dueDate)));
+        await register(format, sheet, ["dueDate", "parent", "student", "label", "due", "paid", "pending"], "Échéance");
+      },
     },
     {
-      code: "effectifs-niveau",
-      title: "Registre Global des Effectifs",
-      desc: "Fichier central des élèves, répartition par cycle, palier académique et classe d'affectation.",
-      icon: Users,
-      formats: ["XLSX", "PDF"] as const,
-      color: "var(--brand-cyan, #3dd6d0)",
+      code: "depenses-categorie", title: "Dépenses", count: filtered.tickets.length, allowed: finance,
+      description: "Par date de soumission. Demandes et décaissements par catégorie, bénéficiaire et statut.",
+      generate: async format => {
+        if (format === "PDF") {
+          const { generateExpensesByCategoryPdf } = await import("../../../infrastructure/receipt-pdf/global-reports");
+          return pdf("depenses", generateExpensesByCategoryPdf(filtered.tickets, label));
+        }
+        const { buildExpensesSheet } = await import("../../../infrastructure/excel/full-export");
+        await excel("depenses", [{
+          name: "Par catégorie",
+          columns: [
+            { header: "Soumission", key: "period", width: 32 },
+            { header: "Catégorie", key: "category", width: 26 },
+            { header: "Demandes", key: "count", width: 14 },
+            { header: "Demandé (DZD)", key: "requested", width: 20 },
+            { header: "Décaissé (DZD)", key: "paid", width: 20 },
+          ],
+          rows: expenseSummary(filtered.tickets).map(g => ({ ...g, period: label })),
+        }, buildExpensesSheet({ expenses: filtered.tickets })]);
+      },
     },
     {
-      code: "depenses-categorie",
-      title: "Journal Analytique des Dépenses",
-      desc: "État récapitulatif des décaissements ventilés par catégorie de frais d'exploitation.",
-      icon: Wallet,
-      formats: ["XLSX", "PDF"] as const,
-      color: "var(--brand-gold, #eab308)",
-    },
-    {
-      code: "annuaire-personnel",
-      title: "Annuaire du Personnel & Masse Salariale",
-      desc: "Effectifs enseignants et personnel administratif, contrats, temps de travail et rémunérations.",
-      icon: Users,
-      formats: ["XLSX", "PDF"] as const,
-      color: "var(--brand-violet, #8b5cf6)",
-    },
-    {
-      code: "journal-audit",
-      title: "Registre d'Audit & Traçabilité",
-      desc: "Historique d'imputabilité des actions administratives. Accessible depuis Paramètres → Audit.",
-      icon: ScrollText,
-      formats: ["Voir Settings"] as const,
-      color: "var(--brand-slate, #3b464c)",
+      code: "presences", title: "Présences et absences", count: filtered.sessions.length, allowed: can(Permission.ViewAcademics),
+      description: "Par jour et séance, avec classe, élève, statut de présence et heure d’arrivée.",
+      generate: async format => {
+        const { buildAttendanceSheet } = await import("../../../infrastructure/excel/full-export");
+        await register(format, buildAttendanceSheet({ attendance: filtered.sessions, students, classes }),
+          ["date", "classId", "student", "studentCode", "session", "status", "arrival"], "Date de séance");
+      },
     },
   ];
 
-  async function handleExport(
-    code: string,
-    format: "XLSX" | "PDF" | "Voir Settings",
-  ) {
-    if (format === "Voir Settings") return;
-    setExporting(`${code}-${format}`);
+  const current: Report[] = [
+    {
+      code: "creances-agees", title: "Reste à payer", count: debts.length, allowed: can(Permission.ViewDebt),
+      description: "Soldes positifs par famille, téléphone, ancienneté et jours de retard.",
+      generate: async format => {
+        if (format === "PDF") {
+          const { generateOutstandingDebtReportPdf } = await import("../../../infrastructure/receipt-pdf/global-reports");
+          return pdf("creances", generateOutstandingDebtReportPdf(debts));
+        }
+        const { exportOutstandingDebtReport } = await import("../../../infrastructure/excel/reports");
+        await exportOutstandingDebtReport(debts, "xlsx", writeExcel);
+      },
+    },
+    {
+      code: "effectifs-niveau", title: "Registre des élèves", count: students.length, allowed: can(Permission.ViewRoster),
+      description: "Tous les dossiers, avec niveau, année, classe actuelle, inscription et statut.",
+      generate: async format => {
+        const names = new Map(classes.map(c => [c.id, c.name]));
+        if (format === "PDF") {
+          const { generateStudentRosterPdf } = await import("../../../infrastructure/receipt-pdf/global-reports");
+          return pdf("effectifs", generateStudentRosterPdf(students, names));
+        }
+        const { exportStudentRoster } = await import("../../../infrastructure/excel/reports");
+        await exportStudentRoster(students, names, writeExcel);
+      },
+    },
+    {
+      code: "annuaire-personnel", title: "Annuaire du personnel", count: personnel.length, allowed: can(Permission.ViewPersonnel),
+      description: "Postes, coordonnées et statuts. Excel inclut les heures" + (salary ? " et les salaires de base." : "."),
+      generate: async format => {
+        if (format === "PDF") {
+          const { generatePersonnelDirectoryPdf } = await import("../../../infrastructure/receipt-pdf/global-reports");
+          return pdf("personnel", generatePersonnelDirectoryPdf(personnel));
+        }
+        const { buildPersonnelSheet } = await import("../../../infrastructure/excel/full-export");
+        const sheet = buildPersonnelSheet({ personnel });
+        if (!salary) sheet.columns = sheet.columns.filter(c => c.key !== "salary");
+        await excel("personnel", [sheet]);
+      },
+    },
+  ];
 
+  async function run(code: string, format: Format, generate: () => Promise<number>, ranged: boolean) {
+    if (exporting) return;
+    setExporting(code + format);
     try {
-      let exportedRows: number | null = null;
-      let fileName = "";
-
-      if (code === "export-complet" && format === "XLSX") {
-        fileName = await exportFullWorkbook({
-          parents,
-          students,
-          personnel,
-          payments,
-          installments,
-          ledger,
-          expenses,
-          assessments,
-          subjects,
-          attendance,
-          debtSummaries,
-          classes,
-          pricing: pricingValue,
-          exportedAt: new Date().toISOString(),
-        });
-        exportedRows =
-          parents.length +
-          students.length +
-          payments.length +
-          ledger.length +
-          installments.length;
-        toast.showSuccess("Export complet généré", fileName);
-      } else if (code === "revenu-mensuel" && format === "XLSX") {
-        const today = new Date();
-        const from = new Date(today);
-        from.setMonth(from.getMonth() - 12);
-        await exportRevenueReport(payments, {
-          from: from.toISOString().slice(0, 10),
-          to: today.toISOString().slice(0, 10),
-        });
-        exportedRows = payments.length;
-      } else if (code === "revenu-mensuel" && format === "PDF") {
-        const today = new Date();
-        const from = new Date(today);
-        from.setMonth(from.getMonth() - 12);
-        const bytes = await generateRevenueReportPdf(payments, {
-          from: from.toISOString().slice(0, 10),
-          to: today.toISOString().slice(0, 10),
-        });
-        fileName = `el-imtiyaz-revenu-${new Date().toISOString().slice(0, 10)}.pdf`;
-        downloadPdf(bytes, fileName);
-        exportedRows = payments.length;
-        toast.showSuccess("Rapport PDF généré", fileName);
-      } else if (code === "creances-agees" && format === "XLSX") {
-        const rows = debtSummaries
-          .filter((d) => d.outstandingAmount > 0)
-          .map((d) => ({
-            parentCode:
-              parents.find((p) => p.id === d.parentId)?.code ?? d.parentId,
-            parentName: d.parentName,
-            parentPhone:
-              d.parentPhone ||
-              parents.find((p) => p.id === d.parentId)?.phone ||
-              "",
-            bucket: d.bucket as
-              | "0_30"
-              | "31_60"
-              | "61_90"
-              | "91_180"
-              | "180_plus",
-            daysOverdue: d.daysOverdue,
-            outstandingAmount: d.outstandingAmount,
-          }));
-        await exportOutstandingDebtReport(rows, "xlsx");
-        exportedRows = rows.length;
-      } else if (code === "creances-agees" && format === "PDF") {
-        const debtRows = debtSummaries
-          .filter((d) => d.outstandingAmount > 0)
-          .map((d) => ({
-            parentCode:
-              parents.find((p) => p.id === d.parentId)?.code ?? d.parentId,
-            parentName: d.parentName,
-            parentPhone:
-              d.parentPhone ||
-              parents.find((p) => p.id === d.parentId)?.phone ||
-              "",
-            bucket: d.bucket as string,
-            daysOverdue: d.daysOverdue,
-            outstandingAmount: d.outstandingAmount,
-          }));
-        const bytes = await generateOutstandingDebtReportPdf(debtRows);
-        fileName = `el-imtiyaz-creances-${new Date().toISOString().slice(0, 10)}.pdf`;
-        downloadPdf(bytes, fileName);
-        exportedRows = debtRows.length;
-        toast.showSuccess("Rapport PDF généré", fileName);
-      } else if (code === "effectifs-niveau" && format === "XLSX") {
-        await exportStudentRoster(students);
-        exportedRows = students.length;
-      } else if (code === "effectifs-niveau" && format === "PDF") {
-        const bytes = await generateStudentRosterPdf(students);
-        fileName = `el-imtiyaz-effectifs-${new Date().toISOString().slice(0, 10)}.pdf`;
-        downloadPdf(bytes, fileName);
-        exportedRows = students.length;
-        toast.showSuccess("Rapport PDF généré", fileName);
-      } else if (code === "annuaire-personnel" && format === "XLSX") {
-        if (personnel.length === 0) {
-          toast.showWarning("Aucun personnel", "Rien à exporter.");
-          return;
-        }
-        const { exportToXlsx } =
-          await import("../../../infrastructure/excel/export-engine");
-        const { STAFF_CATEGORY_LABELS_FR, PERSONNEL_STATUS_LABELS_FR } =
-          await import("../../../domain/model/personnel");
-        const columns = [
-          { header: "Code", key: "code", width: 14 },
-          { header: "Prénom", key: "firstName", width: 16 },
-          { header: "Nom", key: "lastName", width: 18 },
-          { header: "Catégorie", key: "category", width: 18 },
-          { header: "Téléphone", key: "phone", width: 18 },
-          { header: "E-mail", key: "email", width: 28 },
-          { header: "Date d'embauche", key: "hireDate", width: 14 },
-          { header: "Statut", key: "status", width: 14 },
-          {
-            header: "Heures hebdo. cibles",
-            key: "weeklyHoursTarget",
-            width: 14,
-          },
-          {
-            header: "Heures hebdo. effectuées",
-            key: "weeklyHoursLogged",
-            width: 14,
-          },
-          { header: "Salaire (DZD)", key: "salary", width: 16 },
-        ];
-        const rows = personnel.map((p) => ({
-          code: p.id,
-          firstName: p.firstName,
-          lastName: p.lastName,
-          category: STAFF_CATEGORY_LABELS_FR[p.staffCategory],
-          phone: p.phone,
-          email: p.email ?? "",
-          hireDate: p.hireDate,
-          status: PERSONNEL_STATUS_LABELS_FR[p.status],
-          weeklyHoursTarget: p.weeklyHoursTarget,
-          weeklyHoursLogged: p.weeklyHoursLogged,
-          salary:
-            p.salary != null
-              ? new Intl.NumberFormat("fr-FR").format(p.salary)
-              : "—",
-        }));
-        exportToXlsx(
-          [{ name: "Personnel", columns, rows }],
-          `annuaire-personnel-${new Date().toISOString().slice(0, 10)}.xlsx`,
-        );
-        toast.showSuccess(
-          "Export XLSX",
-          `${personnel.length} personnel(s) exporté(s).`,
-        );
-        return;
-      } else if (code === "annuaire-personnel" && format === "PDF") {
-        if (personnel.length === 0) {
-          toast.showWarning("Aucun personnel", "Rien à exporter.");
-          return;
-        }
-        const bytes = await generatePersonnelDirectoryPdf(personnel);
-        fileName = `annuaire-personnel-${new Date().toISOString().slice(0, 10)}.pdf`;
-        downloadPdf(bytes, fileName);
-        exportedRows = personnel.length;
-        toast.showSuccess("Rapport PDF généré", fileName);
-      } else if (code === "depenses-categorie" && format === "XLSX") {
-        const { exportToXlsx } =
-          await import("../../../infrastructure/excel/export-engine");
-        const byCategory = new Map<string, number>();
-        for (const e of expenses) {
-          byCategory.set(
-            e.category,
-            (byCategory.get(e.category) ?? 0) + e.amount,
-          );
-        }
-        const columns = [
-          { header: "Catégorie", key: "category", width: 24 },
-          { header: "Montant total (DZD)", key: "amount", width: 20 },
-          { header: "Nombre de dépenses", key: "count", width: 18 },
-        ];
-        const rows = Array.from(byCategory.entries()).map(([cat, amount]) => ({
-          category: cat,
-          amount: new Intl.NumberFormat("fr-FR").format(amount),
-          count: expenses.filter((e) => e.category === cat).length,
-        }));
-        exportToXlsx(
-          [{ name: "Dépenses par catégorie", columns, rows }],
-          `depenses-categorie-${new Date().toISOString().slice(0, 10)}.xlsx`,
-        );
-        toast.showSuccess(
-          "Export XLSX",
-          `${byCategory.size} catégories exportées.`,
-        );
-        return;
-      } else if (code === "depenses-categorie" && format === "PDF") {
-        const bytes = await generateExpensesByCategoryPdf(expenses);
-        fileName = `depenses-categorie-${new Date().toISOString().slice(0, 10)}.pdf`;
-        downloadPdf(bytes, fileName);
-        exportedRows = expenses.length;
-        toast.showSuccess("Rapport PDF généré", fileName);
-      }
-
-      if (code !== "export-complet") {
-        toast.showSuccess("Export téléchargé", `Fichier généré avec succès.`);
-      }
-
-      if (exportedRows !== null) {
-        void repos.audit.log({
-          action: AuditActions.SystemExport,
-          entityType: "report",
-          entityId: code,
-          actorId: session?.userId ?? "system",
-          actorName: session?.displayName ?? "Session courante",
-          tenantId: session?.tenantId ?? "mock",
-          diff: {
-            before: null,
-            after: { report: code, format, rows: exportedRows },
-          },
-          note: `Export ${format} — rapport « ${code} » (${exportedRows} lignes)`,
-        });
-      }
-    } catch (e) {
-      toast.showError(
-        "Échec de l'export",
-        e instanceof Error ? e.message : String(e),
-      );
+      const rows = await generate();
+      void repos.audit.log({
+        action: AuditActions.SystemExport, entityType: "report", entityId: code,
+        actorId: session?.userId ?? "system", actorName: session?.displayName ?? "Session courante",
+        tenantId: session?.tenantId ?? "mock",
+        diff: { before: null, after: { report: code, format, rows, ...(ranged ? { from, to } : {}) } },
+        note: `Export ${format} — ${code} (${rows} lignes)`,
+      });
+    } catch (error) {
+      if (error === canceled) return;
+      toast.showError("Échec de l’export", error instanceof Error ? error.message : String(error));
     } finally {
       setExporting(null);
     }
   }
 
+  async function workbook() {
+    const { collectWarmedExportData, describeWarmupReport } = await import("../../../infrastructure/export/export-warmup");
+    const { data, warmup } = await collectWarmedExportData(repos);
+    if (warmup.some(w => w.status === "degraded")) {
+      throw new Error(`Classeur incomplet, export interrompu. ${describeWarmupReport(warmup)}. Réessayez.`);
+    }
+    const { buildFullExportSheets } = await import("../../../infrastructure/excel/full-export");
+    const sheets = buildFullExportSheets(salary ? data : {
+      ...data, personnel: data.personnel.map(p => ({ ...p, salary: null })),
+    });
+    // The first worksheet contains derived metrics, not source records.
+    const rows = sheets.slice(1).reduce((sum, sheet) => sum + sheet.rows.length, 0);
+    if (!rows) throw new Error("Aucune donnée disponible pour le classeur.");
+    await excel("export-complet", sheets);
+    return rows;
+  }
+
+  function group(reports: Report[], ranged: boolean) {
+    const visible = reports.filter(r => r.allowed);
+    if (!visible.length) return null;
+    return (
+      <section className="rounded-xl bg-surface-panel px-4 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 py-1">
+          <h3 className="font-semibold text-sm">{ranged ? "Rapports par période" : "Situation actuelle"}</h3>
+          {ranged ? (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              {(["Du", "Au"] as const).map((caption, i) => (
+                <label key={caption} className="flex items-center gap-1.5">
+                  {caption}
+                  <input type="date" disabled={!!exporting} value={i ? to : from}
+                    className="rounded-md bg-background border border-border px-2 py-1"
+                    onChange={e => (i ? setTo : setFrom)(e.target.value)} />
+                </label>
+              ))}
+              <Button variant="ghost" size="sm" disabled={!!exporting || (!from && !to)}
+                onClick={() => { setFrom(""); setTo(""); }}>Tout l’historique</Button>
+            </div>
+          ) : <span className="text-xs text-muted-foreground">Indépendant des dates sélectionnées</span>}
+        </div>
+        {ranged && invalid && <p role="alert" className="text-sm text-destructive">La date de fin précède le début.</p>}
+        <div className="divide-y divide-border/50">
+          {visible.map(r => (
+            <div key={r.code} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2.5">
+              <div className="min-w-0 flex-auto basis-72">
+                <h4 className="text-sm font-medium">{r.title}</h4>
+                <p className="text-xs text-muted-foreground leading-relaxed">{r.description}</p>
+              </div>
+              <div className="flex items-center flex-wrap gap-2">
+                <span className="mr-1 text-xs text-muted-foreground tabular-nums" aria-live="polite">
+                  {ranged && invalid ? "—" : r.count ? `${r.count.toLocaleString("fr-FR")} ligne${r.count > 1 ? "s" : ""}` : "Aucune donnée"}
+                </span>
+                {(["XLSX", "PDF"] as const).map(format => {
+                  const Icon = format === "PDF" ? FileText : FileSpreadsheet;
+                  const busy = exporting === r.code + format;
+                  return (
+                    <Button key={format} size="sm" variant="outline" className="h-8 gap-1.5 text-xs"
+                      disabled={!r.count || !!exporting || (ranged && invalid)}
+                      aria-label={`${r.title} — ${format}`}
+                      onClick={() => run(r.code, format, async () => { await r.generate(format); return r.count; }, ranged)}>
+                      {busy ? <Loader2 className="h-4 w-4 animate-spin" /> :
+                        <Icon className={`h-4 w-4 ${format === "PDF" ? "text-red-500" : "text-emerald-600"}`} />}
+                      {format === "PDF" ? "PDF" : "Excel"}
+                    </Button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+    );
+  }
+
   return (
     <div className="space-y-3" data-testid="reports-tab">
-      {/* 1. Master Export Banner */}
-      <Card className="rounded-xl border-0 bg-surface-panel p-0 overflow-hidden shadow-sm">
-        <CardContent className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-start gap-4">
-            <div className="h-12 w-12 rounded-xl bg-primary/20 text-primary flex items-center justify-center shrink-0 ">
-              <Database className="h-6 w-6" />
-            </div>
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <h3 className="text-base font-bold text-foreground">
-                  Export Intégral de l'Établissement (Master Workbook)
-                </h3>
-                <Badge variant="success" className="text-[10px] font-mono px-2">
-                  13 Feuilles
-                </Badge>
-              </div>
-              <p className="text-xs text-muted-foreground max-w-2xl leading-relaxed">
-                Génération en un clic du classeur Excel complet consolidant :
-                Parents, Élèves, Personnel, Paiements, Tranches, Grand Livre,
-                Dépenses, Notes, Présences, Créances, Classes et Table
-                tarifaire.
-              </p>
-            </div>
+      {group(dated, true)}
+      {group(current, false)}
+      {[...dated, ...current].every(r => r.allowed) && (
+        <section className="flex flex-wrap justify-between items-center gap-3 bg-surface-panel px-4 py-3 rounded-xl">
+          <div>
+            <h3 className="text-sm font-semibold">Classeur de l’établissement</h3>
+            <p className="text-xs text-muted-foreground">13 feuilles · Tout l’historique, y compris notes, grand livre et tarifs.</p>
           </div>
-
-          <Button
-            size="default"
-            className="gap-2 font-bold shadow-sm whitespace-nowrap self-start md:self-center"
-            disabled={exporting === "export-complet-XLSX"}
-            onClick={() => handleExport("export-complet", "XLSX")}
-          >
-            {exporting === "export-complet-XLSX" ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Download className="h-4 w-4" />
-            )}
-            Télécharger le Classeur (.xlsx)
+          <Button size="sm" className="gap-2" disabled={!!exporting}
+            onClick={() => run("export-complet", "XLSX", workbook, false)}>
+            {exporting === "export-completXLSX" ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSpreadsheet className="h-4 w-4" />}
+            Exporter le classeur
           </Button>
-        </CardContent>
-      </Card>
-
-      {/* 2. Standard Analytical Reports Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-        {standardReports.map((r) => {
-          const Icon = r.icon;
-          return (
-            <Card
-              key={r.code}
-              className="rounded-xl border border-border/70 bg-surface-panel hover:border-primary/40 hover:bg-surface-elevated/30 transition-colors"
-            >
-              <CardContent className="p-4 flex flex-col justify-between h-full space-y-4">
-                <div className="flex items-start gap-3">
-                  <div
-                    className="h-10 w-10 rounded-xl flex items-center justify-center shrink-0 border border-border/40"
-                    style={{
-                      backgroundColor: `${r.color}15`,
-                      color: r.color,
-                    }}
-                  >
-                    <Icon className="h-5 w-5" />
-                  </div>
-                  <div className="space-y-1 min-w-0">
-                    <h4 className="text-sm font-semibold text-foreground [overflow-wrap:anywhere]">
-                      {r.title}
-                    </h4>
-                    <p className="text-xs text-muted-foreground leading-relaxed">
-                      {r.desc}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap gap-2 items-center justify-between pt-2 border-t border-border/40">
-                  <span className="text-[11px] font-mono text-muted-foreground uppercase">
-                    Formats disponibles
-                  </span>
-
-                  <div className="flex items-center gap-1.5">
-                    {r.formats.map((fmt) => {
-                      if (fmt === "Voir Settings") {
-                        return (
-                          <Button
-                            key={fmt}
-                            variant="ghost"
-                            size="sm"
-                            className="h-7 text-xs text-primary gap-1"
-                            onClick={() =>
-                              window.location.assign("/#/settings?tab=audit")
-                            }
-                          >
-                            Ouvrir l'audit
-                            <ArrowRight className="h-3 w-3" />
-                          </Button>
-                        );
-                      }
-
-                      const isBusy = exporting === `${r.code}-${fmt}`;
-
-                      return (
-                        <Button
-                          key={fmt}
-                          variant="outline"
-                          size="sm"
-                          className="h-7 text-xs px-2.5 gap-1 border-border/70"
-                          disabled={isBusy}
-                          onClick={() => handleExport(r.code, fmt)}
-                        >
-                          {isBusy ? (
-                            <Loader2 className="h-3 w-3 animate-spin" />
-                          ) : (
-                            <Download className="h-3 w-3" />
-                          )}
-                          {fmt}
-                        </Button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          );
-        })}
-      </div>
+        </section>
+      )}
+      {(session?.role === Role.SuperAdmin || session?.role === Role.FinancialOfficer) &&
+        <Button variant="ghost" size="sm" onClick={() => navigate("/settings?tab=audit")}>
+          Journal d’audit <ArrowRight className="ml-2 h-4 w-4" />
+        </Button>}
     </div>
   );
 }

@@ -12,11 +12,11 @@ const top = PAGE_H - 78,
   leading = 12,
   pad = 6,
   size = 9;
-type Column = { title: string; numeric?: boolean; weight?: number };
+type Column = { title: string; minWidth?: number; numeric?: boolean; weight?: number };
 
 // Every table is measured before drawing. Only a row taller than a fresh
 // page can split. Its continuation consumes the same columns and header.
-export async function flowDocument(issued: string, sample = false) {
+export async function flowDocument(issued: string, sample = false, mode: "family" | "report" = "family") {
   const doc = await PDFDocument.create();
   const regular = await doc.embedFont(StandardFonts.Helvetica),
     bold = await doc.embedFont(StandardFonts.HelveticaBold);
@@ -166,7 +166,7 @@ export async function flowDocument(issued: string, sample = false) {
         2 * pad,
     );
     const minimum = cols.map((c, j) =>
-      Math.min(desired[j], c.numeric ? W / cols.length : 52),
+      Math.min(desired[j], c.minWidth ?? (c.numeric ? W / cols.length : 52)),
     );
     const spare = W - minimum.reduce((a, b) => a + b, 0);
     const demand = cols.map(
@@ -259,30 +259,32 @@ export async function flowDocument(issued: string, sample = false) {
   }
   async function finish() {
     await Promise.all(images);
-    if (y - bottom < 55) next();
-    box(y - 10, 0.75, teal);
-    put("Visa de la caisse", X, y - 26, true, 9, muted);
-    put(
-      "Signature du responsable",
-      X + W - width("Signature du responsable", true),
-      y - 26,
-      true,
-      9,
-      muted,
-    );
+    if (mode === "family") {
+      if (y - bottom < 55) next();
+      box(y - 10, 0.75, teal);
+      put("Visa de la caisse", X, y - 26, true, 9, muted);
+      put(
+        "Signature du responsable",
+        X + W - width("Signature du responsable", true),
+        y - 26,
+        true,
+        9,
+        muted,
+      );
+    }
     const pages = doc.getPages();
     pages.forEach((p, i) => {
       page = p;
       box(49, 0.6, muted);
       put(
-        "El-Imtiyaz    /    Relevé familial     •     Montants en dinars algériens (DZD)",
+        mode === "report" ? "El-Imtiyaz    /    Rapports" : "El-Imtiyaz    /    Relevé familial     •     Montants en dinars algériens (DZD)",
         X,
         33,
         false,
         8,
         muted,
       );
-      const num = "Page " + (i + 1) + " / " + pages.length;
+      const num = "Page " + (i + 1) + (mode === "report" ? "/" : " / ") + pages.length;
       put(num, X + W - width(num, true, 8), 33, true, 8);
     });
     return saveSchoolPdf(doc, "history");
