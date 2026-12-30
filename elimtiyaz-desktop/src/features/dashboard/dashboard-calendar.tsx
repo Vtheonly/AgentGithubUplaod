@@ -251,7 +251,7 @@ export function DashboardCalendar() {
 
   return (
     <Card className="h-full flex flex-col rounded-xl border border-border/70 bg-surface-panel shadow-sm overflow-hidden">
-      <CardHeader className="py-3 px-4 border-b border-border/50 flex flex-row items-center justify-between">
+      <CardHeader className="calendar-heading py-3 px-4 border-b border-border/50 flex flex-row items-center justify-between">
         <div className="flex items-center gap-2">
           <CalendarIcon className="h-4 w-4 text-primary" />
           <CardTitle className="text-sm font-semibold text-foreground">
@@ -293,11 +293,11 @@ export function DashboardCalendar() {
         </div>
       </CardHeader>
 
-      <CardContent className="calendar-body p-4 grid grid-cols-1 lg:grid-cols-12 gap-5 flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
+      <CardContent className="calendar-body px-4 pb-3 pt-1 grid grid-cols-12 gap-3 flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
         {/* Month sheet (7 cols) — a real calendar page: an attached weekday
             header, a hairline grid, borrowed adjacent-month days instead of
             blank voids, weekend shading and a today marker. */}
-        <div className="lg:col-span-7 min-h-0 flex flex-col">
+        <div className="col-span-7 min-h-0 flex flex-col">
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border/60 bg-surface-panel">
             <div className="grid grid-cols-7 gap-px border-b border-border/60 bg-border/50">
               {WEEKDAYS_FR.map((d, di) => (
@@ -337,7 +337,7 @@ export function DashboardCalendar() {
                     aria-current={isToday ? "date" : undefined}
                     aria-pressed={isSelected}
                     aria-label={`${cell.date}${count > 0 ? ` — ${count} événement(s)` : ""}`}
-                    className={`flex min-h-[34px] flex-col gap-1 p-1 text-left transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary ${skin}`}
+                    className={`flex calendar-day min-h-[30px] flex-col gap-1 p-1 text-left transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary ${skin}`}
                   >
                     <span className="flex items-center justify-between gap-1">
                       <span
@@ -388,7 +388,7 @@ export function DashboardCalendar() {
         </div>
 
         {/* Daily Activity Panel (5 cols) */}
-        <div className="lg:col-span-5 flex flex-col rounded-xl border border-border/70 bg-surface-elevated/20 overflow-hidden min-h-[230px]">
+        <div className="col-span-5 flex flex-col rounded-xl border border-border/70 bg-surface-elevated/20 overflow-hidden min-h-[188px]">
           <div className="flex items-center justify-between p-3 border-b border-border/50 bg-surface-panel/40">
             <div>
               <p className="text-xs font-bold text-foreground">
@@ -420,7 +420,7 @@ export function DashboardCalendar() {
 
           <ScrollArea className="flex-1 max-h-[260px] p-3">
             {events.length === 0 ? (
-              <div className="py-12 text-center text-xs text-muted-foreground">
+              <div className="py-5 text-center text-xs text-muted-foreground">
                 Aucune activité enregistrée à cette date.
               </div>
             ) : (

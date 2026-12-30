@@ -94,7 +94,7 @@ export function WorkflowPage() {
       />
       <PageTabs
         defaultValue="editor"
-        className="flex-1 flex flex-col px-6 pb-6 min-h-0"
+        className="flex-1 flex flex-col px-[var(--page-gutter)] pb-3 min-h-0"
       >
         <PageTabList>
           <PageTab
@@ -315,10 +315,10 @@ function EditorTab() {
   }
 
   return (
-    <div className="flex gap-4 h-full min-h-0">
+    <div className="flex gap-3 h-full min-h-0">
       {/* Workflow list (left) */}
-      <Card className="w-72 shrink-0 flex flex-col">
-        <div className="flex items-center justify-between border-b border-border px-3 py-2">
+      <Card className="w-[clamp(182px,19vw,272px)] shrink-0 flex flex-col">
+        <div className="flex flex-wrap items-center justify-between border-b border-border px-3 py-2">
           <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
             Workflows ({workflows.length})
           </h3>
@@ -368,7 +368,7 @@ function EditorTab() {
       </Card>
 
       {/* Canvas + palette (right) */}
-      <div className="flex-1 flex gap-3 min-h-0">
+      <div className="flex-1 min-w-0 flex gap-3 min-h-0">
         {selected ? (
           <>
             <div className="flex-1 min-w-0">

@@ -14,7 +14,7 @@
 .collection-summary {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-  gap: clamp(24px, 6cqi, 80px);
+  gap: clamp(18px, 4cqi, 56px);
   align-items: center;
 }
 .statistics-page [data-flow] { grid-auto-rows: auto !important; align-items: start; }
@@ -25,25 +25,82 @@
 .statistics-page [data-testid^="wave-meter-"] { border: 0; padding: 4px; }
 .statistics-page [data-statistics-grid] .text-card-foreground > .flex { flex-wrap: wrap; }
 .statistics-page [data-statistics-grid="edit"] > div > div:last-child { overflow: auto; }
+@container panel (max-width: 195px) {
+  .kpi-body { padding-inline: 10px; }
+  .kpi-body .text-2xl { font-size: 1.25rem; }
+}
 @container panel (max-width: 295px) {
   .kpi-trend { display: none; }
 }
-@container panel (max-width: 645px) {
+@container panel (max-width: 560px) {
   .collection-summary { grid-template-columns: 1fr; }
   .statistics-page .calendar-body { display: flex; flex-direction: column; }
 }
-@container statistics (max-width: 980px) {
+@container statistics (max-width: 979px) {
   .statistics-page [data-statistics-grid="view"] { grid-auto-rows: auto !important; }
   .statistics-page [data-statistics-grid="view"] > div { grid-column: 1 / -1 !important; grid-row: auto !important; }
 }
-@container statistics (min-width: 535px) and (max-width: 980px) {
+@container statistics (min-width: 535px) and (max-width: 979px) {
   .statistics-page [data-statistics-grid="view"] > [data-dashboard-layout-id^="kpi-"] { grid-column: span 6 !important; }
 }
 .statistics-page > .statistics-header > :last-child { min-width: 0; max-width: 100%; flex-shrink: 1; }
 .statistics-page [data-dashboard-layout-id="pilotage-risk"] .text-card-foreground { min-height: auto; }
-.statistics-page [data-dashboard-layout-id="pilotage-waves"] .text-card-foreground > :first-child > :first-child { flex-basis: 220px; }
+.statistics-page :is([data-dashboard-layout-id="pilotage-waves"], [data-dashboard-layout-id="pilotage-debt"]) .text-card-foreground > :first-child > :first-child { flex-basis: 220px; }
 .statistics-page [data-dashboard-layout-id="diagnostic-console"] [data-testid="investigation-pagination"] { flex-wrap: wrap; }
 @container statistics (max-width: 540px) {
   .statistics-page .statistics-header { gap: 8px; padding: 12px; }
   .statistics-page .statistics-header > :last-child { width: 100%; }
+}
+
+/* Default layouts use the available content width. Custom layouts keep their saved positions. */
+@container statistics (min-width: 740px) and (max-width: 979px) {
+  .statistics-page [data-flow="overview"] > [data-dashboard-layout-id^="kpi-"] { grid-column: span 3 !important; }
+}
+@container statistics (min-width: 620px) and (max-width: 979px) {
+  .statistics-page [data-flow="overview"] > :is([data-dashboard-layout-id="wave-velocity"], [data-dashboard-layout-id="recovery-funnel"]) {
+    grid-column: span 6 !important;
+  }
+}
+@container statistics (min-width: 980px) {
+  /* Stack risk and follow-up alongside the tall three-installment panel. */
+  [data-flow="statistics:pilotage"][data-complete] > [data-dashboard-layout-id="pilotage-waves"] {
+    grid-row: 1 / span 2 !important;
+  }
+  [data-flow="statistics:pilotage"][data-complete] > [data-dashboard-layout-id="pilotage-debt"] {
+    grid-column: 1 / span 4 !important;
+  }
+  [data-flow="statistics:pilotage"][data-complete] > [data-dashboard-layout-id="pilotage-discount"] {
+    grid-row: 3 !important;
+  }
+  [data-flow="statistics:pilotage"][data-complete] > [data-dashboard-layout-id="pilotage-enrollment"] {
+    grid-row: 4 / span 2 !important;
+  }
+  [data-flow="statistics:pilotage"][data-complete] > [data-dashboard-layout-id="pilotage-services"] {
+    grid-column: 1 / span 7 !important;
+  }
+  .statistics-page [data-flow="statistics:charts"] { align-items: stretch; }
+}
+@container statistics (min-width: 560px) {
+  .enrollment-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .enrollment-groups > :first-child { grid-row: span 2; }
+}
+@container statistics (min-width: 850px) {
+  .enrollment-groups { grid-template-columns: 2fr 1fr 1fr; }
+  .enrollment-groups > :first-child { grid-row: auto; }
+  .enrollment-groups > :first-child .enrollment-bars { columns: 2; column-gap: 1.25rem; }
+  .enrollment-bars > div { break-inside: avoid; }
+}
+@container statistics (min-width: 900px) and (max-width: 979px) {
+  .statistics-page [data-flow="overview"] > [data-dashboard-layout-id="weekly-rhythm"] { grid-column: span 4 !important; }
+  .statistics-page [data-flow="overview"] > [data-dashboard-layout-id="calendar"] { grid-column: span 8 !important; }
+}
+.statistics-page [data-flow="overview"]:has(> div > div > section > button[aria-expanded="true"]) > :is([data-dashboard-layout-id="wave-velocity"], [data-dashboard-layout-id="recovery-funnel"]) {
+  grid-column: 1 / -1 !important;
+}
+@media (max-height: 800px) {
+  .statistics-page [data-flow="overview"] { row-gap: 8px; }
+  .statistics-page [data-flow="overview"] :is(.kpi-body, .calendar-heading, .collection-summary) { padding-block: 8px; }
+  .statistics-page [data-flow="overview"] .calendar-body { padding-block: 0 8px; }
+  .statistics-page [data-flow="overview"] .weekly-bars { height: 128px; }
+  .statistics-page [data-flow="overview"] .calendar-day { min-height: 26px; }
 }

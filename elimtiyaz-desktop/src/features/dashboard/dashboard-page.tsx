@@ -233,9 +233,9 @@ export function DashboardPage() {
       <PageTabs
         value={tab}
         onValueChange={handleTabChange}
-        className="flex-1 flex flex-col px-6 pb-6 min-h-0"
+        className="flex-1 flex flex-col px-[var(--page-gutter)] pb-3 min-h-0"
       >
-        <PageTabList className="mb-2" scrollable>
+        <PageTabList scrollable>
           <PageTab
             value="overview"
             label={t("dashboard.overview")}
@@ -260,7 +260,7 @@ export function DashboardPage() {
           />
         </PageTabList>
 
-        <PageTabContent value="overview">
+        <PageTabContent value="overview" className="mt-2">
           {status ?? <OverviewTab
             coverage={coverage}
             onOpenParent={openParent}

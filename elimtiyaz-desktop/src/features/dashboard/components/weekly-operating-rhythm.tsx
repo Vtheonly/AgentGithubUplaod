@@ -113,13 +113,13 @@ export function WeeklyOperatingRhythm({
         </CardDescription>
       </CardHeader>
 
-      <CardContent className="pt-3 flex-1">
+      <CardContent className="pt-1 pb-3 flex-1">
         {isEmpty ? (
           <p className="text-xs text-muted-foreground text-center py-8">
             Aucun encaissement sur la période sélectionnée.
           </p>
         ) : (
-          <div className="h-[160px] w-full">
+          <div className="weekly-bars h-[160px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={data} margin={{ top: 5, right: 0, bottom: 0, left: -20 }}>
                 <XAxis

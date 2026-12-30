@@ -109,7 +109,7 @@ export function AlertsTab({ notifications }: { notifications?: AppNotification[]
   }
 
   return (
-    <div className="space-y-4 pb-8" data-testid="alerts-tab">
+    <div className="space-y-3" data-testid="alerts-tab">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl bg-surface-panel px-4 py-3 text-sm">
         <span>Notifications <strong>{counts.total}</strong></span>
         <span>Non lues <strong>{counts.unread}</strong></span>

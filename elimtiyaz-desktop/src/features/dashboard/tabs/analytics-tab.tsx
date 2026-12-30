@@ -810,7 +810,7 @@ export function AnalyticsTab({
       riskProfiles={riskProfiles}
       sourceData={inspectorSources}
     >
-      <div ref={panelRef} className="space-y-4 pb-8" data-testid="analytics-tab">
+      <div ref={panelRef} className="space-y-3" data-testid="analytics-tab">
         <PageTabs value={viewMode} onValueChange={(value) => setViewMode(value as ViewMode)} variant="underline">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-2 min-w-0">
@@ -838,7 +838,7 @@ export function AnalyticsTab({
           </div>
         </div>
 
-        <p className="text-xs text-muted-foreground my-3" data-testid="statistics-purpose">
+        <p className="text-xs text-muted-foreground my-2" data-testid="statistics-purpose">
           {viewMode === "pilotage" ? "Prioriser les relances et suivre les engagements de l’école." : viewMode === "diagnostic" ? "Retrouver les élèves concernés, comprendre leur situation et ouvrir leur dossier." : "Comprendre les encaissements et comparer les périodes. Les filtres de paiement concernent les indicateurs et répartitions ; les autres cartes précisent leur propre périmètre."}
         </p>
         <PageTabContent value="pilotage" scrollable={false}>

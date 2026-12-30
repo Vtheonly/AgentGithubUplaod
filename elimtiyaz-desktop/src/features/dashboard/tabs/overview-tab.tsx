@@ -80,7 +80,7 @@ function Breakdown({ title, children }: { title: string; children: ReactNode }) 
   const [open, setOpen] = useState(false);
   return <section className="rounded-xl bg-surface-panel">
     <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}
-      className="flex w-full items-center justify-between p-4 text-left text-sm font-medium hover:text-primary">
+      className="flex w-full items-center justify-between px-4 py-2.5 text-left text-sm font-medium hover:text-primary">
       {title}<ChevronDown size={16} className={open ? "rotate-180" : ""} />
     </button>
     {open && children}
@@ -307,7 +307,7 @@ export function OverviewTab({
   ];
 
   return (
-    <div className="pb-8">
+    <div>
       <DashboardLayoutEditor storageKey="overview" items={items} editing={editing} />
     </div>
   );

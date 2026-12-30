@@ -64,7 +64,7 @@ export interface NodePaletteProps {
 
 export function NodePalette({ onAddNode, disabled }: NodePaletteProps) {
   return (
-    <aside className="flex flex-col w-64 shrink-0 rounded-lg border border-border bg-card overflow-hidden">
+    <aside className="flex flex-col w-[clamp(168px,17vw,240px)] shrink-0 rounded-lg border border-border bg-card overflow-hidden">
       <header className="border-b border-border px-3 py-2">
         <h3 className="text-xs font-semibold text-foreground uppercase tracking-wide">
           Palette de nœuds

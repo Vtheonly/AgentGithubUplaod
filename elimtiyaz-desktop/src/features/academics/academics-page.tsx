@@ -340,7 +340,7 @@ export function AcademicsPage() {
         }
       />
 
-      <nav aria-label="Espaces pédagogiques" className="mx-6 mb-3 flex flex-wrap items-center gap-1 rounded-xl bg-muted/50 p-1">
+      <nav aria-label="Espaces pédagogiques" className="mx-[var(--page-gutter)] mb-3 flex flex-wrap items-center gap-1 rounded-xl bg-muted/50 p-1">
         {groups.map(g => <button key={g.label} aria-pressed={g.label===section.label}
           onClick={() => setTab(g.tabs[0].value)}
           className={"rounded-lg px-4 py-2 text-sm font-medium "+(g.label===section.label ?
@@ -351,7 +351,7 @@ export function AcademicsPage() {
       <PageTabs
         value={active}
         onValueChange={(v) => setTab(v as AcademicsTab)}
-        className="flex-1 flex flex-col px-6 pb-6 min-h-0"
+        className="flex-1 flex flex-col px-[var(--page-gutter)] pb-3 min-h-0"
       >
         <PageTabList scrollable className="border-0 shadow-none">
           {section.tabs.map((t) => (

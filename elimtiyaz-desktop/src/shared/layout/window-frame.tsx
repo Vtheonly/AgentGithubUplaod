@@ -43,7 +43,7 @@ export function DesktopWindowFrame({ children }: { children: React.ReactNode }) 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden border border-border/80 bg-background text-foreground shadow-2xl">
       <header
-        className="flex h-10 shrink-0 items-center border-b border-border/70 bg-card/95 px-3 select-none"
+        className="flex h-8 shrink-0 items-center border-b border-border/70 bg-card/95 px-3 select-none"
         style={{ WebkitAppRegion: "drag" } as React.CSSProperties}
       >
         <img src={SCHOOL_LOGO_SRC} alt="" draggable={false} className="mr-2 size-7 shrink-0 object-contain" />

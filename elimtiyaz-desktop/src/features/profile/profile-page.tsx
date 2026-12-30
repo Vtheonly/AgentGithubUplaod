@@ -170,7 +170,7 @@ export function ProfilePage() {
         }
       />
 
-      <div className="flex-1 overflow-y-auto px-6 pb-6 space-y-4">
+      <div className="flex-1 overflow-y-auto px-[var(--page-gutter)] pb-3 space-y-4">
         {/* T-371 — the employee dossier (rendered only when the account is
             linked to a personnel record; see observeByUserId above). */}
         {me && (

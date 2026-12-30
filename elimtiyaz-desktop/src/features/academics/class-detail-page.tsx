@@ -253,7 +253,7 @@ export function ClassDetailPage() {
         <Button
           variant="outline"
           onClick={() => navigate("/academics")}
-          className="mx-6 w-fit"
+          className="mx-[var(--page-gutter)] w-fit"
         >
           <ArrowLeft className="h-4 w-4" /> Retour aux classes
         </Button>
@@ -387,7 +387,7 @@ export function ClassDetailPage() {
       />
 
       {cls.notes && (
-        <div className="mx-6 mb-3 bg-muted/20 border border-border p-3 rounded-lg flex items-start gap-2.5 text-xs text-muted-foreground">
+        <div className="mx-[var(--page-gutter)] mb-3 bg-muted/20 border border-border p-3 rounded-lg flex items-start gap-2.5 text-xs text-muted-foreground">
           <StickyNote className="h-4 w-4 text-primary shrink-0 mt-0.5" />
           <div>
             <span className="font-semibold text-foreground mr-1">
@@ -399,7 +399,7 @@ export function ClassDetailPage() {
       )}
 
       {/* Action Toolbar */}
-      <div className="flex flex-wrap gap-2 px-6 pb-3 items-center">
+      <div className="flex flex-wrap gap-2 px-[var(--page-gutter)] pb-3 items-center">
         <Button
           variant="outline"
           size="sm"
@@ -453,7 +453,7 @@ export function ClassDetailPage() {
       <PageTabs
         value={activeTab}
         onValueChange={setActiveTab}
-        className="flex-1 flex flex-col px-6 pb-6 min-h-0"
+        className="flex-1 flex flex-col px-[var(--page-gutter)] pb-3 min-h-0"
       >
         <PageTabList>
           <PageTab

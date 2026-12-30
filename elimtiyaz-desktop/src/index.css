@@ -129,9 +129,10 @@
        but nobody defined — resolving to `initial` (0) since day one. */
     --radius-pill: 9999px;
 
-    --sidebar-width: 248px;
-    --sidebar-width-collapsed: 72px;
-    --topbar-height: 56px;
+    --page-gutter: clamp(12px, 1.4vw, 22px);
+    --sidebar-width: clamp(188px, 15vw, 220px);
+    --sidebar-width-collapsed: 60px;
+    --topbar-height: 48px;
   }
 
   /* T-589 (D-19): the midnight canvas of T-246 — SELECTABLE, no longer the

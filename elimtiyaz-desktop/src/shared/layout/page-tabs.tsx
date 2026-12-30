@@ -499,7 +499,7 @@ export const PageTabContent = React.forwardRef<
     <TabsPrimitive.Content
       ref={ref}
       className={cn(
-        v === "rail" ? "flex-1 mt-0 min-h-0" : "flex-1 mt-4 min-h-0",
+        v === "rail" ? "flex-1 mt-0 min-h-0" : "flex-1 mt-3 min-h-0",
         scrollable && "overflow-y-auto",
         "ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         "data-[state=inactive]:hidden",

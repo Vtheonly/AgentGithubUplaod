@@ -397,9 +397,9 @@ function SessionTopbar() {
               <Avatar className="h-7 w-7">
                 <AvatarFallback>{initials}</AvatarFallback>
               </Avatar>
-              <div className="hidden md:flex flex-col items-start leading-tight">
-                <span className="text-xs font-medium text-foreground">{session.displayName}</span>
-                <span className="text-[10px] text-muted-foreground">
+              <div className="hidden lg:flex flex-col items-start leading-tight max-w-36">
+                <span className="max-w-full truncate text-xs font-medium text-foreground">{session.displayName}</span>
+                <span className="max-w-full truncate text-[10px] text-muted-foreground">
                   {ROLE_LABELS_FR[session.role]}
                 </span>
               </div>

@@ -112,7 +112,7 @@ export function DebtTriageCard({
           <div className="space-y-2" data-testid="debt-triage-buckets">
             {triage.buckets.map((b) => (
               <div key={b.bucket} className="space-y-1">
-                <div className="flex items-center justify-between text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-x-2 text-xs">
                   <span className="flex items-center gap-1.5 font-medium">
                     <span
                       className="h-2 w-2 rounded-full"
@@ -161,12 +161,12 @@ export function DebtTriageCard({
                 {triage.callList.slice(0, 4).map((item) => (
                   <div
                     key={item.parentId}
-                    className="flex items-center justify-between text-xs py-1 border-b border-border/30 last:border-0"
+                    className="flex flex-wrap items-center justify-between gap-x-2 text-xs py-1 border-b border-border/30 last:border-0"
                   >
                     <span className="font-medium truncate max-w-[170px]">
                       {parentNameById.get(item.parentId) ?? "Famille"}
                     </span>
-                    <div className="flex items-center gap-2 font-mono">
+                    <div className="flex flex-wrap items-center gap-2 font-mono">
                       <span className="text-[10px] text-muted-foreground">
                         {item.worstDaysOverdue}j retard
                       </span>

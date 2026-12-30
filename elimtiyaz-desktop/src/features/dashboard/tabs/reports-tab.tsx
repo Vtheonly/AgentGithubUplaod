@@ -362,7 +362,7 @@ export function ReportsTab() {
   }
 
   return (
-    <div className="space-y-4 pb-8" data-testid="reports-tab">
+    <div className="space-y-3" data-testid="reports-tab">
       {/* 1. Master Export Banner */}
       <Card className="rounded-xl border-0 bg-surface-panel p-0 overflow-hidden shadow-sm">
         <CardContent className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">

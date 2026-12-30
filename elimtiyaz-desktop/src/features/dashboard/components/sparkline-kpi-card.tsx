@@ -144,8 +144,8 @@ export function SparklineKpiCard({
         />
       )}
 
-      <CardContent className="p-4 flex flex-wrap items-end justify-between gap-2">
-        <div className="space-y-1.5 min-w-0 flex-1 basis-36">
+      <CardContent className="kpi-body px-4 py-3 flex flex-wrap items-end justify-between gap-2">
+        <div className="space-y-1 min-w-0 flex-1 basis-36">
           <div className="flex items-center gap-1.5">
             <p className="text-xs font-medium text-muted-foreground break-words">
               {label}

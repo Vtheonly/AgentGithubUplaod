@@ -134,7 +134,7 @@ export function SettingsPage() {
       <PageTabs
         value={activeTab}
         onValueChange={setActiveTab}
-        className="flex-1 flex flex-col px-6 pb-6 min-h-0"
+        className="flex-1 flex flex-col px-[var(--page-gutter)] pb-3 min-h-0"
       >
         <PageTabList scrollable>
           <PageTab value="general" label={t("settings.general")} icon={SettingsIcon} />

@@ -521,7 +521,7 @@ export function FinancialsPage() {
         <div
           role="alert"
           data-testid="finance-seed-degraded-banner"
-          className="mx-6 mb-3 flex flex-wrap items-center gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+          className="mx-[var(--page-gutter)] mb-3 flex flex-wrap items-center gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
         >
           <AlertTriangle className="size-4 shrink-0" />
           <span className="font-medium">Échec du chargement des données financières</span>
@@ -543,7 +543,7 @@ export function FinancialsPage() {
         </div>
       )}
 
-      <div className="px-6 pb-3">
+      <div className="px-[var(--page-gutter)] pb-3">
         <div className="grid grid-cols-2 gap-3 xl:grid-cols-4 [&_button>div]:h-full">
           <TooltipHint content={`Total du registre, toutes dates : ${formatDzd(validatedPaymentsTotal)}. Distinct du Payé à ce jour.`}><button
             type="button"
@@ -605,7 +605,7 @@ export function FinancialsPage() {
       <PageTabs
         value={tab === "debt-aging" ? "debt" : tab}
         onValueChange={(v) => setTab(v as FinanceTab)}
-        className="flex-1 flex flex-col px-6 pb-6 min-h-0"
+        className="flex-1 flex flex-col px-[var(--page-gutter)] pb-3 min-h-0"
       >
         <PageTabList scrollable className="min-w-0 max-w-full shrink-0">
           <PageTab value="payments" label="Paiements" icon={CreditCard} />
