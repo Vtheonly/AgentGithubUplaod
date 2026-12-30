@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <title>El-Imtiyaz</title>
+  <defs>
+    <linearGradient id="orange" x1="0" y1="0" x2=".32" y2=".95">
+      <stop stop-color="#ffac12"/><stop offset=".53" stop-color="#ff7300"/><stop offset="1" stop-color="#df4707"/>
+    </linearGradient>
+    <linearGradient id="blue" x1=".16" y1="0" x2=".53" y2=".95">
+      <stop stop-color="#1ebaff"/><stop offset=".52" stop-color="#0086e2"/><stop offset="1" stop-color="#004baf"/>
+    </linearGradient>
+    <radialGradient id="sun" cx=".32" cy=".2" r=".85">
+      <stop stop-color="#ffb71a"/><stop offset=".65" stop-color="#ff8000"/><stop offset="1" stop-color="#e65304"/>
+    </radialGradient>
+    <radialGradient id="sky" cx=".32" cy=".2" r=".85">
+      <stop stop-color="#29c1ff"/><stop offset=".68" stop-color="#008dea"/><stop offset="1" stop-color="#0058bc"/>
+    </radialGradient>
+  </defs>
+  <g transform="translate(8 110)">
+    <circle cx="241" cy="41" r="32" fill="url(#sun)"/>
+    <circle cx="321" cy="57" r="30" fill="url(#sky)"/>
+    <path fill="url(#orange)" d="M8 246C72 130 192 51 282 93Q231 107 181 145C117 153 57 190 8 246Z"/>
+    <path fill="url(#orange)" d="M269 163Q305 156 341 164Q390 205 428 282Q357 199 269 163Z"/>
+    <path fill="url(#blue)" d="M92 265C143 177 244 87 323 96C395 104 452 201 484 282C422 192 364 144 282 153C217 160 144 205 92 265Z"/>
+  </g>
+</svg>

@@ -8,7 +8,7 @@ import { SCHOOL_LOGO_SRC } from "../../shared/ui/particle-canvas";
 
 describe("El-Imtiyaz school logo", () => {
   it("uses the packaged school emblem", () => {
-    expect(SCHOOL_LOGO_SRC).toBe("./intro-logo.png");
+    expect(SCHOOL_LOGO_SRC).toBe("./school-mark.svg");
   });
 
   it("keeps the orange and blue particles and skips the transparent background", () => {

@@ -31,7 +31,7 @@ const contrast = (a, b) => { const x = luminance(a), y = luminance(b); return (M
 async function openPage({ mode = 'light', reducedMotion = 'no-preference', width = 1440, height = 900, website = false, failLogo = false } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, reducedMotion });
   await context.route('**/*', (route) => {
-    if (failLogo && new URL(route.request().url()).pathname.endsWith('/intro-logo.png')) return route.abort();
+    if (failLogo && new URL(route.request().url()).pathname.endsWith(website ? '/intro-logo.png' : '/school-mark.svg')) return route.abort();
     if (/^https?:\/\/(127\.0\.0\.1|localhost)(:|\/)/.test(route.request().url())) return route.continue();
     report.requestsBlocked += 1; return route.abort();
   });
@@ -97,7 +97,7 @@ try {
         assert.ok(+(await page.locator('.brand-particle-fallback').first().evaluate((img) => getComputedStyle(img).opacity)) > 0);
       } else {
         await page.waitForFunction(() => document.querySelector('canvas')?.dataset.particlesReady === 'true');
-        assert.equal(await page.locator('.brand-particle-fallback').first().evaluate((img) => getComputedStyle(img).opacity), '0');
+        assert.equal(await page.locator('.brand-particle-fallback').first().evaluate((img) => getComputedStyle(img).opacity), '1');
       }
       await screenshot(page, `desktop-${mode}-${reducedMotion}`); await context.close(); console.log('PASS desktop mode', mode, reducedMotion);
     }
@@ -108,7 +108,7 @@ try {
     await screenshot(page, 'desktop-image-unavailable'); await context.close();
   }
   report.assertions.push('Borderless Desktop auth and image failure never resurrects initials');
-  report.assertions.push('Light/dark theme and reduced-motion static fallback; live mark hides fallback');
+  report.assertions.push('Light/dark theme and reduced-motion static fallback; sharp vector remains under particles');
   const log = createWriteStream(path.join(outDir, 'portal-server.log'));
   next = spawn(process.execPath, [path.join(portal, 'node_modules/next/dist/bin/next'), 'dev', '--hostname', '127.0.0.1', '--port', '3000'], { cwd: portal, env: { ...process.env, NEXT_TELEMETRY_DISABLED: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
   next.stdout.pipe(log); next.stderr.pipe(log);

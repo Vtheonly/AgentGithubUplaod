@@ -440,9 +440,31 @@ body {
   justify-content: space-between;
 }
 
-/* T-531/T-589: preserve the canonical mark without an opaque canvas box. */
-.brand-particle-fallback { opacity: 1; pointer-events: none; }
-.brand-particle-field:has(canvas[data-particles-ready="true"]) > .brand-particle-fallback { opacity: 0; }
+/* The vector stays sharp beneath a short, pointer-reactive particle layer. */
+.brand-particle-field { position: relative; height: 100%; width: 100%; }
+.brand-particle-fallback {
+  position: absolute;
+  inset: 9%;
+  width: 82%;
+  height: 82%;
+  object-fit: contain;
+  pointer-events: none;
+}
+/* Clip drifting particles to the silhouette so even mid-animation edges stay clean. */
+.brand-particle-field canvas {
+  object-fit: contain;
+  mask-size: 82% 82%;
+  mask-position: center;
+  mask-repeat: no-repeat;
+  transition: opacity 240ms ease-out;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .brand-particle-field, .brand-compact { animation: school-drift 5s ease-in-out infinite; }
+  @keyframes school-drift {
+    0%, 100% { transform: translateY(2px); }
+    50% { transform: translateY(-4px); }
+  }
+}
 
 /* Only Arabic glyphs use Kufi. Keep numerals and French labels in Inter. */
 @font-face {

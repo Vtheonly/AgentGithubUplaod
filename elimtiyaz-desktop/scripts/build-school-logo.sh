@@ -1,16 +1,14 @@
 #!/usr/bin/env bash
 # Compile the supplied school mark for Electron, Windows and offline pdf-lib.
-# Run from any directory with ImageMagick 6 or 7 and Node installed.
+# Run from any directory with Inkscape, ImageMagick and Node installed.
 set -eu
 cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-# Original 273 x 155 capture. Exclude the fragments of lettering below
-# the two figures, leaving the lower tips intact. Key the white matte.
-convert resources/brand/el-imtiyaz.webp -alpha on -channel A \
-  -fx 'j>=150 && i<192 ? 0 : min(1,max(0,(0.965-min(r,min(g,b)))*1.35))' \
-  +channel -crop 240x132+12+23 +repage -strip PNG32:"$tmp/mark.png"
-convert "$tmp/mark.png" -resize 512x512 -gravity center -background none -extent 512x512 -strip PNG32:public/intro-logo.png
+# Keep the renderer vector sharp and export raster formats for native consumers.
+inkscape public/school-mark.svg -w 512 -o "$tmp/square.png"
+convert "$tmp/square.png" -strip PNG32:public/intro-logo.png
+convert public/intro-logo.png -trim +repage -strip PNG32:"$tmp/mark.png"
 convert public/intro-logo.png -define icon:auto-resize=256,128,64,48,32,24,16 resources/icon.ico
 node - "$tmp/mark.png" <<'JS'
 const fs=require('node:fs');

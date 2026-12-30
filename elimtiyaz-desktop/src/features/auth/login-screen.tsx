@@ -22,7 +22,7 @@ import { Button } from "../../shared/ui/button";
 import { Input } from "../../shared/ui/input";
 import { Label } from "../../shared/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../shared/ui/card";
-import { ParticleCanvas, SCHOOL_LOGO_SRC } from "../../shared/ui/particle-canvas";
+import { AnimatedSchoolMark, SCHOOL_LOGO_SRC } from "../../shared/ui/particle-canvas";
 
 export function LoginScreen() {
   const { t } = useTranslation();
@@ -52,14 +52,8 @@ export function LoginScreen() {
             </div>
           </div>
 
-          <div className="brand-particle-field relative -mx-2 my-6 h-[42vh] min-h-[280px] max-h-[460px]">
-            <img src={SCHOOL_LOGO_SRC} alt="" aria-hidden className="brand-particle-fallback absolute inset-0 h-full w-full object-contain p-4" />
-            {/*
-              Brand side-panel decoration — uses the new ParticleCanvas
-              wrapper around the renderer-side ParticleEngine. Particles
-              form the school pictogram and react to the cursor.
-            */}
-            <ParticleCanvas mode="logo" density={1} fillRatio={0.85} />
+          <div className="relative -mx-2 my-6 h-[42vh] min-h-[280px] max-h-[460px]">
+            <AnimatedSchoolMark />
           </div>
 
           <p className="text-xs text-muted-foreground">
@@ -70,7 +64,7 @@ export function LoginScreen() {
         {/* Login form */}
         <Card className="flex flex-col justify-center rounded-none border-0 bg-surface-panel px-0 py-4 shadow-none sm:px-6 lg:px-10">
           <CardHeader className="px-0 pb-8">
-            <img src={SCHOOL_LOGO_SRC} className="h-16 w-24 object-cover lg:hidden" alt="El-Imtiyaz" />
+            <img src={SCHOOL_LOGO_SRC} className="h-16 w-24 object-contain brand-compact lg:hidden" alt="El-Imtiyaz" />
             <CardTitle className="text-3xl font-semibold tracking-tight">{t("auth.title")}</CardTitle>
             <CardDescription>{t("auth.subtitle")}</CardDescription>
           </CardHeader>

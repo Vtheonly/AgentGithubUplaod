@@ -4,9 +4,7 @@
  * Mounts a `<canvas>`, runs a `requestAnimationFrame` loop, drives the
  * engine, and forwards pointer events for mouse-reactive physics. This
  * is the reusable surface for embedding particle animations anywhere in
- * the app (login side panel, future loading states, etc.). The splash
- * screen uses `ParticleEngine` directly for finer control over its
- * mode-sequence + fade-out orchestration.
+ * the app. Login and splash share one scalable mark and particle overlay.
  *
  * The component degrades gracefully: if the host environment cannot
  * provide a 2D canvas context (jsdom during tests), it renders an empty
@@ -22,7 +20,16 @@ import { cn } from "../ui/cn";
  * relative `./` URL resolves in the Vite dev server AND in the packaged
  * Electron app (`file://…/dist/index.html`).
  */
-export const SCHOOL_LOGO_SRC = "./intro-logo.png";
+export const SCHOOL_LOGO_SRC = "./school-mark.svg";
+export function AnimatedSchoolMark() {
+  return (
+    <div className="brand-particle-field">
+      <img src={SCHOOL_LOGO_SRC} alt="" aria-hidden className="brand-particle-fallback" />
+      <ParticleCanvas density={2} fillRatio={0.82} />
+    </div>
+  );
+}
+
 export interface ParticleCanvasProps {
   /**
    * Defaults to the school emblem. Pass an empty string to use source.
@@ -73,9 +80,11 @@ export function ParticleCanvas({
     if (!canvas || !container) return;
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
 
+    // A square viewBox keeps the particle overlay registered with the SVG on resize.
+    const school = imageSrc === SCHOOL_LOGO_SRC;
     const rect = container.getBoundingClientRect();
-    const width = Math.max(rect.width, 240);
-    const height = Math.max(rect.height, 240);
+    const width = school ? 400 : Math.max(rect.width, 240);
+    const height = school ? 400 : Math.max(rect.height, 240);
 
     const ctx = canvas.getContext("2d", { willReadFrequently: false });
     if (!ctx) return;
@@ -83,8 +92,7 @@ export function ParticleCanvas({
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.floor(width * dpr);
     canvas.height = Math.floor(height * dpr);
-    canvas.style.width = `${width}px`;
-    canvas.style.height = `${height}px`;
+
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     const engine = new ParticleEngine();
@@ -98,6 +106,7 @@ export function ParticleCanvas({
       trimmedSrc.length > 0 ? { url: trimmedSrc } : (source ?? { url: SCHOOL_LOGO_SRC });
     if (primarySource.fallback) return; // The lettermark is retired from app surfaces.
 
+    let wake = () => {};
     const startLoop = () => {
       if (disposed) return;
       setReady(true);
@@ -106,8 +115,14 @@ export function ParticleCanvas({
         onReady?.();
       }
 
-      const loop = () => {
+      let lastActivity = performance.now();
+      const loop = (time: number) => {
         if (disposed) return;
+        if (school && mode === "logo" && time - lastActivity > 850) {
+          canvas.style.opacity = "0";
+          rafId = 0;
+          return;
+        }
         const frame = engine.step();
         if (frame) {
           // Fade old pixels to transparency, so the active theme shows through.
@@ -125,7 +140,12 @@ export function ParticleCanvas({
         }
         rafId = requestAnimationFrame(loop);
       };
-      rafId = requestAnimationFrame(loop);
+      wake = () => {
+        lastActivity = performance.now();
+        if (school) canvas.style.opacity = "0.32";
+        if (!rafId) rafId = requestAnimationFrame(loop);
+      };
+      wake();
     };
 
     const initializeCanvas = async () => {
@@ -148,8 +168,8 @@ export function ParticleCanvas({
             colorProbabilities: [0.7, 0.18, 0.12],
           },
           interaction: {
-            radius: 90,
-            force: 5,
+            radius: school ? 50 : 90,
+            force: school ? 2 : 5,
             pointerX: null,
             pointerY: null,
             active: false,
@@ -169,9 +189,12 @@ export function ParticleCanvas({
     if (interactive) {
       const onMouseMove = (e: MouseEvent) => {
         const r = canvas.getBoundingClientRect();
+        const scale = school ? Math.min(r.width, r.height) / width : 1;
+        if (!scale) return;
+        wake();
         engine.setInteraction({
-          pointerX: e.clientX - r.left,
-          pointerY: e.clientY - r.top,
+          pointerX: (e.clientX - r.left - r.width / 2) / scale + width / 2,
+          pointerY: (e.clientY - r.top - r.height / 2) / scale + height / 2,
           active: true,
         });
       };
@@ -201,6 +224,7 @@ export function ParticleCanvas({
       <canvas
         ref={canvasRef}
         data-particles-ready={ready}
+        style={imageSrc === SCHOOL_LOGO_SRC ? { maskImage: `url("${SCHOOL_LOGO_SRC}")` } : undefined}
         className={cn("block h-full w-full", ready && "transition-opacity duration-700", className)}
         aria-hidden
       />
