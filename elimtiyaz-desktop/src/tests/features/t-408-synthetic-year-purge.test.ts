@@ -163,10 +163,8 @@ describe("T-408 (ACAD-509) — the synthetic academic-year purge (source guards)
     );
     // The old mock-era denormalization filter is gone from BOTH sub-tabs.
     expect(drawer).not.toContain("s.academicYearId === year.id");
-    // The ADR-018 derivation: identity joined to its contextual
-    // configurations for the year — exactly the two sub-tabs (Overview +
-    // Subjects).
-    expect(drawer.match(/subjectConfigurations\.some/g)?.length).toBe(2);
+    // Both tabs use one shared join, including courses assigned without a configuration.
+    expect(drawer.match(/subjectsForYear\(year.id/g)?.length).toBe(2);
   });
 
   it("the dashboard year selector derives from the canonical academic_years repository (no hardcoded year list)", () => {

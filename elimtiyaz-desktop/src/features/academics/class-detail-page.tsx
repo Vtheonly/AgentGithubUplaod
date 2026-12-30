@@ -1,3 +1,4 @@
+import { activeTeachingStaff } from "../../domain/calc/academics/teaching";
 // ============================================================================
 // FILE: src/features/academics/class-detail-page.tsx
 // ============================================================================
@@ -230,7 +231,7 @@ export function ClassDetailPage() {
 
   const eligibleTeachers = useMemo(() => {
     return personnel.filter(
-      (p) => p.staffCategory === "teacher" || p.roleId === "teacher",
+      activeTeachingStaff,
     );
   }, [personnel]);
 

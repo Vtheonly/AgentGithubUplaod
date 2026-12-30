@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Student } from "../../../domain/model/student";
 import type { AcademicClass, Assessment, Subject } from "../../../domain/model/academic";
-import { acceptsRegistration, belongsToClass, schoolPath, pupilYearMarks } from "../../../domain/calc/academics/continuity";
+import { acceptsRegistration, belongsToClass, schoolPath, pupilYearClass, pupilYearMarks } from "../../../domain/calc/academics/continuity";
 import { buildPromotionReviewQueue, createAcademicHistoryEntry } from "../../../domain/calc/academics/promotion";
 import { buildPlacementCandidatesPool } from "../../../domain/calc/academics/class-placement";
 
@@ -66,4 +66,15 @@ describe("Parcours, décisions et affectation",()=>{
     expect(acceptsRegistration({...cls,isActive:false},"y","5ap")).toBe(false);
     expect(acceptsRegistration(cls,"y","1am")).toBe(false);
   });
+});
+
+it("keeps the recorded teacher after a class transfer and never guesses from conflicting marks", () => {
+  const original = {...cls, homeroomTeacherName: "Prof A"};
+  const other = {...cls, id:"b", homeroomTeacherName: "Prof B"};
+  const groups = [other, original];
+  const marks = [mark(12,academicYear,"b"),mark(13)];
+  expect(pupilYearClass({...promoted,classId:"b"},academicYear,groups,marks)).toBe(original);
+  expect(pupilYearClass({...student,classId:null},academicYear,groups,marks)).toBeUndefined();
+  expect(pupilYearClass(student,targetAcademicYear,groups,marks)).toBeUndefined();
+  expect(pupilYearClass({...student,tenantId:"other"},academicYear,groups,marks)).toBeUndefined();
 });

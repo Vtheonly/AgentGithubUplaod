@@ -306,7 +306,7 @@ function makeDrawerRepos(input: {
       },
       personnel: { observe: () => personnel$ },
       teachers: {
-        observeByAcademicYear: () => teachersByYear$,
+        observe: () => teachersByYear$,
         observeTimetableByAcademicYear: () => timetableByYear$,
       },
       timetable: {
@@ -351,10 +351,11 @@ describe("SCHED-117 A. source guards — the hardcode is gone, the canonical sea
     expect(src).toContain("weeklyHours: resolved.weeklyHours ?? 2");
   });
 
-  it("academic-year-detail-drawer.tsx has no weeklyHours: 2 literal and derives the default from the resolver", () => {
+  it("the year drawer delegates all assignments to the shared teacher editor", () => {
     const src = readFileSync(join(ROOT, "features/academics/academic-year-detail-drawer.tsx"), "utf8");
     expect(src).not.toContain("weeklyHours: 2");
-    expect(src).toContain("weeklyHours: resolved.weeklyHours ?? 2");
+    expect(src).toContain("<TeachersTab year={year}");
+    expect(src).not.toContain("assignSubjectToClass(");
   });
 
   it("the SubjectRepository contract and both twins expose observeAllClassSubjects", () => {
@@ -397,7 +398,7 @@ describe("SCHED-117 B/C. the class-subjects modal prefills from the contextual c
     await outsideAct(async () => {
       await pickRadixOption(
         screen.getAllByRole("combobox")[0],
-        "Arabe (AR) · coef 3",
+        "Arabe (AR) · coef 4",
       );
     });
 
@@ -529,4 +530,66 @@ describe("SCHED-117 E. the year-drawer preparation tiles are honest", () => {
     // Honest timetable wording: published entries, not "validés".
     expect(screen.getByText(/EDT publiés/i)).toBeInTheDocument();
   });
+});
+
+import { TeachersTab } from "../../../features/academics/teachers-tab";
+import { classProgram, teacherDirectory } from "../../../domain/calc/academics/teaching";
+import type { Teacher } from "../../../domain/model/teacher";
+import type { Personnel } from "../../../domain/model/personnel";
+
+describe("Teacher directory and annual workload", () => {
+  it("deduplicates annual profiles without importing last year's leave", () => {
+    const profile = {id:"local", personnelId:"per-1", academicYearId:YEAR.id, status:"active"} as Teacher;
+    const staff = PERSONNEL as unknown as Personnel[];
+    const profiles = [{...profile, id:"old", academicYearId:"previous", status:"on_leave" as const}, profile];
+    expect(teacherDirectory(staff, profiles, YEAR.id)).toMatchObject([{id:"per-1",status:"active"}]);
+    expect(teacherDirectory(staff, profiles, "previous")).toMatchObject([{id:"per-1",status:"on_leave"}]);
+    expect(teacherDirectory([{...staff[0],status:"suspended"}], profiles, YEAR.id)[0].status).toBe("inactive");
+    expect(teacherDirectory([], [{...profile,id:"per-1"}], "next")).toHaveLength(1);
+  });
+
+  it("uses stream-specific hours once, ahead of the general program", () => {
+    const configs = [makeConfiguration(), makeConfiguration({direction:"science",weeklyHours:6,coefficient:7})];
+    expect(classProgram(makeClass({filiereCode:"science"}), [makeSubject()],configs))
+      .toMatchObject([{weeklyHours:6,coefficient:7}]);
+  });
+
+  it.each([false,true])("shows only the selected year's classes and respects archive status %s", (archived) => {
+    seedSession();
+    const previous = {...YEAR,id:"old",code:"2025-2026",isCurrent:false,isArchived:archived};
+    const {repos} = makeDrawerRepos({
+      classes:[makeClass({homeroomTeacherId:"per-1"}),makeClass({id:"old-group",academicYearId:"old",name:"3AM B"})],
+      assignments:[makeAssignment(),makeAssignment({id:"old-link",classId:"old-group",weeklyHours:7})],
+    });
+    Object.assign(repos,{academicYears:{observeAll:()=>new SubjectBehavior([YEAR,previous])}});
+    render(<TestProviders repositories={repos}><TeachersTab year={previous}/></TestProviders>);
+    expect(screen.getByText("3AM B")).toBeInTheDocument();
+    expect(screen.queryByText(/4AM A/)).toBeNull();
+    expect(screen.getByText(/7 h de cours/)).toBeInTheDocument();
+    expect(!!screen.queryByText("Assigner à une classe")).toBe(!archived);
+    fireEvent.change(screen.getByRole("textbox"),{target:{value:"arabe"}});
+    expect(screen.getByText("Sarah Amrani")).toBeInTheDocument();
+  });
+});
+
+it("reassigns an existing course from the teacher card without inserting a new one", async () => {
+  seedSession();
+  const existing = makeAssignment({teacherId:"previous",teacherName:"Autre enseignant",requiredRoomType:"lab"});
+  const {repos} = makeDrawerRepos({classes:[makeClass({homeroomTeacherId:"per-1"})],assignments:[existing]});
+  Object.assign(repos,{academicYears:{observeAll:()=>new SubjectBehavior([YEAR])}});
+  const update = vi.fn(async () => Ok(existing));
+  const insert = vi.fn();
+  Object.assign(repos.subjects,{updateAssignmentResources:update,assignSubjectToClass:insert});
+  render(<TestProviders repositories={repos}><TeachersTab/></TestProviders>);
+  expect(screen.getByText("4AM A")).toBeInTheDocument();
+  fireEvent.click(screen.getByText("Assigner à une classe"));
+  const dialog = within(await screen.findByRole("dialog"));
+  for (const [index, label] of [/Enseignant de matière/,/4AM A/,/Remplacer Autre enseignant/].entries()) {
+    await outsideAct(async () => { await pickRadixOption(dialog.getAllByRole("combobox")[index],label); });
+  }
+  fireEvent.click(dialog.getByText("Valider l'affectation"));
+  await waitFor(()=>expect(update).toHaveBeenCalledWith(existing,{
+    teacherId:"per-1",teacherName:"Sarah Amrani",requiredRoomType:"lab",
+  }));
+  expect(insert).not.toHaveBeenCalled();
 });

@@ -207,6 +207,7 @@ function seedTeacherTables(): FakeClient {
       first_name: "Karim",
       last_name: "Haddad",
       staff_category: "support",
+      deleted_at: null,
       is_active: true,
       position: null,
       created_at: "2026-09-01",
@@ -271,6 +272,21 @@ afterEach(() => {
 // ============================================================================
 
 describe("T-408 — SupabaseTeacherRepository (the personnel bridge)", () => {
+  it.each([{is_active:false}, {deleted_at:"2026-01-01"}, {tenant_id:"other"}])(
+    "never reactivates or reclassifies unavailable personnel %j", async patch => {
+      const client = seedTeacherTables();
+      const row = client.tables["personnel"][0];
+      Object.assign(row, patch);
+      const before = {...row};
+      const repo = new SupabaseTeacherRepository(client as unknown as SupabaseClient);
+      const result = await repo.createTeacher({
+        personnelId: PERSONNEL_ID, code:"ENS-2026-111", academicYearId:YEAR_ID,
+        academicYearCode:"2026-2027", status:"active", maxWeeklyHours:18,
+      }, "u-1", "Test");
+      expect(result.ok).toBe(false);
+      expect(row).toEqual(before);
+    });
+
   it("createTeacher flips the personnel row to teaching staff (audited, idempotent)", async () => {
     const client = seedTeacherTables();
     const repo = new SupabaseTeacherRepository(client as unknown as SupabaseClient);

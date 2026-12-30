@@ -1,3 +1,4 @@
+import { activeTeachingStaff, isTeachingStaff } from "../../../domain/calc/academics/teaching";
 import { BatchConditions } from "./batch-conditions";
 // ============================================================================
 // FILE: src/features/academics/timetable/timetable-tab.tsx
@@ -218,7 +219,7 @@ export function TimetableTab({ onOpenClasses }: { onOpenClasses?: () => void } =
             })),
           assignments: allAssignments,
           subjects,
-          teachers: personnel.filter(p => p.staffCategory === "teacher" && p.status === "active").map((p) => ({
+          teachers: personnel.filter(activeTeachingStaff).map((p) => ({
             id: p.id,
             name: `${p.firstName} ${p.lastName}`.trim(),
           })),
@@ -300,7 +301,7 @@ export function TimetableTab({ onOpenClasses }: { onOpenClasses?: () => void } =
         return classes.map((c) => ({ id: c.id, label: c.name ?? c.code }));
       case "teacher":
         return personnel
-          .filter((p) => p.staffCategory === "teacher")
+          .filter(isTeachingStaff)
           .map((p) => ({ id: p.id, label: `${p.firstName} ${p.lastName}` }));
       case "room":
         return rooms.map((r) => ({ id: r.id, label: `${r.code} — ${r.name}` }));
@@ -324,7 +325,7 @@ export function TimetableTab({ onOpenClasses }: { onOpenClasses?: () => void } =
   // class/teacher/room, never the universal all-classes mixed grid). A
   // stale or absent selection falls back to the FIRST entity.
   const teacherViewEntityId = useMemo(() => {
-    const teachers = personnel.filter((p) => p.staffCategory === "teacher");
+    const teachers = personnel.filter(isTeachingStaff);
     if (
       viewEntityId !== "__all__" &&
       teachers.some((p) => p.id === viewEntityId)
@@ -829,7 +830,7 @@ export function TimetableTab({ onOpenClasses }: { onOpenClasses?: () => void } =
               <BatchConditions key={yearId} config={configuration} classes={classes} subjects={subjects}
                 assignments={allAssignments} rooms={rooms} constraints={constraints} labels={ROOM_TYPE_LABELS}
                 actor={actor} busy={busy} setBusy={setBusy} canAssign={can(session, Permission.ManageSubjects)}
-                teachers={personnel.filter(p => p.staffCategory === "teacher" && p.status === "active")
+                teachers={personnel.filter(activeTeachingStaff)
                   .map(p => ({ id: p.id, label: (p.firstName + " " + p.lastName).trim() }))} />
             )}
             {/* T-410 / SCHED-112: the SELECTED CLASS's own validation strip —
@@ -1352,7 +1353,7 @@ export function TimetableTab({ onOpenClasses }: { onOpenClasses?: () => void } =
               academicYearId={year.id ?? ""}
               classes={classes.map((c) => ({ id: c.id, label: c.name ?? c.code }))}
               teachers={personnel
-                .filter((p) => p.staffCategory === "teacher")
+                .filter(isTeachingStaff)
                 .map((p) => ({ id: p.id, label: `${p.firstName} ${p.lastName}` }))}
               rooms={rooms.map((r) => ({ id: r.id, label: `${r.code} — ${r.name}` }))}
               configuration={configuration}

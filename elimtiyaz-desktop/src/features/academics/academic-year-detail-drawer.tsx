@@ -19,8 +19,6 @@ import {
   ClipboardCheck,
   Clock,
   Layers,
-  Plus,
-  UserCheck,
 } from "lucide-react";
 import { Card, CardContent } from "../../shared/ui/card";
 import { Button } from "../../shared/ui/button";
@@ -42,7 +40,7 @@ import { KpiCard } from "../../shared/ui/kpi-card";
 import { StatusChip } from "../../shared/ui/status-chip";
 import { useRepositories } from "../../app/providers/repository-provider";
 import { useObservable } from "../../shared/hooks/use-observable";
-import { resolveSubjectConfiguration } from "../../domain/calc/academics/subject-config";
+
 import { timetablePreparationSummary } from "../../domain/calc/timetable/academic-inputs";
 import { useToast } from "../../app/providers/toast-provider";
 import { useAuth } from "../../app/providers/auth-provider";
@@ -53,11 +51,8 @@ import {
   LEVEL_LABELS_FR,
   type AcademicLevel,
 } from "../../domain/model/student";
-import {
-  TEACHER_STATUS_LABELS_FR,
-  type TeacherStatus,
-} from "../../domain/model/teacher";
-import { STAFF_CATEGORY_LABELS_FR } from "../../domain/model/personnel";
+import { TeachersTab } from "./teachers-tab";
+import { subjectsForYear, teacherDirectory } from "../../domain/calc/academics/teaching";
 
 type Alert = NonNullable<UnifiedModalProps["alert"]>;
 type SubTab = "overview" | "classes" | "teachers" | "subjects" | "settings";
@@ -141,7 +136,7 @@ export function AcademicYearDetailDrawer({
       {subTab === "overview" && <OverviewTab year={year} />}
       {subTab === "classes" && <ClassesSubTab year={year} />}
       {subTab === "teachers" && (
-        <TeachersSubTab year={year} canManage={canManage} />
+        <TeachersTab year={year} />
       )}
       {subTab === "subjects" && <SubjectsSubTab year={year} />}
       {subTab === "settings" && (
@@ -218,12 +213,12 @@ function OverviewTab({ year }: { year: AcademicYear }) {
     [],
   );
   const teachers = useObservable(
-    () => repos.teachers.observeByAcademicYear(year.id),
+    () => repos.teachers.observe(),
     [],
   );
   const timetableEntries = useObservable(
     () => repos.teachers.observeTimetableByAcademicYear(year.id),
-    [],
+    [year.id],
   );
   // SCHED-117: the preparation KPIs read the canonical seams — the tenant-wide
   // class-subject assignments, the active rooms and the active grid — and are
@@ -249,6 +244,7 @@ function OverviewTab({ year }: { year: AcademicYear }) {
   // A plain derivation over already-observed arrays (deliberately NOT a new
   // useMemo consumer of the `?? []` observable expressions — this file's
   // warning baseline stays untouched).
+  const directory = teacherDirectory(allPersonnel, teachers, year.id);
   const preparation = timetablePreparationSummary({
     classes: yearClasses
       .filter((c) => c.isActive)
@@ -261,34 +257,14 @@ function OverviewTab({ year }: { year: AcademicYear }) {
       })),
     assignments: allAssignments,
     subjects: allSubjects,
-    teachers: allPersonnel.map((p) => ({
-      id: p.id,
-      name: `${p.firstName} ${p.lastName}`.trim(),
-    })),
+    teachers: directory.filter(t => t.status === "active"),
     rooms,
     configuration: timetableConfiguration,
   });
 
-  const yearSubjects = useMemo(
-    () =>
-      allSubjects.filter((s) =>
-        subjectConfigurations.some(
-          (c) => c.subjectId === s.id && c.academicYearId === year.id,
-        ),
-      ),
-    [allSubjects, subjectConfigurations, year.id],
-  );
+  const yearSubjects = subjectsForYear(year.id, yearClasses, allAssignments, allSubjects, subjectConfigurations);
 
-  // Combine teachers registered in TeacherRepository with Personnel teachers
-  const totalTeachersCount = useMemo(() => {
-    const ids = new Set<string>();
-    teachers.forEach((t) => ids.add(t.personnelId || t.id));
-    allPersonnel
-      .filter((p) => p.staffCategory === "teacher" || p.roleId === "teacher")
-      .forEach((p) => ids.add(p.id));
-    return ids.size;
-  }, [teachers, allPersonnel]);
-
+  const totalTeachersCount = directory.length;
   const totalEnrolled = yearClasses.reduce((s, c) => s + c.enrolledCount, 0);
   // T-339 (STATS-400): totalCapacity + capacityRate REMOVED — the fake-30
   // fallback fabricated a fill rate against ceilings the school does not
@@ -625,471 +601,6 @@ function ClassesSubTab({ year }: { year: AcademicYear }) {
 }
 
 // ============================================================================
-// TeachersSubTab — unified teacher list with class assignment workflow
-// ============================================================================
-
-interface UnifiedTeacherDisplay {
-  id: string;
-  personnelId: string;
-  teacherRecordId?: string;
-  firstName: string;
-  lastName: string;
-  code: string;
-  status: TeacherStatus;
-  maxWeeklyHours: number;
-  assignedHomeroomClasses: string[];
-  assignedSubjectClasses: string[];
-  subjects: string[];
-}
-
-function TeachersSubTab({
-  year,
-  canManage,
-}: {
-  year: AcademicYear;
-  canManage: boolean;
-}) {
-  const repos = useRepositories();
-  const toast = useToast();
-  const { session } = useAuth();
-
-  const teachers = useObservable(
-    () => repos.teachers.observeByAcademicYear(year.id),
-    [year.id],
-  );
-  const assignments = useObservable(
-    () => repos.teachers.observeAssignmentsByAcademicYear(year.id),
-    [year.id],
-  );
-  const allSubjects = useObservable(() => repos.subjects.observe(), []);
-
-  // T-345 (MATIERE-500/ADR-018): the context configurations.
-  const subjectConfigurations = useObservable(
-    () => repos.subjects.observeConfigurations(),
-    [],
-  );
-  const allPersonnel = useObservable(() => repos.personnel.observe(), []);
-  const allClasses = useObservable(() => repos.classes.observe(), []);
-
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<string>("all");
-  const [assignClassTarget, setAssignClassTarget] =
-    useState<UnifiedTeacherDisplay | null>(null);
-  const [addTeacherOpen, setAddTeacherOpen] = useState(false);
-  const [selectedPersonnelId, setSelectedPersonnelId] = useState("");
-  const [selectedClassId, setSelectedClassId] = useState("");
-  const [assignmentType, setAssignmentType] = useState<"homeroom" | "subject">(
-    "homeroom",
-  );
-  const [selectedSubjectId, setSelectedSubjectId] = useState("");
-
-  const yearClasses = useMemo(
-    () => allClasses.filter((c) => c.academicYearId === year.id),
-    [allClasses, year.id],
-  );
-
-  // T-313 (REG-006): NO render-triggered auto-provisioning. The 9e70078
-  // patch fired repos.teachers.createTeacher() for every un-provisioned
-  // personnel teacher ON EVERY RENDER PASS — a write with no user action,
-  // retried forever when it failed (feedback loop on the observables it
-  // mutates). Teacher records for a school year are now created ONLY via
-  // the explicit "+ Ajouter un enseignant" modal (handleRegisterTeacher).
-  // The unifiedTeachers merge below already DISPLAYS un-provisioned
-  // personnel teachers (badged by their computed ENS- code) so nothing is
-  // hidden by this removal — it only stops the silent writes.
-
-  // Merge teachers from TeacherRepository and Personnel for comprehensive display
-  const unifiedTeachers = useMemo<UnifiedTeacherDisplay[]>(() => {
-    const list: UnifiedTeacherDisplay[] = [];
-    const seenPersonnelIds = new Set<string>();
-
-    teachers.forEach((t) => {
-      seenPersonnelIds.add(t.personnelId);
-      const teacherAssignments = assignments.filter(
-        (a) => a.teacherId === t.id,
-      );
-      const subjectNames = teacherAssignments
-        .map((a) => allSubjects.find((s) => s.id === a.subjectId)?.name ?? "")
-        .filter(Boolean);
-
-      // Find homeroom classes for this teacher
-      const homeroomClasses = yearClasses
-        .filter(
-          (c) =>
-            c.homeroomTeacherId === t.personnelId ||
-            c.homeroomTeacherId === t.id,
-        )
-        .map((c) => c.name);
-
-      list.push({
-        id: t.id,
-        personnelId: t.personnelId,
-        teacherRecordId: t.id,
-        firstName: t.firstName,
-        lastName: t.lastName,
-        code: t.code,
-        status: t.status,
-        maxWeeklyHours: t.maxWeeklyHours,
-        assignedHomeroomClasses: homeroomClasses,
-        assignedSubjectClasses: [],
-        subjects: subjectNames,
-      });
-    });
-
-    // Add any personnel teacher not yet in TeacherRepository
-    allPersonnel
-      .filter((p) => p.staffCategory === "teacher" || p.roleId === "teacher")
-      .forEach((p) => {
-        if (!seenPersonnelIds.has(p.id)) {
-          const homeroomClasses = yearClasses
-            .filter((c) => c.homeroomTeacherId === p.id)
-            .map((c) => c.name);
-
-          list.push({
-            id: p.id,
-            personnelId: p.id,
-            firstName: p.firstName,
-            lastName: p.lastName,
-            code: `ENS-${p.id.slice(-4).toUpperCase()}`,
-            status: "active",
-            maxWeeklyHours: p.weeklyHoursTarget || 18,
-            assignedHomeroomClasses: homeroomClasses,
-            assignedSubjectClasses: [],
-            subjects: [],
-          });
-        }
-      });
-
-    return list;
-  }, [teachers, assignments, allSubjects, allPersonnel, yearClasses]);
-
-  const filtered = unifiedTeachers.filter((t) => {
-    if (statusFilter !== "all" && t.status !== statusFilter) return false;
-    if (search.trim()) {
-      const q = search.toLowerCase();
-      return (
-        `${t.firstName} ${t.lastName}`.toLowerCase().includes(q) ||
-        t.code.toLowerCase().includes(q) ||
-        t.subjects.join(" ").toLowerCase().includes(q) ||
-        t.assignedHomeroomClasses.join(" ").toLowerCase().includes(q)
-      );
-    }
-    return true;
-  });
-
-  async function handleAssignToClassSubmit() {
-    if (!assignClassTarget || !selectedClassId || !session) return;
-    const targetClass = yearClasses.find((c) => c.id === selectedClassId);
-    if (!targetClass) return;
-
-    if (assignmentType === "homeroom") {
-      const result = await repos.classes.updateClass(targetClass.id, {
-        homeroomTeacherId: assignClassTarget.personnelId,
-        homeroomTeacherName: `${assignClassTarget.firstName} ${assignClassTarget.lastName}`,
-      });
-
-      if (result.ok) {
-        toast.showSuccess(
-          "Enseignant principal assigné",
-          `${assignClassTarget.firstName} ${assignClassTarget.lastName} est maintenant responsable de la classe ${targetClass.name}.`,
-        );
-        setAssignClassTarget(null);
-        setSelectedClassId("");
-      } else {
-        toast.showError("Échec", result.error.userMessage);
-      }
-    } else {
-      if (!selectedSubjectId) {
-        toast.showWarning("Sélection requise", "Veuillez choisir une matière.");
-        return;
-      }
-      const subj = allSubjects.find((s) => s.id === selectedSubjectId);
-      // SCHED-117: the contextual level/year weekly hours are the default —
-      // the SAME canonical resolution (ADR-018) already used for the
-      // coefficient; 2 remains only the no-context fallback.
-      const resolved = resolveSubjectConfiguration({
-        subject: subj,
-        configurations: subjectConfigurations,
-        academicLevelId: targetClass?.academicLevelId ?? null,
-        academicYearId: targetClass?.academicYearId ?? null,
-      });
-      const result = await repos.subjects.assignSubjectToClass({
-        classId: targetClass.id,
-        subjectId: selectedSubjectId,
-        teacherId: assignClassTarget.personnelId,
-        teacherName: `${assignClassTarget.firstName} ${assignClassTarget.lastName}`,
-        weeklyHours: resolved.weeklyHours ?? 2,
-        coefficient: resolved.coefficient,
-      });
-
-      if (result.ok) {
-        toast.showSuccess(
-          "Matière et enseignant assignés",
-          `${assignClassTarget.firstName} ${assignClassTarget.lastName} enseigne désormais ${subj?.name ?? "la matière"} en ${targetClass.name}.`,
-        );
-        setAssignClassTarget(null);
-        setSelectedClassId("");
-        setSelectedSubjectId("");
-      } else {
-        toast.showError("Échec", result.error.userMessage);
-      }
-    }
-  }
-
-  async function handleRegisterTeacher() {
-    if (!selectedPersonnelId || !session) return;
-    const p = allPersonnel.find((pers) => pers.id === selectedPersonnelId);
-    if (!p) return;
-
-    const res = await repos.teachers.createTeacher(
-      {
-        personnelId: p.id,
-        code: `ENS-${year.code.slice(0, 4)}-${p.id.slice(-3).toUpperCase()}`,
-        academicYearId: year.id,
-        academicYearCode: year.code,
-        status: "active",
-        maxWeeklyHours: p.weeklyHoursTarget || 18,
-      },
-      session.userId,
-      session.displayName,
-    );
-
-    if (res.ok) {
-      toast.showSuccess(
-        "Enseignant ajouté",
-        `${p.firstName} ${p.lastName} est actif pour l'année ${year.code}.`,
-      );
-      setAddTeacherOpen(false);
-      setSelectedPersonnelId("");
-    } else {
-      toast.showError("Échec", res.error.userMessage);
-    }
-  }
-
-  return (
-    <div className="space-y-3">
-      <div className="flex items-center gap-2 flex-wrap justify-between">
-        <div className="flex items-center gap-2 flex-1 min-w-[200px]">
-          <div className="relative flex-1">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Rechercher par nom, code, classe, matière…"
-              className="pl-9 h-8 text-xs"
-            />
-          </div>
-          <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="h-8 w-36 text-xs">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tous statuts</SelectItem>
-              <SelectItem value="active">Actifs</SelectItem>
-              <SelectItem value="on_leave">En congé</SelectItem>
-              <SelectItem value="inactive">Inactifs</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-muted-foreground font-mono">
-            {filtered.length} enseignant(s)
-          </span>
-          {canManage && (
-            <Button
-              size="sm"
-              onClick={() => setAddTeacherOpen(true)}
-              className="h-8 text-xs"
-            >
-              <Plus className="h-3.5 w-3.5 mr-1" />
-              Ajouter un enseignant
-            </Button>
-          )}
-        </div>
-      </div>
-
-      {filtered.length === 0 ? (
-        <p className="text-xs text-muted-foreground py-8 text-center border border-dashed border-border rounded">
-          Aucun enseignant trouvé pour cette année.
-        </p>
-      ) : (
-        <div className="space-y-1.5 max-h-[400px] overflow-y-auto">
-          {filtered.map((t) => (
-            <div
-              key={t.id}
-              className="flex items-start gap-3 p-3 rounded border border-border/60 bg-card hover:bg-accent/5 transition-colors"
-            >
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2">
-                  <p className="text-sm font-semibold text-foreground">
-                    {t.firstName} {t.lastName}
-                  </p>
-                  <Badge variant="outline" className="text-[10px] font-mono">
-                    {t.code}
-                  </Badge>
-                  <StatusChip
-                    label={TEACHER_STATUS_LABELS_FR[t.status]}
-                    tone={t.status === "active" ? "success" : "neutral"}
-                  />
-                </div>
-
-                <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
-                  <span className="text-muted-foreground">
-                    <strong>Classes principales :</strong>{" "}
-                    {t.assignedHomeroomClasses.length > 0
-                      ? t.assignedHomeroomClasses.join(", ")
-                      : "Aucune"}
-                  </span>
-                  {t.subjects.length > 0 && (
-                    <>
-                      <span className="text-muted-foreground">·</span>
-                      <span className="text-muted-foreground">
-                        <strong>Matières :</strong> {t.subjects.join(", ")}
-                      </span>
-                    </>
-                  )}
-                </div>
-              </div>
-
-              <div className="flex flex-col items-end gap-1.5 shrink-0">
-                <span className="text-[10px] text-muted-foreground font-mono">
-                  Max {t.maxWeeklyHours}h/sem
-                </span>
-                {canManage && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-7 text-xs"
-                    onClick={() => {
-                      setAssignClassTarget(t);
-                      setSelectedClassId("");
-                    }}
-                  >
-                    <UserCheck className="h-3.5 w-3.5 mr-1" />
-                    Assigner à une classe
-                  </Button>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Modal: Assign teacher to class */}
-      {assignClassTarget && (
-        <UnifiedModal
-          open={!!assignClassTarget}
-          onOpenChange={(o) => !o && setAssignClassTarget(null)}
-          size="md"
-          icon={UserCheck}
-          iconTone="primary"
-          title={`Assigner ${assignClassTarget.firstName} ${assignClassTarget.lastName} à une classe`}
-          description={`Année scolaire ${year.code} · Choisissez la classe et le rôle pédagogique.`}
-          submitLabel="Confirmer l'affectation"
-          onSubmit={handleAssignToClassSubmit}
-        >
-          <div className="space-y-4">
-            <FormField label="Type d'affectation" required>
-              <Select
-                value={assignmentType}
-                onValueChange={(v) =>
-                  setAssignmentType(v as "homeroom" | "subject")
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="homeroom">
-                    Enseignant principal (Responsable de classe)
-                  </SelectItem>
-                  <SelectItem value="subject">Enseignant de matière</SelectItem>
-                </SelectContent>
-              </Select>
-            </FormField>
-
-            <FormField label="Classe cible" required>
-              <Select
-                value={selectedClassId}
-                onValueChange={setSelectedClassId}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Sélectionner une classe…" />
-                </SelectTrigger>
-                <SelectContent>
-                  {yearClasses.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.name} ({LEVEL_LABELS_FR[c.level]} -{" "}
-                      {GRADE_LEVEL_LABELS_FR[c.gradeCode]})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FormField>
-
-            {assignmentType === "subject" && (
-              <FormField label="Matière enseignée" required>
-                <Select
-                  value={selectedSubjectId}
-                  onValueChange={setSelectedSubjectId}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Sélectionner la matière…" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {allSubjects.map((s) => (
-                      <SelectItem key={s.id} value={s.id}>
-                        {s.name} ({s.code}) · Coef. {s.coefficient}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </FormField>
-            )}
-          </div>
-        </UnifiedModal>
-      )}
-
-      {/* Modal: Register teacher */}
-      {addTeacherOpen && (
-        <UnifiedModal
-          open={addTeacherOpen}
-          onOpenChange={setAddTeacherOpen}
-          size="md"
-          icon={Plus}
-          iconTone="primary"
-          title="Ajouter un enseignant pour cette année"
-          description={`Active un enseignant du personnel pour l'année scolaire ${year.code}.`}
-          submitLabel="Activer l'enseignant"
-          onSubmit={handleRegisterTeacher}
-        >
-          <div className="space-y-3">
-            <FormField label="Sélectionner le membre du personnel" required>
-              <Select
-                value={selectedPersonnelId}
-                onValueChange={setSelectedPersonnelId}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Choisir un enseignant…" />
-                </SelectTrigger>
-                <SelectContent>
-                  {allPersonnel.map((p) => (
-                    <SelectItem key={p.id} value={p.id}>
-                      {p.firstName} {p.lastName} ·{" "}
-                      {p.position || STAFF_CATEGORY_LABELS_FR[p.staffCategory]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FormField>
-          </div>
-        </UnifiedModal>
-      )}
-    </div>
-  );
-}
-
 function SubjectsSubTab({ year }: { year: AcademicYear }) {
   const repos = useRepositories();
   const allSubjects = useObservable(() => repos.subjects.observe(), []);
@@ -1100,30 +611,26 @@ function SubjectsSubTab({ year }: { year: AcademicYear }) {
     () => repos.subjects.observeConfigurations(),
     [],
   );
-  const assignments = useObservable(
-    () => repos.teachers.observeAssignmentsByAcademicYear(year.id),
-    [],
-  );
-  const teachers = useObservable(
-    () => repos.teachers.observeByAcademicYear(year.id),
-    [],
-  );
+  const classes = useObservable(() => repos.classes.observe(), []);
+  const assignments = useObservable(() => repos.subjects.observeAllClassSubjects(), []);
+  const personnel = useObservable(() => repos.personnel.observe(), []);
+  const teachers = useObservable(() => repos.teachers.observe(), []);
+  const directory = teacherDirectory(personnel, teachers, year.id);
+  const ids = new Set(classes.filter(c => c.academicYearId === year.id).map(c => c.id));
   const [search, setSearch] = useState("");
   const [cycleFilter, setCycleFilter] = useState<string>("all");
 
-  // T-408 (ACAD-509): ADR-018 derivation — the subjects OF a year are the
-  // identities carrying at least one subject_configurations row in that
-  // year (the contextual layer), never the removed mock-era
-  // subject.academicYearId denormalization.
-  const yearSubjects = useMemo(
-    () =>
-      allSubjects.filter((s) =>
-        subjectConfigurations.some(
-          (c) => c.subjectId === s.id && c.academicYearId === year.id,
-        ),
-      ),
-    [allSubjects, subjectConfigurations, year.id],
-  );
+  const yearSubjects = subjectsForYear(year.id, classes, assignments, allSubjects, subjectConfigurations);
+
+  function assignmentsFor(subjectId: string) {
+    const subjectAssignments = assignments.filter(a => a.subjectId === subjectId && ids.has(a.classId));
+    const allTeachersForSubject = [...new Map(subjectAssignments.filter(a => a.teacherId)
+      .map(a => {
+        const t = directory.find(t => t.id === a.teacherId || t.profileId === a.teacherId);
+        return [t?.id ?? a.teacherId, t?.name ?? a.teacherName] as const;
+      })).values()].filter(Boolean);
+    return {subjectAssignments, allTeachersForSubject};
+  }
 
   const filtered = yearSubjects.filter((s) => {
     if (cycleFilter !== "all" && s.cycle !== cycleFilter) return false;
@@ -1132,7 +639,7 @@ function SubjectsSubTab({ year }: { year: AcademicYear }) {
       return (
         s.name.toLowerCase().includes(q) ||
         s.code.toLowerCase().includes(q) ||
-        (s.teacherName ?? "").toLowerCase().includes(q)
+        assignmentsFor(s.id).allTeachersForSubject.join(" ").toLowerCase().includes(q)
       );
     }
     return true;
@@ -1173,15 +680,7 @@ function SubjectsSubTab({ year }: { year: AcademicYear }) {
       ) : (
         <div className="space-y-1.5 max-h-[400px] overflow-y-auto">
           {filtered.map((s) => {
-            const subjectAssignments = assignments.filter(
-              (a) => a.subjectId === s.id,
-            );
-            const allTeachersForSubject = subjectAssignments
-              .map((a) => {
-                const t = teachers.find((t) => t.id === a.teacherId);
-                return t ? `${t.firstName} ${t.lastName}` : null;
-              })
-              .filter(Boolean);
+            const {subjectAssignments, allTeachersForSubject} = assignmentsFor(s.id);
             return (
               <div
                 key={s.id}
@@ -1213,10 +712,10 @@ function SubjectsSubTab({ year }: { year: AcademicYear }) {
                   </p>
                 </div>
                 <div className="flex flex-col items-end gap-1 shrink-0">
-                  {s.teacherId ? (
+                  {subjectAssignments.length > 0 && subjectAssignments.every(a => a.teacherId) ? (
                     <StatusChip label="Assignée" tone="success" />
                   ) : (
-                    <StatusChip label="Sans prof" tone="danger" />
+                    <StatusChip label={allTeachersForSubject.length ? "Partielle" : "Sans enseignant"} tone="warning" />
                   )}
                   <span className="text-[10px] text-muted-foreground">
                     {subjectAssignments.length} assignation(s)

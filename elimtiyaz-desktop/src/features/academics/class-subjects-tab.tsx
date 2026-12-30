@@ -1,3 +1,4 @@
+import { classProgram, teacherDirectory } from "../../domain/calc/academics/teaching";
 import { templateFor, matchesDiscipline } from "../../domain/model/school-followup";
 // ============================================================================
 // FILE: src/features/academics/class-subjects-tab.tsx
@@ -66,70 +67,19 @@ export function ClassSubjectsTab({ classId, readOnly = false }: { classId: strin
     [],
   );
   const model = cls && templateFor(cls);
-  const levelSubjects = cls
-    ? allSubjects.filter((s) => s.level === (cls.level as AcademicLevel) ||
-        subjectConfigurations.some(c => c.isActive && c.subjectId === s.id &&
-          c.academicYearId === cls.academicYearId && c.academicLevelId === cls.academicLevelId &&
-          c.direction === "general"))
-    : allSubjects;
-
-  // SCHED-117: the level's contextual program (ADR-018 configurations) —
-  // displayed in the promised « programme du niveau » empty case so the
-  // clerk sees what the level follows; the SAME rows prefill the modal.
-  const levelProgram = useMemo(() => {
-    if (!cls) return [];
-    return subjectConfigurations
-      .filter(
-        (c) =>
-          c.academicLevelId === cls.academicLevelId &&
-          c.academicYearId === cls.academicYearId &&
-          c.isActive &&
-          c.direction === "general",
-      )
-      .map((c) => {
-        const subject = allSubjects.find((s) => s.id === c.subjectId);
-        return subject
-          ? { subject, weeklyHours: c.weeklyHours, coefficient: c.coefficient }
-          : null;
-      })
-      .filter(
-        (r): r is { subject: Subject; weeklyHours: number | null; coefficient: number } =>
-          r !== null,
-      )
-      .sort((a, b) => a.subject.name.localeCompare(b.subject.name, "fr"));
-  }, [cls, subjectConfigurations, allSubjects]);
-
-  // Combine Personnel with category=teacher and registered Teacher profiles
-  const eligibleTeachers = useMemo(() => {
-    const list: Array<{ id: string; name: string }> = [];
-    const seenIds = new Set<string>();
-
-    personnel
-      .filter((p) => p.staffCategory === "teacher" || p.roleId === "teacher")
-      .forEach((p) => {
-        seenIds.add(p.id);
-        list.push({ id: p.id, name: `${p.firstName} ${p.lastName}` });
-      });
-
-    teachers.forEach((t) => {
-      if (!seenIds.has(t.personnelId) && !seenIds.has(t.id)) {
-        seenIds.add(t.id);
-        list.push({
-          id: t.personnelId || t.id,
-          name: `${t.firstName} ${t.lastName}`,
-        });
-      }
-    });
-
-    return list;
-  }, [personnel, teachers]);
+  const program = cls ? classProgram(cls, allSubjects, subjectConfigurations) : [];
+  const levelSubjects = program.filter(row => !classSubjects.some(a => a.subjectId === row.subject.id));
+  const levelProgram = program.filter(row => row.source === "configuration")
+    .sort((a,b) => a.subject.name.localeCompare(b.subject.name, "fr"));
+  const eligibleTeachers = teacherDirectory(personnel, teachers, cls?.academicYearId)
+    .filter(t => t.status === "active");
 
   async function assign() {
-    if (!subjectId) {
+    if (!levelSubjects.some(row => row.subject.id === subjectId) || (teacherId && !eligibleTeachers.some(t => t.id === teacherId))) {
       setAlert({
         tone: "warning",
         title: "Sélection requise",
-        description: "Choisissez une matière.",
+        description: "Vérifiez la matière disponible et l’enseignant actif.",
       });
       return;
     }
@@ -162,6 +112,7 @@ export function ClassSubjectsTab({ classId, readOnly = false }: { classId: strin
           configurations: subjectConfigurations,
           academicLevelId: cls?.academicLevelId ?? null,
           academicYearId: cls?.academicYearId ?? null,
+          direction: cls?.filiereCode || "general",
         }).coefficient,
     });
 
@@ -340,29 +291,18 @@ export function ClassSubjectsTab({ classId, readOnly = false }: { classId: strin
               value={subjectId}
               onValueChange={(v) => {
                 setSubjectId(v);
-                const s = allSubjects.find((sub) => sub.id === v);
-                // SCHED-117: prefill heures + coefficient from the contextual
-                // level/year configuration (the canonical resolver); 2 h and
-                // the legacy coefficient remain only the no-context defaults.
-                const resolved = s
-                  ? resolveSubjectConfiguration({
-                      subject: s,
-                      configurations: subjectConfigurations,
-                      academicLevelId: cls?.academicLevelId ?? null,
-                      academicYearId: cls?.academicYearId ?? null,
-                    })
-                  : null;
+                const resolved = levelSubjects.find(row => row.subject.id === v);
                 setWeeklyHours(resolved?.weeklyHours ?? 2);
-                setCoefficient(resolved?.coefficient ?? s?.coefficient ?? 1);
+                setCoefficient(resolved?.coefficient ?? 1);
               }}
             >
               <SelectTrigger>
                 <SelectValue placeholder="Sélectionner une matière…" />
               </SelectTrigger>
               <SelectContent>
-                {levelSubjects.map((s) => (
+                {levelSubjects.map(({subject: s, coefficient}) => (
                   <SelectItem key={s.id} value={s.id}>
-                    {s.name} ({s.code}) · coef {s.coefficient}
+                    {s.name} ({s.code}) · coef {coefficient}
                     {model && !model.warning && model.subjects.some(d => d !== "ESP" && matchesDiscipline(s,d)) && " · Suivi lycée"}
                   </SelectItem>
                 ))}

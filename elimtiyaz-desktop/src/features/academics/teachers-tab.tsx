@@ -2,7 +2,7 @@
 // FILE: src/features/academics/teachers-tab.tsx
 // ============================================================================
 import { useState, useMemo } from "react";
-import { Users, Plus, Search, UserCheck, School, BookOpen } from "lucide-react";
+import { Plus, Search, UserCheck, School, BookOpen } from "lucide-react";
 import { Card, CardContent } from "../../shared/ui/card";
 import { Button } from "../../shared/ui/button";
 import { Badge } from "../../shared/ui/badge";
@@ -19,38 +19,42 @@ import { UnifiedModal } from "../../shared/ui/unified-modal";
 import { StatusChip } from "../../shared/ui/status-chip";
 import { useRepositories } from "../../app/providers/repository-provider";
 import { useObservable } from "../../shared/hooks/use-observable";
-import { resolveSubjectConfiguration } from "../../domain/calc/academics/subject-config";
+import { classProgram, teacherDirectory, teachingLoads } from "../../domain/calc/academics/teaching";
+import type { AcademicYear } from "../../domain/model/academic";
+import { STAFF_CATEGORY_LABELS_FR } from "../../domain/model/personnel";
+import { can } from "../../core/rbac/session";
+import { Permission } from "../../core/rbac/permissions";
 import { useToast } from "../../app/providers/toast-provider";
 import { useAuth } from "../../app/providers/auth-provider";
-import { useCurrentAcademicYear } from "./hooks/use-current-academic-year";
+
 import {
   GRADE_LEVEL_LABELS_FR,
   LEVEL_LABELS_FR,
 } from "../../domain/model/student";
 import { TEACHER_STATUS_LABELS_FR } from "../../domain/model/teacher";
 
-interface TeacherRow {
-  id: string;
-  personnelId: string;
-  firstName: string;
-  lastName: string;
-  code: string;
-  position: string;
-  status: string;
-  maxWeeklyHours: number;
-  homeroomClasses: string[];
-  subjectClasses: Array<{ className: string; subjectName: string }>;
+type TeacherRow = ReturnType<typeof teachingLoads>[number];
+
+export function TeachersTab({ year }: { year?: AcademicYear }) {
+  const repos = useRepositories();
+  const years = useObservable(() => repos.academicYears.observeAll(), []);
+  const selected = years.find(y => year ? y.id === year.id : y.isCurrent && !y.isArchived);
+  if (!selected) return <p className="p-4 text-sm">Aucune année scolaire active.</p>;
+  return <YearTeachers key={selected.id} currentYear={selected} />;
 }
 
-export function TeachersTab({ canManage }: { canManage: boolean }) {
+function YearTeachers({ currentYear }: { currentYear: AcademicYear }) {
   const repos = useRepositories();
   const toast = useToast();
   const { session } = useAuth();
-  const currentYear = useCurrentAcademicYear();
+  const canManage = !currentYear.isArchived && can(session, Permission.ManageClasses);
+  const canRegister = canManage && can(session, Permission.ManagePersonnel);
+  const [status, setStatus] = useState("all");
+  const assignments = useObservable(() => repos.subjects.observeAllClassSubjects(), []);
 
   const personnel = useObservable(() => repos.personnel.observe(), []) ?? [];
   const teachers = useObservable(() => repos.teachers.observe(), []) ?? [];
-  const classes = useObservable(() => repos.classes.observe(), []) ?? [];
+  const allClasses = useObservable(() => repos.classes.observe(), []) ?? [];
   const allSubjects = useObservable(() => repos.subjects.observe(), []) ?? [];
 
   // T-345 (MATIERE-500/ADR-018): the context configurations.
@@ -71,85 +75,38 @@ export function TeachersTab({ canManage }: { canManage: boolean }) {
   const [addTeacherModalOpen, setAddTeacherModalOpen] = useState(false);
   const [selectedPersonnelId, setSelectedPersonnelId] = useState("");
 
-  const teacherRows = useMemo<TeacherRow[]>(() => {
-    const list: TeacherRow[] = [];
-    const seenPersonnelIds = new Set<string>();
-
-    personnel
-      .filter((p) => p.staffCategory === "teacher" || p.roleId === "teacher")
-      .forEach((p) => {
-        seenPersonnelIds.add(p.id);
-        const tRecord = teachers.find((t) => t.personnelId === p.id);
-
-        const homeroomClasses = classes
-          .filter(
-            (c) =>
-              c.homeroomTeacherId === p.id ||
-              (tRecord && c.homeroomTeacherId === tRecord.id),
-          )
-          .map((c) => c.name);
-
-        list.push({
-          id: tRecord?.id || p.id,
-          personnelId: p.id,
-          firstName: p.firstName,
-          lastName: p.lastName,
-          code: tRecord?.code || `ENS-${p.id.slice(-4).toUpperCase()}`,
-          position: p.position || "Enseignant",
-          status: tRecord?.status || p.status,
-          maxWeeklyHours: tRecord?.maxWeeklyHours || p.weeklyHoursTarget || 18,
-          homeroomClasses,
-          subjectClasses: [],
-        });
-      });
-
-    teachers.forEach((t) => {
-      if (!seenPersonnelIds.has(t.personnelId)) {
-        seenPersonnelIds.add(t.personnelId);
-        const homeroomClasses = classes
-          .filter(
-            (c) =>
-              c.homeroomTeacherId === t.personnelId ||
-              c.homeroomTeacherId === t.id,
-          )
-          .map((c) => c.name);
-
-        list.push({
-          id: t.id,
-          personnelId: t.personnelId,
-          firstName: t.firstName,
-          lastName: t.lastName,
-          code: t.code,
-          position: "Enseignant",
-          status: t.status,
-          maxWeeklyHours: t.maxWeeklyHours,
-          homeroomClasses,
-          subjectClasses: [],
-        });
-      }
-    });
-
-    return list;
-  }, [personnel, teachers, classes]);
-
+  const classes = useMemo(() => allClasses.filter(c => c.academicYearId === currentYear.id), [allClasses, currentYear.id]);
+  const teacherRows = useMemo(() => teachingLoads(teacherDirectory(personnel, teachers, currentYear.id),
+    classes, assignments, allSubjects), [personnel, teachers, currentYear.id, classes, assignments, allSubjects]);
+  const annual = repos.teachers.registrationMode === "annual";
+  const candidates = personnel.filter(p => p.status === "active" && (annual
+    ? p.staffCategory === "teacher" && !teacherRows.some(t => t.id === p.id && t.profileId)
+    : p.staffCategory !== "teacher" && !teachers.some(t => t.personnelId === p.id)));
+  const targetClass = classes.find(c => c.id === selectedClassId && c.isActive);
+  const program = targetClass ? classProgram(targetClass, allSubjects, subjectConfigurations) : [];
+  const existing = assignments.filter(a => a.classId === selectedClassId);
   const filtered = teacherRows.filter((t) => {
+    if (status !== "all" && t.status !== status) return false;
     if (!search.trim()) return true;
     const q = search.toLowerCase();
     return (
       `${t.firstName} ${t.lastName}`.toLowerCase().includes(q) ||
       t.code.toLowerCase().includes(q) ||
+      t.subjectClasses.some(a => [a.className, a.subjectName].join(" ").toLowerCase().includes(q)) ||
       t.homeroomClasses.join(" ").toLowerCase().includes(q)
     );
   });
 
   async function handleAssignSubmit() {
     if (!assignModalTarget || !selectedClassId || !session) return;
-    const targetClass = classes.find((c) => c.id === selectedClassId);
-    if (!targetClass) return;
+    if (!canManage || !targetClass || !teacherRows.some(t => t.id === assignModalTarget.id && t.status === "active")) {
+      toast.showWarning("Affectation impossible", "Vérifiez la classe et le statut de l’enseignant.");
+      return;
+    }
 
     if (assignmentType === "homeroom") {
       const result = await repos.classes.updateClass(targetClass.id, {
-        homeroomTeacherId: assignModalTarget.personnelId,
+        homeroomTeacherId: assignModalTarget.id,
         homeroomTeacherName: `${assignModalTarget.firstName} ${assignModalTarget.lastName}`,
       });
 
@@ -168,24 +125,19 @@ export function TeachersTab({ canManage }: { canManage: boolean }) {
         toast.showWarning("Sélection requise", "Veuillez choisir une matière.");
         return;
       }
-      const subj = allSubjects.find((s) => s.id === selectedSubjectId);
-      // SCHED-117: the contextual level/year weekly hours are the default —
-      // the SAME canonical resolution (ADR-018) already used for the
-      // coefficient; 2 remains only the no-context fallback.
-      const resolved = resolveSubjectConfiguration({
-        subject: subj,
-        configurations: subjectConfigurations,
-        academicLevelId: targetClass?.academicLevelId ?? null,
-        academicYearId: targetClass?.academicYearId ?? null,
-      });
-      const result = await repos.subjects.assignSubjectToClass({
-        classId: targetClass.id,
-        subjectId: selectedSubjectId,
-        teacherId: assignModalTarget.personnelId,
-        teacherName: `${assignModalTarget.firstName} ${assignModalTarget.lastName}`,
-        weeklyHours: resolved.weeklyHours ?? 2,
-        coefficient: resolved.coefficient,
-      });
+      const resolved = program.find(row => row.subject.id === selectedSubjectId);
+      if (!resolved) return;
+      const subj = resolved.subject;
+      const previous = existing.find(a => a.subjectId === selectedSubjectId);
+      const teacher = { teacherId: assignModalTarget.id, teacherName: assignModalTarget.name };
+      const result = previous
+        ? await repos.subjects.updateAssignmentResources(previous, {
+            ...teacher, requiredRoomType: previous.requiredRoomType,
+          })
+        : await repos.subjects.assignSubjectToClass({
+            ...teacher, classId: targetClass.id, subjectId: selectedSubjectId,
+            weeklyHours: resolved.weeklyHours ?? 2, coefficient: resolved.coefficient,
+          });
 
       if (result.ok) {
         toast.showSuccess(
@@ -203,8 +155,8 @@ export function TeachersTab({ canManage }: { canManage: boolean }) {
 
   async function handleAddTeacherSubmit() {
     if (!selectedPersonnelId || !session) return;
-    const p = personnel.find((pers) => pers.id === selectedPersonnelId);
-    if (!p) return;
+    const p = candidates.find((pers) => pers.id === selectedPersonnelId);
+    if (!p || !canRegister) return;
 
     // T-408 (ACAD-509): no synthetic year context — a missing current year
     // blocks teacher registration with a clean error instead of fabricating
@@ -243,10 +195,17 @@ export function TeachersTab({ canManage }: { canManage: boolean }) {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="school-register space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="font-semibold text-sm">Affectations · {currentYear.code}</h3>
+        <select aria-label="Statut des enseignants" className="bg-muted rounded-lg px-3 py-2 text-xs" value={status} onChange={e => setStatus(e.target.value)}>
+          <option value="all">Tous les statuts</option>
+          {Object.entries(TEACHER_STATUS_LABELS_FR).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </select>
+      </div>
       <Card className="border-0 shadow-sm">
         <CardContent className="p-3 flex items-center justify-between gap-3 flex-wrap">
-          <div className="relative flex-1 min-w-[240px]">
+          <div className="relative flex-1 min-w-0 basis-52">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
               value={search}
@@ -256,14 +215,14 @@ export function TeachersTab({ canManage }: { canManage: boolean }) {
             />
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-muted-foreground font-mono">
               {filtered.length} enseignant(s) au total
             </span>
-            {canManage && (
+            {canRegister && candidates.length > 0 && (
               <Button
                 size="sm"
-                onClick={() => setAddTeacherModalOpen(true)}
+                onClick={() => { setSelectedPersonnelId(""); setAddTeacherModalOpen(true); }}
                 className="h-8 text-xs"
               >
                 <Plus className="h-3.5 w-3.5 mr-1" />
@@ -277,27 +236,26 @@ export function TeachersTab({ canManage }: { canManage: boolean }) {
       {filtered.length === 0 ? (
         <Card className="border-0 shadow-sm">
           <CardContent className="py-12 text-center text-sm text-muted-foreground">
-            Aucun enseignant trouvé. Cliquez sur « Ajouter un enseignant » pour
-            enregistrer un membre du personnel comme enseignant.
+            Aucun enseignant ne correspond à cette sélection.
           </CardContent>
         </Card>
       ) : (
-        <div className="grid gap-3 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))]">
           {filtered.map((t) => (
             <Card
               key={t.id}
-              className="p-4 space-y-3 border-0 shadow-sm hover:shadow-md transition-colors"
+              className="min-w-0 break-words p-4 space-y-3 border-0 shadow-sm hover:shadow-md transition-colors"
             >
               <div className="flex items-start justify-between gap-2">
-                <div>
+                <div className="min-w-0">
                   <h3 className="text-sm font-bold text-foreground">
-                    {t.firstName} {t.lastName}
+                    <bdi dir="auto">{t.name}</bdi>
                   </h3>
                   <p className="text-xs text-muted-foreground">{t.position}</p>
                 </div>
-                <Badge variant="outline" className="text-[10px] font-mono">
+                {t.code && <Badge variant="outline" className="text-[10px] font-mono">
                   {t.code}
-                </Badge>
+                </Badge>}
               </div>
 
               <div className="space-y-1 text-xs">
@@ -307,7 +265,7 @@ export function TeachersTab({ canManage }: { canManage: boolean }) {
                     <strong>Classes principales :</strong>{" "}
                     {t.homeroomClasses.length > 0 ? (
                       <span className="text-foreground font-medium">
-                        {t.homeroomClasses.join(", ")}
+                        <bdi>{t.homeroomClasses.join(", ")}</bdi>
                       </span>
                     ) : (
                       "Non assigné"
@@ -316,22 +274,34 @@ export function TeachersTab({ canManage }: { canManage: boolean }) {
                 </div>
               </div>
 
-              <div className="pt-2 border-t border-border/50 flex items-center justify-between">
+              <div className="rounded-xl bg-muted/50 p-3 text-xs space-y-2">
+                <p className="flex gap-2 items-center font-medium"><BookOpen className="size-4 text-primary" />
+                  {t.subjectClasses.reduce((sum, a) => sum + a.hours, 0)} h de cours / semaine
+                  {t.maxWeeklyHours > 0 && <span className="text-muted-foreground">· max. {t.maxWeeklyHours} h</span>}
+                </p>
+                {t.subjectClasses.map(a => <div key={a.id} className="flex justify-between gap-2">
+                  <span><bdi>{a.className}</bdi> · <bdi>{a.subjectName}</bdi></span>
+                  <span className="shrink-0">{a.hours} h</span>
+                </div>)}
+              </div>
+              <div className="pt-2 flex flex-wrap gap-2 items-center justify-between">
                 <StatusChip
                   label={
                     TEACHER_STATUS_LABELS_FR[
                       t.status as keyof typeof TEACHER_STATUS_LABELS_FR
                     ] ?? "Actif"
                   }
-                  tone="success"
+                  tone={t.status === "active" ? "success" : t.status === "on_leave" ? "warning" : "neutral"}
                 />
-                {canManage && (
+                {canManage && t.status === "active" && (
                   <Button
                     size="sm"
                     variant="outline"
                     className="h-7 text-xs"
                     onClick={() => {
                       setAssignModalTarget(t);
+                      setAssignmentType("homeroom");
+                      setSelectedSubjectId("");
                       setSelectedClassId("");
                     }}
                   >
@@ -381,13 +351,13 @@ export function TeachersTab({ canManage }: { canManage: boolean }) {
             <FormField label="Classe à assigner" required>
               <Select
                 value={selectedClassId}
-                onValueChange={setSelectedClassId}
+                onValueChange={id => { setSelectedClassId(id); setSelectedSubjectId(""); }}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="Choisir une classe…" />
                 </SelectTrigger>
                 <SelectContent>
-                  {classes.map((c) => (
+                  {classes.filter(c => c.isActive).map((c) => (
                     <SelectItem key={c.id} value={c.id}>
                       {c.name} ({LEVEL_LABELS_FR[c.level]} -{" "}
                       {GRADE_LEVEL_LABELS_FR[c.gradeCode]})
@@ -407,11 +377,13 @@ export function TeachersTab({ canManage }: { canManage: boolean }) {
                     <SelectValue placeholder="Choisir la matière…" />
                   </SelectTrigger>
                   <SelectContent>
-                    {allSubjects.map((s) => (
-                      <SelectItem key={s.id} value={s.id}>
-                        {s.name} ({s.code}) · Coef. {s.coefficient}
-                      </SelectItem>
-                    ))}
+                    {program.map(({subject: s, coefficient}) => {
+                      const row = existing.find(a => a.subjectId === s.id);
+                      return <SelectItem key={s.id} value={s.id}>
+                        <bdi>{s.name}</bdi> · Coef. {row?.coefficient ?? coefficient}
+                        {row?.teacherId && row.teacherId !== assignModalTarget.id && " · Remplacer " + (row.teacherName || "l’enseignant")}
+                      </SelectItem>;
+                    })}
                   </SelectContent>
                 </Select>
               </FormField>
@@ -429,7 +401,8 @@ export function TeachersTab({ canManage }: { canManage: boolean }) {
           icon={Plus}
           iconTone="primary"
           title="Ajouter un enseignant"
-          description="Sélectionnez un membre du personnel pour lui créer un profil enseignant."
+          description={annual ? "Créer le profil annuel d’un enseignant du personnel."
+            : "Le collaborateur passera dans la catégorie Enseignants pour toutes les années."}
           submitLabel="Créer le profil enseignant"
           onSubmit={handleAddTeacherSubmit}
         >
@@ -443,10 +416,10 @@ export function TeachersTab({ canManage }: { canManage: boolean }) {
                   <SelectValue placeholder="Sélectionner un collaborateur…" />
                 </SelectTrigger>
                 <SelectContent>
-                  {personnel.map((p) => (
+                  {candidates.map((p) => (
                     <SelectItem key={p.id} value={p.id}>
                       {p.firstName} {p.lastName} (
-                      {p.position || p.staffCategory})
+                      {p.position || STAFF_CATEGORY_LABELS_FR[p.staffCategory]})
                     </SelectItem>
                   ))}
                 </SelectContent>

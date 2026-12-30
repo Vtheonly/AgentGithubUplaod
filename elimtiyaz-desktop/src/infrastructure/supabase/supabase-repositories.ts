@@ -435,7 +435,7 @@ export function getSupabaseRepositories(): Repositories {
   // mockRepositories even in Supabase mode — "Ajouter un enseignant"
   // validated against the MOCK personnel store (live uuids rejected) and
   // never persisted anything.
-  const teachers = new SupabaseTeacherRepository(client);
+  const teachers = new SupabaseTeacherRepository(client, () => personnel.refresh());
 
   // T-448 (UI-326) — the DEDICATED dashboard-layout store (migration
   // 0134): RLS-scoped SELECT/DELETE + the save_dashboard_layout RPC (the

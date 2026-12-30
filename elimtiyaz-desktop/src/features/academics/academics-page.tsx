@@ -1,3 +1,5 @@
+import { teacherDirectory } from "../../domain/calc/academics/teaching";
+import { useCurrentAcademicYear } from "./hooks/use-current-academic-year";
 // ============================================================================
 // FILE: src/features/academics/academics-page.tsx
 // ============================================================================
@@ -147,11 +149,9 @@ export function AcademicsPage() {
     };
   }, [session]);
 
-  const teacherCount = useMemo(() => {
-    return personnel.filter(
-      (p) => p.staffCategory === "teacher" || p.roleId === "teacher",
-    ).length;
-  }, [personnel]);
+  const teachers = useObservable(() => repos.teachers.observe(), []);
+  const currentYear = useCurrentAcademicYear();
+  const teacherCount = teacherDirectory(personnel, teachers, currentYear.id).length;
 
   const tabs = useMemo(() => {
     const list: Array<{
@@ -374,7 +374,7 @@ export function AcademicsPage() {
         </PageTabContent>
 
         <PageTabContent value="teachers">
-          <TeachersTab canManage={canObj.manageClasses} />
+          <TeachersTab />
         </PageTabContent>
 
         <PageTabContent value="school_years">

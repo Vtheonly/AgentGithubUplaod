@@ -45,3 +45,16 @@ export function belongsToClass(s: Student, cls: AcademicClass) {
   return s.tenantId === cls.tenantId && (s.classId === cls.id ||
     !!s.academicHistory?.some(h => h.classId === cls.id && h.academicYear === cls.academicYear));
 }
+
+// Never attach a pupil's current teacher to a different school year. During
+// transfers, marks alone can identify a class only when they agree.
+export function pupilYearClass(student: Student, year: string, classes: readonly AcademicClass[],
+  assessments: readonly Assessment[]) {
+  const groups = classes.filter(c => c.tenantId === student.tenantId && c.academicYear === year);
+  const history = student.academicHistory?.find(h => h.academicYear === year);
+  if (history?.classId) return groups.find(c => c.id === history.classId);
+  const current = groups.find(c => c.id === student.classId);
+  if (!history && current) return current;
+  const ids = new Set(pupilYearMarks(assessments, student.id, year).map(a => a.classId).filter(Boolean));
+  return ids.size === 1 ? groups.find(c => ids.has(c.id)) : undefined;
+}

@@ -573,6 +573,7 @@ export class SupabaseSubjectRepository implements SubjectRepository {
     const { data } = await this.client
       .from("class_subjects")
       .select("*")
+      .eq("is_active", true)
       .order("created_at", { ascending: true });
 
     if (data) {
@@ -698,7 +699,7 @@ export class SupabaseSubjectRepository implements SubjectRepository {
   async assignSubjectToClass(
     input: Omit<ClassSubject, "id">,
   ): Promise<Result<ClassSubject>> {
-    if (!isUuid(input.classId) || !isUuid(input.subjectId)) {
+    if (!isUuid(input.classId) || !isUuid(input.subjectId) || (input.teacherId != null && !isUuid(input.teacherId))) {
       return Err(
         Errors.validation(
           "L'assignation matière-classe nécessite des identifiants Supabase valides.",

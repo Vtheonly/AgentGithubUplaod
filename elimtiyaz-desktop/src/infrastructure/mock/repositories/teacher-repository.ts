@@ -47,6 +47,7 @@ function genId(prefix: string): string {
 }
 
 export class MockTeacherRepository implements TeacherRepository {
+  readonly registrationMode = "annual";
   // ---- Teacher CRUD ----
   observe(): Observable<Teacher[]> {
     return store.teachers$;
@@ -88,7 +89,7 @@ export class MockTeacherRepository implements TeacherRepository {
 
     // Check personnel exists and is a teacher
     const personnel = store.personnel.find((p) => p.id === input.personnelId);
-    const personnelIsTeacher = !!personnel && personnel.staffCategory === "teacher";
+    const personnelIsTeacher = !!personnel && personnel.status === "active" && personnel.staffCategory === "teacher";
     const canCreate = canCreateTeacher(!!personnel, personnelIsTeacher);
     if (!canCreate.isValid) {
       return Err(Errors.validation(canCreate.errors.join(" "), canCreate.errors.join(" ")));

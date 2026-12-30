@@ -1,3 +1,4 @@
+import { activeTeachingStaff } from "../../../domain/calc/academics/teaching";
 // ============================================================================
 // FILE: src/features/academics/placement/create-section-dialog.tsx
 // ============================================================================
@@ -69,7 +70,7 @@ export function CreateSectionDialog({
   const [specialiteCode, setSpecialiteCode] = useState("");
 
   const teachers = personnel.filter(
-    (p) => p.staffCategory === "teacher" || p.roleId === "teacher",
+    activeTeachingStaff,
   );
 
   // T-401: the canonical catalog for this grade — never a page-local list.

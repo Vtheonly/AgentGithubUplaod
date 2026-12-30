@@ -103,7 +103,9 @@ export class SupabaseTeacherRepository implements TeacherRepository {
   private readonly yearCodes = new Map<string, string>();
   private loaded = false;
 
-  constructor(private readonly client: SupabaseClient) {
+  readonly registrationMode = "personnel";
+
+  constructor(private readonly client: SupabaseClient, private readonly refreshPersonnel?: () => Promise<void>) {
     void this.refreshAll();
   }
 
@@ -181,6 +183,9 @@ export class SupabaseTeacherRepository implements TeacherRepository {
       .from("personnel")
       .select("id, personnel_code, first_name, last_name, staff_category, is_active, position")
       .eq("id", input.personnelId)
+      .eq("tenant_id", tenantId)
+      .eq("is_active", true)
+      .is("deleted_at", null)
       .maybeSingle();
     if (fetchError) return Err(supabaseErrorToAppError(fetchError));
     if (!existing) {
@@ -191,17 +196,20 @@ export class SupabaseTeacherRepository implements TeacherRepository {
 
     // The canonical registration: flag the person as teaching staff.
     // Idempotent — re-registering an already-teaching member is a no-op.
-    if (existing.staff_category !== "teaching" || !existing.is_active) {
+    if (existing.staff_category !== "teaching") {
       const patch: Record<string, unknown> = {
         staff_category: "teaching",
         updated_at: new Date().toISOString(),
       };
-      if (!existing.is_active) patch.is_active = true;
       if (!existing.position) patch.position = "Enseignant";
       const { data: updated, error: updateError } = await this.client
         .from("personnel")
         .update(patch)
         .eq("id", input.personnelId)
+        .eq("tenant_id", tenantId)
+        .eq("is_active", true)
+        .eq("staff_category", existing.staff_category)
+        .is("deleted_at", null)
         .select("id, personnel_code, first_name, last_name, staff_category, is_active, position, created_at, updated_at, tenant_id")
         .single();
       if (updateError) return Err(supabaseErrorToAppError(updateError));
@@ -213,7 +221,7 @@ export class SupabaseTeacherRepository implements TeacherRepository {
         { after: { staff_category: "teaching", position: updated.position } },
         `Enseignant enregistré (${input.code})`,
       );
-      await this.refreshAll();
+      await Promise.all([this.refreshAll(), this.refreshPersonnel?.()]);
       const teacher = this.deriveTeacher(
         updated as unknown as PersonnelRow,
         input.academicYearId,
@@ -511,11 +519,17 @@ export class SupabaseTeacherRepository implements TeacherRepository {
   }
 
   private async refreshTeachers(): Promise<void> {
+    const tenantId = getTenantId();
+    if (!tenantId) {
+      this.teachersSubject.set([]);
+      return;
+    }
     const { data } = await this.client
       .from("personnel")
       .select(
         "id, tenant_id, personnel_code, first_name, last_name, staff_category, is_active, position, created_at, updated_at",
       )
+      .eq("tenant_id", tenantId)
       .eq("staff_category", "teaching")
       .is("deleted_at", null)
       .order("last_name");

@@ -27,6 +27,8 @@ import type {
 } from "../model/teacher";
 
 export interface TeacherRepository {
+  /** A personnel category change affects all years. A local profile is annual. */
+  readonly registrationMode?: "personnel" | "annual";
   // ---- Teacher CRUD ----
   observe(): Observable<Teacher[]>;
   observeById(id: string): Observable<Teacher | null>;

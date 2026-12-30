@@ -206,6 +206,9 @@ export class MockSubjectRepository implements SubjectRepository {
     input: Omit<ClassSubject, "id">,
   ): Promise<Result<ClassSubject>> {
     await delay(180);
+    if (store.classSubjects.some(a => a.classId === input.classId && a.subjectId === input.subjectId)) {
+      return Err(Errors.validation("Cette matière est déjà affectée à la classe."));
+    }
     const cs: ClassSubject = { ...input, id: `csj-${Date.now()}` };
     store.classSubjects = [...store.classSubjects, cs];
     store.notifyClassSubjects();

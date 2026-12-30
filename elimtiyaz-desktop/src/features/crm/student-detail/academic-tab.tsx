@@ -1,5 +1,5 @@
 import { DEFAULT_PASSING_GRADE } from "../../../domain/model/academic";
-import { pupilYearMarks, schoolPath } from "../../../domain/calc/academics/continuity";
+import { pupilYearClass, pupilYearMarks, schoolPath } from "../../../domain/calc/academics/continuity";
 import { evaluateStudentTermPerformance } from "../../../domain/calc/academics/gpa";
 /**
  * Tab 2 — Pédagogique (grade book per term + academic history + class summary).
@@ -134,11 +134,13 @@ export function AcademicTab({
   const year = availableYears.includes(selectedYear) ? selectedYear : assignedClass?.academicYear || availableYears[0];
   const yearMarks = pupilYearMarks(assessments,studentId,year);
   const yearHistory = history.find(h => h.academicYear === year);
-  const yearClass = assignedClass?.academicYear === year ? assignedClass :
-    classes.find(c => c.academicYear === year && c.id === (yearHistory?.classId ?? yearMarks[0]?.classId));
+  const yearClass = student ? pupilYearClass(student, year, classes, yearMarks) : undefined;
+  const grade = yearHistory?.gradeCode ?? yearClass?.gradeCode ?? (!year ? student?.gradeLevel : null);
+  const stream = yearHistory ? yearHistory.filiereCode : yearClass?.filiereCode ?? (!year ? student?.filiereCode : null);
+  const specialty = yearHistory ? yearHistory.specialiteCode : yearClass?.specialiteCode ?? (!year ? student?.specialiteCode : null);
   const termAssessments = yearMarks.filter(a => a.term === term);
   const gpa = evaluateStudentTermPerformance(studentId, termAssessments, subjects,
-    subjectConfigurations, undefined, {...yearClass, direction: yearClass?.filiereCode || "general"}).gpa;
+    subjectConfigurations, undefined, {...yearClass, direction: stream || "general"}).gpa;
 
   // BUG-016 (E2.6): the formula caption must DERIVE from the recipes in
   // play, not hardcode the default — a subject configured with custom
@@ -153,7 +155,7 @@ export function AcademicTab({
         const recipe = resolveSubjectConfiguration({
           subject,
           configurations: subjectConfigurations,
-          direction: yearClass?.filiereCode || "general",
+          direction: stream || "general",
           academicLevelId: yearClass?.academicLevelId ?? null,
           academicYearId: yearClass?.academicYearId ?? null,
         }).gradingRecipe;
@@ -164,7 +166,7 @@ export function AcademicTab({
           recipe.cc !== DEFAULT_GRADING_RECIPE.cc
         );
       }),
-    [termAssessments, subjects, subjectConfigurations, yearClass],
+    [termAssessments, subjects, subjectConfigurations, yearClass, stream],
   );
 
   /**
@@ -201,6 +203,10 @@ export function AcademicTab({
     }
     if (termAssessments.length === 0) {
       toast.showWarning("Aucune note", `Aucune note saisie pour ${term}.`);
+      return;
+    }
+    if (!yearHistory && !yearClass) {
+      toast.showWarning("Classe à vérifier", "Impossible de déterminer le niveau de cet élève pour cette année.");
       return;
     }
     setDownloading(true);
@@ -257,22 +263,16 @@ export function AcademicTab({
                 )}
               </div>
               <p className="text-xs text-muted-foreground">
-                {yearHistory ? GRADE_LEVEL_LABELS_FR[yearHistory.gradeCode] : student?.gradeLevel
-                  ? (GRADE_LEVEL_LABELS_FR[student.gradeLevel] ??
-                    student.gradeLevel)
-                  : student?.level
-                    ? LEVEL_LABELS_FR[student.level]
-                    : "—"}
-                {yearHistory ? (yearHistory.filiereCode ? " · "+trackLabelFr(yearHistory.filiereCode) : "") : student?.filiereCode && student.filiereCode !== "general"
-                  ? ` · ${trackLabelFr(student.filiereCode)}${student.specialiteCode ? ` — ${trackLabelFr(student.specialiteCode)}` : ""}`
-                  : ""}{" "}
+                {grade ? GRADE_LEVEL_LABELS_FR[grade] : "—"}
+                {stream && stream !== "general" ? " · " + trackLabelFr(stream) : ""}
+                {specialty ? " — " + trackLabelFr(specialty) : ""}{" "}
                 · Année scolaire {year ?? "—"}
               </p>
             </div>
 
             <Button
               size="sm"
-              disabled={!!year && !!assignedClass && assignedClass.academicYear !== year}
+              disabled={!!year && (!yearClass || yearClass.id !== assignedClass?.id)}
               onClick={handleNavigateToPedagogique}
               className="h-8 gap-1 text-xs shrink-0"
             >
@@ -286,7 +286,7 @@ export function AcademicTab({
                 Enseignant responsable :
               </span>{" "}
               <span className="font-medium text-foreground">
-                {yearClass?.homeroomTeacherName ?? "Non désigné"}
+                <bdi className="school-register">{yearClass?.homeroomTeacherName ?? "Non désigné"}</bdi>
               </span>
             </div>
             <div>

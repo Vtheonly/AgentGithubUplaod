@@ -1,3 +1,4 @@
+import { activeTeachingStaff } from "../../domain/calc/academics/teaching";
 import { schoolTemplates } from "../../domain/model/school-followup";
 // ============================================================================
 // FILE: src/features/academics/grade-levels-class-view.tsx
@@ -595,7 +596,7 @@ function CreateClassModal({
   }
 
   const teachers = personnel.filter(
-    (p) => p.staffCategory === "teacher" || p.roleId === "teacher",
+    activeTeachingStaff,
   );
 
   return (
