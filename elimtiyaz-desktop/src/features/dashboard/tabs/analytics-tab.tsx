@@ -3,7 +3,7 @@ import { inclusiveLastDay } from "../academic-year-selector";
 // FILE: elimtiyaz-desktop/src/features/dashboard/tabs/analytics-tab.tsx
 // ============================================================================
 
-import { useMemo, useState, useCallback, useEffect } from "react";
+import { useMemo, useState, useCallback, useEffect, useRef } from "react";
 import { Search, BarChart3, Gauge } from "lucide-react";
 import type { RevenuePoint, DebtByAgingBucket } from "../../../domain/model/operations";
 import type {
@@ -79,10 +79,16 @@ import { PageTabs, PageTabList, PageTab, PageTabContent } from "../../../shared/
 import { DashboardLayoutEditor, type DashboardLayoutItem } from "../dashboard-layout-editor";
 import { InfoTip } from "../components/analytics/info-tip";
 
+import { EnrollmentBreakdown } from "../components/enrollment-breakdown";
+import type { Demographics } from "./types";
+
 const ALL_METHODS: PaymentMethod[] = ["cash", "check", "transfer"];
+export type AnalyticsTarget = "students" | "monthlyRevenue" | "outstandingDebt";
 type ViewMode = "pilotage" | "diagnostic" | "charts";
 
 export interface AnalyticsTabProps {
+  initialTarget?: AnalyticsTarget;
+  demographics?: Demographics;
   revenue: RevenuePoint[];
   prevRevenue: RevenuePoint[];
   academicYear: string;
@@ -116,6 +122,8 @@ const OPERATIONAL_CONSOLE_SCOPE: ThresholdsConfigScope = {
 };
 
 export function AnalyticsTab({
+  initialTarget,
+  demographics,
   revenue,
   prevRevenue,
   academicYear,
@@ -188,7 +196,25 @@ export function AnalyticsTab({
     [],
   );
 
-  const [viewMode, setViewMode] = useState<ViewMode>("pilotage");
+  const [viewMode, setViewMode] = useState<ViewMode>(
+    initialTarget === "students" ? "diagnostic" : initialTarget === "monthlyRevenue" ? "charts" : "pilotage",
+  );
+  const panelRef = useRef<HTMLDivElement>(null);
+  // The outer tabs unmount inactive panels. Focus the requested destination once on entry.
+  useEffect(() => {
+    if (!initialTarget) return;
+    const frame = requestAnimationFrame(() => {
+      const panel = panelRef.current;
+      if (!panel) return;
+      const destination = initialTarget === "outstandingDebt"
+        ? panel.querySelector<HTMLElement>('[data-dashboard-layout-id="pilotage-debt"]') ?? panel
+        : panel;
+      destination.tabIndex = -1;
+      destination.focus({ preventScroll: true });
+      destination.scrollIntoView?.({ block: "start" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [initialTarget]);
   const [filters, setFilters] = useState<AnalyticsFilterState>(NO_ANALYTICS_FILTERS);
   const [consoleCategory, setConsoleCategory] = useState<string>("all");
 
@@ -320,6 +346,7 @@ export function AnalyticsTab({
     () => presentCategories(payments, range),
     [payments, range],
   );
+  const paymentFilters = { from: range?.from, to: range?.to, methods: [...filters.methods], categories: [...filters.categories] };
   const sliceTotal = useMemo(
     () => slice.reduce((sum, payment) => sum + payment.amount, 0),
     [slice],
@@ -377,8 +404,8 @@ export function AnalyticsTab({
 
   const inspectorSources = useMemo(() => ({
     students, parents, classes, subjects, subjectConfigurations, assessments,
-    attendance, ledger, debts: debtSummaries,
-  }), [students, parents, classes, subjects, subjectConfigurations, assessments, attendance, ledger, debtSummaries]);
+    attendance, ledger, debts: debtSummaries, periodPayments: payments,
+  }), [students, parents, classes, subjects, subjectConfigurations, assessments, attendance, ledger, debtSummaries, payments]);
   const inspection = (request: InspectRequest) => request;
 
   const pilotageItems: DashboardLayoutItem[] = [
@@ -614,7 +641,7 @@ export function AnalyticsTab({
           filteredCount={slice.length}
           filteredTotal={sliceTotal}
           totalCount={unfilteredCount}
-          headerActions={<InspectTrigger request={inspection({ domain: "revenue", title: "Encaissements filtrés", metric: "filtered_paid_revenue", sourceValue: sliceTotal, filters: { from: range?.from, to: range?.to, methods: [...filters.methods], categories: [...filters.categories] } })} />}
+          headerActions={<InspectTrigger label="Journal des encaissements" request={inspection({ domain: "revenue", title: "Journal des encaissements", metric: "filtered_paid_revenue", sourceValue: sliceTotal, filters: paymentFilters })} />}
         />
       ),
     },
@@ -633,7 +660,7 @@ export function AnalyticsTab({
         <div className="h-full space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-foreground">Statistiques descriptives</span>
-            <InspectTrigger request={inspection({ domain: "revenue", title: "Statistiques sur les paiements filtrés", metric: "payment_stats_total", sourceValue: sliceTotal, filters: { from: range?.from, to: range?.to, methods: [...filters.methods], categories: [...filters.categories] } })} />
+            <InspectTrigger request={inspection({ domain: "revenue", title: "Statistiques sur les paiements filtrés", metric: "payment_stats_total", sourceValue: sliceTotal, filters: paymentFilters })} />
           </div>
           <StatStrip slice={slice} />
         </div>
@@ -653,7 +680,7 @@ export function AnalyticsTab({
       content: (
         <MethodMixCard
           slice={slice}
-          headerActions={<InspectTrigger request={inspection({ domain: "payment-method", title: "Mix des méthodes de paiement", metric: "method_mix", sourceValue: sliceTotal })} />}
+          headerActions={<InspectTrigger request={inspection({ domain: "payment-method", title: "Mix des méthodes de paiement", metric: "method_mix", sourceValue: sliceTotal, filters: paymentFilters })} />}
         />
       ),
     },
@@ -671,7 +698,7 @@ export function AnalyticsTab({
       content: (
         <CategoryMixCard
           slice={slice}
-          headerActions={<InspectTrigger request={inspection({ domain: "payment-category", title: "Mix des catégories de paiement", metric: "category_mix", sourceValue: sliceTotal })} />}
+          headerActions={<InspectTrigger request={inspection({ domain: "payment-category", title: "Mix des catégories de paiement", metric: "category_mix", sourceValue: sliceTotal, filters: paymentFilters })} />}
         />
       ),
     },
@@ -783,7 +810,7 @@ export function AnalyticsTab({
       riskProfiles={riskProfiles}
       sourceData={inspectorSources}
     >
-      <div className="space-y-4 pb-8" data-testid="analytics-tab">
+      <div ref={panelRef} className="space-y-4 pb-8" data-testid="analytics-tab">
         <PageTabs value={viewMode} onValueChange={(value) => setViewMode(value as ViewMode)} variant="underline">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-2 min-w-0">
@@ -823,6 +850,7 @@ export function AnalyticsTab({
         </PageTabContent>
 
         <PageTabContent value="diagnostic" scrollable={false}>
+          {demographics && <EnrollmentBreakdown data={demographics} expanded={initialTarget === "students"} />}
           <DashboardLayoutEditor
             storageKey="statistics:diagnostic"
             items={diagnosticItems}

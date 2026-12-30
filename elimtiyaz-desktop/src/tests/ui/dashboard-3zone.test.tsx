@@ -404,7 +404,7 @@ describe("OverviewTab — T-243 3-zone layout", () => {
     expect(screen.queryByText("Par genre")).not.toBeInTheDocument();
   });
 
-  it("KPI cards drill into the SeeDetailsModal sub-tabs", () => {
+  it("KPI cards request the corresponding analytics destination", () => {
     const onDrillDown = vi.fn();
     render(
       <MemoryRouter>

@@ -110,6 +110,7 @@ function useInspectionSource<T>(provided: T | undefined, factory: () => import("
 }
 
 export type InspectorSourceData = Partial<Omit<LineageInput, "academicYear" | "range" | "riskProfiles">> & {
+  periodPayments?: LineageInput["payments"];
   subjects?: readonly import("../../../../domain/model/academic").Subject[];
   subjectConfigurations?: readonly import("../../../../domain/model/academic").SubjectConfiguration[];
 };
@@ -228,14 +229,18 @@ export function DataInspectorProvider({
       ),
     [range?.from, range?.to],
   );
-  const payments = useInspectionSource(sourceData?.payments, () => repos.payments.observe(), [repos.payments]);
+  const [request, setRequest] = useState<InspectRequest | null>(null);
+  // The comparison with last year alone needs receipts outside the selected period.
+  const currentPayments = request?.metric === "previous_year_revenue" ? undefined : sourceData?.periodPayments;
+  const payments = useInspectionSource(currentPayments ?? sourceData?.payments, () => repos.payments.observe(), [repos.payments]);
   const installments = useInspectionSource(sourceData?.installments, () => repos.installments.observe(), [repos.installments]);
   const debts = useInspectionSource(sourceData?.debts, () => repos.debt.observeSummary(), [repos.debt]);
   const ledger = useInspectionSource(sourceData?.ledger, () => repos.ledger.observe(), [repos.ledger]);
-  const [request, setRequest] = useState<InspectRequest | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [search, setSearch] = useState("");
   const [recordsPage, setRecordsPage] = useState(0);
+  const journal = request?.metric === "filtered_paid_revenue";
+  const [sortByDate, setSortByDate] = useState(false);
   const [sortDescending, setSortDescending] = useState(true);
   // T-467 (DASH-411): the user-selected reference population — a PURE
   // RENDERING state (the resolution is never re-run on a switch: the
@@ -331,16 +336,21 @@ export function DataInspectorProvider({
           record.detail,
         ].some((value) => value.toLocaleLowerCase("fr").includes(needle));
       })
-      .sort((a, b) =>
-        sortDescending ? b.amount - a.amount : a.amount - b.amount,
-      );
-  }, [resolved, search, sortDescending]);
+      .sort((a, b) => {
+        const difference = sortByDate
+          ? Date.parse(a.date ?? "") - Date.parse(b.date ?? "")
+          : a.amount - b.amount;
+        return sortDescending ? -difference : difference;
+      });
+  }, [resolved, search, sortDescending, sortByDate]);
 
   const inspectData = useCallback((next: InspectRequest) => {
     setRecordsPage(0);
     setSearch("");
     setSortDescending(true);
-    setExpanded(false);
+    const isJournal = next.metric === "filtered_paid_revenue";
+    setSortByDate(isJournal);
+    setExpanded(isJournal);
     // T-467: the reference mode is the USER's persistent lens — it survives
     // across inspections (never reset per request; the selector stays
     // visible in every popup).
@@ -380,18 +390,22 @@ export function DataInspectorProvider({
       <UnifiedModal
         open={Boolean(request && expanded)}
         onOpenChange={(open) => {
-          if (!open) setExpanded(false);
+          if (!open) {
+            setExpanded(false);
+            if (journal) setRequest(null);
+          }
         }}
         variant="drawer"
         size="xl"
         icon={Search}
         iconTone="primary"
         title={resolved?.request.title ?? "Inspection de données"}
-        description="Retrouvez les dossiers et les opérations qui expliquent ce chiffre"
+        description={journal ? "Paiements validés · période et filtres actifs · montants en DZD" : "Retrouvez les dossiers et les opérations qui expliquent ce chiffre"}
         hideFooter
       >
         {resolved && (
           <div className="space-y-4">
+            {!journal && <>
             {/* WHAT the metric is + WHERE it is scoped */}
             <div
               className="rounded-xl border border-border/60 bg-surface-elevated/30 p-3"
@@ -611,9 +625,10 @@ export function DataInspectorProvider({
               )}
             </div>
 
+            </>}
             {/* Search / sort / export */}
             <div className="flex flex-wrap items-center gap-2">
-              <div className="relative min-w-[260px] flex-1">
+              <div className="relative min-w-0 flex-1 basis-60">
                 <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
                 <Input
                   value={search}
@@ -627,11 +642,23 @@ export function DataInspectorProvider({
                 size="sm"
                 variant="outline"
                 className="text-xs"
-                onClick={() => { setSortDescending((v) => !v); setRecordsPage(0); }}
+                onClick={() => {
+                  setSortDescending(sortByDate ? true : !sortDescending);
+                  setSortByDate(false);
+                  setRecordsPage(0);
+                }}
               >
                 <ArrowDownUp className="h-3.5 w-3.5" />
-                Montant {sortDescending ? "↓" : "↑"}
+                Montant {!sortByDate && (sortDescending ? "↓" : "↑")}
               </Button>
+              {journal && <Button size="sm" variant="outline" className="text-xs"
+                onClick={() => {
+                  setSortDescending(sortByDate ? !sortDescending : true);
+                  setSortByDate(true);
+                  setRecordsPage(0);
+                }}>
+                Date {sortByDate && (sortDescending ? "↓" : "↑")}
+              </Button>}
               <Button
                 size="sm"
                 variant="outline"
@@ -667,11 +694,11 @@ export function DataInspectorProvider({
                     <th className="px-3 py-2 text-left">Élève</th>
                     <th className="px-3 py-2 text-left">Nature</th>
                     <th className="px-3 py-2 text-right">Montant</th>
-                    <th className="px-3 py-2 text-right">Part</th>
+                    {!journal && <th className="px-3 py-2 text-right">Part</th>}
                     <th className="px-3 py-2 text-left">Date</th>
                     <th className="px-3 py-2 text-left">Référence</th>
-                    <th className="px-3 py-2 text-left">Source</th>
-                    <th className="px-3 py-2 text-left">Statut</th>
+                    {!journal && <th className="px-3 py-2 text-left">Source</th>}
+                    {!journal && <th className="px-3 py-2 text-left">Statut</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -697,7 +724,7 @@ export function DataInspectorProvider({
                               type="parent"
                               id={row.contributorKey}
                               name={row.contributorName}
-                              sub={`${row.contributorCode} · ${row.contributorPhone}`}
+                              sub={journal ? undefined : `${row.contributorCode} · ${row.contributorPhone}`}
                               showMenu={false}
                             />
                           </div>
@@ -721,35 +748,35 @@ export function DataInspectorProvider({
                             {row.categoryLabel}
                           </Badge>
                           <div className="mt-0.5 text-[10px] text-muted-foreground">
-                            {clerkDetail(row.detail)}
+                            {journal ? row.method : clerkDetail(row.detail)}
                           </div>
                         </td>
                         <td
                           className="px-3 py-2 text-right font-mono"
-                          style={{ color }}
+                          style={{ color: journal ? undefined : color }}
                         >
                           {formatDzdPlain(row.amount)}
                         </td>
-                        <td
+                        {!journal && <td
                           className="px-3 py-2 text-right font-mono"
                           style={{ color }}
                         >
                           {row.percentage.toFixed(1)}%
-                        </td>
+                        </td>}
                         <td className="px-3 py-2 whitespace-nowrap">
                           {dateLabel(row.date)}
                         </td>
                         <td className="px-3 py-2 font-mono text-[10px]">
                           {humanReference(row.reference) || "—"}
-                          <details className="mt-1 text-xs text-muted-foreground">
+                          {!journal && <details className="mt-1 text-xs text-muted-foreground">
                             <summary className="cursor-pointer">Support</summary>
                             <div className="mt-1 max-w-xs break-all">{row.sourceTable} · {row.sourceId}<br />{row.reference}<br />{row.description}<br />{row.detail}</div>
-                          </details>
+                          </details>}
                         </td>
-                        <td className="px-3 py-2 font-mono text-[10px] text-muted-foreground">
+                        {!journal && <><td className="px-3 py-2 font-mono text-[10px] text-muted-foreground">
                           {{ payments: "Paiements", installments: "Échéances", ledger_entries: "Écritures", students: "Élèves", attendance_records: "Présences", assessments: "Notes", user_profiles: "Comptes" }[row.sourceTable]}
                         </td>
-                        <td className="px-3 py-2">{row.status}</td>
+                        <td className="px-3 py-2">{row.status}</td></>}
                       </tr>
                     );
                   })}

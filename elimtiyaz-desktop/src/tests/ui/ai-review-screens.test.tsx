@@ -3,11 +3,6 @@
  *
  * Guards the 37th-session AI-review adaptations (all REAL-data derivations,
  * §15.16 discipline):
- *   - T-247 `deriveTrancheProjection` — the échéancier théorique line math
- *     (40% Sep / 30% Déc / 30% Mar from the canonical rule; 0 elsewhere).
- *   - T-247 SeeDetailsModal render — the collection-rate summary trio, the
- *     donut's REAL center total (Σ gender counts), legend callouts, the
- *     per-bucket severity badges, honest "—" when kpis are absent.
  *   - T-248/T-354 `deriveTrancheWaves` — wave grouping by the CANONICAL
  *     `trancheNumber` column (the DASH-404 fix: the live BON labels
  *     "INSCRIPTION (FI)" / "2EME TRANCHE" / "3ème TRANCHE" never matched
@@ -29,7 +24,7 @@ import { MemoryRouter } from "react-router-dom";
 import { PersonNavigationProvider } from "../../shared/navigation/person-navigation-context";
 import type { ReactNode } from "react";
 
-// jsdom has no ResizeObserver — PageTabList (used by the SeeDetailsModal and
+// jsdom has no ResizeObserver — PageTabList (used by the dashboard and
 // the financials page chrome) needs one. Local stub (the global setup stays
 // untouched — zero blast radius on the 2694-test baseline).
 beforeAll(() => {
@@ -43,9 +38,9 @@ beforeAll(() => {
 
 // Initialize i18n FIRST — useTranslation() will otherwise throw.
 import "../../i18n/i18n";
-import { deriveTrancheProjection, SeeDetailsModal } from "../../features/dashboard/see-details-modal";
+import { EnrollmentBreakdown } from "../../features/dashboard/components/enrollment-breakdown";
 import { deriveTrancheWaves } from "../../features/financials/installment-schedule-tab";
-import type { DashboardKpi, RevenuePoint } from "../../domain/model/operations";
+
 import type { Installment } from "../../domain/model/payment";
 import { GRADE_LEVELS, GRADE_LEVEL_LABELS_FR } from "../../domain/model/student";
 import { seedInstallments } from "../../infrastructure/mock/seed-data";
@@ -70,50 +65,6 @@ vi.mock("recharts", () => ({
   Tooltip: () => <div />,
   CartesianGrid: () => <div />,
 }));
-
-// ============================================================
-// T-247 — deriveTrancheProjection (pure)
-// ============================================================
-
-const REV: RevenuePoint[] = [
-  { label: "Oct", amount: 100 },
-  { label: "Nov", amount: 200 },
-  { label: "Déc", amount: 300 },
-  { label: "Jan", amount: 50 },
-  { label: "Fév", amount: 60 },
-  { label: "Mar", amount: 70 },
-];
-
-describe("T-247 — deriveTrancheProjection (échéancier théorique)", () => {
-  it("allocates 40/30/30 on the canonical months and 0 elsewhere", () => {
-    const out = deriveTrancheProjection(REV, 1_000_000);
-    const byLabel = new Map(out.map((p) => [p.label, p.targetProjection]));
-    expect(byLabel.get("Déc")).toBe(300_000);
-    expect(byLabel.get("Mar")).toBe(300_000);
-    expect(byLabel.get("Nov")).toBe(0);
-    expect(byLabel.get("Jan")).toBe(0);
-    expect(out.every((p) => p.amount === REV.find((r) => r.label === p.label)?.amount)).toBe(true);
-  });
-
-  it("projects 40% on Sep (the registration tranche month)", () => {
-    const out = deriveTrancheProjection(
-      [{ label: "Sep", amount: 400_000 }],
-      1_000_000,
-    );
-    expect(out[0].targetProjection).toBe(400_000);
-  });
-
-  it("rounds to whole DZD (no fractional money)", () => {
-    const out = deriveTrancheProjection([{ label: "Sep", amount: 0 }], 333);
-    expect(out[0].targetProjection).toBe(133); // round(333 * 0.4)
-  });
-
-  it("keeps bar amounts untouched when totalExpected is 0", () => {
-    const out = deriveTrancheProjection(REV, 0);
-    expect(out.every((p) => p.targetProjection === 0)).toBe(true);
-    expect(out[0].amount).toBe(100);
-  });
-});
 
 // ============================================================
 // T-248/T-354 — deriveTrancheWaves (pure; grouped by trancheNumber)
@@ -246,101 +197,27 @@ describe("T-248 — deriveTrancheWaves (REAL row grouping)", () => {
 });
 
 // ============================================================
-// T-247 — SeeDetailsModal render (mock charts, REAL fixture data)
-// ============================================================
-
-const KPIS: DashboardKpi = {
-  totalStudents: 389,
-  totalParents: 258,
-  totalStaff: 14,
-  monthlyRevenue: 300,
-  outstandingDebt: 700,
-  overdueAmount: 300,
-  pendingExpenses: 0,
-  attendanceRateToday: 0.94,
-  overdueAlerts: 0,
-};
-
-const MODAL_DATA = {
-  kpis: KPIS,
-  revenue: REV,
-  debtAging: [
-    { bucket: "0_30" as const, amount: 100, debtorCount: 5 },
-    { bucket: "31_60" as const, amount: 200, debtorCount: 8 },
-    { bucket: "91_180" as const, amount: 300, debtorCount: 2 },
-  ],
-  demographics: {
-    grade: [{ label: "1AP", count: 30, percent: 8 }],
-    gender: [
-      { label: "Garçons", count: 200, percent: 51 },
-      { label: "Filles", count: 189, percent: 49 },
-    ],
-    age: [],
-    capacity: [],
-  },
-  topDebtors: [],
-};
-
-describe("T-247 — SeeDetailsModal render", () => {
-  it("shows the collection-rate summary trio from REAL totals", () => {
-    render(
-      <SeeDetailsModal open onOpenChange={() => {}} initialTab="revenue" data={MODAL_DATA} />,
-    );
-    // TEST-501 repair (T-469 verification, 2026-10-03): the owner's "okay"
-    // rewrite renamed the trio — "Encaissé annuel" → "Encaissé effectif
-    // (PAID)", "Taux de recouvrement" → "Taux d'Atteinte Annuel". The REAL
-    // derivation assertions (53% from 780/1480) are unchanged.
-    expect(screen.getByText("Paiements validés")).toBeInTheDocument();
-    expect(screen.getByText("Reste à payer annuel")).toBeInTheDocument();
-    expect(screen.getByText("Taux d'Atteinte Annuel")).toBeInTheDocument();
-    // 780 collected / 1480 expected → 53%.
-    expect(screen.getByText("53%")).toBeInTheDocument();
+describe("Enrollment breakdown in student records", () => {
+  it("opens from the student KPI and counts the real gender series", () => {
+    render(<EnrollmentBreakdown expanded data={{
+      grade: [{label:"1AP", count:389, percent:100}], age:[],
+      gender:[{label:"Garçons",count:200,percent:51},{label:"Filles",count:189,percent:49}],
+    }} />);
+    expect(screen.getByText("389")).toBeVisible();
+    expect(screen.getByText("Garçons")).toBeVisible();
+    expect(screen.getByText("Filles")).toBeVisible();
+    expect(screen.getByText("1AP")).toBeVisible();
+    expect(screen.getByText("—")).toBeVisible();
   });
-
-  it("renders the échéancier théorique line when kpis exist, honest absence otherwise", () => {
-    const { rerender } = render(
-      <SeeDetailsModal open onOpenChange={() => {}} initialTab="revenue" data={MODAL_DATA} />,
-    );
-    expect(screen.getAllByTestId("recharts-line").length).toBeGreaterThan(0);
-
-    rerender(
-      <SeeDetailsModal
-        open
-        onOpenChange={() => {}}
-        initialTab="revenue"
-        data={{ ...MODAL_DATA, kpis: null }}
-      />,
-    );
-    expect(screen.queryByTestId("recharts-line")).toBeNull();
-    // The summary trio degrades to "—" without kpis.
-    expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(2);
-  });
-
-  it("donut center shows the REAL Σ gender counts (not a synthesized total)", () => {
-    render(
-      <SeeDetailsModal open onOpenChange={() => {}} initialTab="demographics" data={MODAL_DATA} />,
-    );
-    // 200 + 189 = 389 — derived from the gender series itself.
-    expect(screen.getByText("389")).toBeInTheDocument();
-    // TEST-501: the legend label lost its pre-colon space in the "okay"
-    // rewrite ("Garçons :" → "Garçons:").
-    expect(screen.getByText("Garçons:")).toBeInTheDocument();
-    expect(screen.getByText("Filles:")).toBeInTheDocument();
-  });
-
-  it("debt tab renders per-bucket severity badges", () => {
-    render(
-      <SeeDetailsModal open onOpenChange={() => {}} initialTab="debt" data={MODAL_DATA} />,
-    );
-    // TEST-501: "Normal"/"Avertissement" → "Courant"/"Relance" in the
-    // "okay" rewrite (agingSeverity's current labels).
-    expect(screen.getByText("Courant")).toBeInTheDocument();
-    expect(screen.getByText("Relance")).toBeInTheDocument();
-    expect(screen.getByText("Critique")).toBeInTheDocument();
+  it("starts collapsed on ordinary visits and exposes missing data on demand", () => {
+    render(<EnrollmentBreakdown data={{ grade:[], age:[], gender:[] }} />);
+    const trigger = screen.getByText(/Répartition des élèves/);
+    expect(trigger.closest("details")).not.toHaveAttribute("open");
+    fireEvent.click(trigger);
+    expect(screen.getAllByText("Aucune donnée")).toHaveLength(3);
   });
 });
 
-// ============================================================
 // T-249 — UnifiedPaymentModal quick-pay + change calculator
 // ============================================================
 

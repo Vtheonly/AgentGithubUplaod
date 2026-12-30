@@ -1119,12 +1119,6 @@ export const genFr = {
       DashboardCalendar: {
         k5: "Aujourd'hui"
       },
-      SeeDetailsModal: {
-        k3: "Agrégat du dashboard repository",
-        k13: "Reçu",
-        k26: "Nom",
-        k29: "Montant (DA)"
-      },
       Tabs: {
         AlertsTab: {
           k7: "Priorité",

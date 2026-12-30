@@ -1119,12 +1119,6 @@ export const genEn = {
       DashboardCalendar: {
         k5: "Today"
       },
-      SeeDetailsModal: {
-        k3: "Dashboard repository aggregate",
-        k13: "Receipt",
-        k26: "Name",
-        k29: "Amount (DA)"
-      },
       Tabs: {
         AlertsTab: {
           k7: "Priority",

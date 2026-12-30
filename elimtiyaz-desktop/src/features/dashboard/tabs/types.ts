@@ -8,9 +8,6 @@
 
 import { resolveToken } from "../../../shared/ui/dashboard-theme";
 
-/** Sub-tab identifier used by SeeDetailsModal drill-down navigation. */
-export type SeeDetailsTab = "revenue" | "demographics" | "debt" | "departments";
-
 /**
  * Demographics shape returned by `repos.dashboard.demographics()`.
  *

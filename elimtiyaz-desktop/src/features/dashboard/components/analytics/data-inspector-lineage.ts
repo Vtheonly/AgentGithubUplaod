@@ -378,12 +378,9 @@ function matchesMethodFilters(p: Payment, f: InspectRequest["filters"]): boolean
 }
 
 function matchesCategoryFilters(p: Payment, f: InspectRequest["filters"]): boolean {
-  // ADR-023: a multi-service (null-category) payment matches only when no
-  // category filter is active — it belongs to no single category.
   if (f?.category && p.category !== f.category) return false;
-  if (f?.categories && f.categories.length > 0 && p.category !== null && !f.categories.includes(p.category)) return false;
-  if (f?.categories && f.categories.length > 0 && p.category === null) return false;
-  return true;
+  // Null is the explicit multi-service selection in the financial slicer.
+  return !f?.categories?.length || f.categories.includes(p.category);
 }
 
 function methodFilterLabel(f: InspectRequest["filters"]): string {

@@ -492,13 +492,13 @@ const FR = {
   categoryMix: {
     card: {
       title: "Mix des catégories de paiement",
-      measures: "Le classement des catégories de facturation par montant encaissé.",
-      calc: "Σ par payments.category sur la tranche filtrée ; « Autres (N) » fusionne la queue au-delà du top 6.",
+      measures: "Encaissements validés, par prestation ou département, après filtrage.",
+      calc: "Scolarité regroupe frais scolaires, livres et tenues. Vie scolaire regroupe transport et cantine. Les thérapies et clubs sont séparés. Les autres paiements et les règlements mixtes restent inclus. Par prestation, les catégories après la sixième sont regroupées.",
     },
     toggle: {
       title: "Bascule Montant / Opérations",
       measures: "Le classement par montant total ou par nombre d'opérations.",
-      calc: "Même dérivation, clé de tri différente (Σ montants vs comptage).",
+      calc: "La longueur des barres représente le montant ou le nombre de paiements.",
     },
   },
   yoy: {
@@ -599,12 +599,16 @@ const FR = {
     attendance: {
       title: "Présence du jour",
       measures: "Part des pointages du jour indiquant une présence.",
+      formula: "100 \\times \\frac{P}{N}",
+      vars: "P = présences et retards, N = pointages du jour.",
       calc: "Présences et retards divisés par tous les pointages du jour. Les élèves non pointés sont exclus.",
       status: "Un tiret signale une absence de relevés. Si le taux baisse, vérifiez les appels manquants puis les absences.",
     },
     coverage: {
       title: "Recouvrement annuel",
       measures: "Part des échéances de l’année scolaire déjà réglée, même si la période affichée est plus courte.",
+      formula: "100 \\times \\frac{R}{F}",
+      vars: "R = règlements plafonnés par échéance, F = total facturé.",
       calc: "Montants réglés plafonnés à chaque échéance, divisés par le total facturé. Les paiements en attente sont exclus.",
       status: "Une baisse peut venir de nouvelles factures. Vérifiez les retards avant toute relance.",
     },
@@ -1196,13 +1200,13 @@ export const STAT_TIPS_EN: StatsTipDictionary = {
   categoryMix: {
     card: {
       title: "Payment-category mix",
-      measures: "The ranking of the billing categories by collected amount.",
-      calc: "Σ per payments.category over the filtered slice; “Other (N)” merges the tail beyond the top 6.",
+      measures: "Cleared receipts by service or department after filtering.",
+      calc: "School covers tuition, books and uniforms. School life covers transport and meals. Therapy and clubs are separate. Other and mixed payments stay included. Services beyond the first six are grouped.",
     },
     toggle: {
       title: "Amount / Operations toggle",
       measures: "The ranking by total amount or by operation count.",
-      calc: "Same derivation, a different sort key (Σ amounts vs counting).",
+      calc: "Bar length shows either amount or payment count.",
     },
   },
   yoy: {
@@ -1303,12 +1307,16 @@ export const STAT_TIPS_EN: StatsTipDictionary = {
     attendance: {
       title: "Attendance today",
       measures: "Share of today’s recorded marks.",
+      formula: "100 \\times \\frac{P}{N}",
+      vars: "P = present and late, N = all marks today.",
       calc: "Present and late divided by all marks today. Missing marks are excluded.",
       status: "A dash means no records. Check roll calls before following up.",
     },
     coverage: {
       title: "Annual collection",
       measures: "Settled share of this school year’s bills.",
+      formula: "100 \\times \\frac{R}{F}",
+      vars: "R = payments capped per installment, F = total billed.",
       calc: "Paid amounts capped per bill divided by billed amounts, excluding pending funds.",
       status: "New bills can lower this rate. Check overdue balances.",
     },
@@ -1874,13 +1882,13 @@ export const STAT_TIPS_AR: StatsTipDictionary = {
   categoryMix: {
     card: {
       title: "مزيج فئات الدفع",
-      measures: "ترتيب فئات الفوترة حسب المبلغ المحصَّل.",
-      calc: "Σ لكل payments.method على الشريحة؛ «أخرى (N)» يدمج الذيل بعد أفضل 6.",
+      measures: "الدفعات المحصلة بعد التصفية حسب الخدمة أو القسم.",
+      calc: "تشمل الدراسة الرسوم والكتب والزي، وتشمل الحياة المدرسية النقل والإطعام. تُفصل العلاجات والنوادي وتُحتسب الدفعات الأخرى والمختلطة. تُجمع الخدمات بعد أول ست فئات.",
     },
     toggle: {
       title: "مفتاح المبلغ/العمليات",
       measures: "الترتيب بالمبلغ الإجمالي أو بعدد العمليات.",
-      calc: "نفس الاشتقاق بمفتاح ترتيب مختلف (Σ مبالغ مقابل عدّ).",
+      calc: "يمثل طول الشريط المبلغ أو عدد الدفعات.",
     },
   },
   yoy: {
@@ -1981,12 +1989,16 @@ export const STAT_TIPS_AR: StatsTipDictionary = {
     attendance: {
       title: "حضور اليوم",
       measures: "نسبة الحضور المسجل اليوم.",
+      formula: "100 \\times \\frac{P}{N}",
+      vars: "P = الحضور والتأخر، N = سجلات اليوم.",
       calc: "الحاضرون والمتأخرون على مجموع سجلات اليوم دون غير المسجلين.",
       status: "الشرطة تعني غياب البيانات. راجع التسجيل قبل متابعة الغياب.",
     },
     coverage: {
       title: "التحصيل السنوي",
       measures: "نسبة المبالغ المسددة للسنة الدراسية.",
+      formula: "100 \\times \\frac{R}{F}",
+      vars: "R = المبالغ المحصلة في حدود كل قسط، F = إجمالي الفواتير.",
       calc: "المسدد في حدود كل فاتورة على مجموع الفواتير دون المدفوعات المعلقة.",
       status: "قد تنخفض النسبة عند إضافة فواتير. تحقق من المتأخرات.",
     },

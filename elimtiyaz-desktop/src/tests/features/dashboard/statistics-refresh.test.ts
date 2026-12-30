@@ -2,7 +2,7 @@ import { distinctFamilyDebt } from "../../../features/dashboard/components/analy
 import { describe, expect, it } from "vitest";
 import { computeDateRange, inclusiveLastDay } from "../../../features/dashboard/academic-year-selector";
 import { annualCoverage } from "../../../features/dashboard/components/annual-coverage";
-import { medianAgeGroup } from "../../../features/dashboard/see-details-modal";
+import { medianAgeGroup } from "../../../features/dashboard/components/enrollment-breakdown";
 import { deriveWeeklyRhythm } from "../../../features/dashboard/components/weekly-operating-rhythm";
 import { derivePaymentStats } from "../../../features/dashboard/components/analytics/analytics-derivations";
 import type { Payment, Installment } from "../../../domain/model/payment";

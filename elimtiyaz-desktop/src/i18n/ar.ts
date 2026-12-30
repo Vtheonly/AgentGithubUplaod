@@ -184,7 +184,6 @@ export const ar = {
     alerts: "تنبيهات",
     reports: "تقارير",
     analytics: "تحليلات",
-    seeDetails: "عرض التفاصيل",
     kpi: {
       totalStudents: "التلاميذ",
       totalParents: "الأولياء",

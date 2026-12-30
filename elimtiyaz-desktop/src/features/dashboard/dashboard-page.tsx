@@ -8,7 +8,6 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import {
-  ChevronRight,
   LayoutDashboard,
   FileText,
   Bell,
@@ -30,7 +29,6 @@ import {
   PageTabContent,
 } from "../../shared/layout/page-tabs";
 import { Button } from "../../shared/ui/button";
-import { SeeDetailsModal } from "./see-details-modal";
 import {
   AcademicYearSelector,
   type AcademicYearRange,
@@ -38,10 +36,9 @@ import {
   getLatestAcademicYear,
 } from "./academic-year-selector";
 import { OverviewTab } from "./tabs/overview-tab";
-import { AnalyticsTab } from "./tabs/analytics-tab";
+import { AnalyticsTab, type AnalyticsTarget } from "./tabs/analytics-tab";
 import { AlertsTab } from "./tabs/alerts-tab";
 import { ReportsTab } from "./tabs/reports-tab";
-import type { SeeDetailsTab } from "./tabs/types";
 // T-443 (DEBT-101): the ACTIVE debt-aging thresholds feeding both tabs.
 import {
   DEFAULT_DEBT_AGING_THRESHOLDS,
@@ -85,8 +82,7 @@ export function DashboardPage() {
     [academicYears],
   );
 
-  const [seeDetailsOpen, setSeeDetailsOpen] = useState(false);
-  const [seeDetailsTab, setSeeDetailsTab] = useState<SeeDetailsTab>("revenue");
+  const [target, setTarget] = useState<AnalyticsTarget>();
   const [tab, setTab] = useState<DashboardTab>("overview");
   const [alerts, setAlerts] = useState<AppNotification[]>([]);
   const unreadAlerts = useMemo(() => alerts.filter(x => !x.readAt).length, [alerts]);
@@ -181,31 +177,16 @@ export function DashboardPage() {
     return unsub;
   }, [repos.notifications, session]);
 
-  function openSeeDetails(tabName: SeeDetailsTab = "revenue") {
-    setSeeDetailsTab(tabName);
-    setSeeDetailsOpen(true);
+  function openAnalytics(next: AnalyticsTarget) {
+    setTarget(next);
+    setTab("analytics");
   }
-
-  const drillByKpi: Record<string, SeeDetailsTab> = {
-    students: "demographics",
-    parents: "demographics",
-
-    monthlyRevenue: "revenue",
-    todayRevenue: "revenue",
-    outstandingDebt: "debt",
-    overdueAlerts: "debt",
-    pendingExpenses: "debt",
-  };
-
-  const handleKpiClick = (kpi: string) => {
-    const target = drillByKpi[kpi];
-    if (target) openSeeDetails(target);
-  };
 
   const layoutSupported = tab === "overview" || tab === "analytics";
 
   const handleTabChange = (nextValue: string) => {
     const nextTab = nextValue as DashboardTab;
+    setTarget(undefined);
     setTab(nextTab);
     if (nextTab === "alerts" || nextTab === "reports") {
       setLayoutEditing(false);
@@ -245,17 +226,6 @@ export function DashboardPage() {
               onChange={setYearRange}
               availableYears={availableYears}
             />}
-            {tab === "overview" && (
-              <Button
-                size="sm"
-                variant="default"
-                className="gap-1 shadow-sm text-xs"
-                disabled={!!status} onClick={() => openSeeDetails("revenue")}
-              >
-                {t("dashboard.seeDetails")}
-                <ChevronRight className="h-4 w-4" />
-              </Button>
-            )}
           </div>
         }
       />
@@ -299,7 +269,7 @@ export function DashboardPage() {
             payments={overview.payments}
             installments={overview.installments}
             range={yearRange.range}
-            onDrillDown={handleKpiClick}
+            onDrillDown={openAnalytics}
             onGoToAlerts={() => setTab("alerts")}
             editing={layoutEditing}
             debtThresholds={thresholdsCfg.effective}
@@ -309,6 +279,8 @@ export function DashboardPage() {
 
         <PageTabContent value="analytics">
           {status ?? <AnalyticsTab
+            initialTarget={target}
+            demographics={overview.data.demographics}
             revenue={overview.data.revenue}
             prevRevenue={analytics.prevRevenue}
             onOpenParent={openParent}
@@ -334,15 +306,6 @@ export function DashboardPage() {
           <ReportsTab />
         </PageTabContent>
       </PageTabs>
-
-      {seeDetailsOpen && <SeeDetailsModal
-        coverage={coverage}
-        open={seeDetailsOpen}
-        onOpenChange={setSeeDetailsOpen}
-        initialTab={seeDetailsTab}
-        data={overview.data}
-        payments={overview.rangePayments}
-      />}
 
       {/* T-507 (UI-338): the ONE contextual thresholds editor for the page. */}
       {thresholdsCfg.modal}

@@ -7,9 +7,7 @@ import type { DebtSummary, Payment, Installment } from "../../domain/model/payme
 import type { DashboardData } from "./tabs/overview-tab";
 import type { AcademicYearRange } from "./academic-year-selector";
 import {
-  applyAnalyticsFilters,
   installmentsForAcademicYear,
-  NO_ANALYTICS_FILTERS,
 } from "./components/analytics/analytics-derivations";
 
 const EMPTY_DEMOGRAPHICS = {
@@ -34,8 +32,6 @@ export interface OverviewViewModel {
   data: DashboardData;
   /** The bounded payment slice for the active range (the tabs' input). */
   payments: readonly Payment[];
-  /** The analytics-filtered payment slice (the SeeDetails modal's input). */
-  rangePayments: readonly Payment[];
   /** The bounded installment slice, re-scoped to the active academic year. */
   installments: readonly Installment[];
   /** The live debt-summary stream (positives, worst first). */
@@ -133,18 +129,11 @@ export function useOverviewData(
     };
   }, [current, coverage, topDebtors]);
 
-  const rangePayments = useMemo(
-    () =>
-      applyAnalyticsFilters(payments, yearRange.range, NO_ANALYTICS_FILTERS),
-    [payments, yearRange.range],
-  );
-
   return {
     coverage,
     loading: !current, failed: current?.failed ?? false, retry: () => retry((n) => n + 1),
     data,
     payments,
-    rangePayments,
     installments: scopedInstallments,
     debtSummaries,
     topDebtors,

@@ -3,12 +3,7 @@
  * DASH-405 (the Departments drill-down from the REAL payments stream) +
  * DASH-407 (the mock↔Supabase revenue-bucket parity).
  *
- * DASH-405: the SeeDetailsModal's Departments tab rendered its permanent
- * "données par catégorie non exposées" placeholder although the page has
- * held the canonical payments stream since T-243 — the modal just never
- * received it. The T-088 comment proposing a new backend method
- * (DashboardRepository.revenueByCategory) is superseded: the breakdown is
- * a pure display aggregation of the page's own stream (§6 reuse-first).
+ * DASH-405: departments share the filtered category chart and its payment source.
  *
  * DASH-407: SupabaseDashboardRepository.revenueForRange built monthly
  * buckets anchored to the LAST 12 MONTHS FROM NOW while
@@ -19,8 +14,6 @@
  * when no range is given.
  */
 import { describe, it, expect, beforeAll, vi } from "vitest";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { render, screen, fireEvent } from "@testing-library/react";
 import type { ReactNode } from "react";
 
@@ -40,16 +33,14 @@ beforeAll(() => {
   );
 });
 
-import { SeeDetailsModal } from "../../../features/dashboard/see-details-modal";
-import type { DashboardData } from "../../../features/dashboard/see-details-modal";
+import { deriveDepartmentMix, applyAnalyticsFilters, NO_ANALYTICS_FILTERS } from "../../../features/dashboard/components/analytics/analytics-derivations";
+import { CategoryMixCard } from "../../../features/dashboard/components/analytics/mix-cards";
 import type { Payment } from "../../../domain/model/payment";
 import { buildWindowAnchoredBuckets } from "../../../domain/calc/shared/dates";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { SupabaseDashboardRepository } from "../../../infrastructure/supabase/repositories/supabase-dashboard-repository";
 import { MockDashboardRepository } from "../../../infrastructure/mock/repositories/dashboard-repository";
 import { store as mockStore } from "../../../infrastructure/mock/repositories/mock-store";
-
-const SRC = join(__dirname, "../../../");
 
 // Mock recharts (jsdom 0×0 ResponsiveContainer — the T-247 pattern).
 vi.mock("recharts", () => ({
@@ -94,89 +85,36 @@ function pay(category: Payment["category"], amount: number, id: string): Payment
   } as Payment;
 }
 
-const MODAL_DATA: DashboardData = {
-  kpis: null,
-  revenue: [{ label: "Août", amount: 100_000 }],
-  debtAging: [],
-  demographics: { grade: [], gender: [], age: [] },
-  topDebtors: [],
-};
-
-// ============================================================
-// T-355 — the Departments tab derives from the payments stream
-// ============================================================
-
-describe("T-355 — DepartmentsTab (DASH-405: the REAL payments feed)", () => {
-  function openDepartments(payments: readonly Payment[]) {
-    render(
-      <SeeDetailsModal
-        open
-        onOpenChange={() => {}}
-        initialTab="departments"
-        data={MODAL_DATA}
-        payments={payments}
-      />,
-    );
-  }
-
-  it("renders the per-unit totals from the REAL payments (no more 'données par catégorie non exposées')", () => {
-    openDepartments([
-      pay("tuition", 80_000, "1"),
-      pay("books", 5_000, "2"),
-      pay("transport", 10_000, "3"),
-      pay("therapy_psychology", 5_000, "4"),
+describe("T-355 — department grouping inside financial trends", () => {
+  it("preserves the original groups while respecting date and settlement filters", () => {
+    const payments = [
+      pay("tuition", 80000, "1"), pay("books", 5000, "2"), pay("transport", 10000, "3"),
+      pay("therapy_psychology", 5000, "4"), { ...pay("tuition", 1, "5"), status: "pending" as const },
+      { ...pay("tuition", 1, "6"), collectedAt: "2026-09-01T00:00:00Z" },
+    ];
+    const rows = deriveDepartmentMix(applyAnalyticsFilters(payments,
+      { from: "2026-08-01", to: "2026-09-01" }, NO_ANALYTICS_FILTERS));
+    expect(rows.map(r => [r.label, r.amount, r.count, r.percent])).toEqual([
+      ["Scolarité", 85000, 2, 85], ["Vie scolaire", 10000, 1, 10], ["Accompagnement", 5000, 1, 5],
     ]);
-    // Scolarité = tuition + books = 85 000 (the OPERATIONAL_UNITS mapping).
-    expect(screen.getByText(/85 000/)).toBeInTheDocument();
-    // Auxiliaire = transport = 10 000.
-    expect(screen.getByText(/10 000/)).toBeInTheDocument();
-    // The placeholder is GONE.
-    expect(screen.queryByText(/données par catégorie non exposées/)).not.toBeInTheDocument();
-    // The grand total row: 100 000 over 4 versements (the owner's 967ab35
-    // copy — "Total Encaissé (N versements)" replaced the old "N paiements").
-    expect(screen.getByText(/4 versements/)).toBeInTheDocument();
-    expect(screen.getByText(/100 000/)).toBeInTheDocument();
   });
 
-  it("categories claimed by NO unit fold into the grand total (never silently dropped)", () => {
-    // The owner's 967ab35 UI dropped the dedicated 'Autres catégories' row:
-    // unclaimed categories (and ADR-023 null-category multi-service payments)
-    // now surface ONLY through the grand total. The never-dropped INTENT is
-    // pinned through the total: 7 000 (other) + 3 000 (tuition) = 10 000 —
-    // a silently-dropped residual would render 3 000.
-    openDepartments([pay("other", 7_000, "5"), pay("tuition", 3_000, "6")]);
-    expect(screen.getByText(/Total Encaissé \(2 versements\)/)).toBeInTheDocument();
-    expect(screen.getByText(/10 000/)).toBeInTheDocument();
-    // …and the claimed unit row still renders its own amount:
-    expect(screen.getByText(/3 000/)).toBeInTheDocument();
+  it("keeps uncategorized, multi-service and club receipts exactly once", () => {
+    const rows = deriveDepartmentMix([pay("other", 7000, "1"), pay(null, 3000, "2"), pay("extracurricular", 5000, "3")]);
+    expect(rows).toMatchObject([{ label: "Autres / mixtes", amount: 10000, count: 2 }, { label: "Clubs", amount: 5000 }]);
   });
 
-  it("empty payments render the honest empty state (no fabricated zeros)", () => {
-    // The owner's 967ab35 copy: "Aucun encaissement sur cette période."
-    // replaced "Aucun revenu enregistré".
-    openDepartments([]);
-    expect(screen.getByText(/Aucun encaissement sur cette période/i)).toBeInTheDocument();
-  });
-
-  it("the source wiring: the range-filtered paid slice reaches the modal (E6.9: via the view-model)", () => {
-    const pageSrc = readFileSync(
-      join(SRC, "features/dashboard/dashboard-page.tsx"),
-      "utf8",
-    );
-    const hookSrc = readFileSync(
-      join(SRC, "features/dashboard/use-overview-data.ts"),
-      "utf8",
-    );
-    // The page passes the view-model's rangePayments to the modal.
-    expect(pageSrc).toContain("payments={overview.rangePayments}");
-    // The filtering itself lives in the hook (the ONE data home).
-    expect(hookSrc).toMatch(
-      /applyAnalyticsFilters\(payments, yearRange\.range, NO_ANALYTICS_FILTERS\)/,
-    );
+  it("switches grouping on the same chart and handles empty results", () => {
+    const { rerender } = render(<CategoryMixCard slice={[pay("books", 3000, "1")]} />);
+    const select = screen.getByLabelText("Regrouper les encaissements");
+    fireEvent.change(select, { target: { value: "department" } });
+    expect(select).toHaveValue("department");
+    expect(screen.getAllByTestId("category-mix-chart")).toHaveLength(1);
+    rerender(<CategoryMixCard slice={[]} />);
+    expect(screen.getByTestId("category-mix-empty")).toBeInTheDocument();
   });
 });
 
-// ============================================================
 // T-356 — the range-anchored buckets (mock↔Supabase parity)
 // ============================================================
 

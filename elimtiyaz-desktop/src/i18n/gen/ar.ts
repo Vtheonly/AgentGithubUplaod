@@ -1119,12 +1119,6 @@ export const genAr = {
       DashboardCalendar: {
         k5: "اليوم"
       },
-      SeeDetailsModal: {
-        k3: "مجموع مستودع لوحة التحكم",
-        k13: "إيصال",
-        k26: "الاسم",
-        k29: "المبلغ (دج)"
-      },
       Tabs: {
         AlertsTab: {
           k7: "الأولوية",

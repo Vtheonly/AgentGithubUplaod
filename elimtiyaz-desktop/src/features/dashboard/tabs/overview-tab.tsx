@@ -108,7 +108,7 @@ export function OverviewTab({
   payments: readonly Payment[];
   installments: readonly Installment[];
   range?: { from: string; to: string };
-  onDrillDown: (kpi: string) => void;
+  onDrillDown: (kpi: "students" | "monthlyRevenue" | "outstandingDebt") => void;
   onGoToAlerts: () => void;
   editing?: boolean;
   debtThresholds?: DebtAgingThresholds;

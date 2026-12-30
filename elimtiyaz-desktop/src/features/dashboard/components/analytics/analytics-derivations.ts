@@ -372,6 +372,16 @@ function deriveMix<K extends string | null>(
     .sort((a, b) => b.amount - a.amount);
 }
 
+const departmentByCategory: Partial<Record<PaymentCategory, string>> = {
+  tuition: "Scolarité", books: "Scolarité", uniform: "Scolarité", second_apron: "Scolarité",
+  therapy_psychology: "Accompagnement", therapy_speech: "Accompagnement",
+  extracurricular: "Clubs", transport: "Vie scolaire", canteen: "Vie scolaire",
+};
+
+export function deriveDepartmentMix(slice: readonly Payment[]): MixSlice[] {
+  return deriveMix(slice, p => (p.category && departmentByCategory[p.category]) || "Autres / mixtes", label => label);
+}
+
 /** Payment-method mix over the filtered slice (Espèces / Chèque / Virement). */
 export function deriveMethodMix(slice: readonly Payment[]): MixSlice[] {
   return deriveMix(slice, (p) => p.method, (k) => PAYMENT_METHOD_LABELS_FR[k]);

@@ -323,6 +323,16 @@ describe("T-389 — revenue reconciliation + multi-select filters (INSPECT-500 d
     expect(resolved.records.every((r) => r.method !== "Chèque")).toBe(true);
   });
 
+  it("retains mixed receipts only when their bucket is selected", () => {
+    const mixed = makePayment({ id: "mixed", category: null, amount: 900 });
+    const result = buildResolution(
+      { domain: "revenue", title: "Journal", sourceValue: 900, filters: { categories: [null] } },
+      makeInput({ payments: [...payments, mixed] }),
+    );
+    expect(result.records.map(row => row.id)).toEqual(["mixed"]);
+    expect(result.difference).toBe(0);
+  });
+
   it("multi-select categories[] filter is applied", () => {
     const resolved = buildResolution(
       {

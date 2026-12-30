@@ -29,7 +29,7 @@
  *            extends the corpus past the 100-row mandate.
  *
  * Census surface family (the §16.2 inspector/console scope, documented):
- *   analytics-tab.tsx · see-details-modal.tsx · the analytics/ family
+ *   analytics-tab.tsx · components/enrollment-breakdown.tsx · the analytics/ family
  *   (data-inspector*, operational-query-console, mix-cards, the cards) ·
  *   the financials inspector pair (webhook-diagnostics-card,
  *   anomaly-explainer-modal) · shared/ui/dashboard-theme.ts.
@@ -67,7 +67,7 @@ function collectFiles(dir: string, acc: string[] = []): string[] {
 /** The documented inspector/console surface census family. */
 const CENSUS_SURFACES: string[] = [
   join(SRC, "features/dashboard/tabs/analytics-tab.tsx"),
-  join(SRC, "features/dashboard/see-details-modal.tsx"),
+  join(SRC, "features/dashboard/components/enrollment-breakdown.tsx"),
   ...collectFiles(ANALYTICS_DIR),
   join(SRC, "features/financials/webhook-diagnostics-card.tsx"),
   join(SRC, "ai/ui/anomaly-explainer-modal.tsx"),
@@ -87,12 +87,12 @@ const DARK_SURFACE_PATTERNS: [string, RegExp][] = [
 
 describe("G-DETECT-4 axis 1 — the full-light inspector/console census", () => {
   it("the census family is present and non-trivial (the documented scope)", () => {
-    // The family must cover the inspector, the console, the modal and the
+    // The family must cover the inspector, the console, the student breakdown and the
     // financials inspector pair — the census is over REAL files, not a wish list.
     expect(CENSUS_SURFACES.length).toBeGreaterThan(20);
     for (const required of [
       "tabs/analytics-tab.tsx",
-      "see-details-modal.tsx",
+      "components/enrollment-breakdown.tsx",
       "data-inspector-core.tsx",
       "data-inspector-lineage.ts",
       "operational-query-console.tsx",

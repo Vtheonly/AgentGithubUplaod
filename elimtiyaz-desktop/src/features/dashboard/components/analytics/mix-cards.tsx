@@ -32,7 +32,7 @@ import {
 } from "../../../../shared/ui/dashboard-theme";
 import { formatDzd, formatDzdPlain } from "../../../../core/format/currency";
 import type { Payment } from "../../../../domain/model/payment";
-import { deriveMethodMix, deriveCategoryMix } from "./analytics-derivations";
+import { deriveDepartmentMix, deriveMethodMix, deriveCategoryMix } from "./analytics-derivations";
 
 /** BUG-075 (T-589): the module-level `chartPalette` capture was the
  * T-546 stale-capture class's LAST survivor — these maps froze whatever
@@ -187,7 +187,8 @@ export function CategoryMixCard({
   headerActions?: ReactNode;
 }) {
   const [metric, setMetric] = useState<"amount" | "count">("amount");
-  const mix = deriveCategoryMix(slice);
+  const [byDepartment, setByDepartment] = useState(false);
+  const mix = byDepartment ? deriveDepartmentMix(slice) : deriveCategoryMix(slice);
   const maxMetric = Math.max(
     ...mix.map((m) => (metric === "amount" ? m.amount : m.count)),
     0,
@@ -202,11 +203,16 @@ export function CategoryMixCard({
         <div>
           <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
             <Layers className="h-4 w-4 text-brand-cyan" />
-            Répartition par Pôle Tarifaire
+            Répartition des encaissements
             <InfoTip tip="categoryMix.card" />
           </CardTitle>
           <CardDescription className="text-xs text-muted-foreground">
-            Ventilation des recettes par service
+            <select aria-label="Regrouper les encaissements" className="max-w-full bg-surface-panel py-1 text-foreground"
+              value={byDepartment ? "department" : "category"}
+              onChange={event => setByDepartment(event.target.value === "department")}>
+              <option value="category">Par prestation</option>
+              <option value="department">Par département</option>
+            </select>
           </CardDescription>
         </div>
 

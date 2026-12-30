@@ -181,7 +181,6 @@ export const fr = {
     alerts: "Alertes",
     reports: "Rapports",
     analytics: "Analytique",
-    seeDetails: "Voir les détails",
     kpi: {
       totalStudents: "Élèves",
       totalParents: "Parents",

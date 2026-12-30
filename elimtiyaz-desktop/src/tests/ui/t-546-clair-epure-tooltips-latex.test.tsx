@@ -201,16 +201,15 @@ describe("T-546 (UI-352) — the Clair Épuré token system", () => {
     expect(DASHBOARD_THEME.tooltipStyle.color).toBe("var(--foreground-bright, #16233b)");
   });
 
-  it("the SVG hardcoded whites are gone: the DAG dot grid and the gauge track use themed classes", () => {
+  it("the SVG hardcoded whites are gone: the DAG dot grid and the collection track use themed classes", () => {
     const dag = readModule("features/workflow/dag-canvas.tsx");
     expect(dag).not.toContain('fill="rgba(255,255,255,0.08)"');
     expect(dag).toContain('className="fill-border opacity-70"');
 
     const rail = readModule("features/dashboard/components/insights-rail.tsx");
     expect(rail).not.toContain('stroke="rgba(255, 255, 255, 0.08)"');
-    expect(rail).toContain('className="stroke-border"');
-    expect(rail).toContain("stopColor={chartPalette.primary}");
-    expect(rail).toContain("stopColor={chartPalette.success}");
+    expect(rail).toContain('rounded-full bg-muted');
+    expect(rail).toContain('rounded-full bg-primary');
   });
 
   it("the sparkline tone stroke rides the live tokens (source contract)", () => {
@@ -272,12 +271,11 @@ describe("T-589 (D-19) — the full-light primary flip", () => {
     expect(diagram).toContain('resolveToken("--brand-blue", "#2563eb")');
   });
 
-  it("the dashboard see-details modal tiles are live getters (no import-time capture)", () => {
-    const modal = readModule("features/dashboard/see-details-modal.tsx");
-    expect(modal).not.toContain('color: "#349bd4"');
-    expect(modal).not.toContain('color: "#eab308"');
-    expect(modal).toContain("get color() {");
-    expect(modal).toContain("return chartPalette.primary;");
+  it("the enrollment breakdown follows the active theme", () => {
+    const source = readModule("features/dashboard/components/enrollment-breakdown.tsx");
+    expect(source).not.toMatch(/#[0-9a-f]{6}/i);
+    expect(source).toContain("bg-primary");
+    expect(source).toContain("bg-surface-panel");
   });
 });
 

@@ -28,9 +28,9 @@ vi.mock("../../../shared/ui/unified-modal", () => ({ UnifiedModal: ({ open, chil
 vi.mock("../../../shared/ui/person-link", () => ({ PersonLink: ({ children }: { children: ReactNode }) => <span>{children}</span> }));
 vi.mock("../../../features/dashboard/components/analytics/info-tip", () => ({ InfoTip: () => null }));
 
-function OpenInspector() {
+function OpenInspector({ metric }: { metric?: string }) {
   const { inspectData } = useDataInspector();
-  return <button onClick={() => inspectData({ domain: "revenue", title: "Recettes", sourceValue: state.payments.length * 1000 })}>Ouvrir</button>;
+  return <button onClick={() => inspectData({ metric, domain: "revenue", title: "Recettes", sourceValue: state.payments.length * 1000 })}>Ouvrir</button>;
 }
 function showInspector() {
   render(<DataInspectorProvider academicYear="2026-2027" range={{ from: "2026-09-01", to: "2027-06-30" }}><OpenInspector /></DataInspectorProvider>);
@@ -64,6 +64,24 @@ afterEach(async () => {
 });
 
 describe("T-632 — complete inspector exports", () => {
+  it("opens filtered receipts directly, newest first, with amount sorting available", () => {
+    const periodPayments = [
+      { ...state.payments[0], amount: 3000 },
+      { ...state.payments[1], collectedAt: "2026-11-01T10:00:00Z" },
+      { ...state.payments[2], status: "pending" as const },
+    ];
+    render(<DataInspectorProvider academicYear="2026-2027" sourceData={{ periodPayments }}>
+      <OpenInspector metric="filtered_paid_revenue" />
+    </DataInspectorProvider>);
+    fireEvent.click(screen.getByText("Ouvrir"));
+    const rows = screen.getByTestId("inspector-records-table").querySelectorAll("tbody tr");
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent("REC-2026-000001");
+    expect(screen.queryByTestId("inspector-compact")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Montant/ }));
+    expect(screen.getByTestId("inspector-records-table").querySelector("tbody tr")).toHaveTextContent("REC-2026-000000");
+  });
+
   it("the clicked PDF contains every filtered record beyond row 80 and real continuation content", async () => {
     showInspector();
     fireEvent.click(screen.getByRole("button", { name: "PDF" }));
