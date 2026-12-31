@@ -163,7 +163,7 @@ export class ParticleEngine {
    *
    * React hosts should call this from a `requestAnimationFrame` loop.
    */
-  step(): SimulationFrame | null {
+  step(logoTimeMs?: number): SimulationFrame | null {
     if (this.destroyed || this.particles.length === 0) return null;
 
     const time = Date.now();
@@ -184,6 +184,16 @@ export class ParticleEngine {
 
     // Apply physics to each particle.
     for (const p of this.particles) {
+      if (this.mode === "logo" && logoTimeMs !== undefined) {
+        // A travelling ripple moves the two figures together. A small fraction
+        // of the dots lift out independently and spring back into the stroke.
+        const t = logoTimeMs * 0.001;
+        const phase = p.id * 2.399963;
+        const wave = t * 2.4 - p.logoX * 0.034 - p.logoY * 0.014;
+        const lift = p.id % 9 === 0 ? Math.max(0, Math.sin(phase + t * 1.8)) ** 3 : 0;
+        p.targetX = p.logoX + 1.8 * Math.cos(wave) + (0.85 + 13 * lift) * Math.sin(phase + t * 3);
+        p.targetY = p.logoY + 3.1 * Math.sin(wave) + 0.95 * Math.cos(phase - t * 2.6) - 22 * lift;
+      }
       updateParticle(p, this.interaction, this.physicsConfig);
     }
 

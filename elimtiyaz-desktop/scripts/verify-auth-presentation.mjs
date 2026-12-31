@@ -97,7 +97,13 @@ try {
         assert.ok(+(await page.locator('.brand-particle-fallback').first().evaluate((img) => getComputedStyle(img).opacity)) > 0);
       } else {
         await page.waitForFunction(() => document.querySelector('canvas')?.dataset.particlesReady === 'true');
-        assert.equal(await page.locator('.brand-particle-fallback').first().evaluate((img) => getComputedStyle(img).opacity), '1');
+        const canvas = page.locator('.brand-particle-field:visible canvas').first();
+        await page.waitForTimeout(1600);
+        assert.equal(await canvas.evaluate(c => getComputedStyle(c).opacity), '1');
+        assert.equal(await page.locator('.brand-particle-fallback').first().evaluate((img) => getComputedStyle(img).opacity), '0');
+        const before = await canvas.evaluate(c => c.toDataURL());
+        await page.waitForTimeout(400);
+        assert.notEqual(await canvas.evaluate(c => c.toDataURL() === before, before), true);
       }
       await screenshot(page, `desktop-${mode}-${reducedMotion}`); await context.close(); console.log('PASS desktop mode', mode, reducedMotion);
     }
@@ -108,7 +114,7 @@ try {
     await screenshot(page, 'desktop-image-unavailable'); await context.close();
   }
   report.assertions.push('Borderless Desktop auth and image failure never resurrects initials');
-  report.assertions.push('Light/dark theme and reduced-motion static fallback; sharp vector remains under particles');
+  report.assertions.push('Light/dark theme and reduced-motion static fallback; particles keep moving without pointer input');
   const log = createWriteStream(path.join(outDir, 'portal-server.log'));
   next = spawn(process.execPath, [path.join(portal, 'node_modules/next/dist/bin/next'), 'dev', '--hostname', '127.0.0.1', '--port', '3000'], { cwd: portal, env: { ...process.env, NEXT_TELEMETRY_DISABLED: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
   next.stdout.pipe(log); next.stderr.pipe(log);

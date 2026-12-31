@@ -4,7 +4,7 @@
  * Mounts a `<canvas>`, runs a `requestAnimationFrame` loop, drives the
  * engine, and forwards pointer events for mouse-reactive physics. This
  * is the reusable surface for embedding particle animations anywhere in
- * the app. Login and splash share one scalable mark and particle overlay.
+ * the app. Login and splash share one particle-rendered mark.
  *
  * The component degrades gracefully: if the host environment cannot
  * provide a 2D canvas context (jsdom during tests), it renders an empty
@@ -21,11 +21,11 @@ import { cn } from "../ui/cn";
  * Electron app (`file://…/dist/index.html`).
  */
 export const SCHOOL_LOGO_SRC = "./school-mark.svg";
-export function AnimatedSchoolMark() {
+export function AnimatedSchoolMark({ compact = false }: { compact?: boolean }) {
   return (
     <div className="brand-particle-field">
       <img src={SCHOOL_LOGO_SRC} alt="" aria-hidden className="brand-particle-fallback" />
-      <ParticleCanvas density={2} fillRatio={0.82} />
+      <ParticleCanvas density={compact ? 5 : 2} fillRatio={compact ? 0.94 : 0.82} compact={compact} />
     </div>
   );
 }
@@ -49,6 +49,8 @@ export interface ParticleCanvasProps {
   fillRatio?: number;
   /** Luminance threshold (0-255, default 128). Pixels darker than this become particles. */
   luminanceThreshold?: number;
+  /** Smaller, lower-cost rendering for navigation icons. */
+  compact?: boolean;
   /** Enable mouse-reactive repulsion (default true). */
   interactive?: boolean;
   /** Optional className for the canvas element. */
@@ -67,6 +69,7 @@ export function ParticleCanvas({
   fillRatio = 0.7,
   luminanceThreshold = 128,
   interactive = true,
+  compact = false,
   className,
   onReady,
 }: ParticleCanvasProps) {
@@ -74,11 +77,20 @@ export function ParticleCanvas({
   const containerRef = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
 
+  const [reduced, setReduced] = useState(() => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);
   useEffect(() => {
+    const media = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    const update = () => setReduced(!!media?.matches);
+    media?.addEventListener?.("change", update);
+    return () => media?.removeEventListener?.("change", update);
+  }, []);
+
+  useEffect(() => {
+    setReady(false);
     const canvas = canvasRef.current;
     const container = containerRef.current;
     if (!canvas || !container) return;
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    if (reduced) return;
 
     // A square viewBox keeps the particle overlay registered with the SVG on resize.
     const school = imageSrc === SCHOOL_LOGO_SRC;
@@ -89,7 +101,7 @@ export function ParticleCanvas({
     const ctx = canvas.getContext("2d", { willReadFrequently: false });
     if (!ctx) return;
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = school ? (compact ? 0.5 : 2) : Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.floor(width * dpr);
     canvas.height = Math.floor(height * dpr);
 
@@ -106,28 +118,22 @@ export function ParticleCanvas({
       trimmedSrc.length > 0 ? { url: trimmedSrc } : (source ?? { url: SCHOOL_LOGO_SRC });
     if (primarySource.fallback) return; // The lettermark is retired from app surfaces.
 
-    let wake = () => {};
+    let observer: IntersectionObserver | undefined;
     const startLoop = () => {
       if (disposed) return;
-      setReady(true);
-      if (!readyFired) {
-        readyFired = true;
-        onReady?.();
-      }
-
-      let lastActivity = performance.now();
+      let lastFrame = -Infinity;
+      let visible = true;
+      const interval = 1000 / (compact ? 20 : 30);
       const loop = (time: number) => {
-        if (disposed) return;
-        if (school && mode === "logo" && time - lastActivity > 850) {
-          canvas.style.opacity = "0";
-          rafId = 0;
-          return;
-        }
-        const frame = engine.step();
+        if (disposed || !visible) return;
+        rafId = requestAnimationFrame(loop);
+        if (school && time - lastFrame < interval - 1) return;
+        lastFrame = time;
+        const frame = engine.step(school && mode === "logo" ? time : undefined);
         if (frame) {
           // Fade old pixels to transparency, so the active theme shows through.
           ctx.globalCompositeOperation = "destination-out";
-          ctx.fillStyle = "rgba(0, 0, 0, 0.22)";
+          ctx.fillStyle = school ? "rgba(0, 0, 0, 0.92)" : "rgba(0, 0, 0, 0.22)";
           ctx.fillRect(0, 0, width, height);
           ctx.globalCompositeOperation = "source-over";
           for (const p of frame.particles) {
@@ -137,19 +143,26 @@ export function ParticleCanvas({
             ctx.fillStyle = `rgba(${r}, ${g}, ${b}, 0.92)`;
             ctx.fill();
           }
+          if (!readyFired) {
+            readyFired = true;
+            setReady(true);
+            onReady?.();
+          }
         }
-        rafId = requestAnimationFrame(loop);
       };
-      wake = () => {
-        lastActivity = performance.now();
-        if (school) canvas.style.opacity = "0.32";
-        if (!rafId) rafId = requestAnimationFrame(loop);
-      };
-      wake();
+      if (typeof IntersectionObserver !== "undefined") {
+        observer = new IntersectionObserver(([entry]) => {
+          if (disposed || visible === entry.isIntersecting) return;
+          visible = entry.isIntersecting;
+          if (visible) rafId = requestAnimationFrame(loop);
+          else cancelAnimationFrame(rafId);
+        });
+        observer.observe(canvas);
+      }
+      rafId = requestAnimationFrame(loop);
     };
 
     const initializeCanvas = async () => {
-      setReady(false);
       try {
         await engine.initialize({
           pipeline: {
@@ -162,14 +175,14 @@ export function ParticleCanvas({
             palette,
           },
           physics: physics ?? {
-            damping: 0.86,
-            stiffnessRange: [0.06, 0.10],
-            sizeRange: [1.4, 2.6],
+            damping: school ? 0.68 : 0.86,
+            stiffnessRange: school ? [0.11, 0.18] : [0.06, 0.10],
+            sizeRange: compact ? [3.6, 5.2] : school ? [1.05, 1.84] : [1.4, 2.6],
             colorProbabilities: [0.7, 0.18, 0.12],
           },
           interaction: {
             radius: school ? 50 : 90,
-            force: school ? 2 : 5,
+            force: school ? 7 : 5,
             pointerX: null,
             pointerY: null,
             active: false,
@@ -191,7 +204,6 @@ export function ParticleCanvas({
         const r = canvas.getBoundingClientRect();
         const scale = school ? Math.min(r.width, r.height) / width : 1;
         if (!scale) return;
-        wake();
         engine.setInteraction({
           pointerX: (e.clientX - r.left - r.width / 2) / scale + width / 2,
           pointerY: (e.clientY - r.top - r.height / 2) / scale + height / 2,
@@ -208,6 +220,7 @@ export function ParticleCanvas({
         cancelAnimationFrame(rafId);
         canvas.removeEventListener("mousemove", onMouseMove);
         canvas.removeEventListener("mouseleave", onMouseLeave);
+        observer?.disconnect();
         engine.destroy();
       };
     }
@@ -215,17 +228,17 @@ export function ParticleCanvas({
     return () => {
       disposed = true;
       cancelAnimationFrame(rafId);
+      observer?.disconnect();
       engine.destroy();
     };
-  }, [imageSrc, source, mode, palette, physics, density, fillRatio, luminanceThreshold, interactive, onReady]);
+  }, [imageSrc, source, mode, palette, physics, density, fillRatio, luminanceThreshold, interactive, onReady, compact, reduced]);
 
   return (
     <div ref={containerRef} className="relative h-full w-full">
       <canvas
         ref={canvasRef}
         data-particles-ready={ready}
-        style={imageSrc === SCHOOL_LOGO_SRC ? { maskImage: `url("${SCHOOL_LOGO_SRC}")` } : undefined}
-        className={cn("block h-full w-full", ready && "transition-opacity duration-700", className)}
+        className={cn("block h-full w-full", className)}
         aria-hidden
       />
     </div>

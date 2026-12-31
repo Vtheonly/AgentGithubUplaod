@@ -1,4 +1,4 @@
-import { SCHOOL_LOGO_SRC } from "../ui/particle-canvas";
+import { AnimatedSchoolMark } from "../ui/particle-canvas";
 /**
  * App sidebar — primary navigation (plan §03.02).
  *
@@ -65,7 +65,7 @@ export function Sidebar() {
       style={{ width: collapsed ? "var(--sidebar-width-collapsed)" : "var(--sidebar-width)" }}
     >
       <div className={`flex h-[var(--topbar-height)] shrink-0 items-center gap-2 border-b border-border ${collapsed ? "justify-center" : "px-4"}`}>
-        <img src={SCHOOL_LOGO_SRC} alt={collapsed ? "El-Imtiyaz" : ""} className="size-10 shrink-0 object-contain" />
+        <div className="size-10 shrink-0" role={collapsed ? "img" : undefined} aria-label={collapsed ? "El-Imtiyaz" : undefined}><AnimatedSchoolMark compact /></div>
         {!collapsed && (
           <div className="min-w-0">
             <p className="text-sm font-semibold text-foreground truncate">El-Imtiyaz</p>

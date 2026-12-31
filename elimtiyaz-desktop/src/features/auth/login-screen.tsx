@@ -23,7 +23,7 @@ import { Button } from "../../shared/ui/button";
 import { Input } from "../../shared/ui/input";
 import { Label } from "../../shared/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../shared/ui/card";
-import { AnimatedSchoolMark, SCHOOL_LOGO_SRC } from "../../shared/ui/particle-canvas";
+import { AnimatedSchoolMark } from "../../shared/ui/particle-canvas";
 
 export function LoginScreen() {
   const { t } = useTranslation();
@@ -70,7 +70,7 @@ export function LoginScreen() {
         <Card className="flex flex-col justify-center rounded-none border-0 bg-surface-panel px-0 py-4 shadow-none sm:px-6 lg:px-10">
           <div className="flex justify-end"><LanguageSwitcher /></div>
           <CardHeader className="px-0 pb-8">
-            <img src={SCHOOL_LOGO_SRC} className="h-16 w-24 object-contain brand-compact lg:hidden" alt="El-Imtiyaz" />
+            <div className="h-24 w-32 lg:hidden" role="img" aria-label="El-Imtiyaz"><AnimatedSchoolMark /></div>
             <CardTitle className="text-3xl font-semibold tracking-tight">{t("auth.title")}</CardTitle>
             <CardDescription>{t("auth.subtitle")}</CardDescription>
           </CardHeader>
