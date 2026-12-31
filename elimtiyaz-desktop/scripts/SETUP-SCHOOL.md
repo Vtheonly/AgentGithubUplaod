@@ -13,7 +13,7 @@ bash scripts/school.sh check
 bash scripts/school.sh setup
 ```
 
-1. **Check** reads counts only. A new destination should have zero relations, routines outside extensions, users, buckets and migrations. If occupied, stop. The tool does not reset it.
+1. **Check** reads counts and routine identifiers. A fresh destination should have zero relations, users, buckets and migrations. The installer preserves the active Supabase automatic RLS event trigger when detected. Any other non-extension public routine blocks installation and appears in `routineDetails`. If occupied, stop. The tool does not reset it.
 2. **Setup** verifies the project's publishable key from Settings → API Keys against Auth. Retype the project reference to approve installation. The tool applies the numbered SQL files in a transaction, checks RLS and records migration history. It skips unused pgjwt and on PostgreSQL 15–17 omits only duplicate PG18 named NOT NULL constraints with verified inline equivalents.
 3. Wait for **Schema committed**. In the same project open Authentication → Users → Add user → Create new user. Create your own account, with a strong unique password and Auto Confirm User enabled. Copy its User UID and email into the terminal. Confirm only your own account. The first administrator step requires exactly one confirmed identity, the matching pending profile, no role assignments and an unused setup marker. It checks role and permissions under the authenticated database role before committing.
 4. Run the exact start command printed at the end. It selects a separate Linux configuration directory per project. Keep using that command for this school. Ordinary `npm run electron:dev` still uses the original profile. Sign in with the new email and application password.

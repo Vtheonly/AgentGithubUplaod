@@ -38,14 +38,35 @@ export async function inspect(db) {
   const { rows: [r] } = await db.query(`select
     current_setting('server_version_num')::int / 10000 as version,
     (select count(*)::int from pg_class where relnamespace='public'::regnamespace and relkind in ('r','p','m','v','S')) as relations,
-    (select count(*)::int from pg_proc where pronamespace='public'::regnamespace and not exists
-      (select 1 from pg_depend where classid='pg_proc'::regclass and objid=pg_proc.oid and deptype='e')) as routines,
     (select count(*)::int from auth.users) as users,
     (select count(*)::int from storage.buckets) as buckets,
     to_regclass('supabase_migrations.schema_migrations') is not null as tracked,
     to_regclass('supabase_migrations.elimtiyaz_setup') is not null as installed`);
   r.migrations = r.tracked ? (await db.query("select count(*)::int as n from supabase_migrations.schema_migrations")).rows[0].n : 0;
+  // Fresh Supabase projects can have automatic RLS enabled in Studio.
+  // Return identifiers only. Never log routine bodies or parameter defaults.
+  const {rows} = await db.query(`select p.oid, p.proname as name, p.pronargs as args,
+    p.prorettype::regtype::text as result,
+    (p.proname = 'rls_auto_enable' and p.pronargs = 0
+      and p.prorettype = 'event_trigger'::regtype
+      and p.prosrc ilike '%pg_event_trigger_ddl_commands%'
+      and p.prosrc ilike '%enable row level security%'
+      and exists (select 1 from pg_event_trigger t where t.evtfoid=p.oid
+        and t.evtevent='ddl_command_end' and t.evtenabled in ('O','A')
+        and 'CREATE TABLE'=any(t.evttags))) as automatic
+    from pg_proc p where p.pronamespace='public'::regnamespace and not exists
+      (select 1 from pg_depend where classid='pg_proc'::regclass and objid=p.oid and deptype='e')
+    order by p.proname,p.oid`);
+  r.routines = rows.length;
+  r.automaticRls = rows.find(row => row.automatic)?.oid ?? null;
+  if (!r.installed && rows.length) r.routineDetails = rows.slice(0,10);
   return r;
+}
+
+function requireFresh(state) {
+  const blockers = ["relations","users","buckets","migrations","installed"].filter(key => state[key]);
+  if (state.routines > (state.automaticRls ? 1 : 0)) blockers.push("unrecognized public routines (see routineDetails)");
+  if (blockers.length) throw Error("Destination occupied by " + blockers.join(", ") + ". Nothing changed. Do not delete existing objects.");
 }
 
 async function transaction(db, fn) {
@@ -65,8 +86,7 @@ async function transaction(db, fn) {
 export async function install(db, ref, progress = () => {}) {
   await transaction(db, async () => {
     const state = await inspect(db);
-    if (state.relations || state.routines || state.users || state.buckets || state.migrations || state.installed)
-      throw Error("Destination occupied. No reset or merge attempted.");
+    requireFresh(state);
     if (state.version < 15) throw Error("PostgreSQL 15 or newer required.");
     for (const file of files) {
       progress(file);
@@ -93,6 +113,8 @@ export async function install(db, ref, progress = () => {}) {
     await db.query("revoke all on supabase_migrations.elimtiyaz_setup from public, anon, authenticated");
     await db.query("insert into supabase_migrations.elimtiyaz_setup(ref) values ($1)", [ref]);
     const result = await inspect(db);
+    if (state.automaticRls && state.automaticRls !== result.automaticRls)
+      throw Error("Existing automatic RLS trigger changed. Rolling back.");
     if (result.users || result.migrations !== files.length || result.buckets !== 11 || result.relations < 103)
       throw Error("Incomplete installation.");
     await db.query("notify pgrst, 'reload schema'");
@@ -171,8 +193,8 @@ async function wizard() {
   const state = await connected(inspect);
   console.log("Database login succeeded.", url, state);
   if (mode === "check") return;
-  if (!state.installed && (state.relations || state.routines || state.users || state.buckets || state.migrations))
-    throw Error("Occupied project. Nothing changed. Select an empty project.");
+  if (!state.installed) requireFresh(state);
+  if (state.automaticRls) console.log("Preserving the existing public.rls_auto_enable() event trigger.");
   const rl = createInterface({input:process.stdin,output:process.stdout});
   const ask = async text => (await rl.question(text + " ")).trim();
   try {

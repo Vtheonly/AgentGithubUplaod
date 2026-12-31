@@ -18,11 +18,37 @@ const engine = new PGlite({extensions:{pgcrypto,pg_trgm,btree_gist,uuid_ossp,pg_
 const db = {query:async (sql, args) => args ? engine.query(sql,args) : (await engine.exec(sql)).at(-1)};
 try {
   await engine.exec(prologue);
+  assert.equal((await inspect(db)).routines,0);
+  await engine.exec("create function public.rls_auto_enable() returns int language sql as 'select 1'");
+  await assert.rejects(install(db,ref), /unrecognized public routines/);
+  await engine.exec("drop function public.rls_auto_enable()");
+  await engine.exec(`create function public.rls_auto_enable() returns event_trigger language plpgsql as $$
+    declare cmd record;
+    begin
+      for cmd in select * from pg_event_trigger_ddl_commands() loop
+        if cmd.schema_name = 'public' and cmd.object_type = 'table' then
+          execute format('alter table %s enable row level security',cmd.object_identity);
+        end if;
+      end loop;
+    end $$`);
+  await assert.rejects(install(db,ref), /unrecognized public routines/);
+  await engine.exec(`create event trigger ensure_rls on ddl_command_end
+    when tag in ('CREATE TABLE','CREATE TABLE AS','SELECT INTO') execute function public.rls_auto_enable()`);
+  const initial = await inspect(db);
+  assert.equal(initial.routines,1);
+  assert.ok(initial.automaticRls);
+  await engine.exec("create table public.existing(id int)");
+  await assert.rejects(install(db,ref), /relations/);
+  await engine.exec("drop table public.existing");
+  await engine.exec("create function public.existing() returns int language sql as 'select 1'");
+  await assert.rejects(install(db,ref), /unrecognized public routines/);
+  await engine.exec("drop function public.existing()");
   await assert.rejects(install(db,ref, file => {
     if (file.startsWith("0003")) throw Error("Simulated interruption");
   }), /Simulated interruption/);
   assert.equal((await inspect(db)).relations,0);
   await install(db,ref);
+  assert.equal((await inspect(db)).automaticRls,initial.automaticRls);
   console.log(await inspect(db));
   await assert.rejects(install(db,ref), /occupied/);
   const id = crypto.randomUUID(), email = "school@example.invalid";
