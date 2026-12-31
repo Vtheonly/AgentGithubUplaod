@@ -67,6 +67,13 @@ export function mapPermissionCodes(codes: string[]): ReadonlySet<Permission> {
 }
 
 export class SupabaseAuthRepository implements AuthRepository {
+  private hydratedUser?: string;
+
+  private hydrate(session: Session) {
+    this.hydratedUser = JSON.stringify([session.tenantId, session.userId]);
+    this.onSignIn?.(session);
+  }
+
   constructor(
     private readonly client: SupabaseClient,
     private readonly onSignIn?: (session: Session) => void,
@@ -82,7 +89,7 @@ export class SupabaseAuthRepository implements AuthRepository {
     }
 
     const session = await this.buildSession(data.user, data.session);
-    if (session.ok) this.onSignIn?.(session.value);
+    if (session.ok) this.hydrate(session.value);
     return session;
   }
 
@@ -188,7 +195,11 @@ export class SupabaseAuthRepository implements AuthRepository {
     // EMPTY password) issued a password grant that 400'd on every refresh →
     // "Session refresh failed, clearing expired session". Never re-grant
     // credentials to rebuild a session the SDK already refreshed.
-    return this.buildSession(data.user, data.session);
+    const restored = await this.buildSession(data.user, data.session);
+    if (restored.ok && this.hydratedUser !== JSON.stringify([restored.value.tenantId, restored.value.userId])) {
+      this.hydrate(restored.value);
+    }
+    return restored;
   }
 
   /**

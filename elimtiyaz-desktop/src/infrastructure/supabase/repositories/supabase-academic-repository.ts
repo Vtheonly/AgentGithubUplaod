@@ -89,8 +89,8 @@ import type {
 export class SupabaseAcademicYearRepository implements AcademicYearRepository {
   private readonly subject = new SubjectBehavior<AcademicYear[]>([]);
 
-  constructor(private readonly client: SupabaseClient) {
-    this.refresh();
+  constructor(private readonly client: SupabaseClient, eager = true) {
+    if (eager) void this.refresh();
   }
 
   private sequence = 0;
@@ -288,8 +288,8 @@ export class SupabaseAcademicYearRepository implements AcademicYearRepository {
 export class SupabaseAcademicLevelRepository implements AcademicLevelRepository {
   private readonly subject = new SubjectBehavior<AcademicLevelModel[]>([]);
 
-  constructor(private readonly client: SupabaseClient) {
-    this.refresh();
+  constructor(private readonly client: SupabaseClient, eager = true) {
+    if (eager) void this.refresh();
   }
 
   private sequence = 0;
@@ -333,8 +333,8 @@ export class SupabaseClassRepository implements ClassRepository {
   /** Per-class enrolled-student counts (students.class_id histogram). */
   private enrolledByClass = new Map<string, number>();
 
-  constructor(private readonly client: SupabaseClient) {
-    this.refresh();
+  constructor(private readonly client: SupabaseClient, eager = true) {
+    if (eager) void this.refresh();
   }
 
   /**
@@ -551,10 +551,12 @@ export class SupabaseSubjectRepository implements SubjectRepository {
   /** T-345 (MATIERE-500/ADR-018): the context configurations cache. */
   private readonly configurations = new SubjectBehavior<SubjectConfiguration[]>([]);
 
-  constructor(private readonly client: SupabaseClient) {
-    this.refresh();
-    this.refreshClassSubjects();
-    this.refreshConfigurations();
+  constructor(private readonly client: SupabaseClient, eager = true) {
+    if (eager) void this.refreshCatalog();
+  }
+
+  async refreshCatalog(): Promise<void> {
+    await Promise.allSettled([this.refresh(), this.refreshClassSubjects(), this.refreshConfigurations()]);
   }
 
   private async refresh(): Promise<void> {

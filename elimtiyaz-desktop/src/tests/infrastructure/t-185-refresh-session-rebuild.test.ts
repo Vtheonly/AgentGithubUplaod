@@ -169,3 +169,12 @@ describe("T-185 — refreshSession rebuilds without a password grant (AUTH-301)"
     expect(REPO_SRC).not.toContain(`signIn(data.user.email ?? "", "")`);
   });
 });
+
+it("hydrates once on session restore and skips subsequent token renewals", async () => {
+  let loads = 0;
+  const repo = new SupabaseAuthRepository(makeClient().client, () => { loads++; });
+  expect(loads).toBe(0);
+  expect((await repo.refreshSession()).ok).toBe(true);
+  expect((await repo.refreshSession()).ok).toBe(true);
+  expect(loads).toBe(1);
+});

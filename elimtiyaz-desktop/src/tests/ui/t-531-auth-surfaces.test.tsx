@@ -4,6 +4,8 @@ import "../../i18n/i18n";
 import { ParticleEngine } from "../../shared/particle-engine";
 import { ParticleCanvas } from "../../shared/ui/particle-canvas";
 import { SplashScreen } from "../../features/auth/splash-screen";
+import { UserPreferencesProvider } from "../../app/providers/user-preferences-provider";
+import { TooltipProvider } from "../../shared/ui/tooltip";
 import { LoginScreen } from "../../features/auth/login-screen";
 
 vi.mock("../../app/providers/auth-provider", () => ({ useAuth: () => ({ signIn: vi.fn(), isLoading: false }) }));
@@ -34,7 +36,7 @@ describe("T-531/T-589 — cohesive auth surfaces", () => {
   });
 
   it("empty sign-in hints cannot masquerade as a real account or an entered password", () => {
-    render(<LoginScreen />);
+    render(<UserPreferencesProvider><TooltipProvider><LoginScreen /></TooltipProvider></UserPreferencesProvider>);
     expect(screen.getByLabelText("Adresse e-mail")).toHaveValue("");
     expect(screen.getByLabelText("Mot de passe")).toHaveValue("");
     expect(screen.getByPlaceholderText("nom@exemple.dz")).toBeTruthy();

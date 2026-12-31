@@ -19,7 +19,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   SyncService,
-  initialiseSyncService,
   getSyncService,
   _resetSyncServiceForTests,
 } from "../../infrastructure/sync/sync-service";
@@ -119,7 +118,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   // state — so an empty dependency array is genuinely correct here; the
   // stale eslint-disable directive the array used to need is gone.)
   const service = useMemo<SyncService>(() => {
-    return initialiseSyncService({
+    return getSyncService({
       tenantId: () => sessionRef.current?.tenantId ?? "default",
       actorId: () => sessionRef.current?.userId ?? "system",
       origin: isSupabaseConfigured() ? () => ({
@@ -208,7 +207,9 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const signedIn = !!session;
   useEffect(() => {
+    if (!signedIn) return;
     let active = true;
     let unsub: (() => void) | undefined;
     void (async () => {
@@ -218,9 +219,10 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     })();
     return () => {
       active = false;
-      if (unsub) unsub();
+      unsub?.();
+      service.stop();
     };
-  }, [service]);
+  }, [service, signedIn]);
 
   // T-662 (SYNC-102 supersession): the durable queue PERSISTS across
   // sign-out — the visible snapshot (counts, conflicts, recovery surface)

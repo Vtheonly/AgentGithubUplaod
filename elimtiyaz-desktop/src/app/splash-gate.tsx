@@ -4,7 +4,7 @@
  * per session (tracked via sessionStorage) so reloads during a session
  * don't replay it.
  */
-import { useState, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { SplashScreen } from "../features/auth/splash-screen";
 
 const SESSION_KEY = "el-imtiyaz.splash-played";
@@ -18,20 +18,16 @@ export function SplashGate({ children }: { children: ReactNode }) {
     }
   });
 
-  if (showSplash) {
-    return (
-      <SplashScreen
-        onDone={() => {
-          try {
-            sessionStorage.setItem(SESSION_KEY, "1");
-          } catch {
-            /* ignore */
-          }
-          setShowSplash(false);
-        }}
-      />
-    );
-  }
+  const finish = useCallback(() => {
+    try {
+      sessionStorage.setItem(SESSION_KEY, "1");
+    } catch {
+      /* Storage may be disabled. */
+    }
+    setShowSplash(false);
+  }, []);
+
+  if (showSplash) return <SplashScreen onDone={finish} />;
 
   return <>{children}</>;
 }

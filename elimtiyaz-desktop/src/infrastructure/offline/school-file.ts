@@ -87,6 +87,10 @@ function slot(alias: string) {
   return "school-v2:" + alias.trim();
 }
 
+export async function hasSchool(alias: string) {
+  return !!(await vault(slot(alias)));
+}
+
 export async function saveSchool(alias: string, passphrase: string, expected: string | null, data: SchoolDatabase) {
   const file = await exportSchool(data, { passphrase });
   const saved = await vault(slot(alias), { expected, file });
@@ -94,8 +98,10 @@ export async function saveSchool(alias: string, passphrase: string, expected: st
   return { revision: saved.revision, data };
 }
 
+export class MissingSchoolError extends Error {}
+
 export async function openSchool(alias: string, passphrase: string) {
   const saved = await vault(slot(alias));
-  if (!saved) throw invalid();
+  if (!saved) throw new MissingSchoolError();
   return { revision: saved.revision, data: await importSchool(saved.file, { passphrase }) };
 }

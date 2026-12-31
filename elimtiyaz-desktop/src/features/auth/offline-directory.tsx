@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { OfflineSetup, TransferFile, validFile, storageFailure, type Mode } from "./offline-setup";
 import { ContactRound } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../app/providers/auth-provider";
@@ -9,7 +11,7 @@ import { exchange, fields, heads, maxBytes, openDirectory, revise, seal, vault,
   type Directory, type Family, type Field } from "../../infrastructure/offline/directory";
 import { authorized, downloadDirectory, publishEdit } from "../../infrastructure/offline/directory-cloud";
 
-const labels = { address: "Adresse", occupation: "Profession" };
+
 type Opened = { data: Directory; revision: string };
 // DUP-034: every destructive decision goes through the canonical
 // ConfirmModal instead of the blocking browser dialog.
@@ -18,16 +20,21 @@ type ChangeAsk = { name: string; label: string; previous: string; proposed: stri
 
 export function DirectoryButton({ compact = false }: { compact?: boolean } = {}) {
   const [visible, show] = useState(false);
+  const { t } = useTranslation();
   const { session } = useAuth();
   return <>
-    <Button type="button" variant={compact ? "ghost" : "outline"} className={compact ? "text-xs px-2 text-muted-foreground hover:text-primary" : undefined} onClick={() => show(true)}>{compact && <ContactRound aria-hidden /> }Annuaire hors ligne</Button>
+    <Button type="button" variant={compact ? "ghost" : "outline"} className={compact ? "text-xs px-2 text-muted-foreground hover:text-primary" : undefined} onClick={() => show(true)}>{compact && <ContactRound aria-hidden /> }{t("access.directory")}</Button>
     {visible && <DirectoryDialog key={JSON.stringify([session?.tenantId, session?.userId])} close={() => show(false)} />}
   </>;
 }
 
 function DirectoryDialog({ close }: { close: () => void }) {
+  const { t } = useTranslation();
   const { session } = useAuth();
+  const a = (key: string) => t("access." + key);
+  const labels = { address: a("address"), occupation: a("occupation") };
   const repos = useRepositories();
+  const [mode, setMode] = useState<Mode>("open");
   const [alias, setAlias] = useState("");
   const [password, setPassword] = useState("");
   const [transfer, setTransfer] = useState("");
@@ -74,17 +81,20 @@ function DirectoryDialog({ close }: { close: () => void }) {
     else close();
   }
 
-  async function run(action: () => Promise<void>) {
+  async function run(action: () => Promise<void>, failure = "operation") {
     if (busy) return;
+    if (!data && mode !== "open" && slot.startsWith("school-v2:")) {
+      setMessage(a("taken")); return;
+    }
     setBusy(true);
     setMessage("");
     try { await action(); }
     catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") {
-        setMessage("Envoi annulé. La modification reste enregistrée sur ce poste.");
+        setMessage(a("cancelled"));
         return;
       }
-      setMessage("Opération non confirmée. Vérifiez les mots de passe, le fichier et le stockage. Pour le serveur, vérifiez la connexion et rouvrez la fiche.");
+      setMessage(a(storageFailure(error) ? "storage" : failure));
     } finally { setBusy(false); }
   }
 
@@ -93,21 +103,21 @@ function DirectoryDialog({ close }: { close: () => void }) {
     if (!saved) throw Error();
     setOpened({ data: next, revision: saved.revision });
     setDraft(false);
-    setMessage("Enregistré sur cet appareil.");
+    setMessage(a("saved"));
   }
 
   async function unlock() {
     const stored = await vault(slot);
-    if (!stored) throw Error();
+    if (!stored) { setMessage(a("missing")); return; }
     setOpened({ data: await openDirectory(stored.file, password), revision: stored.revision });
   }
 
   async function receive() {
     if (!file || file.size > maxBytes) throw Error();
     const incoming = await openDirectory(await file.text(), transfer);
-    if (!data && await vault(slot)) throw Error();
+    if (!data && await vault(slot)) { setMessage(a("taken")); return; }
     await save(data ? exchange(data, incoming) : incoming);
-    setTransfer("");
+    setTransfer(""); setFile(undefined);
   }
 
   async function send() {
@@ -119,6 +129,7 @@ function DirectoryDialog({ close }: { close: () => void }) {
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 30000);
     setTransfer("");
+    setMessage(t("workstation.readyFile"));
   }
 
   function fieldEditor(family: Family, field: Field) {
@@ -130,59 +141,57 @@ function DirectoryDialog({ close }: { close: () => void }) {
           defaultValue={single?.value ?? family[field]} name={field} />
       </label>
       {edits.length > 1 && <div className="text-sm">
-        <strong>Plusieurs versions. Choisissez ou saisissez la valeur à retenir.</strong>
+        <strong>{a("versions")}</strong>
         {edits.map(e => <button type="button" className="block break-all underline" key={e.id}
           onClick={event => {
             const input = event.currentTarget.form?.elements.namedItem(field);
             if (input instanceof HTMLInputElement) { input.value = e.value; input.dataset.chosen = "yes"; setDraft(true); }
-          }}>{e.value || "Effacer"}</button>)}
+          }}>{e.value || a("clear")}</button>)}
       </div>}
-      {single && single.value !== family[field] && <p className="text-sm">Modification locale en attente</p>}
+      {single && single.value !== family[field] && <p className="text-sm">{a("pending")}</p>}
       {single && single.value !== family[field] && authorized(session) && data &&
         <Button type="button" variant="outline" disabled={draft} onClick={() => void run(async () => {
           const next = await publishEdit(session, repos.parents, data, single, (name, previous, proposed) =>
             new Promise<boolean>(resolve => setChangeAsk({ name, label: labels[field], previous, proposed, resolve })));
           await save(next);
-          setMessage("Mise à jour confirmée sur le serveur.");
-        })}>Vérifier et envoyer</Button>}
+          setMessage(a("sent"));
+        })}>{a("publish")}</Button>}
     </div>;
   }
 
-  return <UnifiedModal open onOpenChange={(o) => { if (!o) requestClose(); }} title="Annuaire hors ligne"
+  return <UnifiedModal open onOpenChange={(o) => { if (!o) requestClose(); }} title={a("directory")}
       size="xl" hideFooter locked={busy} closeOnBackdropClick={false}>
     <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
-      <p role="status" className="text-sm">{busy ? "Veuillez patienter…" : draft ? "Saisie non enregistrée." : message}</p>
-      <Button disabled={busy} variant="outline" onClick={requestClose}>Fermer et verrouiller</Button>
+      <p role="status" className="text-sm">{busy ? a("wait") : draft ? a("draft") : message}</p>
+      {data && <Button disabled={busy} variant="outline" onClick={requestClose}>{a("lock")}</Button>}
     </div>
     <fieldset className="min-w-0 space-y-4" disabled={busy}>
       {!data ? <>
-        <p className="text-sm">Sur ce poste, ouvrez un dossier ou choisissez un nouveau nom pour la première installation.</p>
-        <label className="block">Nom local du dossier<Input maxLength={80} value={alias} onChange={e => setAlias(e.target.value)} /></label>
-        <label className="block">Mot de passe local (14 caractères minimum)
-          <Input type="password" autoComplete="off" value={password} onChange={e => setPassword(e.target.value)} />
-        </label>
-        <div className="flex flex-wrap gap-2">
-          <Button disabled={!slot || password.length < 14} onClick={() => void run(unlock)}>Ouvrir sur ce poste</Button>
-          {authorized(session) && <Button variant="outline" disabled={!slot || password.trim().length < 14}
-            onClick={() => void run(async () => {
-              if (await vault(slot)) throw Error();
-              await save(await downloadDirectory(session));
-            })}>Télécharger les familles et les élèves</Button>}
-        </div>
-        {!session && <p className="text-sm">Avec Internet, connectez-vous puis ouvrez Réglages → Synchronisation. Sans Internet, importez le fichier remis par votre établissement.</p>}
+        <p className="text-sm">{a("intro")}</p>
+        <OfflineSetup mode={mode} change={next => {
+          if (mode !== next) {
+            setMode(next); setMessage(""); setPassword(""); setAlias(""); setFile(undefined); setTransfer("");
+          }
+        }} alias={alias} setAlias={setAlias} password={password} setPassword={setPassword} capture={authorized(session)} directory />
+        {mode === "open" && <Button disabled={!slot || password.trim().length < 14} onClick={() => void run(unlock, "wrong")}>{a("unlock")}</Button>}
+        {mode === "capture" && authorized(session) && <Button disabled={!slot || password.trim().length < 14}
+          onClick={() => void run(async () => {
+            if (await vault(slot)) { setMessage(a("taken")); return; }
+            await save(await downloadDirectory(session));
+          }, "cloudError")}>{a("capture")}</Button>}
       </> : <>
-        <p>{data.families.length} familles · Liste du {new Date(data.captured).toLocaleString("fr-FR")} · {changes.size} à vérifier</p>
+        <p>{t("access.summary", { count: data.families.length, date: new Date(data.captured).toLocaleString(), pending: changes.size })}</p>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="min-w-0 space-y-2">
-            <Input aria-label="Rechercher" placeholder="Famille, élève ou téléphone" value={search} onChange={e => setSearch(e.target.value)} />
-            <label className="text-sm"><input type="checkbox" checked={pending} onChange={e => setPending(e.target.checked)} /> À vérifier uniquement</label>
+            <Input aria-label={a("search")} placeholder={a("hint")} value={search} onChange={e => setSearch(e.target.value)} />
+            <label className="text-sm"><input type="checkbox" checked={pending} onChange={e => setPending(e.target.checked)} /> {a("only")}</label>
             <div className="max-h-72 overflow-auto">{matches?.map(f =>
               <button key={f.id} className="block w-full break-words border-b p-2 text-start hover:bg-accent" onClick={() => {
                 if (current?.id === f.id) return;
                 if (draft) setDiscardAsk({ proceed: () => { select(f.id); setDraft(false); } });
                 else select(f.id);
               }}>
-                {f.name} {changes.has(f.id) ? " · À vérifier" : ""}<small className="block">{f.phone}</small>
+                {f.name} {changes.has(f.id) ? " · " + a("review") : ""}<small className="block">{f.phone}</small>
               </button>)}</div>
           </div>
           {current && <form key={current.id} className="min-w-0 space-y-3" onSubmit={event => {
@@ -205,41 +214,42 @@ function DirectoryDialog({ close }: { close: () => void }) {
             <h3 className="break-words font-semibold">{current.name}</h3>
             <p className="break-words text-sm">{current.students.join(" · ")}</p>
             {fields.map(field => fieldEditor(current, field))}
-            <Button type="submit">Enregistrer sur ce poste</Button>
+            <Button type="submit">{a("save")}</Button>
           </form>}
         </div>
       </>}
-      <details className="space-y-3 border-t pt-3">
-        <summary className="cursor-pointer font-medium">{data ? "Échanger des modifications" : "Importer un dossier chiffré"}</summary>
-        <p className="text-sm">Le fichier contient tout l’annuaire. Réservé au personnel autorisé. Transmettez le mot de passe séparément. Utilisez un mot de passe distinct du mot de passe local.</p>
-        <label className="block">Mot de passe de transfert
+      {(data || mode === "install") && <div className="space-y-3 border-t pt-3">
+        {data && <h3 className="font-medium">{a("exchange")}</h3>}
+        <p className="text-sm">{a(data ? "warn" : "fromDirectory")}</p>
+        <label className="block text-sm">{a("transfer")}
           <Input type="password" autoComplete="off" value={transfer} onChange={e => setTransfer(e.target.value)} />
         </label>
-        <input type="file" aria-label="Fichier chiffré" accept=".ei" className="block w-full" onChange={e => { setFile(e.target.files?.[0]); }} />
+        {transfer && password === transfer && <p role="alert">{a("different")}</p>}
+        <TransferFile file={file} select={setFile} ext=".ei" limit={maxBytes} />
         <div className="flex flex-wrap gap-2">
-          <Button disabled={draft || !slot || !file || password.trim().length < 14 || transfer.trim().length < 14 || password === transfer}
-            onClick={() => void run(receive)}>{data ? "Rapprocher les modifications" : "Installer le dossier"}</Button>
-          {data && <Button variant="outline" disabled={draft || transfer.trim().length < 14 || password === transfer} onClick={() => void run(send)}>Exporter le dossier</Button>}
+          <Button disabled={draft || !slot || !validFile(file, ".ei", maxBytes) || password.trim().length < 14 || transfer.trim().length < 14 || password === transfer}
+            onClick={() => void run(receive, "badDirectory")}>{a(data ? "merge" : "installDirectory")}</Button>
+          {data && <Button variant="outline" disabled={draft || transfer.trim().length < 14 || password === transfer} onClick={() => void run(send)}>{a("export")}</Button>}
         </div>
-      </details>
+      </div>}
     </fieldset>
     <ConfirmModal
       open={!!discardAsk}
       onOpenChange={(o) => { if (!o) setDiscardAsk(null); }}
-      title="Abandonner la saisie en cours ?"
-      description="Les modifications non enregistrées seront perdues."
+      title={a("discardAsk")}
+      description={a("discardBody")}
       destructive
-      confirmLabel="Abandonner"
+      confirmLabel={a("discard")}
       onConfirm={() => { const proceed = discardAsk?.proceed; setDiscardAsk(null); proceed?.(); }}
     />
     <ConfirmModal
       open={!!changeAsk}
       onOpenChange={(o) => { if (!o) { const resolve = changeAsk?.resolve; setChangeAsk(null); resolve?.(false); } }}
-      title="Confirmer la modification sur le serveur ?"
+      title={a("confirm")}
       description={changeAsk ? <span className="break-words">{changeAsk.name} — {changeAsk.label}<br />
-        Serveur : {changeAsk.previous || "—"}<br />
-        Proposition : {changeAsk.proposed || "—"}</span> : undefined}
-      confirmLabel="Envoyer"
+        {a("server")} : {changeAsk.previous || "—"}<br />
+        {a("proposal")} : {changeAsk.proposed || "—"}</span> : undefined}
+      confirmLabel={a("send")}
       onConfirm={() => { const resolve = changeAsk?.resolve; setChangeAsk(null); resolve?.(true); }}
     />
   </UnifiedModal>;

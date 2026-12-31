@@ -105,8 +105,8 @@ export class SupabaseTeacherRepository implements TeacherRepository {
 
   readonly registrationMode = "personnel";
 
-  constructor(private readonly client: SupabaseClient, private readonly refreshPersonnel?: () => Promise<void>) {
-    void this.refreshAll();
+  constructor(private readonly client: SupabaseClient, private readonly refreshPersonnel?: () => Promise<void>, eager = true) {
+    if (eager) void this.refreshAll();
   }
 
   // ========================================================================
@@ -505,7 +505,7 @@ export class SupabaseTeacherRepository implements TeacherRepository {
     await this.refreshAll();
   }
 
-  private async refreshAll(): Promise<void> {
+  async refreshAll(): Promise<void> {
     this.loaded = true;
     try {
       await Promise.all([

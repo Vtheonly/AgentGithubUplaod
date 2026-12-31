@@ -126,10 +126,14 @@ export function AICopilotProvider({ children }: { children: React.ReactNode }) {
   // answer without nested setState (a setState updater must be pure).
   const streamingDeltaRef = useRef("");
 
+  const configRequest = useRef(0);
+  const cancelConfig = useCallback(() => { ++configRequest.current; }, []);
   const fetchConfig = useCallback(async () => {
+    const request = ++configRequest.current;
+    if (!canUse) return;
     const c = await loadConfig();
-    setConfig(c);
-  }, []);
+    if (request === configRequest.current) setConfig(c);
+  }, [canUse]);
 
   // T-268 — restore the persisted conversation once at mount. A corrupt
   // payload resets to empty (never crashes the app for a bad cache).
@@ -172,8 +176,10 @@ export function AICopilotProvider({ children }: { children: React.ReactNode }) {
   }, [messages, proposals]);
 
   useEffect(() => {
+    setConfig(null);
     void fetchConfig();
-  }, [fetchConfig]);
+    return cancelConfig;
+  }, [fetchConfig, cancelConfig, session?.userId, session?.tenantId]);
 
   const toggleCopilot = useCallback(() => {
     setIsOpen((prev) => !prev);

@@ -82,6 +82,7 @@ export class OnlineDetector {
 
   start(): void {
     if (typeof window === "undefined") return;
+    this.update({ navigatorOnline: window.navigator.onLine });
     window.addEventListener("online", this.handleNavigatorOnline);
     window.addEventListener("offline", this.handleNavigatorOffline);
     if (!this.probeUrl) return; // unconfigured: navigator-only, zero requests
@@ -114,6 +115,7 @@ export class OnlineDetector {
       // Unconfigured: nothing to probe — keep navigator-only semantics.
       return this.state.navigatorOnline;
     }
+    if (!this.state.navigatorOnline) return false;
     const now = Date.now();
     // Throttle.
     if (now - this.lastProbeAt < 5_000) return this.state.online;

@@ -10,7 +10,11 @@ import { loadConfig, saveConfig } from "./storage";
 /** One device store. Each adapter supplies its audit or tenant write and provider probe. */
 export abstract class ConfigRepository implements AIConfigRepository {
   private readonly config$ = new SubjectBehavior<AIProviderConfig>({ ...DEFAULT_AI_PROVIDER_CONFIG });
-  private readonly ready = this.loadInitial();
+  private initial?: Promise<void>;
+
+  private ensureLoaded() {
+    return this.initial ??= this.loadInitial();
+  }
 
   abstract testProvider(provider: AIProvider): ReturnType<AIConfigRepository["testProvider"]>;
   protected abstract afterSave(current: AIProviderConfig, merged: AIProviderConfig): Promise<Result<void>>;
@@ -27,6 +31,7 @@ export abstract class ConfigRepository implements AIConfigRepository {
   }
 
   observe(): Observable<AIProviderConfig> {
+    void this.ensureLoaded();
     return this.config$;
   }
 
@@ -34,7 +39,7 @@ export abstract class ConfigRepository implements AIConfigRepository {
     input: Partial<Omit<AIProviderConfig, "updatedAt" | "updatedBy">>,
     updatedBy: string,
   ): Promise<Result<AIProviderConfig>> {
-    await this.ready;
+    await this.ensureLoaded();
     const current = this.config$.get();
     const merged: AIProviderConfig = {
       groqApiKey: input.groqApiKey !== undefined ? input.groqApiKey : current.groqApiKey,

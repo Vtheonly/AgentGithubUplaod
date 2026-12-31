@@ -111,6 +111,9 @@ export class SyncService {
   private draining = false;
   private restrictedUntil = 0;
   private started = false;
+  private generation = 0;
+  private unsubscribeDetector?: () => void;
+  private opening?: Promise<void>;
   private storageReady = false;
 
   constructor(opts: SyncServiceConstructorOptions) {
@@ -144,13 +147,21 @@ export class SyncService {
   async start(): Promise<void> {
     if (this.started) return;
     this.started = true;
-    await this.store.init();
+    const generation = ++this.generation;
+    try {
+      await (this.opening ??= this.store.init());
+    } catch (error) {
+      this.opening = undefined;
+      this.started = false;
+      throw error;
+    }
+    if (generation !== this.generation) return;
     this.storageReady = true;
     this.detector.start();
-    this.detector.subscribe(() => this.handleOnlineChange());
+    this.unsubscribeDetector = this.detector.subscribe(() => this.handleOnlineChange());
     // Initial snapshot.
     await this.refreshSnapshot();
-    if (this.opts.autoStart) {
+    if (generation === this.generation && this.opts.autoStart) {
       this.schedulePoll();
       // Try an immediate drain in case the app started online.
       void this.drain();
@@ -161,6 +172,8 @@ export class SyncService {
   stop(): void {
     if (this.pollTimer) clearInterval(this.pollTimer);
     if (this.drainTimer) clearTimeout(this.drainTimer);
+    ++this.generation;
+    this.unsubscribeDetector?.();
     this.detector.stop();
     this.started = false;
   }

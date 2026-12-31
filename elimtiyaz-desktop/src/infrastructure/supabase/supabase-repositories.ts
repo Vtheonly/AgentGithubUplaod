@@ -178,20 +178,21 @@ export function getSupabaseRepositories(): Repositories {
   // back to the mock store in Supabase mode, so classes / subjects / grades /
   // attendance / homework created in the UI were never persisted and the
   // screens showed mock seed data instead of the (empty) live tables.
-  const academicYears = new SupabaseAcademicYearRepository(client);
+  const academicYears = new SupabaseAcademicYearRepository(client, false);
   // T-408 (ACAD-506) — the academic_levels catalog ladder: grade_code → the
   // REAL level uuid. BEFORE this the repository class existed but was never
   // wired (dead code), so the class-creation dialog faked academic_level_id
   // with a mock-era `al-<gradeCode>` string → live HTTP 400 (22P02).
-  const academicLevels = new SupabaseAcademicLevelRepository(client);
-  const classes = new SupabaseClassRepository(client);
+  const academicLevels = new SupabaseAcademicLevelRepository(client, false);
+  const classes = new SupabaseClassRepository(client, false);
   // Repository construction can precede a password login. Anonymous RLS
   // legitimately returned an empty catalogue. Refresh once with the user's
   // session, independently of token renewals and the finance polling loop.
   const auth = new SupabaseAuthRepository(client, session => {
-    void Promise.allSettled([academicYears.refresh(), academicLevels.refresh(), classes.refresh(session.tenantId)]);
+    void Promise.allSettled([academicYears.refresh(), academicLevels.refresh(), classes.refresh(session.tenantId),
+      subjects.refreshCatalog(), teachers.refreshAll(), timetable.refreshRooms()]);
   });
-  const subjects = new SupabaseSubjectRepository(client);
+  const subjects = new SupabaseSubjectRepository(client, false);
   const grades = new SupabaseGradeRepository(client);
   const attendance = new SupabaseAttendanceRepository(client);
   const homework = new SupabaseHomeworkRepository(client);
@@ -426,7 +427,7 @@ export function getSupabaseRepositories(): Repositories {
   // approve → publish workflow (fn_timetable_publish RPC) and live-validated
   // manual adjustments. BEFORE this the timetable slot stayed on the mock
   // layer — SCHED-100's façade.
-  const timetable = new SupabaseTimetableRepository(client);
+  const timetable = new SupabaseTimetableRepository(client, false);
 
   // T-408 (SCHED-105) — the teachers slot: the legacy TeacherRepository
   // contract bridged onto the CANONICAL tables (SCHED-100/ADR-020: teacher
@@ -435,7 +436,7 @@ export function getSupabaseRepositories(): Repositories {
   // mockRepositories even in Supabase mode — "Ajouter un enseignant"
   // validated against the MOCK personnel store (live uuids rejected) and
   // never persisted anything.
-  const teachers = new SupabaseTeacherRepository(client, () => personnel.refresh());
+  const teachers = new SupabaseTeacherRepository(client, () => personnel.refresh(), false);
 
   // T-448 (UI-326) — the DEDICATED dashboard-layout store (migration
   // 0134): RLS-scoped SELECT/DELETE + the save_dashboard_layout RPC (the

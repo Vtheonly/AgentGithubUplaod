@@ -12,6 +12,7 @@
  * credential literals here.
  */
 import { useState } from "react";
+import { LanguageSwitcher } from "../../i18n/language-switcher";
 import { SchoolButton } from "./school-button";
 import { DirectoryButton } from "./offline-directory";
 import { useTranslation } from "react-i18next";
@@ -27,6 +28,7 @@ import { AnimatedSchoolMark, SCHOOL_LOGO_SRC } from "../../shared/ui/particle-ca
 export function LoginScreen() {
   const { t } = useTranslation();
   const { signIn, isLoading } = useAuth();
+  const [network, setNetwork] = useState(false);
   const toast = useToast();
   const [reveal, setReveal] = useState(false);
   const [email, setEmail] = useState("");
@@ -34,9 +36,12 @@ export function LoginScreen() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    setNetwork(false);
     const result = await signIn(email, password);
     if (!result.ok) {
-      toast.showError(t("auth.invalidCredentials"), result.error);
+      if (result.network) setNetwork(true);
+      else if (result.invalid) toast.showError(t("auth.invalidCredentials"));
+      else toast.showError(t("access.failed"), result.error);
     }
   }
 
@@ -48,7 +53,7 @@ export function LoginScreen() {
           <div className="flex items-center gap-3">
             <div>
               <p className="text-2xl font-semibold tracking-tight text-foreground">El-Imtiyaz</p>
-              <p className="text-xs text-muted-foreground">Plateforme de gestion scolaire</p>
+              <p className="text-xs text-muted-foreground">{t("access.brand")}</p>
             </div>
           </div>
 
@@ -57,12 +62,13 @@ export function LoginScreen() {
           </div>
 
           <p className="text-xs text-muted-foreground">
-             {new Date().getFullYear()} El-Imtiyaz. Tous droits réservés.
+             {new Date().getFullYear()} El-Imtiyaz. {t("access.rights")}
           </p>
         </div>
 
         {/* Login form */}
         <Card className="flex flex-col justify-center rounded-none border-0 bg-surface-panel px-0 py-4 shadow-none sm:px-6 lg:px-10">
+          <div className="flex justify-end"><LanguageSwitcher /></div>
           <CardHeader className="px-0 pb-8">
             <img src={SCHOOL_LOGO_SRC} className="h-16 w-24 object-contain brand-compact lg:hidden" alt="El-Imtiyaz" />
             <CardTitle className="text-3xl font-semibold tracking-tight">{t("auth.title")}</CardTitle>
@@ -76,7 +82,7 @@ export function LoginScreen() {
                   <Mail aria-hidden className="pointer-events-none absolute left-4 top-1/2 size-[18px] -translate-y-1/2 text-muted-foreground" />
                   <Input
                   className="h-12 rounded-xl border-0 bg-muted/70 pl-12 shadow-none"
-                  id="email"
+                  id="email" dir="ltr"
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -102,7 +108,7 @@ export function LoginScreen() {
                   />
                   <Button type="button" variant="ghost" size="icon"
                     className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground"
-                    aria-label={reveal ? "Masquer le mot de passe" : "Afficher le mot de passe"}
+                    aria-label={t(reveal ? "access.hide" : "access.show")}
                     onClick={() => setReveal(v => !v)}>
                     {reveal ? <EyeOff /> : <Eye />}
                   </Button>
@@ -113,6 +119,7 @@ export function LoginScreen() {
                 <ArrowRight aria-hidden />
               </Button>
             </form>
+            {network && <p role="alert" className="mt-3 text-sm leading-relaxed">{t("access.network")}</p>}
             <div className="mt-5 flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
               <DirectoryButton compact />
               <SchoolButton compact />

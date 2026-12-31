@@ -207,8 +207,8 @@ export class SupabaseTimetableRepository implements TimetableRepository {
   private readonly published = new Map<string, SubjectBehavior<TimetableScheduleEntry[]>>();
   private readonly publishedRequests = new Map<string, number>();
 
-  constructor(private readonly client: SupabaseClient) {
-    void this.refreshRooms();
+  constructor(private readonly client: SupabaseClient, eager = true) {
+    if (eager) void this.refreshRooms();
   }
 
   // ── Refresh helpers ─────────────────────────────────────────────────────
@@ -225,7 +225,7 @@ export class SupabaseTimetableRepository implements TimetableRepository {
     this.configSubject.set(map);
   }
 
-  private async refreshRooms(): Promise<void> {
+  async refreshRooms(): Promise<void> {
     const { data } = await this.client
       .from("rooms")
       .select("*")

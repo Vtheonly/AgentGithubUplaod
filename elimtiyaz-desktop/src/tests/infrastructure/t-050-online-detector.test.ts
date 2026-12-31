@@ -141,3 +141,18 @@ describe("T-050 — fail-closed state machine", () => {
     expect(d.getState().online).toBe(d.getState().navigatorOnline);
   });
 });
+
+it("skips probes while the device reports it is offline", async () => {
+  const fetch = vi.fn().mockResolvedValue({ status: 200 });
+  vi.stubGlobal("fetch", fetch);
+  const detector = new OnlineDetector(HEALTH);
+  detector.start();
+  try {
+    window.dispatchEvent(new Event("offline"));
+    fetch.mockClear();
+    expect(await detector.probe()).toBe(false);
+    expect(fetch).not.toHaveBeenCalled();
+  } finally {
+    detector.stop();
+  }
+});

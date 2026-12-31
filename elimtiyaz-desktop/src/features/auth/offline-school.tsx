@@ -1,3 +1,4 @@
+import { OfflineSetup, TransferFile, validFile, storageFailure, type Mode } from "./offline-setup";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../../app/providers/auth-provider";
@@ -6,16 +7,19 @@ import { Input } from "../../shared/ui/input";
 import { ConfirmModal, UnifiedModal } from "../../shared/ui/unified-modal";
 import { mergeSchool, type SchoolDatabase } from "../../infrastructure/offline/school-database";
 import { captureSchool, includeQueue, mayCapture } from "../../infrastructure/offline/school-cloud";
-import { exportSchool, importSchool, maxFileBytes, openSchool, saveSchool, stationCode, stationKeys } from "../../infrastructure/offline/school-file";
+import { hasSchool, MissingSchoolError, exportSchool, importSchool, maxFileBytes, openSchool, saveSchool, stationCode, stationKeys } from "../../infrastructure/offline/school-file";
 import { SchoolRecords, download } from "./school-records";
 
 export function OfflineSchool({ close }: { close: () => void }) {
   const { t } = useTranslation();
+  const a = (key: string) => t("access." + key);
   const w = (key: string) => t("workstation." + key);
   const { session } = useAuth();
+  const [mode, setMode] = useState<Mode>("open");
   const [alias, setAlias] = useState("");
   const [password, setPassword] = useState("");
   const [pair, setPair] = useState<CryptoKeyPair>();
+  const [copyStatus, setCopyStatus] = useState("copy");
   const [code, setCode] = useState("");
   const [peer, setPeer] = useState("");
   const [file, setFile] = useState<File>();
@@ -29,16 +33,18 @@ export function OfflineSchool({ close }: { close: () => void }) {
   const data = opened?.data;
   const unlocked = !!data;
   const canOpen = !!alias.trim() && password.trim().length >= 14;
-  const canExchange = canOpen && !!pair && peer.trim().length === 88 && peer.trim() !== code;
+  const validPeer = /^[A-Za-z0-9+/]{87}=$/.test(peer.trim()) && peer.trim() !== code;
+  const canExchange = canOpen && !!pair && validPeer;
 
   useEffect(() => {
     live.current = true;
-    void stationKeys().then(async keys => {
+    let active = true;
+    if (!pair && (mode === "install" || unlocked)) void stationKeys().then(async keys => {
       const publicCode = await stationCode(keys);
-      if (live.current) { setPair(keys); setCode(publicCode); }
-    }).catch(() => setMessage("error"));
-    return () => { live.current = false; };
-  }, []);
+      if (active) { setPair(keys); setCode(publicCode); }
+    }).catch(() => { if (active) setMessage("access.storage"); });
+    return () => { active = false; live.current = false; };
+  }, [mode, unlocked, pair]);
 
   useEffect(() => {
     if (!unlocked) return;
@@ -63,13 +69,21 @@ export function OfflineSchool({ close }: { close: () => void }) {
     else close();
   }
 
-  async function run(action: () => Promise<void>) {
+  async function run(action: () => Promise<void>, failure = "operation") {
     if (running.current) return;
     running.current = true;
     setBusy(true);
     setMessage("");
-    try { await action(); }
-    catch { if (live.current) setMessage("error"); }
+    try {
+      if (!data && mode !== "open" && await hasSchool(alias)) {
+        setMessage("access.taken"); return;
+      }
+      await action();
+    } catch (error) {
+      if (!live.current) return;
+      if (error instanceof MissingSchoolError) setMessage("access.missing");
+      else setMessage(storageFailure(error) ? "access.storage" : "access." + failure);
+    }
     finally { running.current = false; if (live.current) setBusy(false); }
   }
 
@@ -83,6 +97,7 @@ export function OfflineSchool({ close }: { close: () => void }) {
     if (!pair || !file || file.size > maxFileBytes) throw Error();
     const copy = await importSchool(await file.text(), { keys: pair, peer });
     await save(data ? mergeSchool(data, copy) : copy);
+    setFile(undefined);
   }
 
   async function send() {
@@ -98,20 +113,21 @@ export function OfflineSchool({ close }: { close: () => void }) {
   return <UnifiedModal open onOpenChange={open => { if (!open) lock(); }} title={w("database")}
       size="xl" hideFooter locked={busy} closeOnBackdropClick={false}>
     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-      <p role="status" className="max-w-md text-sm">{busy ? "…" : message && w(message)}</p>
-      <Button disabled={busy} variant="outline" onClick={lock}>{w("lock")}</Button>
+      <p role="status" className="max-w-md text-sm">{busy ? a("wait") : message.startsWith("access.") ? t(message) : message && w(message)}</p>
+      {data && <Button disabled={busy} variant="outline" onClick={lock}>{w("lock")}</Button>}
     </div>
     <fieldset disabled={busy} className="min-w-0 space-y-4">
       <p className="text-sm">{w("intro")}</p>
       {!data ? <>
-        <label className="block">{w("alias")}<Input name="local-alias" maxLength={80} value={alias} onChange={e => setAlias(e.target.value)} /></label>
-        <label className="block">{w("password")}<Input name="local-secret" type="password" autoComplete="off" value={password}
-          onChange={e => setPassword(e.target.value)} /></label>
-        <div className="flex flex-wrap gap-2">
-          <Button disabled={!canOpen} onClick={() => void run(async () => setOpened(await openSchool(alias, password)))}>{w("unlock")}</Button>
-          {mayCapture(session) && <Button variant="outline" disabled={!canOpen}
-            onClick={() => void run(async () => save(await captureSchool(session, () => live.current)))}>{w("capture")}</Button>}
-        </div>
+        <OfflineSetup mode={mode} change={next => {
+          if (mode !== next) {
+            setMode(next); setMessage(""); setPassword(""); setAlias(""); setFile(undefined); setPeer(""); setCopyStatus("copy");
+          }
+        }} alias={alias} setAlias={setAlias} password={password} setPassword={setPassword} capture={mayCapture(session)} />
+        {mode === "open" && <Button disabled={!canOpen}
+          onClick={() => void run(async () => setOpened(await openSchool(alias, password)), "wrong")}>{w("unlock")}</Button>}
+        {mode === "capture" && mayCapture(session) && <Button disabled={!canOpen}
+          onClick={() => void run(async () => save(await captureSchool(session, () => live.current)), "cloudError")}>{w("capture")}</Button>}
       </> : <>
         <SchoolRecords data={data} save={save} run={run} setDirty={setDirty} />
         <details className="space-y-2 border-t py-2">
@@ -121,16 +137,24 @@ export function OfflineSchool({ close }: { close: () => void }) {
           {data.held.slice(0, 100).map((e,i) => <p key={i}>{e.entity} · {e.operation} · {e.status}</p>)}
         </details>
       </>}
-      <div className="space-y-2 border-t pt-3">
-        <p className="text-sm">{w("pair")}</p>
+      {(data || mode === "install") && <div className="space-y-3 border-t pt-3 text-sm">
+        {data ? <p>{w("pair")}</p> : <ol className="list-decimal space-y-1 ps-5">
+          {["sendCode", "request", "verify"].map(step => <li key={step}>{a(step)}</li>)}
+        </ol>}
         <label className="block">{w("code")}<Input name="local-code" readOnly dir="ltr" value={code} onFocus={e => e.target.select()} /></label>
+        <Button variant="outline" disabled={!code} onClick={async () => {
+          try { await navigator.clipboard.writeText(code); setCopyStatus("copied"); }
+          catch { setCopyStatus("manual"); }
+        }}>{a(copyStatus)}</Button>
         <label className="block">{w("peer")}<Input name="peer-code" dir="ltr" value={peer} maxLength={92} onChange={e => setPeer(e.target.value)} /></label>
-        <input type="file" accept=".eibase" className="block w-full" aria-label={w("file")} onChange={e => setFile(e.target.files?.[0])} />
+        {peer && !validPeer &&
+          <p role="alert">{a("badCode")}</p>}
+        <TransferFile file={file} select={setFile} ext=".eibase" limit={maxFileBytes} />
         <div className="flex flex-wrap gap-2">
-          <Button disabled={dirty || !file || !canExchange} onClick={() => void run(receive)}>{w(data ? "merge" : "install")}</Button>
+          <Button disabled={dirty || !validFile(file, ".eibase", maxFileBytes) || !canExchange} onClick={() => void run(receive, "badSchool")}>{w(data ? "merge" : "install")}</Button>
           {data && <Button variant="outline" disabled={dirty || !canExchange} onClick={() => void run(send)}>{w("export")}</Button>}
         </div>
-      </div>
+      </div>}
     </fieldset>
     <ConfirmModal open={ask} onOpenChange={setAsk} destructive title={w("closeAsk")} confirmLabel={w("lock")} onConfirm={close} />
   </UnifiedModal>;

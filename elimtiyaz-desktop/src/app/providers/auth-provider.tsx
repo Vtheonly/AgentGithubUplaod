@@ -46,7 +46,7 @@ interface AuthContextValue {
   signIn(
     email: string,
     password: string,
-  ): Promise<{ ok: true } | { ok: false; error: string }>;
+  ): Promise<{ ok: true } | { ok: false; error: string; network?: boolean; invalid?: boolean }>;
   signOut(): Promise<void>;
   switchTenant(tenantId: string): void;
   changePassword(
@@ -208,6 +208,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const version = ++accountVersion.current;
       setIsLoading(true);
       try {
+        if (useSupabase && navigator.onLine === false) {
+          return { ok: false as const, error: "", network: true };
+        }
         const result = await repos.auth.signIn(email, password);
         if (version !== accountVersion.current) {
           return { ok: false as const, error: "Cette tentative de connexion a expiré." };
@@ -218,7 +221,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           persistSession(s);
           return { ok: true as const };
         }
-        return { ok: false as const, error: result.error.userMessage };
+        return { ok: false as const, error: result.error.userMessage, network: isNetworkError(result.error), invalid: result.error.code === "ERR_UNAUTHORIZED" };
       } finally {
         if (version === accountVersion.current) setIsLoading(false);
       }
