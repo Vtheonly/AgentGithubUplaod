@@ -10,7 +10,7 @@ export interface SaveFileResult {
 
 export interface PickFileResult {
   name?: string;
-  bytes?: number[];
+  bytes?: Uint8Array | number[];
   canceled?: boolean;
   error?: string;
 }
@@ -19,7 +19,7 @@ export interface PickFileResult {
 export interface PickBackupFileResult {
   name?: string;
   path?: string;
-  bytes?: number[];
+  bytes?: Uint8Array | number[];
   sizeBytes?: number;
   lastModified?: string | null;
   canceled?: boolean;

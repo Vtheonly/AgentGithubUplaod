@@ -1,3 +1,4 @@
+import { heartbeat } from "../../shared/heartbeat";
 import { isBackendRestricted } from "../../core/backend-restriction";
 /**
  * SyncService — the heart of the offline-first sync layer.
@@ -106,7 +107,7 @@ export class SyncService {
   private snapshot: SyncStatusSnapshot;
   private listeners = new Set<(s: SyncStatusSnapshot) => void>();
   private drainTimer: ReturnType<typeof setTimeout> | null = null;
-  private pollTimer: ReturnType<typeof setInterval> | null = null;
+  private pollTimer: (() => void) | null = null;
   private sessionEpoch = 0;
   private draining = false;
   private restrictedUntil = 0;
@@ -170,7 +171,7 @@ export class SyncService {
 
   /** Stop all timers + listeners. Used in tests + app shutdown. */
   stop(): void {
-    if (this.pollTimer) clearInterval(this.pollTimer);
+    if (this.pollTimer) this.pollTimer();
     if (this.drainTimer) clearTimeout(this.drainTimer);
     ++this.generation;
     this.unsubscribeDetector?.();
@@ -578,8 +579,8 @@ export class SyncService {
     const interval = this.snapshot.online
       ? this.opts.pollIntervalMs
       : this.opts.offlinePollIntervalMs;
-    if (this.pollTimer) clearInterval(this.pollTimer);
-    this.pollTimer = setInterval(() => {
+    if (this.pollTimer) this.pollTimer();
+    this.pollTimer = heartbeat(() => {
       void this.drain();
     }, interval);
   }
@@ -597,18 +598,28 @@ export class SyncService {
   private async refreshSnapshot(): Promise<void> {
     const onlineState = this.detector.getState();
     const isCurrent = this.sessionGuard();
-    const all = await this.listEntries();
+    const origin = this.origin();
+    const tenant = this.opts.tenantId();
+    const actor = this.opts.actorId();
+    let counts = this.opts.origin && origin?.project && origin.device && isUuidString(tenant) && actor && actor !== "system"
+      ? await this.store.scopedCounts(origin.project, origin.device, tenant, actor)
+      : null;
+    if (!counts) {
+      // Legacy originless queues and non-persistent stores use the same visibility rules as Settings.
+      counts = { pending: 0, synced: 0, failed: 0, skipped_mock: 0, conflict: 0 };
+      for (const entry of await this.listEntries()) counts[entry.status]++;
+    }
     if (!isCurrent()) return;
     const supabaseConfigured = this.opts.isSupabaseConfigured();
     this.snapshot = {
       online: onlineState.online,
       supabaseConfigured,
       syncing: this.draining,
-      pendingCount: all.filter((e) => e.status === "pending").length,
-      syncedCount: all.filter((e) => e.status === "synced").length,
-      failedCount: all.filter((e) => e.status === "failed").length,
-      skippedMockCount: all.filter((e) => e.status === "skipped_mock").length,
-      conflictCount: all.filter((e) => e.status === "conflict").length,
+      pendingCount: counts.pending,
+      syncedCount: counts.synced,
+      failedCount: counts.failed,
+      skippedMockCount: counts.skipped_mock,
+      conflictCount: counts.conflict,
       queueUsingFallback: this.store.isUsingFallback(),
       lastSyncAt: this.snapshot.lastSyncAt,
       lastAttemptAt: this.snapshot.lastAttemptAt,

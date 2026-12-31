@@ -25,7 +25,7 @@
 import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from "react";
 import type { AIChatMessage, AIProviderConfig } from "../model";
 import { loadConfig } from "../config/storage";
-import { AIAgentRuntime } from "../agent-runtime";
+
 import { useRepositories } from "../../app/providers/repository-provider";
 import type { ActionProposal } from "../agent-types";
 import type { DocumentArtifact } from "../artifacts";
@@ -70,6 +70,7 @@ interface AICopilotContextValue {
   messages: readonly AIChatMessage[];
   isStreaming: boolean;
   streamingDelta: string;
+  waitStatus?: string;
   activeToolName: string | null;
   proposals: readonly ActionProposal[];
   config: AIProviderConfig | null;
@@ -91,6 +92,14 @@ interface AICopilotContextValue {
    * generators, XLSX/CSV from the embedded rows). */
   downloadArtifact: (artifact: DocumentArtifact) => Promise<void>;
   reloadConfig: () => Promise<void>;
+}
+
+type CopilotControls = Pick<AICopilotContextValue, "canUse" | "toggleCopilot" | "setIsOpen" | "askAgent" | "isOpen">;
+const ControlsContext = createContext<CopilotControls | null>(null);
+export function useCopilotControls() {
+  const controls = useContext(ControlsContext);
+  if (!controls) throw Error("Missing AICopilotProvider");
+  return controls;
 }
 
 const AICopilotContext = createContext<AICopilotContextValue | null>(null);
@@ -116,6 +125,7 @@ export function AICopilotProvider({ children }: { children: React.ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<AIChatMessage[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
+  const [waitStatus, setWaitStatus] = useState("");
   const [streamingDelta, setStreamingDelta] = useState("");
   const [activeToolName, setActiveToolName] = useState<string | null>(null);
   const [proposals, setProposals] = useState<ActionProposal[]>([]);
@@ -177,8 +187,16 @@ export function AICopilotProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     setConfig(null);
+    setIsStreaming(false);
+    setWaitStatus("");
+    setStreamingDelta("");
+    setActiveToolName(null);
     void fetchConfig();
-    return cancelConfig;
+    return () => {
+      cancelConfig();
+      abortRef.current?.abort();
+      abortRef.current = null;
+    };
   }, [fetchConfig, cancelConfig, session?.userId, session?.tenantId]);
 
   const toggleCopilot = useCallback(() => {
@@ -189,6 +207,7 @@ export function AICopilotProvider({ children }: { children: React.ReactNode }) {
     abortRef.current?.abort();
     abortRef.current = null;
     setIsStreaming(false);
+    setWaitStatus("");
     streamingDeltaRef.current = "";
     setMessages([]);
     setStreamingDelta("");
@@ -586,16 +605,24 @@ export function AICopilotProvider({ children }: { children: React.ReactNode }) {
         }
       };
 
+      let flush: ReturnType<typeof setTimeout> | undefined;
       try {
+        const { AIAgentRuntime } = await import("../agent-runtime");
         const updatedMessages = await AIAgentRuntime.runConversationStep({
           config: currentConfig,
           conversation: nextConversation,
           repositories: repos,
           signal: controller.signal,
+          onWait: status => {
+            if (abortRef.current === controller) setWaitStatus(status);
+          },
           onTextDelta: (delta) => {
             if (abortRef.current !== controller) return;
             streamingDeltaRef.current += delta;
-            setStreamingDelta((prev) => prev + delta);
+            flush ??= setTimeout(() => {
+              flush = undefined;
+              if (abortRef.current === controller) setStreamingDelta(streamingDeltaRef.current);
+            }, 50);
           },
           onToolStart: (name) => {
             if (abortRef.current !== controller || controller.signal.aborted) return;
@@ -647,6 +674,13 @@ export function AICopilotProvider({ children }: { children: React.ReactNode }) {
           // clean — a fully silent failure variant.
           const errorMessage = err instanceof Error ? err.message : String(err);
           logger.warn("Copilot send failed", { message: errorMessage });
+          if (streamingDeltaRef.current.trim()) {
+            completed.push({
+              id: "ast-partial-" + crypto.randomUUID(), role: "assistant",
+              content: streamingDeltaRef.current + "\n\n*Réponse interrompue.*",
+              timestamp: new Date().toISOString(),
+            });
+          }
           const errorMsg: AIChatMessage = {
             id: `ast-error-${Date.now()}`,
             role: "assistant",
@@ -659,7 +693,9 @@ export function AICopilotProvider({ children }: { children: React.ReactNode }) {
           toast.showError("Erreur IA", errorMessage);
         }
       } finally {
+        clearTimeout(flush);
         if (abortRef.current === controller) {
+          setWaitStatus("");
           abortRef.current = null;
           setIsStreaming(false);
           setActiveToolName(null);
@@ -684,15 +720,16 @@ export function AICopilotProvider({ children }: { children: React.ReactNode }) {
     setPendingClarification(null);
   }, []);
 
-  return (
-    <AICopilotContext.Provider
-      value={{
+  const controls = React.useMemo(() => ({ canUse, toggleCopilot, setIsOpen, askAgent, isOpen }),
+    [canUse, toggleCopilot, askAgent, isOpen]);
+  const value = React.useMemo(() => ({
         isOpen,
         setIsOpen,
         toggleCopilot,
         messages,
         isStreaming,
         streamingDelta,
+        waitStatus,
         activeToolName,
         proposals,
         config,
@@ -707,10 +744,16 @@ export function AICopilotProvider({ children }: { children: React.ReactNode }) {
         dismissAction,
         downloadArtifact,
         reloadConfig: fetchConfig,
-      }}
-    >
-      {children}
-    </AICopilotContext.Provider>
+  }), [isOpen, toggleCopilot, messages, isStreaming, streamingDelta, waitStatus, activeToolName,
+    proposals, config, canUse, pendingClarification, askAgent, answerClarification,
+    dismissClarification, stopStreaming, clearConversation, approveAction, dismissAction,
+    downloadArtifact, fetchConfig]);
+  return (
+    <ControlsContext.Provider value={controls}>
+      <AICopilotContext.Provider value={value}>
+        {children}
+      </AICopilotContext.Provider>
+    </ControlsContext.Provider>
   );
 }
 

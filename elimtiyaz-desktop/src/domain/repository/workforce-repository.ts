@@ -220,6 +220,7 @@ export interface PerformanceReviewRepository {
 }
 
 export interface ChatRepository {
+  unreadCounts?(ids: string[]): Promise<Map<string, number>>;
   /**
    * T-463 / CHAT-300: the member's channels, optionally restricted to ONE
    * chat system ('internal' = the workplace messenger, 'portal' = the

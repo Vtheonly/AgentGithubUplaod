@@ -399,7 +399,7 @@ describe("T-546 (UI-354) — InfoTip renders the formula block", () => {
     const dialog = screen.getByRole("dialog");
 
     // The formula block exists and carries real KaTeX markup.
-    const formulaBlock = screen.getByTestId("stat-tip-formula-statStrip-total");
+    const formulaBlock = await screen.findByTestId("stat-tip-formula-statStrip-total");
     expect(formulaBlock.querySelector(".katex")).not.toBeNull();
     // The section label (dictionary string, never hardcoded JSX).
     expect(dialog.textContent).toContain("Formule :");

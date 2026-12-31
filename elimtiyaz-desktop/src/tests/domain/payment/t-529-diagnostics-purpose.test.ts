@@ -55,6 +55,14 @@ describe("AUDIT-513 — carried debt is not this year's price", () => {
     expect(report.findings.some((f) => f.id.includes("price-outlier"))).toBe(false);
     expect(report.findings.find((f) => f.id.includes("price-carried-debt"))).toMatchObject({ category: "reconciled", amount: 394_000 });
   });
+  it("a reversed prior charge cannot justify tuition in either ledger order", () => {
+    const reversal = { ...debt, id: "undo", reversesId: debt.id };
+    for (const entries of [[quote, debt, reversal], [reversal, quote, debt]]) {
+      const findings = audit(entries).findings;
+      expect(findings.some(f => f.id.includes("price-outlier"))).toBe(true);
+      expect(findings.some(f => f.id.includes("price-carried-debt"))).toBe(false);
+    }
+  });
   it("no prior-debt evidence keeps the suspicious amount visible", () => {
     expect(audit([quote]).findings.some((f) => f.id.includes("price-outlier"))).toBe(true);
   });

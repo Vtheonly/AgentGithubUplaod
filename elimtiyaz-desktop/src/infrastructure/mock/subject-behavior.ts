@@ -53,40 +53,54 @@ export class SubjectBehavior<T> implements Observable<T> {
  * derived view.
  */
 class DerivedObservable<T> implements Observable<T> {
-  private current: T;
+  private readonly subscribers = new Set<Subscriber<T>>();
+  private disconnect: (() => void)[] = [];
 
   constructor(
     private readonly sources: readonly Observable<unknown>[],
     private readonly project: () => T,
-  ) {
-    this.current = project();
-  }
+  ) {}
 
   get(): T {
-    // Recompute on read so a freshly constructed observable (e.g. between a
-    // render and its effect subscription) is never stale.
-    this.current = this.project();
-    return this.current;
+    return this.project();
   }
 
   subscribe(fn: Subscriber<T>): () => void {
-    // Re-project before the initial emission for the same reason as `get()`.
-    this.current = this.project();
-    fn(this.current);
-    this.subscribers.add(fn);
-    const unsubs = this.sources.map((src) =>
-      src.subscribe(() => {
-        this.current = this.project();
-        for (const sub of this.subscribers) sub(this.current);
-      }),
-    );
-    return () => {
-      for (const u of unsubs) u();
-      this.subscribers.delete(fn);
+    // SubjectBehavior replays synchronously. Read one fresh snapshot after
+    // attaching every source instead of projecting each partial replay.
+    if (!this.subscribers.size) {
+      let attaching = true;
+      const refresh = () => {
+        if (attaching) return;
+        const value = this.project();
+        for (const notify of this.subscribers) notify(value);
+      };
+      try {
+        for (const source of this.sources) this.disconnect.push(source.subscribe(refresh));
+      } catch (error) {
+        this.detach();
+        throw error;
+      }
+      attaching = false;
+    }
+    // A distinct registration allows the same callback to subscribe twice.
+    const notify = (value: T) => fn(value);
+    this.subscribers.add(notify);
+    const unsubscribe = () => {
+      if (this.subscribers.delete(notify) && !this.subscribers.size) this.detach();
     };
+    try {
+      fn(this.project());
+    } catch (error) {
+      unsubscribe();
+      throw error;
+    }
+    return unsubscribe;
   }
 
-  private readonly subscribers = new Set<Subscriber<T>>();
+  private detach() {
+    for (const stop of this.disconnect.splice(0)) stop();
+  }
 }
 
 /**

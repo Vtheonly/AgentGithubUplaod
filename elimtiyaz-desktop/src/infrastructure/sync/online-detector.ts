@@ -1,3 +1,4 @@
+import { heartbeat } from "../../shared/heartbeat";
 /*
  * OnlineDetector — monitors the browser/Electron online status.
  *
@@ -65,7 +66,7 @@ export class OnlineDetector {
   };
   protected listeners = new Set<(s: OnlineState) => void>();
   private lastProbeAt = 0;
-  private probeTimer: ReturnType<typeof setInterval> | null = null;
+  private probeTimer: (() => void) | null = null;
 
   constructor(
     /** Probe endpoint; null/undefined = never probe (navigator-only). */
@@ -88,14 +89,14 @@ export class OnlineDetector {
     if (!this.probeUrl) return; // unconfigured: navigator-only, zero requests
     // Probe immediately so we don't trust the initial navigator.onLine alone.
     void this.probe();
-    this.probeTimer = setInterval(() => void this.probe(), this.probeIntervalMs);
+    this.probeTimer = heartbeat(() => void this.probe(), this.probeIntervalMs);
   }
 
   stop(): void {
     if (typeof window === "undefined") return;
     window.removeEventListener("online", this.handleNavigatorOnline);
     window.removeEventListener("offline", this.handleNavigatorOffline);
-    if (this.probeTimer) clearInterval(this.probeTimer);
+    if (this.probeTimer) this.probeTimer();
     this.probeTimer = null;
   }
 

@@ -1,3 +1,4 @@
+import { background } from "../../../../shared/background";
 import ExcelJS from "exceljs";
 import type { ImportSchema } from "../types";
 import { SheetDetector } from "./sheet-detector";
@@ -28,27 +29,24 @@ export class ExcelParser {
     this.detector = new SheetDetector();
   }
 
-  /**
-   * Open a workbook from a `File` (renderer) or `ArrayBuffer`.
-   */
-  async open(
-    input: File | ArrayBuffer | Uint8Array,
-  ): Promise<ExcelJS.Workbook> {
-    let buffer: ArrayBuffer;
-    if (input instanceof File) {
-      buffer = await input.arrayBuffer();
-    } else if (input instanceof Uint8Array) {
-      buffer = input.buffer.slice(
-        input.byteOffset,
-        input.byteOffset + input.byteLength,
-      ) as ArrayBuffer;
-    } else {
-      buffer = input;
+  async open(input: File | ArrayBuffer | Uint8Array): Promise<ExcelJS.Workbook> {
+    const bytes = input instanceof Uint8Array ? input : new Uint8Array(input instanceof File ? await input.arrayBuffer() : input);
+    const buffer = bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength
+      ? bytes : bytes.slice();
+    if (typeof Worker !== "undefined") {
+      const model = await background<ExcelJS.WorkbookModel | null>(
+        () => new Worker(new URL("./workbook.worker.ts", import.meta.url), { type: "module" }),
+        buffer, async () => null,
+      );
+      if (model) {
+        const book = new ExcelJS.Workbook();
+        book.model = model;
+        return book;
+      }
     }
-
-    const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(buffer);
-    return wb;
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load(buffer.buffer as ArrayBuffer);
+    return book;
   }
 
   /** List sheets with detected schema. */

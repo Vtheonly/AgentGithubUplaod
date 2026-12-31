@@ -394,6 +394,7 @@ export interface PaymentRepository {
    * keep compiling; the Supabase + Mock repositories both implement it.
    * RLS: payment_allocations_staff_write (0041) allows the staff SELECT.
    */
+  allocationsForPayments?(ids: string[]): Promise<Result<readonly PaymentAllocation[]>>;
   allocationsForPayment?(paymentId: string): Promise<Result<readonly PaymentAllocation[]>>;
   /**
    * T-411 (DATA-029): the page-level stream of EVERY payment allocation —

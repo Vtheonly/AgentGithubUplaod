@@ -91,6 +91,9 @@ type Listener<T> = (payload: T) => void;
 type AnyListenerSet = Set<(payload: unknown) => void>;
 
 export class ImportEngine {
+  // The dialog creates a new storage adapter at commit. Share only the read-only
+  // workbook for the exact preview buffer, never validation results or writes.
+  private static readonly previews = new WeakMap<Uint8Array, { checksum: string; book: ExcelJS.Workbook }>();
   private readonly parser: ExcelParser;
   private readonly detector: SheetDetector;
   private readonly storage: StorageAdapter;
@@ -203,7 +206,13 @@ export class ImportEngine {
     );
 
     try {
-      const wb = await this.parser.open(file);
+      const preview = ImportEngine.previews.get(bytes);
+      ImportEngine.previews.delete(bytes);
+      const wb = !options.dryRun && preview && ctx.fileChecksum && preview.checksum === ctx.fileChecksum
+        ? preview.book : await this.parser.open(bytes);
+      if (options.dryRun && ctx.fileChecksum) {
+        ImportEngine.previews.set(bytes, { checksum: ctx.fileChecksum, book: wb });
+      }
       const sheets = wb.worksheets;
 
       const targetSheets = this.selectSheets(sheets, options);

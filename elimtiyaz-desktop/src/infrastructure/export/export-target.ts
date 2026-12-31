@@ -41,7 +41,7 @@ export interface ElImtiyazDesktopBridge {
   }>;
   pickFile: () => Promise<{
     name?: string;
-    bytes?: number[];
+    bytes?: Uint8Array | number[];
     canceled?: boolean;
     error?: string;
   }>;
@@ -49,7 +49,7 @@ export interface ElImtiyazDesktopBridge {
   pickBackupFile: (defaultDir?: string) => Promise<{
     name?: string;
     path?: string;
-    bytes?: number[];
+    bytes?: Uint8Array | number[];
     sizeBytes?: number;
     lastModified?: string | null;
     canceled?: boolean;

@@ -1,7 +1,8 @@
+import { background } from "../../shared/background";
 import { disbursedAmount, expenseSummary } from "../../domain/calc/expense-summary";
 import { monthlyRevenue, selectRevenuePayments } from "../../domain/calc/payment/revenue-report";
 import type { ReportSpec } from "./report-document";
-import { flowDocument } from "./flow-table";
+import { renderRegister } from "./register";
 import { dzdPdf } from "./shared";
 import type { Payment } from "../../domain/model/payment";
 import type { Student } from "../../domain/model/student";
@@ -16,26 +17,9 @@ import { STUDENT_STATUS_LABELS_FR, LEVEL_LABELS_FR } from "../../domain/model/st
 import { STAFF_CATEGORY_LABELS_FR, PERSONNEL_STATUS_LABELS_FR } from "../../domain/model/personnel";
 import { EXPENSE_STATUS_LABELS_FR } from "../../domain/model/expense";
 
-// Use the receipt layout engine for measured columns, repeated headings
-// and native Arabic shaping in the desktop renderer.
-export async function generateRegisterPdf(spec: ReportSpec) {
-  const doc = await flowDocument(new Date().toLocaleDateString("fr-FR"), false, "report");
-  doc.paragraph(spec.title, 15, true);
-  for (const [label, value] of spec.meta) doc.paragraph(label + " : " + value, 10);
-  for (const section of spec.sections) {
-    const table = section.table;
-    if (table) {
-      doc.table(section.heading, table.columns.map((title, i) => ({
-        title, weight: table.widths?.[i],
-        minWidth: /^(Date|Inscrit le|Échéance)$/.test(title) ? 60
-          : /^(Code|Reçu|Code élève)$/.test(title) ? 90 : undefined,
-        numeric: /DZD|^Demandé$|^Décaissé$/.test(title),
-      })), table.rows.map(row => row.map(value => String(value ?? ""))));
-    }
-    if (section.note) doc.paragraph(section.note, 9, false, doc.muted);
-  }
-  if (spec.footnote) doc.paragraph(spec.footnote, 9, false, doc.muted);
-  return doc.finish();
+export function generateRegisterPdf(spec: ReportSpec) {
+  return background(() => new Worker(new URL("./register.worker.ts", import.meta.url), { type: "module" }),
+    spec, () => renderRegister(spec));
 }
 
 const dzd = (n: number) => dzdPdf(n);

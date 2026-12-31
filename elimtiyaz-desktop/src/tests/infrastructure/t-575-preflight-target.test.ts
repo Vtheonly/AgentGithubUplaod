@@ -68,13 +68,13 @@ const TEST_MANAGEMENT_TOKEN = "sbp_local-test-token";
 
 describe("T-575 A — the consolidated-baseline constants (the charter's audit of record)", () => {
   it("pins every census axis to the charter Part-2 table", () => {
-    expect(CONSOLIDATED_BASELINE.migrationCount).toBe(38);
-    expect(CONSOLIDATED_BASELINE.migrationVersion).toBe("0038");
+    expect(CONSOLIDATED_BASELINE.migrationCount).toBe(39);
+    expect(CONSOLIDATED_BASELINE.migrationVersion).toBe("0039");
     expect(CONSOLIDATED_BASELINE.publicTables).toBe(103);
     expect(CONSOLIDATED_BASELINE.views).toBe(14);
     expect(CONSOLIDATED_BASELINE.matviews).toBe(5);
     expect(CONSOLIDATED_BASELINE.buckets).toBe(11);
-    expect(CONSOLIDATED_BASELINE.functions).toBe(180);
+    expect(CONSOLIDATED_BASELINE.functions).toBe(181);
     expect(CONSOLIDATED_BASELINE.rlsEnabledTables).toBe(103);
     expect(CONSOLIDATED_BASELINE.t376Checks).toBe(12);
   });
@@ -152,14 +152,14 @@ const BASELINE_VIEWS = Array.from({ length: 14 }, (_, i) => `v_baseline_${i}`);
 
 function baselineCensus() {
   return {
-    migrations: { count: 38, version: "0038", sequenceValid: true },
+    migrations: { count: 39, version: "0039", sequenceValid: true },
     publicTables: 103,
     views: [...BASELINE_VIEWS],
     matviews: [...CONSOLIDATED_BASELINE.matviewNames],
     buckets: 11,
     publicPolicies: 252,
     storagePolicies: 26,
-    functions: 180,
+    functions: 181,
     publicTriggers: 105,
     authMirrorTriggers: 1,
     rlsEnabled: 103,
@@ -230,7 +230,7 @@ describe("T-575 C — evaluateCensus (RED-then-GREEN on every axis)", () => {
   });
 
   it("rejects a substituted middle migration even with the expected count and head", () => {
-    const migrations = Array.from({ length: 38 }, (_, i) => ({ version: String(i + 1).padStart(4, "0") }));
+    const migrations = Array.from({ length: 39 }, (_, i) => ({ version: String(i + 1).padStart(4, "0") }));
     migrations[12].version = "0012a";
     const observed = { ...baselineCensus(), migrations: rowsToCensus({ migrations }).migrations };
     expect(evaluateCensus(observed).failures.join(" ")).toContain("migrations-version");
@@ -262,7 +262,7 @@ describe("T-575 C — evaluateCensus (RED-then-GREEN on every axis)", () => {
 
   it("accepts the current function count and rejects the old Stage A count", () => {
     const measured = baselineCensus();
-    measured.functions = 180;
+    measured.functions = 181;
     expect(evaluateCensus(measured).ok).toBe(true);
 
     const stale = baselineCensus();
@@ -312,7 +312,7 @@ describe("T-575 C — evaluateCensus (RED-then-GREEN on every axis)", () => {
       buckets: [{ n: 11 }],
       publicPolicies: [{ n: "252" }],
       storagePolicies: [{ n: "26" }],
-      functions: [{ n: "180" }],
+      functions: [{ n: "181" }],
       publicTriggers: [{ n: "105" }],
       authMirrorTriggers: [{ n: "1" }],
       rlsEnabled: [{ n: "103" }],
@@ -639,9 +639,9 @@ function rowsForQuery(query: string, overrides: QueryOverrides = {}): Array<Reco
   if (query.includes("pg_trigger")) return [{ n: "105" }];
   if (query.includes("relrowsecurity")) return [{ n: "103" }];
   if (query.includes("supabase_migrations.schema_migrations")) return Array.from(
-    { length: 38 }, (_, i) => ({ version: String(i + 1).padStart(4, "0") }),
+    { length: 39 }, (_, i) => ({ version: String(i + 1).padStart(4, "0") }),
   );
-  if (query.includes("pg_proc")) return [{ n: "180" }];
+  if (query.includes("pg_proc")) return [{ n: "181" }];
   return [];
 }
 
@@ -854,6 +854,7 @@ describe("T-575 M — the migrations layout lane + deriveTargetRef", () => {
       "0036_workstation_class_names.sql",
       "0037_aging_reversal_references.sql",
       "0038_academic_continuity.sql",
+      "0039_desktop_refresh.sql",
     ]);
 
     expect(evaluateMigrationsLayout(["0002_next.sql"]).ok).toBe(false); // the baseline is missing

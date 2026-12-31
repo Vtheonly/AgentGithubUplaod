@@ -6,7 +6,7 @@
  *   - Heavy Reasoning Model (e.g. openai/gpt-oss-120b): Financial audits & complex reasoning
  *   - Smart Task Routing Switch
  */
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Bot,
@@ -51,7 +51,7 @@ import {
   type AIModelInfo,
 } from "../model";
 import { clearConfig } from "../config/storage";
-import { providerKey, queryLiveProviderModels, resolveEndpoint } from "../providers/provider-registry";
+import { providerKey, queryLiveProviderModels, resolveEndpoint, safeAuthHeader } from "../providers/provider-registry";
 import { executeOpenAIStream } from "../streaming/stream-client";
 
 export function AIConfigTab() {
@@ -110,7 +110,23 @@ function AIConfigForm() {
   const [availableModels, setAvailableModels] = useState<AIModelInfo[]>([]);
   const [fetchingModels, setFetchingModels] = useState(false);
   const [testing, setTesting] = useState<AIProvider | null>(null);
-  const [testResult, setTestResult] = useState<{ ok: boolean; latencyMs: number } | null>(null);
+  const [testResult, setTestResult] = useState<{ ok: boolean; reasoningOnly?: boolean; latencyMs: number } | null>(null);
+
+  const [probeChoice, setProbeChoice] = useState("");
+  const probeModels = [...new Set([defaultModel, fastModel, reasoningModel, fallbackModel]
+    .map(m => m.trim()).filter(Boolean))];
+  const probeModel = probeModels.includes(probeChoice) ? probeChoice : probeModels[0];
+  const probeRef = useRef<AbortController | null>(null);
+  const [testStatus, setTestStatus] = useState("");
+  useEffect(() => {
+    setTestResult(null);
+    setTestStatus("");
+    setTesting(null);
+    return () => {
+      probeRef.current?.abort();
+      probeRef.current = null;
+    };
+  }, [probeModel, defaultProvider, customBaseUrl, groqKey, openRouterKey, customKey]);
 
   useEffect(() => {
     setGroqKey(config.groqApiKey ?? "");
@@ -185,11 +201,15 @@ function AIConfigForm() {
   }, [config.defaultProvider, config.groqApiKey, config.openRouterApiKey, config.customApiKey, config.customBaseUrl]);
 
   const handleTestInference = async () => {
-    const key = activeKeyFor(defaultProvider);
+    if (probeRef.current || !probeModel) return;
+    const key = activeKeyFor(defaultProvider).trim();
     if (!key && defaultProvider !== "custom_openai") {
       toast.showWarning(t("ai.test"), "Veuillez saisir une clé API valide.");
       return;
     }
+    const controller = new AbortController();
+    probeRef.current = controller;
+    setTestStatus("");
     setTesting(defaultProvider);
     setTestResult(null);
     const start = Date.now();
@@ -198,24 +218,38 @@ function AIConfigForm() {
         defaultProvider,
         defaultProvider === "custom_openai" ? customBaseUrl : null,
       );
-      await executeOpenAIStream(
+      const result = await executeOpenAIStream(
         endpoint.chatCompletionsUrl,
-        endpoint.authHeader(key),
+        safeAuthHeader(endpoint, key),
         {
-          model: fastModel || defaultModel || DEFAULT_AI_PROVIDER_CONFIG.defaultModel,
-          messages: [{ role: "user", content: "ping" }],
-          max_tokens: 5,
+          model: probeModel,
+          messages: [{ role: "user", content: "Reply with just OK." }],
+          max_tokens: 256,
         },
-        {},
+        { probe: true, onWait: setTestStatus },
+        controller.signal,
       );
+      if (controller.signal.aborted) return;
+      setTestStatus(result.fullContent.trim() ? "Réponse reçue." : "Connexion établie. Le modèle a utilisé le budget de test pour son raisonnement.");
       const latencyMs = Date.now() - start;
-      setTestResult({ ok: true, latencyMs });
-      toast.showSuccess(t("ai.inferenceOk"), `Latence de flux : ${latencyMs} ms.`);
+      setTestResult({ ok: true, reasoningOnly: !result.fullContent.trim(), latencyMs });
+      if (result.fullContent.trim()) toast.showSuccess(t("ai.inferenceOk"), `Latence de flux : ${latencyMs} ms.`);
     } catch (err) {
+      if (controller.signal.aborted) return;
+      const code = /HTTP (\d{3})/.exec(String(err))?.[1];
+      const reason = code === "429" ? "Limite temporaire du fournisseur (HTTP 429)."
+        : code === "401" || code === "403" ? "Clé ou accès au modèle refusé."
+        : code ? "Vérifiez le modèle et son adresse (HTTP " + code + ")."
+        : "Aucune réponse exploitable. Vérifiez le réseau et le modèle choisi.";
+      setTestStatus(reason);
       setTestResult({ ok: false, latencyMs: Date.now() - start });
-      toast.showError(t("toast.error"), err instanceof Error ? err.message : String(err));
+      toast.showError(t("toast.error"), reason);
     } finally {
-      setTesting(null);
+      if (probeRef.current === controller) {
+        probeRef.current = null;
+        setTesting(null);
+        if (controller.signal.aborted) setTestStatus("Test annulé.");
+      }
     }
   };
 
@@ -514,27 +548,33 @@ function AIConfigForm() {
         </div>
 
         {/* Action buttons */}
-        <div className="flex items-center gap-2 pt-2">
+        <div className="flex flex-wrap items-center gap-2 pt-2">
           <Button onClick={handleSave} disabled={saving}>
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
             Enregistrer la configuration
           </Button>
+          <select aria-label="Modèle à tester" value={probeModel ?? ""}
+            className="max-w-full rounded-md bg-muted px-2 py-2 text-xs"
+            onChange={e => setProbeChoice(e.target.value)}>
+            {probeModels.map(m => <option key={m} value={m}>{m}</option>)}
+          </select>
           <Button
             variant="outline"
-            onClick={() => void handleTestInference()}
-            disabled={testing !== null}
+            onClick={() => testing ? probeRef.current?.abort() : void handleTestInference()}
+            disabled={!probeModel}
           >
             {testing !== null ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
               <Zap className="h-4 w-4 text-status-warning" />
             )}
-            Tester le modèle rapide
+            {testing ? "Annuler le test" : "Tester ce modèle"}
           </Button>
           <Button variant="outline" onClick={handleClear} disabled={saving}>
             <Trash2 className="h-4 w-4" />
             Effacer
           </Button>
+          {testStatus && <span role="status" className="text-xs">{testStatus}</span>}
           {testResult && (
             <Badge
               variant="outline"
@@ -544,7 +584,7 @@ function AIConfigForm() {
                   : "border-status-danger/40 bg-status-danger/5 text-[10px] text-status-danger"
               }
             >
-              {testResult.ok ? `OK · ${testResult.latencyMs} ms` : `Échec · ${testResult.latencyMs} ms`}
+              {testResult.ok ? `${testResult.reasoningOnly ? "Connecté" : "OK"} · ${testResult.latencyMs} ms` : `Échec · ${testResult.latencyMs} ms`}
             </Badge>
           )}
         </div>

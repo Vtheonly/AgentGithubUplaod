@@ -33,7 +33,7 @@
  *     6. Messagerie
  */
 
-import { useEffect, useState } from "react";
+import { lazy, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import {
@@ -60,15 +60,15 @@ import {
   PageTabContent,
 } from "../../shared/layout/page-tabs";
 import { RoleDashboardRouter } from "./dashboards/role-dashboard-router";
-import { TaskManagement } from "./management/task-management";
+const TaskManagement = lazy(() => import("./management/task-management").then(m => ({ default: m.TaskManagement })));
 import { ChatPanel } from "./management/chat-panel";
 import { ReleveTab } from "./releve-tab";
-import { WorkflowMonitorTab } from "./workflow-monitor-tab";
+const WorkflowMonitorTab = lazy(() => import("./workflow-monitor-tab").then(m => ({ default: m.WorkflowMonitorTab })));
 import { OnboardingWizard } from "./onboarding/onboarding-wizard";
-import { AdministratorEmployeeDirectory } from "./management/employee-directory";
-import { StaffAttendanceCenter } from "./management/staff-attendance-center";
-import { PayrollManagement } from "./management/payroll-management";
-import { RequestsManagement } from "./management/requests-management";
+const AdministratorEmployeeDirectory = lazy(() => import("./management/employee-directory").then(m => ({ default: m.AdministratorEmployeeDirectory })));
+const StaffAttendanceCenter = lazy(() => import("./management/staff-attendance-center").then(m => ({ default: m.StaffAttendanceCenter })));
+const PayrollManagement = lazy(() => import("./management/payroll-management").then(m => ({ default: m.PayrollManagement })));
+const RequestsManagement = lazy(() => import("./management/requests-management").then(m => ({ default: m.RequestsManagement })));
 
 export function PersonnelPage() {
   const { t } = useTranslation();

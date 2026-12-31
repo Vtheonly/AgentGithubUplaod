@@ -16,7 +16,7 @@
  */
 
 const DB_NAME = "el-imtiyaz-sync";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE_NAME = "queue";
 
 import type { SyncQueueEntry } from "./sync-types";
@@ -49,9 +49,12 @@ class IndexedDBQueueStore {
           os.createIndex("queuedAt", "queuedAt", { unique: false });
           os.createIndex("isMock", "isMock", { unique: false });
         }
+        const store = req.transaction!.objectStore(STORE_NAME);
+        store.createIndex("ownerStatus", ["origin.project", "origin.device", "tenantId", "actorId", "status"]);
       };
       req.onsuccess = () => {
         this.db = req.result;
+        req.result.onversionchange = () => req.result.close();
         resolve();
       };
       req.onerror = () => {
@@ -105,6 +108,23 @@ class IndexedDBQueueStore {
       const req = os.get(id);
       req.onsuccess = () => resolve((req.result as SyncQueueEntry) ?? null);
       req.onerror = () => reject(req.error);
+    });
+  }
+
+  // IndexedDB backfills the compound index on upgrade, including old synced entries.
+  // No payload or conflict snapshots need to cross the structured clone boundary.
+  async scopedCounts(project: string, device: string, tenant: string, actor: string) {
+    if (!this.db || this.usingFallback) return null;
+    const counts = { pending: 0, synced: 0, failed: 0, skipped_mock: 0, conflict: 0 };
+    const tx = this.db.transaction(STORE_NAME, "readonly");
+    const index = tx.objectStore(STORE_NAME).index("ownerStatus");
+    return new Promise<typeof counts>((resolve, reject) => {
+      for (const status of Object.keys(counts) as (keyof typeof counts)[]) {
+        const request = index.count([project, device, tenant, actor, status]);
+        request.onsuccess = () => { counts[status] = request.result; };
+      }
+      tx.oncomplete = () => resolve(counts);
+      tx.onabort = () => reject(tx.error);
     });
   }
 

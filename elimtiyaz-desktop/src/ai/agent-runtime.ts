@@ -29,12 +29,13 @@ export interface AgentRunOptions {
   onToolFinish: (toolName: string, result: string) => void;
   onActionProposed: (proposal: ActionProposal) => void;
   signal?: AbortSignal;
+  onWait?: (status: string) => void;
 }
 
 type TaskComplexity = "FAST_SEARCH" | "MODERATE_INSPECTION" | "HEAVY_REASONING";
 
 const SYSTEM_PROMPT = `Assistant scolaire El-Imtiyaz. Répondez brièvement en français sans exposer votre raisonnement.
-Utilisez l’outil de lecture le plus précis pour chaque chiffre. Les outils chart_* et dashboard_chart dessinent directement les graphiques. Les outils timetable_* lisent uniquement le planning publié visible de l’année courante.
+Regroupez jusqu’à quatre lectures indépendantes dans un même tour. Utilisez l’outil de lecture le plus précis pour chaque chiffre. Les outils chart_* et dashboard_chart dessinent directement les graphiques. Les outils timetable_* lisent uniquement le planning publié visible de l’année courante.
 Réservez les indicateurs sans paramètres au tableau de bord global. Respectez tous les filtres.
 Recherchez les entités sans inventer d’identifiants. Présentez les montants en DZD.
 Ne fabriquez aucune valeur. Ne généralisez jamais un échantillon tronqué. Demandez une précision si nécessaire.
@@ -220,10 +221,12 @@ export class AIAgentRuntime {
       let started = false;
       try {
         result = await executeOpenAIStream(url, headers, body, {
+          onWait: options.onWait,
           onDelta: text => { started = true; emit(text); },
         }, signal);
       } catch (err) {
-        if (!started && contextError(err)) {
+        if (err instanceof Error && err.message.startsWith("HTTP 429: Réessayez dans ")) throw err;
+        if (!started && contextError(err) && !/HTTP 429/.test(String(err))) {
           if (small) throw Error("Contexte trop long pour ce modèle. Précisez une seule demande ou choisissez un modèle avec plus de contexte.");
           small = true;
           stepCount--;
@@ -235,6 +238,7 @@ export class AIAgentRuntime {
 
         if (!started && is429 && config.fallbackModel && activeModel !== config.fallbackModel) {
           activeModel = config.fallbackModel;
+          small = true;
           stepCount--;
           continue;
         }

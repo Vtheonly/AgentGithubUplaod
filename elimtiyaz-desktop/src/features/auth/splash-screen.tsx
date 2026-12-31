@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { AnimatedSchoolMark } from "../../shared/ui/particle-canvas";
 
 // T-583: the brand intro is capped at ONE second (was 2,200 ms).
-export const SPLASH_DURATION_MS = 1000;
+export const SPLASH_DURATION_MS = 350;
 
 export function SplashScreen({
   onDone,
@@ -15,7 +15,7 @@ export function SplashScreen({
 
   // Schedule the exit transition + onDone.
   useEffect(() => {
-    const t1 = setTimeout(() => setExiting(true), durationMs - 400);
+    const t1 = setTimeout(() => setExiting(true), Math.max(0, durationMs - 150));
     const t2 = setTimeout(onDone, durationMs);
     return () => {
       clearTimeout(t1);
@@ -37,7 +37,7 @@ export function SplashScreen({
 
   return (
     <div
-      className="fixed inset-0 z-splash flex flex-col items-center justify-center bg-surface-background transition-opacity duration-400"
+      className="fixed inset-0 z-splash flex flex-col items-center justify-center bg-surface-background transition-opacity duration-150"
       style={{ opacity: exiting ? 0 : 1 }}
       aria-label="El-Imtiyaz"
       role="img"

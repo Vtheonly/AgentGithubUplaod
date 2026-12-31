@@ -45,7 +45,8 @@ import {
 } from "../../infrastructure/supabase/repositories/supabase-shared-repositories";
 import { formatDzd } from "../../core/format/currency";
 import { formatRelative, formatDateTime } from "../../core/format/date";
-import { parentDisplayName } from "../../domain/model/parent";
+import type { Student } from "../../domain/model/student";
+import { type Parent, parentDisplayName } from "../../domain/model/parent";
 
 import {
   PAYMENT_METHOD_LABELS_FR,
@@ -438,25 +439,28 @@ export function FinancialsPage() {
     });
   }, [parents, students, installments, payments, ledgerEntries, debtSummary]);
 
+  // A diagnostic drill-down keeps its hidden panel alive during payment review.
+  const diagnosticsMounted = tab === "diagnostic" || auditPaymentId !== null;
   const servicePerformance = useMemo(() => {
+    if (!diagnosticsMounted) return [];
     return computeCrossServicePerformance({
       installments,
       payments,
       allocations: paymentAllocations,
     });
-  }, [installments, payments, paymentAllocations]);
+  }, [diagnosticsMounted, installments, payments, paymentAllocations]);
 
   const payrollForecast = useMemo(
-    () =>
-      computePayrollForecast({
+    () => diagnosticsMounted ? computePayrollForecast({
         personnel: payrollPersonnel,
         salaryPayments,
         now: new Date(),
-      }),
-    [payrollPersonnel, salaryPayments],
+      }) : null,
+    [diagnosticsMounted, payrollPersonnel, salaryPayments],
   );
 
   const treasuryHealth = useMemo(() => {
+    if (!payrollForecast) return null;
     return computeTreasuryHealth({
       payments,
       installments,
@@ -641,6 +645,8 @@ export function FinancialsPage() {
             onReturnToAudit={() => setTab("diagnostic")}
             onShowAll={() => setTab("payments")}
             payments={payments}
+            parents={parents}
+            students={students}
             collectorNames={collectorNames}
             onOpenPayment={setPaymentDetailId}
             onOpenParent={openParent}
@@ -716,40 +722,48 @@ export function FinancialsPage() {
                   }}
                 />
               </div>
-              <div className="lg:col-span-5 space-y-4">
+              {treasuryHealth && <div className="lg:col-span-5 space-y-4">
                 <CashFlowRadar treasury={treasuryHealth} />
                 <PayrollFundingCard treasury={treasuryHealth} />
-              </div>
+              </div>}
             </div>
           </div>
         </PageTabContent>
       </PageTabs>
 
-      <CounterPaymentModal
-        open={paymentOpen}
-        onOpenChange={(o) => {
-          setPaymentOpen(o);
-          if (!o) setDiagnosticCollect(null);
-        }}
-        presetParentId={diagnosticCollect?.parentId ?? null}
-        presetAmount={diagnosticCollect?.amount ?? null}
-      />
-      <PaymentDetailDrawer
-        collectorNames={collectorNames}
-        paymentId={paymentDetailId}
-        open={paymentDetailId !== null}
-        onOpenChange={(o) => !o && setPaymentDetailId(null)}
-      />
-      <ExpenseSubmitModal
-        open={expenseOpen}
-        onOpenChange={setExpenseOpen}
-        onSubmitted={(id) => openExpense(id)}
-      />
-      <ExpenseDetailDrawer
-        expenseId={expenseDetailId}
-        open={expenseDetailId !== null}
-        onOpenChange={(o) => !o && setExpenseDetailId(null)}
-      />
+      {paymentOpen && (
+        <CounterPaymentModal
+          open={paymentOpen}
+          onOpenChange={(o) => {
+            setPaymentOpen(o);
+            if (!o) setDiagnosticCollect(null);
+          }}
+          presetParentId={diagnosticCollect?.parentId ?? null}
+          presetAmount={diagnosticCollect?.amount ?? null}
+        />
+      )}
+      {paymentDetailId !== null && (
+        <PaymentDetailDrawer
+          collectorNames={collectorNames}
+          paymentId={paymentDetailId}
+          open={paymentDetailId !== null}
+          onOpenChange={(o) => !o && setPaymentDetailId(null)}
+        />
+      )}
+      {expenseOpen && (
+        <ExpenseSubmitModal
+          open={expenseOpen}
+          onOpenChange={setExpenseOpen}
+          onSubmitted={(id) => openExpense(id)}
+        />
+      )}
+      {expenseDetailId !== null && (
+        <ExpenseDetailDrawer
+          expenseId={expenseDetailId}
+          open={expenseDetailId !== null}
+          onOpenChange={(o) => !o && setExpenseDetailId(null)}
+        />
+      )}
     </div>
   );
 }
@@ -806,7 +820,6 @@ interface EnrichedPaymentRow extends Payment {
   /** T-444/UI-324: the linked student's canonical classId — feeds the
    * StudentActionsMenu's "Ouvrir la classe" deep link. */
   readonly studentClassId: string | null;
-  readonly exactDateTime: string;
   readonly collectorName: string;
 }
 
@@ -815,6 +828,8 @@ function PaymentsTab({
   onReturnToAudit,
   onShowAll,
   payments,
+  parents,
+  students,
   collectorNames,
   onOpenPayment,
   onOpenParent,
@@ -824,14 +839,13 @@ function PaymentsTab({
   onReturnToAudit: () => void;
   onShowAll: () => void;
   payments: readonly Payment[];
+  parents: readonly Parent[];
+  students: readonly Student[];
   collectorNames: ReadonlyMap<string, string>;
   onOpenPayment: (id: string) => void;
   onOpenParent: (id: string) => void;
   onOpenStudent: (id: string) => void;
 }) {
-  const repos = useRepositories();
-  const parents = useObservable(() => repos.parents.observe(), []);
-  const students = useObservable(() => repos.students.observe(), []);
   const [statusFilter, setStatusFilter] = useState("all");
   const [methodFilter, setMethodFilter] = useState("all");
 
@@ -850,11 +864,18 @@ function PaymentsTab({
         parentCode: par?.code ?? "",
         studentName,
         studentClassId: stu?.classId ?? null,
-        exactDateTime: formatDateTime(p.collectedAt),
         collectorName: collectorNames.get(p.collectedBy) ?? "Agent non répertorié",
       };
     });
   }, [payments, parents, students, collectorNames, auditPaymentId]);
+
+  const filteredRows = useMemo(() => {
+    if (statusFilter === "all" && methodFilter === "all") return rows;
+    return rows.filter(row =>
+      (statusFilter === "all" || row.status === statusFilter) &&
+      (methodFilter === "all" || row.method === methodFilter),
+    );
+  }, [rows, statusFilter, methodFilter]);
 
   const columns: readonly DataTableColumn<EnrichedPaymentRow>[] = [
     {
@@ -957,7 +978,7 @@ function PaymentsTab({
       accessor: "collectedAt",
       cell: (p) => (
         <div className="flex flex-col whitespace-nowrap">
-          <span className="text-xs font-medium text-foreground">{p.exactDateTime}</span>
+          <span className="text-xs font-medium text-foreground">{formatDateTime(p.collectedAt)}</span>
           <span className="text-[11px] text-muted-foreground">{formatRelative(p.collectedAt)}</span>
         </div>
       ),
@@ -995,10 +1016,7 @@ function PaymentsTab({
       title={auditPaymentId ? "Paiement signalé" : undefined}
       hideSearch={!!auditPaymentId}
       emptyMessage={auditPaymentId ? "Ce paiement n’est plus disponible." : undefined}
-      data={rows.filter((row) =>
-        (statusFilter === "all" || row.status === statusFilter) &&
-        (methodFilter === "all" || row.method === methodFilter),
-      )}
+      data={filteredRows}
       columns={columns}
       onRowClick={(p) => onOpenPayment(p.id)}
       getRowId={(p) => p.id}
@@ -1253,9 +1271,15 @@ function DebtTab({ onOpenParent }: { onOpenParent?: (id: string) => void }) {
 
   const perGradeBreakdown = useMemo(() => {
     const totals = new Map<string, number>();
+    const byParent = new Map<string, (typeof students)[number][]>();
+    for (const student of students) {
+      const family = byParent.get(student.parentId);
+      if (family) family.push(student);
+      else byParent.set(student.parentId, [student]);
+    }
     for (const d of debt) {
       if (d.outstandingAmount <= 0) continue;
-      const familyStudents = students.filter((s) => s.parentId === d.parentId);
+      const familyStudents = byParent.get(d.parentId) ?? [];
       if (familyStudents.length === 0) {
         totals.set("Inconnu", (totals.get("Inconnu") ?? 0) + d.outstandingAmount);
         continue;

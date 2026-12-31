@@ -255,6 +255,10 @@ export async function resolvePaymentAllocations(
     const result = await repos.payments.allocationsForPayment(payment.id);
     if (result.ok && result.value.length > 0) return [...result.value];
   }
+  return ledgerAllocations(repos, payment);
+}
+
+function ledgerAllocations(repos: CoverageRepositories, payment: Payment) {
   // 2. FALLBACK: ledger entries for the parent filtered to this payment's
   //    receiptNumber (payment-type entries are allocations).
   try {
@@ -291,22 +295,26 @@ export async function resolveAllocationsForPayments(
   payments: readonly Payment[],
   preloaded?: readonly PaymentAllocation[],
 ): Promise<ReadonlyMap<string, readonly PaymentAllocation[]>> {
-  const byPayment = new Map<string, readonly PaymentAllocation[]>();
-  const paymentIds = new Set(payments.map((p) => p.id));
-  if (preloaded && preloaded.length > 0) {
-    for (const a of preloaded) {
-      if (!paymentIds.has(a.paymentId)) continue;
-      const existing = byPayment.get(a.paymentId);
-      if (existing) byPayment.set(a.paymentId, [...existing, a]);
-      else byPayment.set(a.paymentId, [a]);
-    }
-  }
-  const missing = payments.filter((p) => (byPayment.get(p.id)?.length ?? 0) === 0);
-  const resolved = await Promise.all(
-    missing.map(async (p) => [p.id, await resolvePaymentAllocations(repos, p)] as const),
-  );
-  for (const [id, allocs] of resolved) {
-    if (allocs.length > 0) byPayment.set(id, allocs);
+  const byPayment = new Map<string, PaymentAllocation[]>();
+  const paymentIds = new Set(payments.map(p => p.id));
+  const add = (alloc: PaymentAllocation) => {
+    const existing = byPayment.get(alloc.paymentId);
+    if (existing) existing.push(alloc);
+    else byPayment.set(alloc.paymentId, [alloc]);
+  };
+  for (const alloc of preloaded ?? []) if (paymentIds.has(alloc.paymentId)) add(alloc);
+  const missing = [...new Map(payments.filter(p => !byPayment.has(p.id)).map(p => [p.id, p])).values()];
+  const batch = missing.length > 1 && repos.payments.allocationsForPayments
+    ? await repos.payments.allocationsForPayments(missing.map(p => p.id)) : null;
+  if (batch?.ok) for (const allocation of batch.value) add(allocation);
+  // Bound concurrency on legacy providers. Only use ledger fallback after
+  // the authoritative batch is known to contain no records for this payment.
+  for (let i = 0; i < missing.length; i += 6) {
+    await Promise.all(missing.slice(i, i + 6).map(async payment => {
+      if (byPayment.has(payment.id)) return;
+      const rows = batch?.ok ? ledgerAllocations(repos, payment) : await resolvePaymentAllocations(repos, payment);
+      if (rows.length) byPayment.set(payment.id, [...rows]);
+    }));
   }
   return byPayment;
 }

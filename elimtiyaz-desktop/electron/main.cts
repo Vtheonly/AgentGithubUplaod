@@ -204,6 +204,11 @@ function createWindow(): void {
     },
   });
 
+  if (process.env.EL_IMTIYAZ_PROFILE === "1") {
+    const { profileWindow } = require("./performance.cjs") as typeof import("./performance.cjs");
+    profileWindow(app, mainWindow);
+  }
+
   if (restored?.maximized) {
     mainWindow.maximize();
   }
@@ -376,7 +381,7 @@ ipcMain.handle("vault:save-file", async (_event, payload: {
       defaultPath,
     });
     if (canceled || !filePath) return { saved: false, canceled: true };
-    const data = Uint8Array.from(payload.bytes);
+    const data = payload.bytes instanceof Uint8Array ? payload.bytes : Uint8Array.from(payload.bytes);
     await fs.writeFile(filePath, data);
     return { saved: true, path: filePath };
   } catch (e) {
@@ -403,7 +408,7 @@ ipcMain.handle("vault:pick-backup-file", async (_event, payload: {
 }): Promise<{
   name?: string;
   path?: string;
-  bytes?: number[];
+  bytes?: Uint8Array | number[];
   sizeBytes?: number;
   lastModified?: string | null;
   canceled?: boolean;
@@ -427,7 +432,7 @@ ipcMain.handle("vault:pick-backup-file", async (_event, payload: {
     return {
       name: path.basename(filePath),
       path: filePath,
-      bytes: Array.from(bytes),
+      bytes: new Uint8Array(bytes),
       sizeBytes: stat.size,
       lastModified: stat.mtime.toISOString(),
     };
@@ -458,7 +463,7 @@ ipcMain.handle("vault:pick-directory", async (_event, payload: {
   }
 });
 
-ipcMain.handle("vault:pick-file", async (): Promise<{ name?: string; bytes?: number[]; canceled?: boolean; error?: string }> => {
+ipcMain.handle("vault:pick-file", async (): Promise<{ name?: string; bytes?: Uint8Array | number[]; canceled?: boolean; error?: string }> => {
   try {
     if (!mainWindow) return { error: "no window" };
     const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
@@ -469,7 +474,7 @@ ipcMain.handle("vault:pick-file", async (): Promise<{ name?: string; bytes?: num
     });
     if (canceled || filePaths.length === 0) return { canceled: true };
     const bytes = await fs.readFile(filePaths[0]);
-    return { name: path.basename(filePaths[0]), bytes: Array.from(bytes) };
+    return { name: path.basename(filePaths[0]), bytes: new Uint8Array(bytes) };
   } catch (e) {
     return { error: e instanceof Error ? e.message : String(e) };
   }

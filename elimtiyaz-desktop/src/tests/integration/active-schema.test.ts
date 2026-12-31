@@ -13,7 +13,7 @@ describe("Effective schema on a clean offline database", () => {
     const boot = await bootAndApply();
     db = boot.db;
     expect(boot.chainFiles[0]).toBe("0001_initial_consolidated_schema.sql");
-    expect(boot.chainFiles.at(-1)).toBe("0038_academic_continuity.sql");
+    expect(boot.chainFiles.at(-1)).toBe("0039_desktop_refresh.sql");
   }, 120_000);
   afterAll(async () => { await db?.close(); });
 

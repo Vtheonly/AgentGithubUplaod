@@ -203,9 +203,9 @@ function peerStatsFor(
 
 // fr-FR grouping WITHOUT the U+202F narrow no-break space (the WinAnsi
 // hazard dzdPdf exists for — these strings reach PDFs and terminals).
+const amountFormat = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
 const fmt = (n: number) =>
-  n
-    .toLocaleString("fr-FR", { maximumFractionDigits: 0 })
+  amountFormat.format(n)
     .replace(/[\u202f\u00a0\u2009]/g, " ");
 
 /* ------------------------------------------------------------------ */
@@ -228,10 +228,18 @@ function ruleDevisOutlier(
   records: readonly FinancialRecordContext[],
 ): FinancialFault[] {
   const faults: FinancialFault[] = [];
+  // Keep the original spelling of each level in the evidence text.
+  const peers = new Map<string, ReturnType<typeof peerStatsFor>>();
   for (const r of records) {
     const devis = r.devisAnnuel;
     if (typeof devis !== "number" || devis <= 0) continue;
-    const { stats, scope } = peerStatsFor(records, r.level);
+    const key = r.level ?? "";
+    let peer = peers.get(key);
+    if (!peer) {
+      peer = peerStatsFor(records, r.level);
+      peers.set(key, peer);
+    }
+    const { stats, scope } = peer;
     if (stats.n < 2) continue;
     const factor = devis / stats.median;
     if (factor <= DEVIS_LEGIT_LARGE_FACTOR) continue;

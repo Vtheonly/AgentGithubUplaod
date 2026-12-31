@@ -3,7 +3,7 @@ import { z } from "zod";
 import { allocatePaymentToInstallments } from "../../domain/calc/payment/waterfall-allocator";
 import { computeParentSummary } from "../../domain/calc/ledger/balance";
 import { createPaymentEntry } from "../../domain/calc/ledger/entries";
-import { mapLedgerRow, mapInstallmentRow } from "../supabase/repositories/supabase-shared-repositories";
+import { mapLedgerRow, mapInstallmentRow } from "../supabase/financial-rows";
 import type { LedgerEntryRow, InstallmentRow } from "../supabase/types";
 
 const id = z.string().uuid();
@@ -120,7 +120,33 @@ export function validateDatabase(input: unknown): SchoolDatabase {
     }
     for (const key of path) visited.add(key);
   }
-  for (const family of active) account(data, family);
+  if (active.size <= 1) {
+    for (const family of active) account(data, family);
+  } else {
+    // Account validation replays the same ordered rows as the single-family
+    // view. Group once instead of scanning the school for every cash payer.
+    const group = <T,>(rows: T[], owner: (row: T) => string | null | undefined) => {
+      const grouped = new Map<string, T[]>();
+      for (const row of rows) {
+        const id = owner(row);
+        if (!id || !active.has(id)) continue;
+        const list = grouped.get(id);
+        if (list) list.push(row);
+        else grouped.set(id, [row]);
+      }
+      return grouped;
+    };
+    const ledger = group(base.ledger, row => row.parent_id);
+    const schedules = group(base.installments, row => row.parent_id);
+    const payments = group(data.events, row => row.kind === "cash" ? row.family : null);
+    for (const family of active) {
+      const parent = families.get(family);
+      if (!parent) throw refused();
+      account({ ...data, events: payments.get(family) ?? [], base: {
+        ...base, families: [parent], ledger: ledger.get(family) ?? [], installments: schedules.get(family) ?? [],
+      } }, family);
+    }
+  }
   return data;
 }
 

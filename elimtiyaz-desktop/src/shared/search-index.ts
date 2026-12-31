@@ -88,6 +88,17 @@ const MAX_RECENT_SEARCHES = 8;
 const RECENT_SEARCHES_KEY = "el-imtiyaz:recent-searches";
 
 export function makeSearchIndex(repos: Repositories, session: Session | null): SearchIndex {
+  // Session-local weak keys let replaced snapshots be collected. Check the
+  // original fields too because mock repositories may edit a row in place.
+  const cache = new WeakMap<object, { raw: (string | null | undefined)[]; normalized: string[] }>();
+  function matches(row: object, q: string, ...raw: (string | null | undefined)[]) {
+    let record = cache.get(row);
+    if (!record || raw.length !== record.raw.length || raw.some((v,i) => record!.raw[i] !== v)) {
+      record = { raw, normalized: raw.map(v => v?.toLowerCase() ?? "") };
+      cache.set(row, record);
+    }
+    return record.normalized.some(value => value.includes(q));
+  }
   return {
     async search(query: string): Promise<SearchResult[]> {
       const q = query.trim().toLowerCase();
@@ -149,11 +160,10 @@ export function makeSearchIndex(repos: Repositories, session: Session | null): S
 
       // Payments — search by receipt number / method
       let paymentCount = 0;
-      for (const pmt of (payments ?? []).filter(here)) {
+      for (const pmt of payments ?? []) {
+        if (!here(pmt)) continue;
         if (paymentCount >= MAX_RESULTS_PER_TYPE) break;
-        const receiptMatch = pmt.receiptNumber?.toLowerCase().includes(q);
-        const methodMatch = pmt.method?.toLowerCase().includes(q);
-        if (receiptMatch || methodMatch) {
+        if (matches(pmt, q, pmt.receiptNumber, pmt.method)) {
           results.push({
             type: "payment",
             id: pmt.id,
@@ -167,13 +177,10 @@ export function makeSearchIndex(repos: Repositories, session: Session | null): S
 
       // Expenses — search by requestCode / payee / title / description
       let expenseCount = 0;
-      for (const exp of (expenses ?? []).filter(here)) {
+      for (const exp of expenses ?? []) {
+        if (!here(exp)) continue;
         if (expenseCount >= MAX_RESULTS_PER_TYPE) break;
-        const codeMatch = exp.requestCode?.toLowerCase().includes(q);
-        const payeeMatch = exp.payee?.toLowerCase().includes(q);
-        const titleMatch = exp.title?.toLowerCase().includes(q);
-        const descMatch = exp.description?.toLowerCase().includes(q);
-        if (codeMatch || payeeMatch || titleMatch || descMatch) {
+        if (matches(exp, q, exp.requestCode, exp.payee, exp.title, exp.description)) {
           results.push({
             type: "expense",
             id: exp.id,
@@ -208,16 +215,13 @@ export function makeSearchIndex(repos: Repositories, session: Session | null): S
 
       // Personnel — search by name / staffCategory / phone / email
       let personnelCount = 0;
-      for (const person of (personnel ?? []).filter(here)) {
+      for (const person of personnel ?? []) {
+        if (!here(person)) continue;
         // The staff hub includes a personal workspace. Its directory is
         // reserved for administrators, even when staff can see themselves.
         if (!isSuperAdmin(session) && (!person.userId || person.userId !== session?.userId)) continue;
         if (personnelCount >= MAX_RESULTS_PER_TYPE) break;
-        const nameMatch = `${person.firstName} ${person.lastName}`.toLowerCase().includes(q);
-        const categoryMatch = person.staffCategory?.toLowerCase().includes(q);
-        const phoneMatch = person.phone?.toLowerCase().includes(q);
-        const emailMatch = person.email?.toLowerCase().includes(q);
-        if (nameMatch || categoryMatch || phoneMatch || emailMatch) {
+        if (matches(person, q, `${person.firstName} ${person.lastName}`, person.staffCategory, person.phone, person.email)) {
           results.push({
             type: "personnel",
             id: person.id,

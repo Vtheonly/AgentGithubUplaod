@@ -118,8 +118,23 @@ function useUnreadCounts(
   // not the array identity — refreshChannels re-creates the array on every
   // realtime event).
   const channelKey = channels.map((c) => c.id).join(",");
+  const [failed, setFailed] = useState<ChatRepository | null>(null);
+  const aggregate = chat.unreadCounts && failed !== chat ? channels : null;
+  useEffect(() => {
+    if (!aggregate || !chat.unreadCounts) return;
+    let active = true;
+    void chat.unreadCounts(aggregate.map(c => c.id)).then(result => {
+      if (active) setCounts(result);
+    }, () => {
+      // Older servers lack the RPC. Restore the original per-channel streams.
+      if (active) setFailed(chat);
+    });
+    return () => { active = false; };
+  }, [aggregate, chat, currentUserId]);
+  const aggregateEnabled = !!aggregate;
 
   useEffect(() => {
+    if (aggregateEnabled) return;
     const unsubs: Array<() => void> = [];
     const compute = (channelId: string, msgs: readonly ChatMessage[]): void => {
       const uid = userIdRef.current;
@@ -153,7 +168,7 @@ function useUnreadCounts(
       for (const unsub of unsubs) unsub();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [channelKey]);
+  }, [channelKey, aggregateEnabled, chat, currentUserId]);
 
   return counts;
 }

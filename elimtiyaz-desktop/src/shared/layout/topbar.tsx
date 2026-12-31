@@ -45,7 +45,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../../app/providers/auth-provider";
 import { useRepositories } from "../../app/providers/repository-provider";
-import { useAICopilot } from "../../ai/ui/ai-copilot-provider";
+import { useCopilotControls } from "../../ai/ui/ai-copilot-provider";
 import { ROLE_LABELS_FR } from "../../core/rbac/roles";
 import { formatRelative } from "../../core/format/date";
 import {
@@ -112,7 +112,7 @@ function SessionTopbar() {
   const navigate = useNavigate();
   const { session, signOut } = useAuth();
   const repos = useRepositories();
-  const copilot = useAICopilot();
+  const copilot = useCopilotControls();
   const [searchOpen, setSearchOpen] = useState(false);
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");

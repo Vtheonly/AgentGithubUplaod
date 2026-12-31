@@ -2,7 +2,7 @@
 // FILE: elimtiyaz-desktop/src/features/crm/crm-page.tsx
 // ============================================================================
 
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -52,8 +52,8 @@ import {
 } from "../../shared/ui/data-table";
 import { EmptyState } from "../../shared/layout/state-views";
 import { ConfirmModal } from "../../shared/ui/unified-modal";
-import { BatchRegistrationModal } from "./batch-registration-modal";
-import { ExcelImportModal } from "./excel-import-modal";
+const BatchRegistrationModal = lazy(() => import("./batch-registration-modal").then(m => ({ default: m.BatchRegistrationModal })));
+const ExcelImportModal = lazy(() => import("./excel-import-modal").then(m => ({ default: m.ExcelImportModal })));
 import { ReEnrollmentTab } from "./re-enrollment/re-enrollment-tab";
 import { ChatPanel } from "../personnel/management/chat-panel";
 import { useToast } from "../../app/providers/toast-provider";
@@ -86,6 +86,11 @@ export function CrmPage() {
   const [tab, setTab] = useState<CrmTab>("parents");
   const [registration, setRegistration] = useState<"batch" | "direct" | null>(null);
   const batchOpen = registration != null;
+  // Keep the activation hand-off alive when the registration wizard closes.
+  const [registrationStarted, setRegistrationStarted] = useState(false);
+  useEffect(() => {
+    if (batchOpen) setRegistrationStarted(true);
+  }, [batchOpen]);
   const [importOpen, setImportOpen] = useState(false);
   // T-463 / CHAT-300: the portal-conversation deep link (from the parent
   // drawer's "Messager" action) — the channel to select on the portal tab.
@@ -323,11 +328,13 @@ export function CrmPage() {
         </PageTabList>
 
         <PageTabContent value="parents">
-          <ParentsTab onOpenParent={openParent} />
+          <ParentsTab parents={parents} onOpenParent={openParent} />
         </PageTabContent>
 
         <PageTabContent value="students">
           <StudentsTab
+            students={students}
+            parents={parents}
             onOpenStudent={openStudent}
             onAddStudent={() => setRegistration("direct")}
           />
@@ -356,15 +363,18 @@ export function CrmPage() {
         </PageTabContent>
       </PageTabs>
 
-      <BatchRegistrationModal
-        open={batchOpen}
-        onOpenChange={o => {if (!o) setRegistration(null);}}
-        onSubmitted={(parentId) => openParent(parentId)}
-        presetParent={presetParent}
-        mode={registration ?? "batch"}
-      />
-
-      <ExcelImportModal open={importOpen} onOpenChange={setImportOpen} />
+      <Suspense fallback={null}>
+        {(batchOpen || registrationStarted) && (
+          <BatchRegistrationModal
+            open={batchOpen}
+            onOpenChange={o => { if (!o) setRegistration(null); }}
+            onSubmitted={(parentId) => openParent(parentId)}
+            presetParent={presetParent}
+            mode={registration ?? "batch"}
+          />
+        )}
+        {importOpen && <ExcelImportModal open={importOpen} onOpenChange={setImportOpen} />}
+      </Suspense>
     </div>
   );
 }
@@ -396,11 +406,10 @@ function BatchTab({ onBatch, onImport, onReturning, onReview }: {
   </section>;
 }
 
-function ParentsTab({ onOpenParent }: { onOpenParent: (id: string) => void }) {
+function ParentsTab({ parents, onOpenParent }: { parents: readonly Parent[]; onOpenParent: (id: string) => void }) {
   const repos = useRepositories();
   const toast = useToast();
   const { session } = useAuth();
-  const parents = useObservable(() => repos.parents.observe(), []);
 
   const [pendingDelete, setPendingDelete] = useState<Parent | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -543,17 +552,20 @@ function ParentsTab({ onOpenParent }: { onOpenParent: (id: string) => void }) {
 }
 
 function StudentsTab({
+  students,
+  parents,
   onOpenStudent,
   onAddStudent,
 }: {
+  students: readonly Student[];
+  parents: readonly Parent[];
   onOpenStudent: (id: string) => void;
   onAddStudent?: () => void;
 }) {
   const repos = useRepositories();
   const toast = useToast();
   const { session } = useAuth();
-  const students = useObservable(() => repos.students.observe(), []);
-  const parentsList = useObservable(() => repos.parents.observe(), []) ?? [];
+  const parentNames = useMemo(() => new Map(parents.map(p => [p.id, parentDisplayName(p)])), [parents]);
 
   const [pendingDelete, setPendingDelete] = useState<Student | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -605,13 +617,7 @@ function StudentsTab({
                   student reference mounts the SAME component (no forks). */}
               <StudentActionsMenu
                 student={s}
-                parentName={
-                  parentsList.find((p) => p.id === s.parentId)
-                    ? parentDisplayName(
-                        parentsList.find((p) => p.id === s.parentId)!,
-                      )
-                    : null
-                }
+                parentName={parentNames.get(s.parentId) ?? null}
               />
             </div>
             <span className="font-mono text-[11px] text-muted-foreground">

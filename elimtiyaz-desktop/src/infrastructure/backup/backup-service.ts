@@ -1,3 +1,5 @@
+import { background } from "../../shared/background";
+import { pack } from "./pack";
 /**
  * Backup service — orchestrates the run/restore/purge pipeline.
  *
@@ -33,7 +35,6 @@ import { RBAC_OVERRIDES_STORAGE_KEY } from "../../domain/model/rbac";
 import { logger } from "../../core/logger";
 import {
   generateKey,
-  encrypt,
   decrypt,
   sha256,
   encodeUtf8,
@@ -209,30 +210,6 @@ function snapshotState(repos: Repositories, tenantId: string): Record<string, un
   };
 }
 
-/**
- * Gzip-compress a Uint8Array via the CompressionStream API.
- *
- * Falls back gracefully in environments without CompressionStream (e.g. some
- * test runners) by returning the input unchanged with a `compressed: false`
- * marker. Production browsers all support CompressionStream (Chrome 80+,
- * Firefox 113+, Safari 16.4+).
- */
-async function gzipCompress(data: Uint8Array): Promise<Uint8Array> {
-  if (
-    typeof CompressionStream === "undefined" ||
-    typeof Blob === "undefined" ||
-    typeof Blob.prototype.stream !== "function"
-  ) {
-    logger.warn("backup.compress", {
-      reason: "CompressionStream unavailable — storing uncompressed",
-    });
-    return data;
-  }
-  const stream = new Blob([data as BlobPart]).stream().pipeThrough(new CompressionStream("gzip"));
-  const buf = await new Response(stream).arrayBuffer();
-  return new Uint8Array(buf);
-}
-
 /** Gzip-decompress a Uint8Array via the DecompressionStream API. */
 async function gzipDecompress(data: Uint8Array): Promise<Uint8Array> {
   if (
@@ -354,17 +331,11 @@ export async function runBackup(
 
     // 1. Serialize
     const snapshot = snapshotState(repos, tenantId);
-    const jsonBytes = encodeUtf8(JSON.stringify(snapshot));
-
-    // 2. Compress
-    const compressed = await gzipCompress(jsonBytes);
-
-    // 3. Encrypt
-    const key = await deriveBackupKey();
-    const { ciphertext, iv } = await encrypt(compressed, key);
-
-    // 4. Checksum
-    const checksum = await sha256(ciphertext);
+    const job = { snapshot, key: await deriveBackupKey() };
+    const { ciphertext, iv, checksum } = await background(
+      () => new Worker(new URL("./pack.worker.ts", import.meta.url), { type: "module" }),
+      job, () => pack(job),
+    );
 
     // 5. Store — VAULT §13.02: archive named `backup-YYYY-MM-DD-HHMMSS.db`.
     const archiveId = backupFileName();
@@ -630,6 +601,9 @@ export async function restore(
       const { getSyncService } = await import("../sync/sync-service");
       const syncService = getSyncService();
       mockStore.armStaging({
+        enqueueBatch: syncService.enqueueBatch ? (mutations) => {
+          void syncService.enqueueBatch(mutations.map(m => ({ ...m, isMock: false })));
+        } : undefined,
         enqueue: (mutation) => {
           // Real restored data — never the skipped_mock path.
           void syncService.enqueue({ ...mutation, isMock: false });

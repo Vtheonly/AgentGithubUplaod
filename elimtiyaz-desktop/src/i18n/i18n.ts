@@ -32,7 +32,7 @@ import { genFr } from "./gen/fr";
 // through the standard t() lookup. (T-583: FR stays eager — the boot
 // language's glossary renders on the first Statistics screen without a
 // round-trip; AR/EN ride their lazy dictionary chunks.)
-import { STAT_TIPS_FR } from "./stats-tips";
+import { STAT_TIPS_FR } from "./stats-tips-fr";
 
 type Dict = { [key: string]: string | Dict };
 
@@ -61,7 +61,7 @@ const lazyLocaleBackend: BackendModule = {
   init: () => {},
   read: (language: string, _namespace: string, callback: ReadCallback) => {
     if (language === "ar") {
-      void Promise.all([import("./ar"), import("./gen/ar"), import("./stats-tips")])
+      void Promise.all([import("./ar"), import("./gen/ar"), import("./stats-tips-ar")])
         .then(([{ ar }, { genAr }, { STAT_TIPS_AR }]) => {
           callback(
             null,
@@ -74,7 +74,7 @@ const lazyLocaleBackend: BackendModule = {
       return;
     }
     if (language === "en") {
-      void Promise.all([import("./en"), import("./gen/en"), import("./stats-tips")])
+      void Promise.all([import("./en"), import("./gen/en"), import("./stats-tips-en")])
         .then(([{ en }, { genEn }, { STAT_TIPS_EN }]) => {
           callback(
             null,

@@ -201,6 +201,16 @@ export class SupabaseChatRepository implements ChatRepository {
     void this.refreshChannels();
   }
 
+  async unreadCounts(ids: string[]) {
+    const counts = new Map<string, number>();
+    for (let i = 0; i < ids.length; i += 250) {
+      const { data, error } = await this.client.rpc("desktop_chat_unread", { p_channels: ids.slice(i, i + 250) });
+      if (error || !Array.isArray(data)) throw error ?? Error("Comptage indisponible");
+      for (const row of data) counts.set(row.channel_id, Number(row.unread));
+    }
+    return counts;
+  }
+
   observeChannels(personnelId: string, scope?: ChatChannelScope): Observable<ChatChannel[]> {
     // personnelId is the session's user_profiles.id (see header note).
     this.currentProfileId = personnelId;
@@ -582,7 +592,7 @@ export class SupabaseChatRepository implements ChatRepository {
     );
     const failure = results.find((r) => r.error);
     if (failure && failure.error) return Err(supabaseErrorToAppError(failure.error));
-    await this.refreshMessages(channelId);
+    await Promise.all([this.refreshMessages(channelId), this.refreshChannels()]);
     return Ok(undefined);
   }
 

@@ -66,6 +66,7 @@ export function AICopilotDrawer() {
     messages,
     isStreaming,
     streamingDelta,
+    waitStatus,
     activeToolName,
     proposals,
     config,
@@ -287,7 +288,8 @@ export function AICopilotDrawer() {
                 <MarkdownView content={streamingDelta} />
               </div>
             )}
-            {!streamingDelta && !activeToolName && (
+            {waitStatus && <span role="status" className="text-xs">{waitStatus}</span>}
+            {!waitStatus && !streamingDelta && !activeToolName && (
               <div className="flex items-center gap-1 px-1 text-[10px] text-muted-foreground">
                 <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary" />
                 Raisonnement en cours…

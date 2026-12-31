@@ -1,7 +1,7 @@
 // ============================================================================
 // FILE: src/app/providers/repository-provider.tsx
 // ============================================================================
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, lazy, Suspense, useContext, type ReactNode } from "react";
 import { getSupabaseRepositories } from "../../infrastructure/supabase/supabase-repositories";
 import {
   isSupabaseConfigured,
@@ -76,14 +76,11 @@ import type {
   WarehouseTaskRepository,
 } from "../../domain/repository/operations-repository";
 
-// T-470 (TEST-502 class b) — the composite now lives in infrastructure
-// (`infrastructure/mock/mock-composite.ts`) so `supabase-repositories.ts`
-// can spread it WITHOUT value-importing this app-layer module (the runtime
-// cycle that detonated the t-390 suite at import time). Re-exported here so
-// every existing importer of `repository-provider`'s `mockRepositories`
-// keeps working unchanged.
-import { mockRepositories } from "../../infrastructure/mock/mock-composite";
-export { mockRepositories } from "../../infrastructure/mock/mock-composite";
+// Resolve the runtime backend before loading the demo graph. Tests also
+// inject the demo repositories directly even when exercising a live adapter.
+export const mockRepositories: Repositories = import.meta.env.MODE === "test"
+  ? (await import("../../infrastructure/mock/mock-composite")).mockRepositories
+  : new Proxy({} as Repositories, { get() { throw Error("Demo repositories are disabled."); } });
 import type { TimetableRepository } from "../../domain/repository/timetable-repository";
 import type { RbacRepository } from "../../domain/repository/rbac-repository";
 // T-627 (C-25): the tenant-level settings seam (migration 0007 — the
@@ -195,10 +192,10 @@ export interface Repositories {
   readonly overdueAlerts: OverdueAlertGenerator;
 }
 
-const RepositoryContext = createContext<Repositories>(mockRepositories);
 
-function selectDefaultRepositories(): Repositories {
-  if (!useSupabase) return mockRepositories;
+
+function selectDefaultRepositories(): Repositories | undefined {
+  if (!useSupabase) return import.meta.env.MODE === "test" ? mockRepositories : undefined;
 
   if (!isSupabaseConfigured()) {
     throw new Error(
@@ -221,6 +218,13 @@ function selectDefaultRepositories(): Repositories {
 }
 
 const defaultRepositories = selectDefaultRepositories();
+const RepositoryContext = createContext(defaultRepositories);
+const DemoProvider = lazy(async () => {
+  const demo = await import("../../infrastructure/mock/mock-composite");
+  return { default: ({ children }: { children: ReactNode }) => (
+    <RepositoryContext.Provider value={demo.mockRepositories}>{children}</RepositoryContext.Provider>
+  ) };
+});
 
 export function RepositoryProvider({
   repositories = defaultRepositories,
@@ -229,6 +233,9 @@ export function RepositoryProvider({
   repositories?: Repositories;
   children: ReactNode;
 }) {
+  if (!repositories) {
+    return <Suspense fallback={null}><DemoProvider>{children}</DemoProvider></Suspense>;
+  }
   // T-313 (REG-006): the repositories object is passed through UNWRAPPED.
   // The 9e70078 patch wrapped `subjects.assignSubjectToClass` in a
   // fake-success decorator that (a) fabricated a `cs-<timestamp>` row on
@@ -247,5 +254,7 @@ export function RepositoryProvider({
 }
 
 export function useRepositories(): Repositories {
-  return useContext(RepositoryContext);
+  const repos = useContext(RepositoryContext);
+  if (!repos) throw Error("Missing RepositoryProvider");
+  return repos;
 }

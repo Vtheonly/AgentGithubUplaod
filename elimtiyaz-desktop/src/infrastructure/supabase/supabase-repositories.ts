@@ -48,7 +48,9 @@ import type { Repositories } from "../../app/providers/repository-provider";
 // and the provider's module-scope `selectDefaultRepositories()` then ran
 // while this file's exports were still unbound in the vite-node SSR graph
 // (the t-390 import-time `getSupabaseRepositories is not a function`).
-import { mockRepositories } from "../mock/mock-composite";
+import { mockClubRepository } from "../mock/repositories/club-repository";
+import { mockPsychologyRepository, mockOrthophonieRepository } from "../mock/repositories/therapy-repository";
+import { mockPerformanceReviewRepository } from "../mock/workforce";
 import { getSupabaseClient } from "./supabase-client";
 import { SupabaseAuthRepository } from "./repositories/supabase-auth-repository";
 import { SupabaseApprovalRepository } from "./repositories/supabase-approval-repository";
@@ -445,8 +447,7 @@ export function getSupabaseRepositories(): Repositories {
   // with the device profile.
   const dashboardLayouts = new SupabaseDashboardLayoutRepository(client);
 
-  // Start with the mock layer as the base, then override the repositories
-  // that have Supabase implementations.
+  // Explicitly retain only the four slots without a live implementation.
   //
   // T-550 (ARCH-033): the 54-slot factory map carries `satisfies Repositories`
   // — every slot is now checked EXHAUSTIVELY on THIS LITERAL at compile time.
@@ -454,7 +455,10 @@ export function getSupabaseRepositories(): Repositories {
   // this object (not a silent structural pass through the annotated-alias
   // chain). Type-level only: the runtime value and its behavior are untouched.
   const repositories = {
-    ...mockRepositories,
+    clubs: mockClubRepository,
+    psychology: mockPsychologyRepository,
+    orthophonie: mockOrthophonieRepository,
+    performanceReviews: mockPerformanceReviewRepository,
     auth,
     rbac, // T-588 — the 0006 RPC path (not the mock spread)
     tenantSettings, // T-627 — the 0007 tenant-settings RPC path

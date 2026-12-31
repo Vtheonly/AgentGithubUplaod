@@ -1,3 +1,5 @@
+import { mapLedgerRow, mapInstallmentRow } from "../financial-rows";
+export { mapLedgerRow, mapInstallmentRow } from "../financial-rows";
 import { etatKey } from "../../../domain/calc/payment/etat-key";
 import { deriveImportCoverage } from "../../excel/import-engine/reconciliation/refresh-import-coverage";
 /**
@@ -166,11 +168,18 @@ import {
 
 const TENANT_FALLBACK = "00000000-0000-0000-0000-000000000001";
 
+let previousSession: { raw: string; value: ReturnType<typeof getSessionFromStorage> } | undefined;
 function getSessionFromStorage(): { tenantId?: string | null; homeTenantId?: string | null; userId?: string; displayName?: string } | null {
   try {
     const raw = localStorage.getItem("el-imtiyaz.session");
-    if (!raw) return null;
-    return JSON.parse(raw);
+    if (!raw) {
+      previousSession = undefined;
+      return null;
+    }
+    if (previousSession?.raw === raw) return previousSession.value;
+    const value = JSON.parse(raw);
+    previousSession = { raw, value };
+    return value;
   } catch {
     return null;
   }
@@ -1199,35 +1208,7 @@ export function resolveLedgerReferences(rows: LedgerEntry[]): LedgerEntry[] {
   });
 }
 
-export function mapLedgerRow(r: LedgerEntryRow): LedgerEntry {
-  return {
-    id: r.id,
-    entryNumber: r.entry_number,
-    tenantId: r.tenant_id,
-    accountId: r.account_id,
-    parentId: r.parent_id,
-    studentId: r.student_id,
-    category: r.category as LedgerEntry["category"],
-    amount: Number(r.amount),
-    // T-056 / WEAK-003: the old fallback chain ended in `r.actor_id` — a
-    // USER ID — which was then cast to the entry-type union and would
-    // misclassify the entry in the reconciler/balance replay. `entry_type`
-    // is NOT NULL in the schema (0027); the only fallback is the neutral
-    // "charge" bucket, never another column.
-    type: (r.entry_type ?? "charge") as LedgerEntry["type"],
-    sourceType: (r.source_type ?? "manual_entry") as LedgerEntry["sourceType"],
-    sourceId: r.source_id ?? r.id,
-    method: (r.method ?? null) as LedgerEntry["method"],
-    receiptNumber: r.receipt_number ?? null,
-    paymentStatus: (r.payment_status ?? null) as LedgerEntry["paymentStatus"],
-    reversesId: r.reverses_id ?? r.reverses_entry_id ?? null,
-    description: r.description ?? "",
-    actorId: r.actor_id ?? "system",
-    actorName: r.actor_name ?? "System",
-    at: r.at ?? r.entry_date ?? r.created_at,
-    metadata: (r.metadata as Record<string, string | number | boolean | null>) ?? {},
-  };
-}
+
 
 // ============================================================================
 // SupabaseParentRepository
@@ -2564,30 +2545,39 @@ export class SupabasePaymentRepository implements PaymentRepository {
    * (elimtiyaz-website src/lib/canonical/payment-coverage.ts).
    */
   async allocationsForPayment(paymentId: string): Promise<Result<readonly PaymentAllocation[]>> {
+    return this.allocationsForPayments([paymentId]);
+  }
+
+  async allocationsForPayments(ids: string[]): Promise<Result<readonly PaymentAllocation[]>> {
     try {
       const tenantId = requireTenantId();
-      const { data, error } = await this.client
-        .from("payment_allocations")
-        .select("*")
-        .eq("tenant_id", tenantId)
-        .eq("payment_id", paymentId)
-        .order("created_at", { ascending: true });
-      if (error) throw error;
-      const rows = (data ?? []) as PaymentAllocationRow[];
-      return Ok(
-        rows.map((r) => ({
-          id: r.id,
-          paymentId: r.payment_id,
-          chargeId: r.charge_id,
-          installmentId: r.installment_id,
-          category: r.category as PaymentCategory,
-          allocatedAmount: r.allocated_amount,
-          label: r.label,
-          createdAt: r.created_at,
-          // T-436 / migration 0127: the settlement-target year.
-          academicYearId: r.academic_year_id ?? null,
-        })),
-      );
+      const output: PaymentAllocation[] = [];
+      for (let offset = 0; offset < ids.length; offset += 80) {
+        const group = ids.slice(offset, offset + 80);
+        const [paymentId] = group;
+        for (let start = 0; ; start += 500) {
+          if (requireTenantId() !== tenantId) throw Error("Établissement modifié.");
+          const query = this.client.from("payment_allocations").select("*").eq("tenant_id", tenantId);
+          const { data, error } = await (group.length === 1 ? query.eq("payment_id", paymentId) : query.in("payment_id", group))
+            .order("created_at", { ascending: true }).order("id", { ascending: true }).range(start, start + 499);
+          if (error) throw error;
+          const rows = (data ?? []) as PaymentAllocationRow[];
+          output.push(...rows.map((r) => ({
+            id: r.id,
+            paymentId: r.payment_id,
+            chargeId: r.charge_id,
+            installmentId: r.installment_id,
+            category: r.category as PaymentCategory,
+            allocatedAmount: r.allocated_amount,
+            label: r.label,
+            createdAt: r.created_at,
+            // T-436 / migration 0127: the settlement-target year.
+            academicYearId: r.academic_year_id ?? null,
+          })));
+          if (rows.length < 500) break;
+        }
+      }
+      return Ok(output);
     } catch (err) {
       return Err(supabaseErrorToAppError(err as { code?: string; message: string; details?: unknown }));
     }
@@ -4927,44 +4917,7 @@ export class SupabaseInstallmentRepository implements InstallmentRepository {
  * read maps through the SAME mapper the shared cache uses (parity by
  * construction, never a second mapping).
  */
-export function mapInstallmentRow(r: InstallmentRow): Installment {
-  return {
-    id: r.id,
-    parentId: r.parent_id,
-    studentId: r.student_id,
-    category: (r.category ?? "tuition") as Installment["category"],
-    label: r.label ?? `Tranche ${r.tranche_number}`,
-    // T-338: carry the canonical wave number into the domain (the executive
-    // statistics group by tranche_number, never by label parsing).
-    // T-424 (DATA-042): a NULL tranche_number stays ABSENT — a non-wave row
-    // ("Année complète" / custom lines), excluded from every wave on every
-    // surface. The old `?? 1` coercion silently folded those rows into
-    // wave 1 (live DB carries 0 NULL rows — no behavioral change there).
-    // T-425 (DATA-044): 0 = the registration fee (FI — a non-wave row);
-    // 1..3 = the official tranches. A legacy tranche 4 (the phantom BON
-    // slot, pre-remediation rows) maps to ABSENT too — a non-wave row on
-    // every surface until the T-425 re-import clears it, never a wave.
-    trancheNumber: (() => {
-      const n = r.tranche_number;
-      if (n === 0 || n === 1 || n === 2 || n === 3) return n;
-      return undefined;
-    })(),
-    amountDue: Number(r.amount_due ?? 0),
-    amountPaid: Number(r.amount_paid ?? 0),
-    amountPending: Number(r.amount_pending ?? 0),
-    dueDate: r.due_date ?? new Date().toISOString(),
-    paidDate: r.paid_date ?? null,
-    status: (r.status ?? "unpaid") as Installment["status"],
-    academicCycle: (r.academic_cycle ?? undefined) as Installment["academicCycle"],
-    paymentPlan: (r.payment_plan ?? "tranches") as Installment["paymentPlan"],
-    isCustomSchedule: Boolean(r.is_custom_schedule),
-    customScheduleNote: r.custom_schedule_note,
-    customSchedule: Boolean(r.is_custom_schedule),
-    // T-436 / ADR-030 (migration 0127): the charge-belonging academic year
-    // (persisted; INV-14 date fallback when NULL — one precedence).
-    academicYearId: r.academic_year_id ?? null,
-  };
-}
+
 
 // ============================================================================
 // SupabaseDebtRepository

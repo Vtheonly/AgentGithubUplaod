@@ -4,7 +4,7 @@
  * What this suite pins:
  *
  *   A. THE SPLASH (≤1 s + dismissible):
- *      - SPLASH_DURATION_MS is 1000 (the 2,200 ms gate is gone);
+ *      - SPLASH_DURATION_MS is 350 (the 2,200 ms gate is gone);
  *      - a pointerdown dismisses the splash IMMEDIATELY (onDone fires at
  *        the 150 ms micro-fade, long before the duration timer).
  *
@@ -62,8 +62,8 @@ describe("T-583 A — the splash is ≤1 s and dismissible", () => {
     cleanup();
   });
 
-  it("A1: the default duration is ONE second (the 2,200 ms gate is gone)", () => {
-    expect(SPLASH_DURATION_MS).toBe(1000);
+  it("A1: the default duration is 350 ms (the 2,200 ms gate is gone)", () => {
+    expect(SPLASH_DURATION_MS).toBe(350);
   });
 
   it("A2: onDone fires at the duration (jsdom — no canvas, the timer path)", () => {

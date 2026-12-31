@@ -114,6 +114,7 @@ function applyNameMasker(
   const sorted = [...new Set(validNames)].sort((a, b) => b.length - a.length);
   let result = text;
   for (const name of sorted) {
+    if (!result.includes(name)) continue;
     // Escape regex metacharacters in the name.
     const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     // Whole-word, case-sensitive match.

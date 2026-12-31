@@ -3,7 +3,7 @@ import { useCurrentAcademicYear } from "./hooks/use-current-academic-year";
 // ============================================================================
 // FILE: src/features/academics/academics-page.tsx
 // ============================================================================
-import { useState, useMemo, useEffect } from "react";
+import { lazy, useState, useMemo, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -33,12 +33,12 @@ import { Permission } from "../../core/rbac/permissions";
 import { can } from "../../core/rbac/session";
 import { useObservable } from "../../shared/hooks/use-observable";
 import { Button } from "../../shared/ui/button";
-import { SchoolYearsTab } from "./school-years-tab";
-import { ClubsTab } from "./clubs/clubs-tab";
-import { PsychologyTab } from "./therapy/psychology-tab";
-import { OrthophonieTab } from "./therapy/orthophonie-tab";
+const SchoolYearsTab = lazy(() => import("./school-years-tab").then(m => ({ default: m.SchoolYearsTab })));
+const ClubsTab = lazy(() => import("./clubs/clubs-tab").then(m => ({ default: m.ClubsTab })));
+const PsychologyTab = lazy(() => import("./therapy/psychology-tab").then(m => ({ default: m.PsychologyTab })));
+const OrthophonieTab = lazy(() => import("./therapy/orthophonie-tab").then(m => ({ default: m.OrthophonieTab })));
 import { GradeLevelsClassView } from "./grade-levels-class-view";
-import { PromotionCyclesTab } from "./promotion-cycles/promotion-cycles-tab";
+const PromotionCyclesTab = lazy(() => import("./promotion-cycles/promotion-cycles-tab").then(m => ({ default: m.PromotionCyclesTab })));
 import { TeachersTab } from "./teachers-tab";
 import { SubjectsDirectoryTab } from "./subjects-directory-tab";
 import { HomeworkHistoryTab } from "./homework-history-tab";
@@ -46,7 +46,7 @@ import { ExamsTab } from "./exams-tab";
 import { JustificationsTab } from "./justifications-tab";
 import { HomeworkPushModal } from "./homework-push-modal";
 import { ExamSchedulingModal } from "./exam-scheduling-modal";
-import { TimetableTab } from "./timetable/timetable-tab";
+const TimetableTab = lazy(() => import("./timetable/timetable-tab").then(m => ({ default: m.TimetableTab })));
 import { StudentsDirectoryTab } from "./students-directory-tab";
 
 type AcademicsTab =
@@ -151,7 +151,10 @@ export function AcademicsPage() {
 
   const teachers = useObservable(() => repos.teachers.observe(), []);
   const currentYear = useCurrentAcademicYear();
-  const teacherCount = teacherDirectory(personnel, teachers, currentYear.id).length;
+  const teacherCount = useMemo(
+    () => teacherDirectory(personnel, teachers, currentYear.id).length,
+    [personnel, teachers, currentYear.id],
+  );
 
   const tabs = useMemo(() => {
     const list: Array<{
@@ -431,11 +434,11 @@ export function AcademicsPage() {
 
       <HomeworkPushModal open={homeworkOpen} onOpenChange={setHomeworkOpen} />
 
-      <ExamSchedulingModal key={examModalOpen ? editingExam?.id ?? "new" : "closed"}
+      {examModalOpen && <ExamSchedulingModal key={editingExam?.id ?? "new"}
         open={examModalOpen}
         onOpenChange={setExamModalOpen}
         exam={editingExam}
-      />
+      />}
     </div>
   );
 }

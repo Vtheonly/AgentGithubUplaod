@@ -25,7 +25,7 @@ export function AnimatedSchoolMark({ compact = false }: { compact?: boolean }) {
   return (
     <div className="brand-particle-field">
       <img src={SCHOOL_LOGO_SRC} alt="" aria-hidden className="brand-particle-fallback" />
-      <ParticleCanvas density={compact ? 5 : 2} fillRatio={compact ? 0.94 : 0.82} compact={compact} />
+      <ParticleCanvas density={compact ? 7 : 3} fillRatio={compact ? 0.94 : 0.82} compact={compact} />
     </div>
   );
 }
@@ -101,7 +101,7 @@ export function ParticleCanvas({
     const ctx = canvas.getContext("2d", { willReadFrequently: false });
     if (!ctx) return;
 
-    const dpr = school ? (compact ? 0.5 : 2) : Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = school ? (compact ? 0.25 : 1.5) : Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.floor(width * dpr);
     canvas.height = Math.floor(height * dpr);
 
@@ -119,14 +119,21 @@ export function ParticleCanvas({
     if (primarySource.fallback) return; // The lettermark is retired from app surfaces.
 
     let observer: IntersectionObserver | undefined;
+    let intersecting = typeof IntersectionObserver === "undefined";
+    let focused = true; // Pause on blur even when the shell mounts before initial focus.
+    let visible = intersecting && focused && !document.hidden;
+    let started = false;
+    let resume: (() => void) | undefined;
     const startLoop = () => {
       if (disposed) return;
       let lastFrame = -Infinity;
-      let visible = true;
-      const interval = 1000 / (compact ? 20 : 30);
+      // The two tiny navigation marks stay animated, even on software rendering.
+      const interval = 1000 / (compact ? 10 : 20);
+      const colors: string[] = [];
+      const rgb: number[] = [];
       const loop = (time: number) => {
-        if (disposed || !visible) return;
-        rafId = requestAnimationFrame(loop);
+        if (disposed || (!visible && readyFired)) return;
+        if (visible) rafId = requestAnimationFrame(loop);
         if (school && time - lastFrame < interval - 1) return;
         lastFrame = time;
         const frame = engine.step(school && mode === "logo" ? time : undefined);
@@ -140,7 +147,12 @@ export function ParticleCanvas({
             const [r, g, b] = p.color;
             ctx.beginPath();
             ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-            ctx.fillStyle = `rgba(${r}, ${g}, ${b}, 0.92)`;
+            const key = (r << 16) | (g << 8) | b;
+            if (rgb[p.id] !== key) {
+              rgb[p.id] = key;
+              colors[p.id] = `rgba(${r}, ${g}, ${b}, 0.92)`;
+            }
+            ctx.fillStyle = colors[p.id];
             ctx.fill();
           }
           if (!readyFired) {
@@ -150,16 +162,8 @@ export function ParticleCanvas({
           }
         }
       };
-      if (typeof IntersectionObserver !== "undefined") {
-        observer = new IntersectionObserver(([entry]) => {
-          if (disposed || visible === entry.isIntersecting) return;
-          visible = entry.isIntersecting;
-          if (visible) rafId = requestAnimationFrame(loop);
-          else cancelAnimationFrame(rafId);
-        });
-        observer.observe(canvas);
-      }
-      rafId = requestAnimationFrame(loop);
+      resume = () => { cancelAnimationFrame(rafId); rafId = requestAnimationFrame(loop); };
+      resume();
     };
 
     const initializeCanvas = async () => {
@@ -177,7 +181,7 @@ export function ParticleCanvas({
           physics: physics ?? {
             damping: school ? 0.68 : 0.86,
             stiffnessRange: school ? [0.11, 0.18] : [0.06, 0.10],
-            sizeRange: compact ? [3.6, 5.2] : school ? [1.05, 1.84] : [1.4, 2.6],
+            sizeRange: compact ? [5, 7.3] : school ? [1.58, 2.76] : [1.4, 2.6],
             colorProbabilities: [0.7, 0.18, 0.12],
           },
           interaction: {
@@ -197,7 +201,40 @@ export function ParticleCanvas({
       startLoop();
     };
 
-    void initializeCanvas();
+    const update = () => {
+      const next = intersecting && focused && !document.hidden;
+      if (next === visible || disposed) return;
+      visible = next;
+      if (visible) resume?.();
+      else cancelAnimationFrame(rafId);
+    };
+    const focus = () => { focused = document.hasFocus(); update(); };
+    const blur = () => { focused = false; update(); };
+    window.addEventListener("focus", focus);
+    window.addEventListener("blur", blur);
+    document.addEventListener("visibilitychange", focus);
+    const detach = () => {
+      observer?.disconnect();
+      window.removeEventListener("focus", focus);
+      window.removeEventListener("blur", blur);
+      document.removeEventListener("visibilitychange", focus);
+    };
+    // Login has two responsive layouts. Only decode and seed the visible one.
+    if (typeof IntersectionObserver !== "undefined") {
+      observer = new IntersectionObserver(entries => {
+        if (disposed || !entries.length) return;
+        const next = entries[entries.length - 1].isIntersecting;
+        intersecting = next;
+        update();
+        if (next && !started) {
+          started = true;
+          void initializeCanvas();
+        }
+      });
+      observer.observe(canvas);
+    } else {
+      void initializeCanvas();
+    }
 
     if (interactive) {
       const onMouseMove = (e: MouseEvent) => {
@@ -220,7 +257,7 @@ export function ParticleCanvas({
         cancelAnimationFrame(rafId);
         canvas.removeEventListener("mousemove", onMouseMove);
         canvas.removeEventListener("mouseleave", onMouseLeave);
-        observer?.disconnect();
+        detach();
         engine.destroy();
       };
     }
@@ -228,7 +265,7 @@ export function ParticleCanvas({
     return () => {
       disposed = true;
       cancelAnimationFrame(rafId);
-      observer?.disconnect();
+      detach();
       engine.destroy();
     };
   }, [imageSrc, source, mode, palette, physics, density, fillRatio, luminanceThreshold, interactive, onReady, compact, reduced]);

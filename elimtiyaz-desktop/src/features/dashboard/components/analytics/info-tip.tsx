@@ -28,7 +28,7 @@
  * without clipping (the shared TooltipContent lost its overflow-hidden and
  * gained collisionPadding — see shared/ui/tooltip.tsx).
  */
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { UnifiedModal } from "../../../../shared/ui/unified-modal";
 import { useTranslation } from "react-i18next";
 import { Info } from "lucide-react";
@@ -39,7 +39,10 @@ import {
   TooltipProvider,
 } from "../../../../shared/ui/tooltip";
 import { cn } from "../../../../shared/ui/cn";
-import { Latex, TextWithLatex } from "../../../../shared/ui/latex";
+// Keep KaTeX and its fonts off the default shell and dashboard paths.
+const loadMath = () => import("../../../../shared/ui/latex");
+const Latex = lazy(() => loadMath().then(m => ({ default: m.Latex })));
+const TextWithLatex = lazy(() => loadMath().then(m => ({ default: m.TextWithLatex })));
 
 /** The section labels (rendered from the dictionaries — never hardcoded). */
 const META_FIELDS = ["measures", "calc", "status"] as const;
@@ -62,10 +65,10 @@ export function InfoTip({ tip, className, size = 12 }: InfoTipProps) {
   // compile-time dictionary shape make this impossible in practice, but
   // the component never fabricates content).
   if (!title) return null;
-  const formula = t(`statsTips.${tip}.formula`, { defaultValue: "" });
-  const vars = t(`statsTips.${tip}.vars`, { defaultValue: "" });
-  const reading = t(`statsTips.${tip}.reading`, { defaultValue: "" }) ||
-    t(`statsTips.${tip}.measures`, { defaultValue: "" });
+  const formula = showCalculation && t(`statsTips.${tip}.formula`, { defaultValue: "" });
+  const vars = showCalculation && t(`statsTips.${tip}.vars`, { defaultValue: "" });
+  const reading = (open || hoverOpen) && (t(`statsTips.${tip}.reading`, { defaultValue: "" }) ||
+    t(`statsTips.${tip}.measures`, { defaultValue: "" }));
   return (
     <>
     {/* Hover/focus is a short reading; clicking pins accessible detail. */}
@@ -121,12 +124,17 @@ export function InfoTip({ tip, className, size = 12 }: InfoTipProps) {
                     {label}
                   </span>
                 )}
-                <TextWithLatex text={value} />
+                {value.includes("$") ? (
+                  <Suspense fallback={<span role="status">…</span>}>
+                    <TextWithLatex text={value} />
+                  </Suspense>
+                ) : value}
               </p>
             );
           })}
           {/* The formula block: typeset math (KaTeX) + the symbol legend. */}
           {formula && (
+            <Suspense fallback={<span role="status">…</span>}>
             <div
               className="mt-1 overflow-x-auto rounded-md border border-border/70 bg-muted/40 px-2 py-1.5"
               data-testid={`stat-tip-formula-${tip.replace(/\./g, "-")}`}
@@ -148,6 +156,7 @@ export function InfoTip({ tip, className, size = 12 }: InfoTipProps) {
                 </p>
               )}
             </div>
+            </Suspense>
           )}
 
         </div>}

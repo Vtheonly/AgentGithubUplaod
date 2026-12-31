@@ -174,41 +174,36 @@ export async function readDbPricingConfig(
 
   // 1. The config row: the ACTIVE one by default, or a specific year's row
   //    (T-414 — one active per tenant is DB-enforced by 0117).
-  let cfg: ConfigRow | null;
-  if (forConfigId) {
-    const { data: cfgRows } = await client
-      .from("pricing_configs")
-      .select("id, tenant_id, registration_fee, second_apron_fee, is_active")
-      .eq("tenant_id", tenantId)
-      .eq("id", forConfigId)
-      .limit(1);
-    cfg = (cfgRows?.[0] as ConfigRow | undefined) ?? null;
-  } else {
-    const { data: cfgRows } = await client
-      .from("pricing_configs")
-      .select("id, tenant_id, registration_fee, second_apron_fee, is_active")
-      .eq("tenant_id", tenantId)
-      .eq("is_active", true)
-      .limit(1);
-    cfg = (cfgRows?.[0] as ConfigRow | undefined) ?? null;
-  }
+  const configs = client.from("pricing_configs")
+    .select("id, tenant_id, registration_fee, second_apron_fee, is_active")
+    .eq("tenant_id", tenantId);
+  const [{ data: cfgRows }, { data: levels }] = await Promise.all([
+    (forConfigId ? configs.eq("id", forConfigId) : configs.eq("is_active", true)).limit(1),
+    client.from("academic_levels").select("id, grade_code"),
+  ]);
+  const cfg = (cfgRows?.[0] as ConfigRow | undefined) ?? null;
 
   // 2. Grade tuition + academic levels (client-side join on level id).
-  const { data: levels } = await client
-    .from("academic_levels")
-    .select("id, grade_code");
   const levelByCode = new Map<string, string>();
   for (const l of (levels ?? []) as LevelRow[]) levelByCode.set(l.grade_code, l.id);
   const levelIdToCode = new Map<string, string>();
   for (const [code, id] of levelByCode) levelIdToCode.set(id, code);
 
   let tuitionRows: TuitionRow[] = [];
+  let transportRows: TransportRow[] = [];
   if (cfg) {
-    const { data: tRows } = await client
+    const [{ data: tRows }, { data: dRows }] = await Promise.all([
+      client
       .from("grade_level_tuition")
       .select("id, pricing_config_id, academic_level_id, annual_amount, tranche_1_amount, tranche_2_amount, tranche_3_amount, registration_fee, tranche_1_month, tranche_2_month, tranche_3_month")
-      .eq("pricing_config_id", cfg.id);
+      .eq("pricing_config_id", cfg.id),
+      client
+      .from("transport_destinations")
+      .select("id, pricing_config_id, code, annual_amount, tranche_1_amount, tranche_2_amount, tranche_3_amount, tranche_1_month, tranche_2_month, tranche_3_month")
+      .eq("pricing_config_id", cfg.id),
+    ]);
     tuitionRows = (tRows ?? []) as TuitionRow[];
+    transportRows = (dRows ?? []) as TransportRow[];
   }
   const tuitionByGradeLevel: Record<GradeLevel, { annualAmount: number; installments: readonly [number, number, number] }> =
     {} as Record<GradeLevel, { annualAmount: number; installments: readonly [number, number, number] }>;
@@ -245,14 +240,6 @@ export async function readDbPricingConfig(
   }
 
   // 3. Transport destinations (by code, seed fallback per destination).
-  let transportRows: TransportRow[] = [];
-  if (cfg) {
-    const { data: dRows } = await client
-      .from("transport_destinations")
-      .select("id, pricing_config_id, code, annual_amount, tranche_1_amount, tranche_2_amount, tranche_3_amount, tranche_1_month, tranche_2_month, tranche_3_month")
-      .eq("pricing_config_id", cfg.id);
-    transportRows = (dRows ?? []) as TransportRow[];
-  }
   const transportByDestination: Record<TransportDestination, { annualAmount: number; installments: readonly [number, number, number] }> =
     {} as Record<TransportDestination, { annualAmount: number; installments: readonly [number, number, number] }>;
   for (const row of transportRows) {

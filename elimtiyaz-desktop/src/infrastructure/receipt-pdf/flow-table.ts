@@ -28,12 +28,12 @@ export async function flowDocument(issued: string, sample = false, mode: "family
   const clean = (s: string) => s.normalize("NFC").replace(/\s+/gu, " ").trim();
   let page: PDFPage,
     y = top;
-  let canvas: HTMLCanvasElement | undefined;
+  let canvas: HTMLCanvasElement | OffscreenCanvas | undefined;
   const images: Promise<void>[] = [];
   function context(b: boolean, n: number) {
-    if (typeof document === "undefined")
+    if (typeof document === "undefined" && typeof OffscreenCanvas === "undefined")
       throw Error("Ce texte nécessite les polices de l’application Desktop.");
-    canvas ??= document.createElement("canvas");
+    canvas ??= typeof document === "undefined" ? new OffscreenCanvas(1, 1) : document.createElement("canvas");
     const ctx = canvas.getContext("2d");
     if (!ctx) throw Error("Police système indisponible.");
     ctx.font =
@@ -80,9 +80,11 @@ export async function flowDocument(issued: string, sample = false, mode: "family
       ")";
     ctx.textAlign = "left";
     ctx.fillText(s, 1, n * 1.15);
-    const png = canvas!.toDataURL();
+    const png = "convertToBlob" in canvas!
+      ? canvas.convertToBlob().then(blob => blob.arrayBuffer())
+      : Promise.resolve(canvas!.toDataURL());
     images.push(
-      doc.embedPng(png).then((img) =>
+      png.then(data => doc.embedPng(data)).then((img) =>
         target.drawImage(img, {
           x: x - 1,
           y: baseline - 0.45 * n,

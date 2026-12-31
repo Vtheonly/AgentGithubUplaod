@@ -126,6 +126,8 @@ export function buildMonthlyBuckets(
  * counter at 00:30 Monday is 23:30 Sunday UTC).
  */
 export const SCHOOL_TIMEZONE = "Africa/Algiers";
+let weekdayFormat: Intl.DateTimeFormat | undefined;
+let dateKeyFormat: Intl.DateTimeFormat | undefined;
 
 /**
  * T-502 (DATA-062): the school-local day-of-week index of an ISO
@@ -145,10 +147,11 @@ export function schoolLocalWeekdayIndex(iso: string): number | null {
   const t = Date.parse(iso);
   if (Number.isNaN(t)) return null;
   try {
-    const weekday = new Intl.DateTimeFormat("en-US", {
+    weekdayFormat ??= new Intl.DateTimeFormat("en-US", {
       timeZone: SCHOOL_TIMEZONE,
       weekday: "short",
-    }).format(new Date(t));
+    });
+    const weekday = weekdayFormat.format(new Date(t));
     const index = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(weekday);
     return index >= 0 ? index : null;
   } catch {
@@ -181,12 +184,13 @@ export function schoolLocalWeekdayIndex(iso: string): number | null {
  */
 export function schoolLocalDateKey(date: Date = new Date()): string {
   try {
-    return new Intl.DateTimeFormat("en-CA", {
+    dateKeyFormat ??= new Intl.DateTimeFormat("en-CA", {
       timeZone: SCHOOL_TIMEZONE,
       year: "numeric",
       month: "2-digit",
       day: "2-digit",
-    }).format(date);
+    });
+    return dateKeyFormat.format(date);
   } catch {
     // Intl unavailable/exploded — the honest fallback is the UTC ISO date
     // (the pre-BUG-014 student-surface behavior), never a crash in an

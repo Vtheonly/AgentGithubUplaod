@@ -43,7 +43,14 @@ export class CacheFreshness {
     /** Where to attach the focus listener (auto-detected; inject [] for tests). */
     focusTarget?: { addEventListener(type: "focus", listener: () => void): void },
   ) {
-    this.onFocus = () => {
+    let lastFocus = -Infinity;
+    this.onFocus = (event?: Event) => {
+      // Synthetic data invalidations always win, including rapid writes.
+      if (event?.isTrusted) {
+        const time = this.now();
+        if (time >= lastFocus && time - lastFocus < 750) return;
+        lastFocus = time;
+      }
       this.forced = true;
     };
     const target =

@@ -343,19 +343,20 @@ export class MockStore {
       notify();
       return;
     }
+    const batch: StagedMutation[] = [];
     const prev = this.stagingCheckpoints.get(entity) ?? new Map<string, string>();
     const next = new Map<string, string>();
     for (const row of rows) next.set(row.id, JSON.stringify(row));
     for (const [id, json] of next) {
       const before = prev.get(id);
       if (before === undefined) {
-        sink.enqueue({ entity, operation: "insert", payload: JSON.parse(json) as Record<string, unknown> });
+        batch.push({ entity, operation: "insert", payload: JSON.parse(json) as Record<string, unknown> });
       } else if (before !== json) {
         // T-305: the UPDATE carries its pre-edit snapshot (the 3-way base) —
         // the drain's conflict guard can then detect a field BOTH sides
         // changed and park the entry for resolution instead of silently
         // overwriting the server row.
-        sink.enqueue({
+        batch.push({
           entity,
           operation: "update",
           payload: JSON.parse(json) as Record<string, unknown>,
@@ -365,9 +366,11 @@ export class MockStore {
     }
     for (const id of prev.keys()) {
       if (!next.has(id)) {
-        sink.enqueue({ entity, operation: "delete", payload: { id } });
+        batch.push({ entity, operation: "delete", payload: { id } });
       }
     }
+    if (batch.length && sink.enqueueBatch) sink.enqueueBatch(batch);
+    else for (const mutation of batch) sink.enqueue(mutation);
     this.stagingCheckpoints.set(entity, next);
     notify();
   }
@@ -506,6 +509,7 @@ export interface StagedMutation {
  * eliminated).
  */
 export interface StagingSink {
+  enqueueBatch?(mutations: StagedMutation[]): void;
   enqueue(mutation: StagedMutation): void;
 }
 

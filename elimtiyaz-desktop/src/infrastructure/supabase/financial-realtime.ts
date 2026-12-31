@@ -1,3 +1,4 @@
+import { heartbeat } from "../../shared/heartbeat";
 /**
  * Desktop financial freshness + realtime bridge.
  *
@@ -102,9 +103,17 @@ export function buildCanonicalDebtSummary(
   students: readonly DebtStudent[],
   ledgerEntries: readonly LedgerEntry[],
 ): DebtSummary[] {
+  const byParent = new Map<string, LedgerEntry[]>();
+  for (const entry of ledgerEntries) {
+    const entries = byParent.get(entry.parentId);
+    if (entries) entries.push(entry);
+    else byParent.set(entry.parentId, [entry]);
+  }
+  const counts = new Map<string, number>();
+  for (const { parentId } of students) counts.set(parentId, (counts.get(parentId) ?? 0) + 1);
   return parents
     .map((parent) => {
-      const parentEntries = ledgerEntries.filter((entry) => entry.parentId === parent.id);
+      const parentEntries = byParent.get(parent.id) ?? [];
       const dueDateMap = buildOverdueDueDateMap(parentEntries);
       const summary = computeParentSummary(
         parentEntries,
@@ -117,7 +126,7 @@ export function buildCanonicalDebtSummary(
         parentId: parent.id,
         parentName: parentDisplayName(parent),
         parentPhone: parent.phone,
-        studentCount: students.filter((student) => student.parentId === parent.id).length,
+        studentCount: counts.get(parent.id) ?? 0,
         outstandingAmount: summary.totalOutstanding,
         daysOverdue,
         bucket: agingBucketFromDays(daysOverdue),
@@ -461,11 +470,28 @@ export async function startFinancialRealtime(): Promise<void> {
 
     let channel: RealtimeChannel | null = null;
     let refreshTimer: ReturnType<typeof setTimeout> | null = null;
-    let fallbackTimer: ReturnType<typeof setInterval> | null = null;
+    let fallbackTimer: (() => void) | null = null;
     let auditUnsubscribe: (() => void) | null = null;
     let armed = false;
 
-    const refreshAll = async () => {
+    let healthy = false;
+    let lastEvent = -Infinity;
+    let current: Promise<void> | undefined;
+    let dirty = false;
+    const refreshAll = (): Promise<void> => {
+      if (current) {
+        dirty = true;
+        return current;
+      }
+      current = (async () => {
+        do {
+          dirty = false;
+          await refreshOnce();
+        } while (dirty && armed);
+      })().finally(() => { current = undefined; });
+      return current;
+    };
+    const refreshOnce = async () => {
       if (realtimePaused) {
         // PERF-504: a bulk import owns the pool — collapse this trigger
         // into the single post-import refresh (resumeFinancialRealtime).
@@ -518,13 +544,15 @@ export async function startFinancialRealtime(): Promise<void> {
 
     const disarm = () => {
       armed = false;
+      healthy = false;
+      lastEvent = -Infinity;
       if (channel) {
         void client.removeChannel(channel);
         channel = null;
       }
       auditUnsubscribe?.();
       auditUnsubscribe = null;
-      if (fallbackTimer) clearInterval(fallbackTimer);
+      if (fallbackTimer) fallbackTimer();
       fallbackTimer = null;
       if (refreshTimer) clearTimeout(refreshTimer);
       refreshTimer = null;
@@ -542,11 +570,17 @@ export async function startFinancialRealtime(): Promise<void> {
         channel = channel.on(
           "postgres_changes",
           { event: "*", schema: "public", table } as never,
-          () => scheduleRefresh(),
+          () => { lastEvent = Date.now(); scheduleRefresh(); },
         );
       }
 
+      const subscription = channel;
+      let connected = false;
       channel.subscribe((status) => {
+        if (channel !== subscription) return;
+        healthy = status === "SUBSCRIBED";
+        if (healthy && connected) scheduleRefresh();
+        if (healthy) connected = true;
         if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
           console.warn(`[FinancialRealtime] finance channel status: ${status}`);
         }
@@ -559,7 +593,11 @@ export async function startFinancialRealtime(): Promise<void> {
         if (isFinanceAuditEvent(event)) scheduleRefresh();
       });
 
-      fallbackTimer = setInterval(() => void refreshAll(), FALLBACK_POLL_MS);
+      fallbackTimer = heartbeat(() => {
+        // A subscription alone doesn't prove publication coverage. Keep a
+        // watchdog whenever no real change arrived during this interval.
+        if (!healthy || Date.now() - lastEvent >= FALLBACK_POLL_MS) void refreshAll();
+      }, FALLBACK_POLL_MS);
       await refreshAll();
     };
 

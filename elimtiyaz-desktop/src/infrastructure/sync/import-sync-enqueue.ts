@@ -130,19 +130,26 @@ export async function buildImportSyncBatchInputs(
     typeof storage.listCoverageRefreshedForRun === "function"
       ? await storage.listCoverageRefreshedForRun(runId)
       : [];
+  if (!refreshed.length) return batchInputs;
+  const replacements = new Map<string, Record<string, unknown>>();
   for (const { entity } of refreshed) {
     const payload = entity as unknown as Record<string, unknown>;
     const identity = installmentIdentity(payload);
-    if (identity == null) continue; // the FI/T0 row: no server-derivable identity (double guard)
-    for (let i = batchInputs.length - 1; i >= 0; i--) {
-      const candidate = batchInputs[i];
-      if (
-        candidate.entity === "installment" &&
-        installmentIdentity(candidate.payload) === identity
-      ) {
-        batchInputs.splice(i, 1);
-      }
-    }
+    if (identity == null) continue;
+    // A repeated refresh wins AND moves to its last position, as in remove + append.
+    replacements.delete(identity);
+    replacements.set(identity, payload);
+  }
+  if (!replacements.size) return batchInputs;
+
+  // Compact in order without splicing or copying the entire queue per refresh.
+  let keep = 0;
+  for (const row of batchInputs) {
+    const key = row.entity === "installment" ? installmentIdentity(row.payload) : null;
+    if (key === null || !replacements.has(key)) batchInputs[keep++] = row;
+  }
+  batchInputs.length = keep;
+  for (const payload of replacements.values()) {
     batchInputs.push({
       entity: "installment",
       operation: "insert",

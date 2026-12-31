@@ -1,3 +1,4 @@
+import { heartbeat } from "../shared/heartbeat";
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router-dom";
@@ -80,7 +81,7 @@ function Reader({ school, actor, review, children }: {
     };
     const refresh = () => { if (!document.hidden) void check(); };
     void check();
-    const poll = setInterval(refresh, 30_000);
+    const poll = heartbeat(refresh, 30_000);
     window.addEventListener("focus", refresh);
     window.addEventListener("online", refresh);
     window.addEventListener("offline", offline);
@@ -89,7 +90,7 @@ function Reader({ school, actor, review, children }: {
     document.addEventListener("visibilitychange", refresh);
     return () => {
       disposed = true;
-      clearInterval(poll);
+      poll();
       window.removeEventListener("focus", refresh);
       window.removeEventListener("online", refresh);
       window.removeEventListener("offline", offline);

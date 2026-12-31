@@ -10,10 +10,10 @@
  * without re-searching.
  */
 
-import React, { createContext, useContext, useState, useCallback, useMemo } from "react";
+import React, { lazy, Suspense, createContext, useContext, useState, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { ParentDetailDrawer } from "../../features/crm/parent-detail-drawer";
-import { StudentDetailDrawer } from "../../features/crm/student-detail-drawer";
+const ParentDetailDrawer = lazy(() => import("../../features/crm/parent-detail-drawer").then(m => ({ default: m.ParentDetailDrawer })));
+const StudentDetailDrawer = lazy(() => import("../../features/crm/student-detail-drawer").then(m => ({ default: m.StudentDetailDrawer })));
 import type { Parent } from "../../domain/model/parent";
 
 export type StudentSectionTarget = "crm" | "finances" | "pedagogy" | "notes";
@@ -39,7 +39,14 @@ export interface PersonNavigationContextValue {
   navigateToParent: (parentId: string, section?: ParentSectionTarget) => void;
 }
 
-const PersonNavigationContext = createContext<PersonNavigationContextValue | null>(null);
+type PersonActions = Omit<PersonNavigationContextValue, "activeStudentId" | "activeParentId">;
+export function useActivePerson() {
+  return useContext(ActivePersonContext);
+}
+const ActivePersonContext = createContext<Pick<PersonNavigationContextValue, "activeStudentId" | "activeParentId">>({
+  activeStudentId: null, activeParentId: null,
+});
+const PersonNavigationContext = createContext<PersonActions | null>(null);
 
 export function PersonNavigationProvider({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
@@ -105,14 +112,13 @@ export function PersonNavigationProvider({ children }: { children: React.ReactNo
     [navigate],
   );
 
-  const value = useMemo<PersonNavigationContextValue>(
+  const active = useMemo(() => ({ activeStudentId, activeParentId }), [activeStudentId, activeParentId]);
+  const value = useMemo<PersonActions>(
     () => ({
       openStudent,
       openParent,
       closeStudent,
       closeParent,
-      activeStudentId,
-      activeParentId,
       navigateToStudent,
       navigateToParent,
     }),
@@ -121,8 +127,6 @@ export function PersonNavigationProvider({ children }: { children: React.ReactNo
       openParent,
       closeStudent,
       closeParent,
-      activeStudentId,
-      activeParentId,
       navigateToStudent,
       navigateToParent,
     ],
@@ -130,45 +134,53 @@ export function PersonNavigationProvider({ children }: { children: React.ReactNo
 
   return (
     <PersonNavigationContext.Provider value={value}>
-      {children}
+      <ActivePersonContext.Provider value={active}>{children}</ActivePersonContext.Provider>
 
       {/* Global Master Drawers accessible from any screen */}
-      <ParentDetailDrawer
-        parentId={activeParentId}
-        open={activeParentId !== null}
-        onOpenChange={(isOpen) => {
-          if (!isOpen) setActiveParentId(null);
-        }}
-        onOpenStudent={(studentId) => {
-          openStudent(studentId);
-        }}
-        onAddChild={(parent: Parent) => {
-          setActiveParentId(null);
-          navigate(`/crm?action=add-child&parentId=${parent.id}`);
-        }}
-        onOpenPortalChat={(channelId) => {
-          // T-463 / CHAT-300: the parent conversation opens in the CRM's
-          // PORTAL messenger tab — the internal staff messenger and the
-          // portal communication system are separate surfaces.
-          navigate(`/crm?action=portal-chat&channelId=${channelId}`);
-        }}
-      />
+      {activeParentId !== null && (
+        <Suspense fallback={null}>
+          <ParentDetailDrawer
+            parentId={activeParentId}
+            open={activeParentId !== null}
+            onOpenChange={(isOpen) => {
+              if (!isOpen) setActiveParentId(null);
+            }}
+            onOpenStudent={(studentId) => {
+              openStudent(studentId);
+            }}
+            onAddChild={(parent: Parent) => {
+              setActiveParentId(null);
+              navigate(`/crm?action=add-child&parentId=${parent.id}`);
+            }}
+            onOpenPortalChat={(channelId) => {
+              // T-463 / CHAT-300: the parent conversation opens in the CRM's
+              // PORTAL messenger tab — the internal staff messenger and the
+              // portal communication system are separate surfaces.
+              navigate(`/crm?action=portal-chat&channelId=${channelId}`);
+            }}
+          />
+        </Suspense>
+      )}
 
-      <StudentDetailDrawer
-        studentId={activeStudentId}
-        open={activeStudentId !== null}
-        onOpenChange={(isOpen) => {
-          if (!isOpen) setActiveStudentId(null);
-        }}
-        onOpenParent={(parentId) => {
-          openParent(parentId);
-        }}
-      />
+      {activeStudentId !== null && (
+        <Suspense fallback={null}>
+          <StudentDetailDrawer
+            studentId={activeStudentId}
+            open={activeStudentId !== null}
+            onOpenChange={(isOpen) => {
+              if (!isOpen) setActiveStudentId(null);
+            }}
+            onOpenParent={(parentId) => {
+              openParent(parentId);
+            }}
+          />
+        </Suspense>
+      )}
     </PersonNavigationContext.Provider>
   );
 }
 
-export function usePersonNavigation(): PersonNavigationContextValue {
+export function usePersonNavigation(): PersonActions {
   const ctx = useContext(PersonNavigationContext);
   if (!ctx) {
     throw new Error("usePersonNavigation must be used within <PersonNavigationProvider>");

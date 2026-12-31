@@ -2014,6 +2014,18 @@ function auditPriceBasis(
   const tol = ctx.thresholds.amountToleranceDzd;
   const multiplier = ctx.thresholds.quoteOutlierMultiplier;
 
+  // Reversals may occur AFTER the original charge in the ledger.
+  const reversed = new Set<string>();
+  for (const e of ctx.ledgerEntries) if (e.reversesId) reversed.add(e.reversesId);
+  const tuitionByStudent = new Map<string, LedgerEntry[]>();
+  for (const e of ctx.ledgerEntries) {
+    if (e.type !== "charge" || e.sourceType !== "bulk_import" || e.category !== "tuition" ||
+        e.studentId == null || e.reversesId || reversed.has(e.id)) continue;
+    const group = tuitionByStudent.get(e.studentId);
+    if (group) group.push(e);
+    else tuitionByStudent.set(e.studentId, [e]);
+  }
+
   for (const [studentId, rows] of ctx.installmentsByStudent) {
     const student = ctx.studentById.get(studentId);
     const parentName = ctx.displayName(rows[0]?.parentId ?? null);
@@ -2178,12 +2190,8 @@ function auditPriceBasis(
     // unique original quote, debt and complete schedule prove the exact
     // decomposition. Multi-year/foreign/reversed/partial evidence never
     // explains away an outlier. No money or original year is rewritten.
-    const reversed = new Set(ctx.ledgerEntries.flatMap((e) => e.reversesId ? [e.reversesId] : []));
-    const importCharges = ctx.ledgerEntries.filter((e) =>
-      e.type === "charge" && e.sourceType === "bulk_import" &&
-      e.parentId === student.parentId && e.studentId === studentId &&
-      e.category === "tuition" && !reversed.has(e.id) && !e.reversesId,
-    );
+    const importCharges = (tuitionByStudent.get(studentId) ?? [])
+      .filter(e => e.parentId === student.parentId);
     const priorDebt = importCharges.filter((e) => legacyEtatKey(e.sourceId ?? "") === `${studentId}:DETTES` && e.metadata.field === "DETTES");
     const originalQuote = importCharges.filter((e) => legacyEtatKey(e.sourceId ?? "") === `${studentId}:DEVIS_ANNUEL` && e.metadata.field === "DEVIS_ANNUEL");
     const transportDue = rows.filter((i) => i.category === "transport").reduce((s, i) => s + i.amountDue, 0);

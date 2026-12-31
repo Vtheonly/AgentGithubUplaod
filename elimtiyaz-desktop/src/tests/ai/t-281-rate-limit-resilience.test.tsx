@@ -101,6 +101,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn());
   // Deterministic, fast timings for the tests: 50ms base, no jitter.
   STREAM_RETRY.baseDelayMs = 50;
+  STREAM_RETRY.rateDelayMs = 50;
   STREAM_RETRY.jitterMs = 0;
 });
 
