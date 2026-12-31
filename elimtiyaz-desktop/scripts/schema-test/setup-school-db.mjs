@@ -51,12 +51,17 @@ try {
   assert.equal((await inspect(db)).automaticRls,initial.automaticRls);
   console.log(await inspect(db));
   await assert.rejects(install(db,ref), /occupied/);
-  const id = crypto.randomUUID(), email = "school@example.invalid";
-  await db.query("insert into auth.users(id,email,email_confirmed_at) values($1,$2,now())", [id,email]);
-  await assert.rejects(activate(db,ref,id,"other@example.invalid"), /pending user/);
-  await activate(db,ref,id,email);
-  await assert.rejects(activate(db,ref,id,email), /pending user/);
-  console.log("PASS rollback, install, occupied project, identity, authenticated role and repeat activation");
+  if (process.argv.includes("--accounts")) {
+    const {testAccounts} = await import("./school-accounts.mjs");
+    await testAccounts(db,ref);
+  } else {
+    const id = crypto.randomUUID(), email = "school@example.invalid";
+    await db.query("insert into auth.users(id,email,email_confirmed_at) values($1,$2,now())", [id,email]);
+    await assert.rejects(activate(db,ref,id,"other@example.invalid"), /pending user/);
+    await activate(db,ref,id,email);
+    await assert.rejects(activate(db,ref,id,email), /pending user/);
+    console.log("PASS rollback, install, occupied project, identity, authenticated role and repeat activation");
+  }
 } catch (e) {
   console.error(e.message, e.code, e.where, e.query?.slice(Math.max(0,e.position-100),Number(e.position)+100));
   process.exitCode=1;

@@ -69,7 +69,7 @@ function requireFresh(state) {
   if (blockers.length) throw Error("Destination occupied by " + blockers.join(", ") + ". Nothing changed. Do not delete existing objects.");
 }
 
-async function transaction(db, fn) {
+export async function transaction(db, fn) {
   await db.query("begin");
   try {
     await db.query("set local lock_timeout='5s'");
@@ -166,7 +166,7 @@ export function connectionHint(error) {
 
 async function wizard() {
   const [mode,ref,host] = process.argv.slice(2);
-  if (!["check","setup"].includes(mode)) throw Error("Run bash scripts/school.sh check or bash scripts/school.sh setup");
+  if (!["check","setup","accounts"].includes(mode)) throw Error("Run bash scripts/school.sh check or bash scripts/school.sh setup");
   checkTarget(ref,host);
   const password = process.env.SCHOOL_DB_PASSWORD;
   delete process.env.SCHOOL_DB_PASSWORD;
@@ -193,6 +193,8 @@ async function wizard() {
   const state = await connected(inspect);
   console.log("Database login succeeded.", url, state);
   if (mode === "check") return;
+  if (mode === "accounts" && (!state.installed || state.migrations !== files.length))
+    throw Error("Run setup to install the school schema first.");
   if (!state.installed) requireFresh(state);
   if (state.automaticRls) console.log("Preserving the existing public.rls_auto_enable() event trigger.");
   const rl = createInterface({input:process.stdin,output:process.stdout});
@@ -214,7 +216,16 @@ async function wizard() {
     const setup = await connected(async db => (await db.query(
       "select owner_id from supabase_migrations.elimtiyaz_setup where ref=$1",[ref])).rows[0]);
     if (!setup) throw Error("Project setup does not match this reference.");
-    if (!setup.owner_id) {
+    if (mode === "accounts") {
+      const {parseLogins,authCreator,provision} = await import("./school-accounts.mjs");
+      const [secret, line] = readFileSync(3,"utf8").split("\n");
+      const accounts = parseLogins(line);
+      const create = authCreator(url,secret);
+      for (const a of accounts) console.log(a.role, a.email);
+      if (await ask("Type ADMIN to provision these test accounts in " + ref + ":") !== "ADMIN")
+        throw Error("No accounts created.");
+      await connected(db => provision(db,ref,accounts,create,activate,transaction));
+    } else if (!setup.owner_id) {
       console.log("In Authentication → Users → Add user, create your own administrator with a unique password and Auto Confirm User.");
       console.log("Only continue with the UUID and email of the user you personally created.");
       const id = await ask("Administrator User UID:");

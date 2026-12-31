@@ -9,8 +9,8 @@ case "$mode" in
     export XDG_CONFIG_HOME="$HOME/.config/el-imtiyaz-schools/$ref"
     [[ -f "$XDG_CONFIG_HOME/el-imtiyaz-desktop/backend-profile.json" ]] || { echo "Run setup for this project first."; exit 2; }
     exec npm run electron:dev ;;
-  check|setup) ;;
-  *) echo "Usage: bash scripts/school.sh [check|setup|start PROJECT_REF]"; exit 2 ;;
+  check|setup|accounts) ;;
+  *) echo "Usage: bash scripts/school.sh [check|setup|accounts|start PROJECT_REF]"; exit 2 ;;
 esac
 if [[ $# -eq 3 ]]; then
   ref=$2
@@ -21,10 +21,19 @@ elif [[ $# -le 1 ]]; then
   read -r -p "Project reference (20 letters after postgres.): " ref
   read -r -p "Host only (such as aws-0-eu-west-1.pooler.supabase.com): " host
 else
-  echo "Usage: bash scripts/school.sh check|setup [PROJECT_REF HOST]"
+  echo "Usage: bash scripts/school.sh check|setup|accounts [PROJECT_REF HOST]"
   exit 2
 fi
 IFS= read -r -s -p "Database password (hidden): " SCHOOL_DB_PASSWORD
 printf '\n'
+if [[ "$mode" == accounts ]]; then
+  IFS= read -r -s -p "New Supabase secret API key (hidden): " secret
+  printf '\n'
+  IFS= read -r -s -p "Paste the four school email / password pairs on ONE line, separated by | with spaces (hidden): " logins
+  printf '\n'
+  exec 3<<<"$secret
+$logins"
+  unset secret logins
+fi
 export SCHOOL_DB_PASSWORD
 exec node scripts/setup-school-db.mjs "$mode" "$ref" "$host"

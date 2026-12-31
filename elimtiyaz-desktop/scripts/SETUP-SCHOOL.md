@@ -26,3 +26,12 @@ Local regression test without Supabase credentials:
 ```bash
 node scripts/schema-test/setup-school-db.mjs
 ```
+
+## Optional four-account test setup
+
+After "Schema committed", before adding any Auth users, press Ctrl+C and run
+`bash scripts/school.sh accounts PROJECT_REF POOLER_HOST`. This replaces the manual UID step for a new test installation only. Use a newly created, temporary secret key from the selected project's API Keys page. Retire exposed keys first. Enter the database password, temporary secret and four login pairs at the hidden terminal prompts. Paste a single line in the form `email / password | email / password | email / password | email / password`. Use the school administrator first, then three workers at the same school domain. Choose fresh, distinct passwords at least 12 characters long. Enter the publishable key separately. Review the addresses and roles before typing ADMIN.
+
+The script uses Supabase Auth Admin to create confirmed identities and the existing account approval function to grant the roles. An interruption can leave a pending user. Rerun the command on the same project with the same list. It skips verified accounts, never resets passwords and refuses unrelated accounts. Revoke the temporary secret key after success. Only the publishable key goes into the desktop profile. Use the printed start command. No personnel records, payroll or previous data are imported. Remove or secure test accounts before loading real data.
+
+Local synthetic test (no API keys required): `node scripts/schema-test/setup-school-db.mjs --accounts`.
