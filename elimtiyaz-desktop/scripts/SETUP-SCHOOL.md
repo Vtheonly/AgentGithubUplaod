@@ -2,7 +2,9 @@
 
 This tool installs the repository schema and reference data into one active, empty Supabase project. It does not restore other projects, migrate existing school records or accounts, deploy Edge Functions or change website configuration. Keep all old projects and backups. A fresh school will not contain your previous students or payments.
 
-Use a project whose owner and billing status you have checked. An organization URL is not a database. Open the project and select **Connect → Session pooler** on port 5432. Use just the 20-letter suffix of the username after `postgres.` and just the hostname. The hidden password prompt expects the database password. Never paste a connection string or an account token. If your project requires a custom CA, use the verified certificate downloaded from Supabase with `NODE_EXTRA_CA_CERTS`. Do not disable TLS verification.
+Use a project whose owner and billing status you have checked. An organization URL is not a database. Open the project and select **Connect → Session pooler** on port 5432. Use just the 20-letter suffix of the username after `postgres.` and just the hostname. The hidden password prompt expects the database password. Never paste a connection string or an account token. The setup tool trusts the [Supabase production root](https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt) for PostgreSQL connections alongside the normal Node roots. It verifies the hostname and certificate chain. A certificate failure occurs before password validation. Check your system clock and host if it persists. Do not disable TLS verification.
+
+For repeat attempts, append the project reference and host to either check or setup, for example `bash scripts/school.sh check PROJECT_REF POOLER_HOST`. Enter the database password only at the hidden prompt. A successful check confirms database login without installing anything.
 
 Run from `elimtiyaz-desktop` with dependencies installed. Close other desktop instances first.
 

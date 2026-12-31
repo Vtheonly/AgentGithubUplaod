@@ -1,0 +1,21 @@
+import assert from "node:assert/strict";
+import { createSecureContext, checkServerIdentity } from "node:tls";
+import { X509Certificate } from "node:crypto";
+import { checkTarget, connectionHint, databaseTLS } from "../setup-school-db.mjs";
+
+const host = "aws-1-eu-west-1.pooler.supabase.com";
+checkTarget("abcdefghijklmnopqrst", host);
+const options = databaseTLS(host);
+assert.equal(options.rejectUnauthorized, true);
+assert.equal(options.servername, host);
+assert.equal(options.checkServerIdentity, undefined);
+assert.ok(createSecureContext(options));
+const root = new X509Certificate(options.ca.at(-1));
+assert.ok(root.ca && root.verify(root.publicKey));
+assert.match(root.subject, /Supabase Root 2021 CA/);
+assert.ok(Date.parse(root.validTo) > Date.now());
+assert.equal(checkServerIdentity(host, root.toLegacyObject()).code, "ERR_TLS_CERT_ALTNAME_INVALID");
+assert.match(connectionHint({ code:"SELF_SIGNED_CERT_IN_CHAIN" }), /before password/);
+assert.match(connectionHint({ code:"28P01" }), /authentication rejected/);
+assert.equal(connectionHint({ code:"ECONNREFUSED" }), "");
+console.log("PASS database CA, TLS settings, hostname mismatch and credential diagnostics");

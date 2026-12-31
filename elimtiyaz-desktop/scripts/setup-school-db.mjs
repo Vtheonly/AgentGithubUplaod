@@ -5,6 +5,8 @@ import { resolve } from "node:path";
 import { homedir } from "node:os";
 import { createInterface } from "node:readline/promises";
 import pg from "pg";
+import tls from "node:tls";
+import { X509Certificate } from "node:crypto";
 import { main as writeProfile, classifyPublicKey } from "./prepare-cutover-profile.mjs";
 
 const dir = new URL("../supabase/migrations/", import.meta.url);
@@ -120,6 +122,26 @@ export async function activate(db, ref, id, email) {
   });
 }
 
+// Public Supabase Studio download (ssl:certificate_url, env=prod). Scope trust to pg.
+// https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt
+export function databaseTLS(host) {
+  const root = new X509Certificate(readFileSync(new URL("./supabase-prod-ca-2021.crt", import.meta.url)));
+  if (!root.ca || root.fingerprint256 !== "80:70:25:AD:50:D4:ED:21:9D:2C:9C:7D:29:9C:00:4F:82:4E:B0:0C:F7:F6:5A:FE:F6:07:D0:7B:72:E6:CA:FA")
+    throw Error("Unexpected database root certificate. Restore the file from the repository.");
+  const roots = tls.getCACertificates?.("default") ?? tls.rootCertificates;
+  return { rejectUnauthorized:true, servername:host, ca:[...roots,root.toString()] };
+}
+
+export function connectionHint(error) {
+  const code = error.code ?? error.cause?.code;
+  if (["SELF_SIGNED_CERT_IN_CHAIN","DEPTH_ZERO_SELF_SIGNED_CERT","UNABLE_TO_VERIFY_LEAF_SIGNATURE",
+    "UNABLE_TO_GET_ISSUER_CERT_LOCALLY","ERR_TLS_CERT_ALTNAME_INVALID","CERT_HAS_EXPIRED","CERT_NOT_YET_VALID"].includes(code))
+    return "Database TLS verification failed before password validation. Check the Session pooler host, system clock and certificate from Database Settings. Keep TLS verification enabled.";
+  if (code === "28P01" || /password authentication failed/i.test(error.message ?? ""))
+    return "Database authentication rejected. Check the project reference, pooler and database password in Supabase Database Settings.";
+  return "";
+}
+
 async function wizard() {
   const [mode,ref,host] = process.argv.slice(2);
   if (!["check","setup"].includes(mode)) throw Error("Run bash scripts/school.sh check or bash scripts/school.sh setup");
@@ -131,17 +153,23 @@ async function wizard() {
   const config = {
     host, port:5432, database:"postgres", password,
     user:host.startsWith("db.") ? "postgres" : "postgres." + ref,
-    ssl:{ rejectUnauthorized:true }, connectionTimeoutMillis:15000,
+    ssl:databaseTLS(host), connectionTimeoutMillis:15000,
   };
   const connected = async fn => {
     const db = new pg.Client(config);
     try {
-      await db.connect();
+      try {
+        await db.connect();
+      } catch (error) {
+        const hint = connectionHint(error);
+        if (hint) throw new Error(hint, { cause:error });
+        throw error;
+      }
       return await fn(db);
     } finally { await db.end(); }
   };
   const state = await connected(inspect);
-  console.log(url, state);
+  console.log("Database login succeeded.", url, state);
   if (mode === "check") return;
   if (!state.installed && (state.relations || state.routines || state.users || state.buckets || state.migrations))
     throw Error("Occupied project. Nothing changed. Select an empty project.");
