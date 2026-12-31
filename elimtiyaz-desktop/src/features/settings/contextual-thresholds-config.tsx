@@ -73,7 +73,7 @@ import {
   type SystemSetting,
 } from "../../infrastructure/system-config";
 import {
-  isSupabaseConfigured,
+  isSupabaseConfigured, useSupabase,
   getSupabaseClient,
 } from "../../infrastructure/supabase/backend-access";
 import {
@@ -606,7 +606,7 @@ export function useThresholdsConfigHost(
 
   const service = useMemo(
     () =>
-      getSystemConfigService(isSupabaseConfigured() ? getSupabaseClient() : null),
+      getSystemConfigService(useSupabase && isSupabaseConfigured() ? getSupabaseClient() : null),
     [],
   );
   // The IO seams, memoized so the host's callbacks below carry stable

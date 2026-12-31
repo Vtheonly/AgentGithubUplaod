@@ -154,10 +154,10 @@ Deno.serve(withAuditSurfacing(async (req: Request) => {
   //    We do NOT store the plaintext value in the database — it lives only in
   //    the Supabase Edge Function environment.
   const supabase = createServiceRoleClient();
-  const settingKey = body.key.toLowerCase().replace(/_/g, ".");
+  const settingKey = body.key.toLowerCase().replace("_", ".");
   const maskedValue = "********";  // never store the real value
 
-  await supabase.rpc("upsert_secret_setting", {
+  const { error: markerError } = await supabase.rpc("upsert_secret_setting", {
     p_tenant_id: ctx.tenantId,
     p_category: body.category,
     p_key: settingKey,
@@ -165,6 +165,10 @@ Deno.serve(withAuditSurfacing(async (req: Request) => {
     p_value_encrypted: maskedValue,
     p_actor_profile_id: ctx.userProfileId,
   });
+
+  if (markerError) {
+    return jsonError(req, 500, "setting_update_failed", "Secret updated, but its configuration status could not be saved.");
+  }
 
   // 8. Audit log (does NOT include the value) — action from the canonical
   // registry (T-056 / DRIFT-005).

@@ -26,19 +26,40 @@ export interface SettingRowProps {
 }
 
 export function SettingRow({ setting, readOnly, onEditSecret, onUpdateValue }: SettingRowProps) {
-  const [localValue, setLocalValue] = useState<string>(initialLocalValue(setting));
-  const [hasChanges, setHasChanges] = useState(false);
-
+  const saved = initialLocalValue(setting);
+  const [draft, setDraft] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const localValue = draft ?? saved;
+  const hasChanges = localValue !== saved;
   useEffect(() => {
-    setLocalValue(initialLocalValue(setting));
-    setHasChanges(false);
-  }, [setting]);
+    if (draft === saved) setDraft(null);
+  }, [draft, saved]);
 
-  const handleSave = () => {
+  const handleSave = async () => {
+    if (readOnly || saving || !hasChanges) return;
     const value = coerceValue(setting, localValue);
-    if (value === undefined) return; // JSON parse failure
-    onUpdateValue(value);
-    setHasChanges(false);
+    if (value === undefined || (setting.is_required && !localValue.trim())) {
+      setError("Valeur invalide. Vérifiez le format du champ.");
+      return;
+    }
+    if (typeof value === "number" && (
+      (setting.validation_min != null && value < setting.validation_min) ||
+      (setting.validation_max != null && value > setting.validation_max)
+    )) {
+      setError("Valeur hors des limites autorisées.");
+      return;
+    }
+    setSaving(true);
+    try {
+      // The refreshed persisted value acknowledges the draft. A rejected
+      // write or a refresh of a different row must leave it editable.
+      await onUpdateValue(value);
+    } catch {
+      setError("Échec de l’enregistrement. Réessayez.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -47,14 +68,15 @@ export function SettingRow({ setting, readOnly, onEditSecret, onUpdateValue }: S
 
       <SettingRowControl
         setting={setting}
-        readOnly={readOnly}
+        readOnly={readOnly || saving}
         localValue={localValue}
         hasChanges={hasChanges}
-        onLocalValueChange={(v) => { setLocalValue(v); setHasChanges(true); }}
+        onLocalValueChange={(v) => { setDraft(v === saved ? null : v); setError(""); }}
         onEditSecret={onEditSecret}
         onSave={handleSave}
       />
 
+      {error && <p role="alert" className="text-sm text-status-danger">{error}</p>}
       <SettingRowValidationHints setting={setting} />
     </div>
   );
@@ -62,13 +84,17 @@ export function SettingRow({ setting, readOnly, onEditSecret, onUpdateValue }: S
 
 function initialLocalValue(setting: SystemSetting): string {
   if (setting.value_type === "boolean") return String(setting.value === true);
-  return typeof setting.value === "string"
+  if (setting.value == null) return "";
+  return typeof setting.value === "string" && setting.value_type !== "json"
     ? setting.value
     : JSON.stringify(setting.value ?? "");
 }
 
 function coerceValue(setting: SystemSetting, localValue: string): unknown {
-  if (setting.value_type === "number") return Number(localValue);
+  if (setting.value_type === "number") {
+    const n = Number(localValue);
+    return localValue.trim() && Number.isFinite(n) ? n : undefined;
+  }
   if (setting.value_type === "boolean") return localValue === "true";
   if (setting.value_type === "json") {
     try { return JSON.parse(localValue); } catch { return undefined; }
@@ -99,12 +125,6 @@ function SettingRowHeader({ setting }: { setting: SystemSetting }) {
         {setting.description_fr && (
           <p className="text-xs text-muted-foreground mt-1">{setting.description_fr}</p>
         )}
-        <p className="text-[11px] text-muted-foreground/70 mt-0.5">
-          Clé: <code className="font-mono bg-muted px-1 rounded">{setting.key}</code>
-          {setting.updated_at && (
-            <span className="ml-2">· Modifié: {new Date(setting.updated_at).toLocaleDateString("fr-FR")}</span>
-          )}
-        </p>
       </div>
     </div>
   );
@@ -127,6 +147,7 @@ function SettingRowControl(props: SettingRowControlProps) {
     return (
       <div className="flex items-center gap-2">
         <Input
+          aria-label={setting.label_fr}
           type="password"
           value={setting.is_configured ? "********" : ""}
           readOnly
@@ -144,6 +165,7 @@ function SettingRowControl(props: SettingRowControlProps) {
     return (
       <div className="flex items-center gap-3">
         <Switch
+          aria-label={setting.label_fr}
           checked={localValue === "true"}
           onCheckedChange={(checked) => onLocalValueChange(checked ? "true" : "false")}
           disabled={readOnly}
@@ -162,7 +184,7 @@ function SettingRowControl(props: SettingRowControlProps) {
     return (
       <div className="flex items-center gap-2">
         <Select value={localValue} onValueChange={onLocalValueChange} disabled={readOnly}>
-          <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+          <SelectTrigger aria-label={setting.label_fr} className="w-full"><SelectValue /></SelectTrigger>
           <SelectContent>
             {setting.options.map((opt) => (
               <SelectItem key={opt.value} value={opt.value}>{opt.label_fr}</SelectItem>
@@ -171,7 +193,7 @@ function SettingRowControl(props: SettingRowControlProps) {
         </Select>
         {hasChanges && (
           <Button size="sm" onClick={onSave} disabled={readOnly}>
-            <Save className="h-3 w-3 mr-1" />OK
+            <Save className="h-3 w-3 mr-1" />Enregistrer
           </Button>
         )}
       </div>
@@ -181,7 +203,7 @@ function SettingRowControl(props: SettingRowControlProps) {
   if (setting.value_type === "json") {
     return (
       <div className="space-y-2">
-        <Textarea
+        <Textarea aria-label={setting.label_fr}
           value={localValue}
           onChange={(e) => onLocalValueChange(e.target.value)}
           rows={3}
@@ -200,6 +222,7 @@ function SettingRowControl(props: SettingRowControlProps) {
   return (
     <div className="flex items-center gap-2">
       <Input
+        aria-label={setting.label_fr}
         type={setting.value_type === "number" ? "number" : "text"}
         value={localValue}
         onChange={(e) => onLocalValueChange(e.target.value)}
@@ -214,7 +237,7 @@ function SettingRowControl(props: SettingRowControlProps) {
       />
       {hasChanges && (
         <Button size="sm" onClick={onSave} disabled={readOnly}>
-          <Save className="h-3 w-3 mr-1" />OK
+          <Save className="h-3 w-3 mr-1" />Enregistrer
         </Button>
       )}
     </div>

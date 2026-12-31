@@ -216,10 +216,10 @@ describe("T-416 B — the Zone de danger card", () => {
     expect(screen.getByText(/sauvegarde au préalable/i)).toBeInTheDocument();
   });
 
-  it("is wired into the General tab (source guard — a silent unwiring would leave the purge unreachable)", () => {
+  it("is wired into the system maintenance section (source guard — a silent unwiring would leave the purge unreachable)", () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const fs = require("node:fs") as typeof import("node:fs");
-    const src = fs.readFileSync("src/features/settings/general-tab.tsx", "utf8");
+    const src = fs.readFileSync("src/features/settings/settings-page.tsx", "utf8");
     expect(src).toContain('import { DangerZoneCard } from "./danger-zone-card"');
     expect(src).toMatch(/<DangerZoneCard\s*\/>/);
   });

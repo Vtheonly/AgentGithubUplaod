@@ -11,7 +11,6 @@ export interface SecretEditState {
   envVarName: string;
   label: string;
   value: string;
-  showValue: boolean;
 }
 
 export interface ConnectionTestResult {

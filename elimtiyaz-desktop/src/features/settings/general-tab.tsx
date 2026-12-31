@@ -42,26 +42,12 @@ import {
   type CustomThemePalette,
 } from "../../core/theme/theme-types";
 import { ThemeEditorModal } from "./theme-editor-modal";
-import { DangerZoneCard } from "./danger-zone-card";
 import { TooltipHint } from "../../shared/ui/tooltip";
 import { Role } from "../../core/rbac/roles";
 // T-627 (C-25): the tenant-settings seam — the custom-palette list is
 // TENANT BRANDING (every staff member reads/selects; super_admin edits).
 import { useRepositories } from "../../app/providers/repository-provider";
-import { isSupabaseConfigured } from "../../infrastructure/supabase/backend-access";
-
-const TIMEZONES = [
-  { value: "Africa/Algiers", label: "Alger (Africa/Algiers)" },
-  { value: "Africa/Casablanca", label: "Casablanca (Africa/Casablanca)" },
-  { value: "Europe/Paris", label: "Paris (Europe/Paris)" },
-  { value: "UTC", label: "UTC" },
-];
-
-const CURRENCIES = [
-  { value: "DZD", label: "Dinar algérien (DZD)" },
-  { value: "EUR", label: "Euro (EUR)" },
-  { value: "USD", label: "Dollar américain (USD)" },
-];
+import { isSupabaseConfigured, useSupabase } from "../../infrastructure/supabase/backend-access";
 
 export function GeneralTab() {
   const {
@@ -69,10 +55,6 @@ export function GeneralTab() {
     setTheme,
     locale,
     setLocale,
-    timezone,
-    setTimezone,
-    currency,
-    setCurrency,
     customThemes,
     saveCustomTheme,
     deleteCustomTheme,
@@ -89,7 +71,7 @@ export function GeneralTab() {
   // super_admin-gated server-side; gating here makes the UI honest about
   // it instead of failing at the save). In mock/offline mode the editor
   // stays open to every operator exactly as before.
-  const isTenantMode = isSupabaseConfigured();
+  const isTenantMode = useSupabase && isSupabaseConfigured();
   const canEditThemes = !isTenantMode || session?.role === Role.SuperAdmin;
 
   const [editorOpen, setEditorOpen] = useState(false);
@@ -146,11 +128,10 @@ export function GeneralTab() {
           <div>
             <CardTitle className="text-base flex items-center gap-2">
               <Palette className="h-4 w-4 text-primary" />
-              Thèmes &amp; Apparence Personnalisée
+              Apparence
             </CardTitle>
             <CardDescription>
-              Sélectionnez un thème officiel ou créez votre propre palette de
-              couleurs sur mesure.
+              Choisissez le thème de ce poste.
             </CardDescription>
           </div>
           {canEditThemes ? (
@@ -260,7 +241,7 @@ export function GeneralTab() {
         <CardHeader>
           <CardTitle className="text-base flex items-center gap-2">
             <Globe className="h-4 w-4 text-primary" />
-            Langue &amp; Région
+            Langue de l’interface
           </CardTitle>
           <CardDescription>
             La langue est appliquée instantanément. Le passage à l'arabe active
@@ -272,7 +253,7 @@ export function GeneralTab() {
             <div>
               <Label className="text-xs font-semibold">Langue</Label>
               <p className="text-[11px] text-muted-foreground">
-                Direction LTR / RTL
+                Sens de lecture automatique
               </p>
             </div>
             <Select
@@ -289,47 +270,6 @@ export function GeneralTab() {
             </Select>
           </div>
 
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <Label className="text-xs font-semibold">Fuseau horaire</Label>
-              <p className="text-[11px] text-muted-foreground">
-                Horodatages des transactions
-              </p>
-            </div>
-            <Select value={timezone} onValueChange={setTimezone}>
-              <SelectTrigger className="w-56 h-8 text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {TIMEZONES.map((tz) => (
-                  <SelectItem key={tz.value} value={tz.value}>
-                    {tz.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <Label className="text-xs font-semibold">Devise</Label>
-              <p className="text-[11px] text-muted-foreground">
-                Devise monétaire par défaut
-              </p>
-            </div>
-            <Select value={currency} onValueChange={setCurrency}>
-              <SelectTrigger className="w-56 h-8 text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {CURRENCIES.map((c) => (
-                  <SelectItem key={c.value} value={c.value}>
-                    {c.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
         </CardContent>
       </Card>
 
@@ -356,16 +296,12 @@ export function GeneralTab() {
                 <LogOut className="h-3.5 w-3.5 mr-1" /> Déconnexion
               </Button>
               <Button variant="ghost" size="sm" onClick={() => reset()}>
-                <RotateCcw className="h-3.5 w-3.5 mr-1" /> Réinitialiser
+                <RotateCcw className="h-3.5 w-3.5 mr-1" /> Réinitialiser mes préférences
               </Button>
             </div>
           </CardContent>
         </Card>
       )}
-
-      {/* ───── 4. Zone de danger (T-416 / issue #12 — the domain purge;
-           super-admin only; the card itself returns null for other roles) ───── */}
-      <DangerZoneCard />
 
       {/* Theme Creator / Color Customizer Dialog */}
       <ThemeEditorModal

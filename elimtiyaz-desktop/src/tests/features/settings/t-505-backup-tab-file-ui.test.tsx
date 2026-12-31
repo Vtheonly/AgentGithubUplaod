@@ -50,10 +50,12 @@ const toasts = {
   showInfo: vi.fn(),
 };
 
+const saveSchedulerEnabled = vi.fn();
 let mockSession: Record<string, unknown> | null = null;
 
 vi.mock("../../../app/providers/repository-provider", () => ({
   useRepositories: () => ({
+    tenantSettings: { saveSchedulerEnabled },
     backups: {
       observe: () => ({
         get: () => currentArchives,
@@ -121,6 +123,35 @@ describe("T-505 — the BackupTab's file-based workflows (the UI integration)", 
   afterEach(() => {
     cleanup();
     delete (window as unknown as Record<string, unknown>).elImtiyazDesktop;
+  });
+
+  it("keeps the effective schedule after a rejected save and allows retry", async () => {
+    saveSchedulerEnabled.mockResolvedValueOnce({ ok: false, error: { userMessage: "Refus" } })
+      .mockResolvedValueOnce({ ok: true });
+    render(<BackupTab />);
+    const toggle = screen.getByTestId("backup-scheduler-toggle") as HTMLButtonElement;
+    await waitFor(() => expect(toggle.disabled).toBe(false));
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(toggle);
+    await waitFor(() => expect(toasts.showError).toHaveBeenCalledWith(expect.any(String), "Refus"));
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    expect(localStorage.getItem("el-imtiyaz:backup-scheduler-enabled")).toBeNull();
+    fireEvent.click(toggle);
+    await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("false"));
+    expect(saveSchedulerEnabled).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId("backup-scheduler-state").textContent).toBe("Désactivée");
+  });
+
+  it("does not offer an unusable backup or a misleading next run without a key", async () => {
+    setBackupPassphrase(null);
+    render(<BackupTab />);
+    const run = screen.getByRole("button", { name: /Sauvegarder maintenant/ }) as HTMLButtonElement;
+    expect(run.disabled).toBe(true);
+    expect(screen.getByTestId("backup-scheduler-state").textContent).toBe("Clé requise");
+    fireEvent.change(screen.getByPlaceholderText("Phrase secrète de sauvegarde"), { target: { value: "test-backup-only" } });
+    fireEvent.click(screen.getByText("Enregistrer la clé"));
+    expect(run.disabled).toBe(false);
+    expect(screen.getByTestId("backup-scheduler-state").textContent).toBe("Active");
   });
 
   it("A: the local-backup-files card renders (checkpoint + restore-from-file + the locations panel)", async () => {

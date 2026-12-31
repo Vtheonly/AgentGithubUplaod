@@ -50,7 +50,7 @@ const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const hasSupabase = process.env.RUN_LOCAL_RPC_TESTS === "1" && Boolean(SUPABASE_KEY) &&
   !!SUPABASE_URL && ["localhost", "127.0.0.1", "[::1]"].includes(new URL(SUPABASE_URL).hostname);
 
-const describeOrSkip = hasSupabase ? describe : describe.skip;
+const describeOrSkip = describe.skipIf(!hasSupabase);
 
 let client: SupabaseClient | null = null;
 beforeAll(() => {

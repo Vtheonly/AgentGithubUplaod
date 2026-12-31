@@ -50,7 +50,7 @@ export function SettingsCard({
         <CardDescription>{description}</CardDescription>
       </CardHeader>
       <CardContent>
-        {isLoading ? (
+        {isLoading && !settings.length ? (
           <LoadingState message="Chargement..." />
         ) : settings.length === 0 ? (
           <p className="text-sm text-muted-foreground text-center py-6">Aucun paramètre dans cette catégorie.</p>
@@ -60,7 +60,7 @@ export function SettingsCard({
               <SettingRow
                 key={setting.id}
                 setting={setting}
-                readOnly={readOnly || !setting.is_editable}
+                readOnly={readOnly || isLoading || !setting.is_editable}
                 onEditSecret={() => onEditSecret(setting)}
                 onUpdateValue={(value) => onUpdateValue(setting, value)}
               />

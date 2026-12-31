@@ -68,15 +68,15 @@ export function AutoFormModal<T extends ZodType>(props: AutoFormModalProps<T>): 
 
   const handleSubmit = form.handleSubmit(async (values) => {
     await onSubmit(values as unknown as Parameters<typeof onSubmit>[0]);
-    onOpenChange(false);
+    if (props.closeOnSubmit !== false) onOpenChange(false);
   });
 
   return (
     <ModalShell
       open={open}
       onOpenChange={onOpenChange}
-      onInteractOutside={() => {}}
-      onEscapeKeyDown={() => {}}
+      onInteractOutside={(event) => { if (isSubmitting) event.preventDefault(); }}
+      onEscapeKeyDown={(event) => { if (isSubmitting) event.preventDefault(); }}
       variant="dialog"
       size="md"
     >

@@ -19,15 +19,13 @@ type SecretFormData = z.infer<typeof SecretSchema>;
 export interface SecretEditModalProps {
   state: SecretEditState;
   isSaving: boolean;
-  onChange: (s: SecretEditState) => void;
-  onSave: () => void;
+  onSave: (draft: SecretEditState) => Promise<boolean>;
   onCancel: () => void;
 }
 
 export function SecretEditModal({
   state,
   isSaving,
-  onChange,
   onSave,
   onCancel,
 }: SecretEditModalProps) {
@@ -43,15 +41,15 @@ export function SecretEditModal({
     },
   ];
 
-  function handleSubmit(data: SecretFormData) {
-    onChange({ ...state, value: data.secretValue });
-    onSave();
+  async function handleSubmit(data: SecretFormData) {
+    await onSave({ ...state, value: data.secretValue });
   }
 
   return (
     <AutoFormModal
       open={true}
-      onOpenChange={(open) => !open && onCancel()}
+      closeOnSubmit={false}
+      onOpenChange={(open) => !open && !isSaving && onCancel()}
       title={`Configurer : ${state.label}`}
       description={`Variable d'environnement : ${state.envVarName} — stockée chiffrée, injectée dans les Edge Functions.`}
       schema={SecretSchema}

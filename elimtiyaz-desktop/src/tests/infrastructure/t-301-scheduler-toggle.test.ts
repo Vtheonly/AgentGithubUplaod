@@ -185,11 +185,13 @@ describe("T-301 — the backup-tab wiring", () => {
     expect(tab).toContain("data-testid=\"backup-scheduler-toggle\"");
     expect(tab).toContain("checked={schedulerEnabled}");
     expect(tab).toContain("onCheckedChange={handleToggleScheduler}");
-    expect(tab).toContain("setSchedulerEnabled(enabled)");
+    expect(tab).toContain("readSchedulerEnabledConfig()");
+    expect(tab).toContain("repos.tenantSettings.saveSchedulerEnabled(enabled)");
+    expect(tab).not.toContain("setSchedulerEnabled(enabled)");
   });
 
   it("renders the next-run display + the dormant honesty", () => {
-    expect(tab).toContain("nextScheduledRunAt()");
+    expect(tab).toContain("nextScheduledRunAt(new Date(), backupCfg)");
     expect(tab).toContain("data-testid=\"backup-scheduler-state\"");
     expect(tab).toContain("Planification automatique");
     expect(tab).toContain("Le planificateur est en veille");

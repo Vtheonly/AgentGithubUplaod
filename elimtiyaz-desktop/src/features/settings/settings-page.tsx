@@ -1,212 +1,128 @@
-/**
- * Settings hub — uses the SAME elevated tab navigation as every other Hub
- * page (CRM, Financials, Academics, Dashboard, Personnel, Workflow).
- *
- * Iteration 16 redesign:
- *   - Switched from `variant="rail"` (left vertical rail) to the DEFAULT
- *     `variant="elevated"` (segmented control) so Settings matches the
- *     navigation pattern, layout, and design language used everywhere
- *     else in the application.
- *   - Added `scrollable` to the PageTabList so the 10 tabs scroll
- *     horizontally on narrower windows (instead of forcing a rail).
- *   - Each Settings tab now lives in its own file under
- *     `features/settings/` — this file is just the shell that wires them
- *     into the tab navigation. This matches the structure of every other
- *     feature module.
- *
- * Tabs: Général / Tarification / Journal d'audit / Matrice RBAC /
- *       Inscriptions / Comptes / Configuration / Synchronisation / IA /
- *       Sauvegardes / Fonctionnalités verrouillées
- *
- * Deep-linking: the `?tab=<id>` query param auto-selects a tab. The
- * Topbar quick-backup button uses this to navigate to /settings?tab=backup.
- *
- * RBAC: the Audit tab is restricted to SuperAdmin + FinancialOfficer
- * (plan §12). The Pricing tab requires ManagePricing or ViewFinancials.
- */
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
-import {
-  Settings as SettingsIcon,
-  Shield,
-  Bot,
-  Database,
-  Lock,
-  ScrollText,
-  Tag,
-  UserCheck,
-  UserPlus,
-  SlidersHorizontal,
-  RefreshCw,
-  Activity,
-  FlaskConical,
-} from "lucide-react";
+import { Settings, Shield, Bot, Database, Tag, SlidersHorizontal, type LucideIcon } from "lucide-react";
 import { useAuth } from "../../app/providers/auth-provider";
 import { Role } from "../../core/rbac/roles";
 import { Permission } from "../../core/rbac/permissions";
 import { PageHeader } from "../../shared/layout/page-header";
 import { PageTabs, PageTabList, PageTab, PageTabContent } from "../../shared/layout/page-tabs";
-
+import { isSupabaseConfigured, useSupabase } from "../../infrastructure/supabase/backend-access";
+import { DangerZoneCard } from "./danger-zone-card";
 import { GeneralTab } from "./general-tab";
 import { PricingTab } from "./pricing-tab";
-import { AuditLogTab, AccessDeniedCard } from "./audit-log-tab";
+import { AuditLogTab } from "./audit-log-tab";
 import { RbacMatrixEditor } from "./rbac-matrix-editor";
 import { ApprovalsTab } from "./approvals-tab";
 import { AccountsTab } from "./accounts-tab";
 import { ConfigurationTab } from "./configuration-tab";
 import { SyncTab } from "./sync-tab";
 import { AIConfigTab } from "../../ai/ui/ai-config-tab";
-import { BackupTab as BackupTabImpl } from "./backup-tab";
-import { LockedFeaturesTab } from "./locked-features-tab";
-// T-438 (IDENT-101 / ADR-032): the experimental capabilities surface — the
-// ONLY activation path for ER-PMAE (Settings → Expérimental, OFF by default).
+import { BackupTab } from "./backup-tab";
 import { ExperimentalTab } from "./experimental-tab";
-// T-393 (handed-over Task 21): the deterministic Supabase diagnostics screen —
-// self-contained module, French labels internal (no dictionary files touched).
-// T-396 (OPS-320): the CRUD integration test tab joins the same module family.
 import { SupabaseDiagnosticsTab, CrudTestTab } from "./supabase-diagnostics";
 
-/* ------------------------------------------------------------------ */
-/*  Constants                                                          */
-/* ------------------------------------------------------------------ */
-
-/** All valid Settings tab IDs. Used to validate the ?tab= query param. */
-const VALID_TABS = [
-  "general", "pricing", "audit", "rbac", "approvals", "accounts",
-  "config", "diagnostics", "crud", "sync", "ai", "backup", "locked", "experimental",
-] as const;
-
-type SettingsTabId = (typeof VALID_TABS)[number];
-
-/* ------------------------------------------------------------------ */
-/*  Component                                                          */
-/* ------------------------------------------------------------------ */
+interface Section {
+  id: string;
+  label: string;
+  content: ReactElement;
+  visible?: boolean;
+}
+interface Group {
+  label: string;
+  icon: LucideIcon;
+  sections: Section[];
+}
 
 export function SettingsPage() {
   const { t } = useTranslation();
   const { session } = useAuth();
-  const [searchParams] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  const admin = session?.role === Role.SuperAdmin;
+  const pricing = session?.permissions.has(Permission.ManagePricing) ||
+    session?.permissions.has(Permission.ViewFinancials);
+  const shared = admin && useSupabase && isSupabaseConfigured();
 
-  // RBAC gates
-  const canViewAudit =
-    session?.role === Role.SuperAdmin || session?.role === Role.FinancialOfficer;
-  const canViewPricing =
-    !!session &&
-    (session.permissions.has(Permission.ManagePricing) ||
-      session.permissions.has(Permission.ViewFinancials));
-
-  // Read the ?tab= query param so the Topbar quick-backup button
-  // (which navigates to /settings?tab=backup) auto-selects the Backup tab.
-  const tabParam = searchParams.get("tab");
-  const initialTab: SettingsTabId =
-    tabParam && (VALID_TABS as readonly string[]).includes(tabParam)
-      ? (tabParam as SettingsTabId)
-      : "general";
-  const [activeTab, setActiveTab] = useState<string>(initialTab);
-
-  // T-588 (BUG-031 + BUG-043): FOLLOW the ?tab= param at RUNTIME too.
-  // Previously the param was read ONCE at mount — navigating to
-  // /settings?tab=backup while the page was already open (the Topbar
-  // quick-backup button's exact flow) silently did nothing: same route,
-  // no remount, state stuck on the previous tab. A param REMOVAL (or an
-  // invalid value) never yanks the user off their current tab — only a
-  // VALID new param navigates.
-  useEffect(() => {
-    const param = searchParams.get("tab");
-    if (param && (VALID_TABS as readonly string[]).includes(param)) {
-      setActiveTab(param);
-    }
-  }, [searchParams]);
+  // Each destination has one owner. Only the selected section mounts and loads data.
+  const catalog: Group[] = [
+    { label: t("settings.general"), icon: Settings, sections: [
+      { id: "general", label: t("settings.general"), content: <GeneralTab /> },
+    ] },
+    { label: t("settings.pricing"), icon: Tag, sections: [
+      { id: "pricing", label: t("settings.sections.prices"), content: <PricingTab />, visible: !!pricing },
+      { id: "debt", label: t("settings.sections.debt"), content: <ConfigurationTab scope="debt" />, visible: shared },
+    ] },
+    { label: t("settings.sections.access"), icon: Shield, sections: [
+      { id: "accounts", label: t("settings.sections.accounts"), content: <AccountsTab />, visible: admin },
+      { id: "approvals", label: t("settings.sections.approvals"), content: <ApprovalsTab />, visible: admin || session?.role === Role.SupportStaff },
+      { id: "rbac", label: t("settings.sections.permissions"), content: <RbacMatrixEditor /> },
+      { id: "audit", label: t("settings.audit"), content: <AuditLogTab />, visible: admin || session?.role === Role.FinancialOfficer },
+    ] },
+    { label: t("settings.sections.data"), icon: Database, sections: [
+      { id: "sync", label: t("settings.sections.sync"), content: <SyncTab /> },
+      { id: "backup", label: t("settings.sections.exports"), content: <BackupTab /> },
+      { id: "schedule", label: t("settings.sections.schedule"), content: <ConfigurationTab scope="backup" />, visible: shared },
+    ] },
+    { label: t("settings.ai"), icon: Bot, sections: [
+      { id: "ai", label: t("settings.sections.desktop"), content: <AIConfigTab />, visible: admin || !!session?.permissions.has(Permission.ManageAIConfig) },
+      { id: "proxy", label: t("settings.sections.server"), content: <ConfigurationTab scope="ai" />, visible: shared },
+    ] },
+    { label: t("settings.sections.system"), icon: SlidersHorizontal, sections: [
+      { id: "config", label: t("settings.sections.connection"), content: <ConfigurationTab />, visible: admin },
+      { id: "diagnostics", label: t("settings.sections.diagnostics"), content: <SupabaseDiagnosticsTab />, visible: shared },
+      { id: "crud", label: t("settings.sections.crud"), content: <CrudTestTab />, visible: shared },
+      { id: "maintenance", label: t("settings.sections.maintenance"), content: <DangerZoneCard />, visible: shared },
+      { id: "experimental", label: t("settings.sections.experimental"), content: <ExperimentalTab />, visible: admin },
+    ] },
+  ];
+  const groups = catalog.map(group => ({
+    ...group, sections: group.sections.filter(section => section.visible !== false),
+  })).filter(group => group.sections.length);
+  const sections = groups.flatMap(group => group.sections);
+  const requested = params.get("tab");
+  const target = sections.find(section => section.id === requested)?.id;
+  // Preserve the current view when a caller removes the query or supplies an
+  // unknown link. A known restricted link falls back without mounting its panel.
+  const restricted = catalog.some(group => group.sections.some(s => s.id === requested)) && !target;
+  const route = restricted || requested === "locked" ? "general" : target;
+  const [last, setLast] = useState("general");
+  useEffect(() => { if (route) setLast(route); }, [route]);
+  const active = sections.find(section => section.id === (route ?? last)) ?? sections[0];
+  const group = groups.find(g => g.sections.includes(active))!;
+  function select(id: string) {
+    const next = new URLSearchParams(params);
+    next.set("tab", id);
+    setParams(next);
+  }
 
   return (
-    <div className="flex flex-col h-full">
-      <PageHeader
-        title={t("nav.settings")}
-        description="Configuration système, tarification, journal d'audit, RBAC, IA, sauvegardes"
-      />
-      {/*
-        Same elevated segmented control used by every other Hub page
-        (CRM, Financials, Academics, Dashboard, Personnel, Workflow).
-        The `scrollable` prop lets the 10-tab list scroll horizontally
-        on narrower windows instead of overflowing.
-      */}
+    <div className="flex flex-col h-full min-w-0">
+      <PageHeader title={t("nav.settings")} />
       <PageTabs
-        value={activeTab}
-        onValueChange={setActiveTab}
+        activationMode="manual"
+        value={group.sections[0].id}
+        onValueChange={select}
         className="flex-1 flex flex-col px-[var(--page-gutter)] pb-3 min-h-0"
       >
-        <PageTabList scrollable>
-          <PageTab value="general" label={t("settings.general")} icon={SettingsIcon} />
-          <PageTab value="pricing" label="Tarification" icon={Tag} disabled={!canViewPricing} />
-          <PageTab value="audit" label={t("settings.audit")} icon={ScrollText} disabled={!canViewAudit} />
-          <PageTab value="rbac" label={t("settings.rbac")} icon={Shield} />
-          <PageTab value="approvals" label="Inscriptions" icon={UserCheck} />
-          <PageTab value="accounts" label="Comptes" icon={UserPlus} />
-          <PageTab value="config" label="Configuration" icon={SlidersHorizontal} />
-          <PageTab value="diagnostics" label="Diagnostic Supabase" icon={Activity} />
-          <PageTab value="crud" label="Tests CRUD" icon={FlaskConical} />
-          <PageTab value="sync" label="Synchronisation" icon={RefreshCw} />
-          <PageTab value="ai" label={t("settings.ai")} icon={Bot} />
-          <PageTab value="backup" label={t("settings.backup")} icon={Database} />
-          <PageTab value="locked" label={t("settings.locked")} icon={Lock} />
-          <PageTab value="experimental" label="Expérimental" icon={FlaskConical} />
+        <PageTabList scrollable aria-label={t("nav.settings")}>
+          {groups.map(g => (
+            <PageTab key={g.sections[0].id} value={g.sections[0].id} label={g.label} icon={g.icon} />
+          ))}
         </PageTabList>
-
-        <PageTabContent value="general">
-          <GeneralTab />
-        </PageTabContent>
-
-        <PageTabContent value="pricing">
-          {canViewPricing ? <PricingTab /> : <AccessDeniedCard />}
-        </PageTabContent>
-
-        <PageTabContent value="audit" scrollable={false}>
-          {canViewAudit ? <AuditLogTab /> : <AccessDeniedCard />}
-        </PageTabContent>
-
-        <PageTabContent value="rbac">
-          <RbacMatrixEditor />
-        </PageTabContent>
-
-        <PageTabContent value="approvals" scrollable>
-          <ApprovalsTab />
-        </PageTabContent>
-
-        <PageTabContent value="accounts" scrollable>
-          <AccountsTab />
-        </PageTabContent>
-
-        <PageTabContent value="config" scrollable>
-          <ConfigurationTab />
-        </PageTabContent>
-
-        <PageTabContent value="diagnostics" scrollable>
-          <SupabaseDiagnosticsTab />
-        </PageTabContent>
-
-        <PageTabContent value="crud" scrollable>
-          <CrudTestTab />
-        </PageTabContent>
-
-        <PageTabContent value="sync" scrollable>
-          <SyncTab />
-        </PageTabContent>
-
-        <PageTabContent value="ai">
-          <AIConfigTab />
-        </PageTabContent>
-
-        <PageTabContent value="backup">
-          <BackupTabImpl />
-        </PageTabContent>
-
-        <PageTabContent value="locked">
-          <LockedFeaturesTab />
-        </PageTabContent>
-
-        <PageTabContent value="experimental" scrollable>
-          <ExperimentalTab />
+        {group.sections.length > 1 && (
+          <nav aria-label={group.label} className="flex flex-wrap gap-x-5 gap-y-1 py-2">
+            {group.sections.map(section => (
+              <button key={section.id} type="button" aria-current={active === section ? "page" : undefined}
+                className="py-1.5 text-sm text-muted-foreground hover:text-foreground aria-[current=page]:font-semibold aria-[current=page]:text-primary"
+                onClick={() => { if (section !== active) select(section.id); }}>
+                {section.label}
+              </button>
+            ))}
+          </nav>
+        )}
+        <PageTabContent key={JSON.stringify([session?.tenantId, session?.userId, active.id])}
+          value={group.sections[0].id} scrollable={active.id !== "audit"}>
+          {active.content}
         </PageTabContent>
       </PageTabs>
     </div>

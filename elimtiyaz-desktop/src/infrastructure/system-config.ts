@@ -37,7 +37,7 @@ import { Errors } from "../core/app-error";
 // OPS-318 (T-392): the shared URL-normalization seam — the probe URL and the
 // persisted local config must never carry whitespace around the host (the
 // `%20/rest/v1/…` request class). Pure string handling; no SDK state.
-import { normalizeSupabaseUrl } from "./supabase/backend-access";
+import { normalizeSupabaseUrl, supabaseUrl, supabaseAnonKey, useSupabase as activeSupabase } from "./supabase/backend-access";
 // T-573: the backend-kind vocabulary (the profile switcher's kinds).
 import type { BackendKind } from "../../electron/backend-profile-contract.cts";
 
@@ -97,6 +97,10 @@ export interface LocalConfig {
 const LOCAL_STORAGE_KEY = "el-imtiyaz.local-config";
 
 async function readLocalConfig(): Promise<LocalConfig> {
+  // Show the resolved startup target, including the packaged factory default.
+  if (window.elImtiyaz?.backendProfile) {
+    return { supabase_url: supabaseUrl, supabase_anon_key: supabaseAnonKey, supabase_use_supabase: activeSupabase };
+  }
   // Try Electron IPC first
   if (window.elImtiyaz?.config) {
     try {
@@ -126,42 +130,40 @@ async function readLocalConfig(): Promise<LocalConfig> {
 }
 
 async function writeLocalConfig(config: LocalConfig): Promise<Result<void>> {
-  try {
-    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(config));
-  } catch (err) {
-    console.warn('Failed to set localStorage config:', err);
-  }
-
-  if (window.elImtiyaz?.config) {
-    try {
-      await window.elImtiyaz.config.write(config as unknown as Record<string, unknown>);
-    } catch (err) {
-      console.warn('Failed to write config via IPC:', err);
-    }
-  }
-
-  return Ok(undefined);
+  return persistLocalConfig(config);
 }
 
 async function deleteLocalConfig(): Promise<Result<void>> {
-  if (window.elImtiyaz?.config) {
-    try {
-      const result = await window.elImtiyaz.config.delete();
-      if (!result.ok) {
-        return Err(Errors.server(`Failed to delete local config: ${result.error}`));
-      }
-      return Ok(undefined);
-    } catch (err) {
-      return Err(Errors.server(`Failed to delete local config via IPC: ${(err as Error).message}`));
-    }
+  return persistLocalConfig(null);
+}
+
+// The renderer boots from the synchronous cache, Electron reads userData.
+// Roll back the cache on IPC failure and never restart after a partial write.
+async function persistLocalConfig(config: LocalConfig | null): Promise<Result<void>> {
+  let previous: string | null;
+  try {
+    previous = localStorage.getItem(LOCAL_STORAGE_KEY);
+    if (config) localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(config));
+    else localStorage.removeItem(LOCAL_STORAGE_KEY);
+  } catch {
+    return Err(Errors.server("Impossible de modifier la configuration locale."));
   }
 
+  if (!window.elImtiyaz?.config) return Ok(undefined);
   try {
-    localStorage.removeItem(LOCAL_STORAGE_KEY);
-    return Ok(undefined);
-  } catch (err) {
-    return Err(Errors.server(`Failed to delete local config from localStorage: ${(err as Error).message}`));
+    const bridge = window.elImtiyaz.config;
+    const result = config ? await bridge.write({ ...config }) : await bridge.delete();
+    if (result.ok) return Ok(undefined);
+  } catch {
+    // Restore the previous renderer configuration below.
   }
+  try {
+    if (previous === null) localStorage.removeItem(LOCAL_STORAGE_KEY);
+    else localStorage.setItem(LOCAL_STORAGE_KEY, previous);
+  } catch {
+    return Err(Errors.server("La configuration locale est incohérente. Vérifiez la connexion avant de redémarrer."));
+  }
+  return Err(Errors.server("Échec de l’enregistrement sur ce poste."));
 }
 
 /**
@@ -191,6 +193,18 @@ async function restartApp(): Promise<Result<void>> {
 // Server config (Supabase system_settings table)
 // ============================================================================
 
+// Older clients stringified values before writing to jsonb. Decode only a
+// compatible legacy representation, leaving ordinary strings intact.
+function storedValue(type: SettingValueType, value: unknown): unknown {
+  if (type === "secret") return null;
+  if (typeof value !== "string") return value;
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (typeof parsed === type || (type === "json" && typeof parsed === "object")) return parsed;
+  } catch { /* plain text */ }
+  return value;
+}
+
 export class SystemConfigService {
   constructor(private readonly client: SupabaseClient | null) {}
 
@@ -199,64 +213,19 @@ export class SystemConfigService {
    * Sensitive values are returned as null (use is_configured to check status).
    */
   async listAll(): Promise<Result<SystemSetting[]>> {
-    if (!this.client) {
-      return Err(Errors.server("Supabase client not initialized. Configure Supabase URL + anon key first."));
-    }
-
-    const { data, error } = await this.client
-      .from("system_settings")
-      .select("*")
-      .order("category", { ascending: true })
-      .order("sort_order", { ascending: true });
-
-    if (error) {
-      return Err(Errors.server(`Failed to load settings: ${error.message}`));
-    }
-
-    const settings: SystemSetting[] = (data ?? []).map((row) => ({
-      id: row.id,
-      category: row.category,
-      key: row.key,
-      label_fr: row.label_fr,
-      label_ar: row.label_ar,
-      label_en: row.label_en,
-      description_fr: row.description_fr,
-      value_type: row.value_type,
-      value: row.value_type === "secret" ? null : row.value,
-      is_sensitive: row.is_sensitive,
-      is_editable: row.is_editable,
-      is_required: row.is_required,
-      sort_order: row.sort_order,
-      validation_pattern: row.validation_pattern,
-      validation_min: row.validation_min,
-      validation_max: row.validation_max,
-      options: row.options,
-      is_configured: row.value_type === "secret"
-        ? !!row.value_encrypted
-        : row.value !== null,
-      updated_at: row.updated_at,
-    }));
-
-    return Ok(settings);
+    return this.readSettings();
   }
 
-  /**
-   * Read settings for a specific category.
-   */
   async listByCategory(category: SettingCategory): Promise<Result<SystemSetting[]>> {
-    if (!this.client) {
-      return Err(Errors.server("Supabase client not initialized."));
-    }
+    return this.readSettings(category);
+  }
 
-    const { data, error } = await this.client
-      .from("system_settings")
-      .select("*")
-      .eq("category", category)
-      .order("sort_order", { ascending: true });
-
-    if (error) {
-      return Err(Errors.server(`Failed to load settings: ${error.message}`));
-    }
+  private async readSettings(category?: SettingCategory): Promise<Result<SystemSetting[]>> {
+    if (!this.client) return Err(Errors.server("Supabase client not initialized."));
+    const query = this.client.from("system_settings").select("*");
+    if (category) query.eq("category", category);
+    const { data, error } = await query.order("category").order("sort_order");
+    if (error) return Err(Errors.server(`Failed to load settings: ${error.message}`));
 
     const settings: SystemSetting[] = (data ?? []).map((row) => ({
       id: row.id,
@@ -267,7 +236,7 @@ export class SystemConfigService {
       label_en: row.label_en,
       description_fr: row.description_fr,
       value_type: row.value_type,
-      value: row.value_type === "secret" ? null : row.value,
+      value: storedValue(row.value_type, row.value),
       is_sensitive: row.is_sensitive,
       is_editable: row.is_editable,
       is_required: row.is_required,
@@ -293,13 +262,17 @@ export class SystemConfigService {
       return Err(Errors.server("Supabase client not initialized."));
     }
 
-    const { error } = await this.client
+    const { data, error } = await this.client
       .from("system_settings")
-      .update({ value: JSON.stringify(value) })
-      .eq("id", settingId);
+      .update({ value })
+      .eq("id", settingId)
+      .eq("is_editable", true)
+      .eq("is_sensitive", false)
+      .select("id")
+      .single();
 
-    if (error) {
-      return Err(Errors.server(`Failed to update setting: ${error.message}`));
+    if (error || data?.id !== settingId) {
+      return Err(Errors.server(error?.message ?? "Paramètre non modifié."));
     }
 
     return Ok(undefined);
@@ -533,6 +506,22 @@ export class LocalConfigService {
       supabase_use_supabase: useSupabase,
     };
 
+    const profiles = window.elImtiyaz?.backendProfile;
+    if (profiles) {
+      try {
+        const current = profiles.getSync()?.profile;
+        const result = await profiles.write({
+          profileVersion: 1,
+          backendKind: "supabase",
+          ...(current?.note ? { note: current.note } : {}),
+          supabase: { url: normalizedUrl, anonKey: normalizedKey, useSupabase },
+        });
+        if (!result.ok) return Err(Errors.server(result.error));
+        return restartApp();
+      } catch {
+        return Err(Errors.server("Impossible d’enregistrer le profil de connexion."));
+      }
+    }
     const writeResult = await this.write(config);
     if (!writeResult.ok) {
       return writeResult;
@@ -542,12 +531,21 @@ export class LocalConfigService {
   }
 
   /**
-   * Reset the local config (clears Supabase connection — app falls back to mock).
+   * Clear legacy overrides before removing the active profile and restoring startup defaults.
    */
   async resetAndRestart(): Promise<Result<void>> {
     const deleteResult = await deleteLocalConfig();
     if (!deleteResult.ok) {
       return deleteResult;
+    }
+    const profiles = window.elImtiyaz?.backendProfile;
+    if (profiles) {
+      try {
+        const result = await profiles.clear();
+        if (!result.ok) return Err(Errors.server(result.error));
+      } catch {
+        return Err(Errors.server("Impossible de réinitialiser le profil de connexion."));
+      }
     }
     return restartApp();
   }
@@ -561,24 +559,14 @@ export class LocalConfigService {
 }
 
 // ============================================================================
-// Singleton instances
+// Service factories
 // ============================================================================
 
-let _systemConfigService: SystemConfigService | null = null;
 let _localConfigService: LocalConfigService | null = null;
 
-/**
- * Get the SystemConfigService singleton. Returns null if the Supabase client
- * is not initialized (e.g., before connection settings are configured).
- */
 export function getSystemConfigService(client: SupabaseClient | null): SystemConfigService {
-  if (!_systemConfigService) {
-    _systemConfigService = new SystemConfigService(client);
-  } else if (client) {
-    // Update the client if a new one is provided
-    (_systemConfigService as unknown as { client: SupabaseClient }).client = client;
-  }
-  return _systemConfigService;
+  // Stateless: never reuse a previous tenant's client after disconnect.
+  return new SystemConfigService(client);
 }
 
 export function getLocalConfigService(): LocalConfigService {

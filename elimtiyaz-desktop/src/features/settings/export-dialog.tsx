@@ -3,28 +3,12 @@
  * the user chooses BOTH the destination AND the format BEFORE the export
  * starts.
  *
- * Owner mandate (73rd session, 2026-09-16): "in the Backups and Restores
- * section, specifically in the Sync/Export area for the archive export,
- * add the ability to choose where the export will be saved. In the
- * Backend/Settings section, for both Excel and Archive, there should be a
- * button that allows the user to choose the export location. When the user
- * chooses the export location, they should also be able to choose the
- * export format: the entire archive, or only the zipped Excel files."
- *
- * ONE dialog, TWO entry points (no duplicate implementations — §6/§9):
- *   - BackupTab's "Export & synchronisation" card (default: entire archive)
- *   - ConfigurationTab's Excel + Archive buttons (Excel defaults to the
- *     zipped-Excel format; Archive to the entire archive — both options
- *     stay selectable from either entry point, exactly as mandated).
- *
  * Flow: format radio → "Choisir l'emplacement et exporter" → the bytes are
  * built (vault census / reactive streams) → the OS save dialog opens
  * (window.elImtiyazDesktop.saveFile — the REAL preload bridge; browser
  * download fallback) → success/cancel toasts carry the saved PATH.
  *
- * RBAC: the caller gates the button (BackupTab: Permission.ManageBackups;
- * ConfigurationTab: SuperAdmin) — the dialog itself renders only when opened
- * by an authorized caller.
+ * BackupTab gates exports with Permission.ManageBackups.
  */
 
 import { useEffect, useState } from "react";
@@ -56,24 +40,13 @@ import {
   saveExportWithPicker,
 } from "../../infrastructure/export/export-target";
 
-/** Where the dialog was opened from (label only — behavior is identical). */
-export type ExportDialogOrigin = "backups" | "backend-excel" | "backend-archive";
-
-const ORIGIN_LABELS_FR: Record<ExportDialogOrigin, string> = {
-  backups: "Sauvegardes — Export / Synchronisation",
-  "backend-excel": "Configuration (Backend) — Export Excel",
-  "backend-archive": "Configuration (Backend) — Export Archive",
-};
-
 export function ExportDialog({
   open,
   onOpenChange,
-  origin,
   defaultFormat,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  origin: ExportDialogOrigin;
   defaultFormat: ArchiveExportFormat;
 }) {
   const repos = useRepositories();
@@ -168,7 +141,7 @@ export function ExportDialog({
       icon={Archive}
       iconTone="primary"
       title="Exporter — destination et format"
-      description={`${ORIGIN_LABELS_FR[origin]} — choisissez le format maintenant ; l'emplacement sera choisi dans la boîte de dialogue d'enregistrement au moment de l'export.`}
+      description={`Choisissez le format maintenant ; l'emplacement sera choisi dans la boîte de dialogue d'enregistrement au moment de l'export.`}
       submitLabel={
         exporting ? (
           <>

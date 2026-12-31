@@ -40,10 +40,7 @@ import { useToast } from "../../app/providers/toast-provider";
 import { useObservable } from "../../shared/hooks/use-observable";
 import { Permission } from "../../core/rbac/permissions";
 import { Role } from "../../core/rbac/roles";
-import { formatDateTime, formatDate, formatRelative } from "../../core/format/date";
-import {
-  getSystemConfigService,
-} from "../../infrastructure/system-config";
+import { formatDateTime, formatDate } from "../../core/format/date";
 import {
   hasBackupPassphrase,
   setBackupPassphrase,
@@ -54,12 +51,14 @@ import {
   readRunLog,
   checkVaultCapacity,
   isSchedulerEnabled,
-  setSchedulerEnabled,
+  readSchedulerEnabledConfig,
   nextScheduledRunAt,
+  readBackupScheduleConfig,
+  DEFAULT_BACKUP_SCHEDULE,
   type BackupRunLogEntry,
   type StorageCapacity,
 } from "../../infrastructure/backup/backup-scheduler";
-import { isSupabaseConfigured, getSupabaseClient } from "../../infrastructure/supabase/backend-access";
+import { isSupabaseConfigured, useSupabase } from "../../infrastructure/supabase/backend-access";
 import { ExportDialog } from "./export-dialog";
 import { FolderOpen, HardDriveDownload, FileArchive, FileUp, MapPin } from "lucide-react";
 // T-505 (BKUP-511): the file-based backup workflows — the Excel checkpoint
@@ -85,6 +84,7 @@ import {
 } from "../../infrastructure/export/export-target";
 import { describeWarmupReport } from "../../infrastructure/export/export-warmup";
 import {
+  BACKUP_RETENTION_DAYS,
   BACKUP_STATUS_LABELS_FR,
   BACKUP_VAULT_LABELS_FR,
   type ArchiveInspection,
@@ -124,73 +124,12 @@ function statusTone(status: BackupArchive["status"]): "success" | "warning" | "d
   }
 }
 
-/**
- * Backup config snapshot — read from `system_settings` category="backup".
- * Falls back to seeded defaults (365 / 24 / "02:00") when Supabase is not
- * configured or the settings are missing. Iteration 15 fix — previously
- * these values were hardcoded throughout the BackupTab.
- */
-interface BackupConfig {
-  retentionDays: number;
-  scheduleHours: number;
-  scheduleTime: string; // "HH:MM"
-  passphraseConfigured: boolean;
-}
-
-const DEFAULT_BACKUP_CONFIG: BackupConfig = {
-  retentionDays: 365,
-  scheduleHours: 24,
-  scheduleTime: "02:00",
-  passphraseConfigured: false,
-};
-
-function useBackupConfig(): BackupConfig {
-  const [cfg, setCfg] = useState<BackupConfig>(DEFAULT_BACKUP_CONFIG);
-  useEffect(() => {
-    if (!isSupabaseConfigured()) return;
-    const service = getSystemConfigService(getSupabaseClient());
-    void (async () => {
-      const result = await service.listByCategory("backup");
-      if (!result.ok) return;
-      const next: BackupConfig = { ...DEFAULT_BACKUP_CONFIG };
-      for (const s of result.value) {
-        if (s.key === "backup.retention_days" && typeof s.value === "number") {
-          next.retentionDays = s.value;
-        } else if (s.key === "backup.schedule_hours" && typeof s.value === "number") {
-          next.scheduleHours = s.value;
-        } else if (s.key === "backup.schedule_time" && typeof s.value === "string") {
-          next.scheduleTime = s.value;
-        } else if (s.key === "backup.passphrase" && s.is_sensitive) {
-          next.passphraseConfigured = s.is_configured;
-        }
-      }
-      setCfg(next);
-    })();
-  }, []);
-  return cfg;
-}
-
-/**
- * Compute the next scheduled run timestamp based on the configured
- * schedule_time (e.g. "02:00") + schedule_hours interval.
- */
-function nextScheduledRun(cfg: BackupConfig): Date {
-  const [h, m] = cfg.scheduleTime.split(":").map((x) => parseInt(x, 10));
-  const now = new Date();
-  const next = new Date(now);
-  next.setHours(isNaN(h) ? 2 : h, isNaN(m) ? 0 : m, 0, 0);
-  // If today's scheduled time has passed, advance by schedule_hours.
-  while (next.getTime() <= now.getTime()) {
-    next.setHours(next.getHours() + cfg.scheduleHours);
-  }
-  return next;
-}
-
 export function BackupTab() {
   const repos = useRepositories();
   const { session } = useAuth();
   const toast = useToast();
-  const backupCfg = useBackupConfig();
+  const [backupCfg, setBackupCfg] = useState(DEFAULT_BACKUP_SCHEDULE);
+  useEffect(() => { void readBackupScheduleConfig().then(setBackupCfg); }, []);
 
   const archives = useObservable(() => repos.backups.observe(), []);
   const [runningBackup, setRunningBackup] = useState(false);
@@ -213,7 +152,17 @@ export function BackupTab() {
   const [capacity, setCapacity] = useState<StorageCapacity | null>(null);
   // T-301 (OFFLINE-400): the persisted scheduler on/off preference.
   const [schedulerEnabled, setSchedulerEnabledState] = useState(() => isSchedulerEnabled());
-  // T-382 (BKUP-500): the Sync/Export area's archive-export dialog.
+  const [schedulerBusy, setSchedulerBusy] = useState(true);
+  useEffect(() => {
+    let current = true;
+    void readSchedulerEnabledConfig().then(enabled => {
+      if (!current) return;
+      setSchedulerEnabledState(enabled);
+      setSchedulerBusy(false);
+    });
+    return () => { current = false; };
+  }, []);
+  // Single export entry for both formats.
   const [exportOpen, setExportOpen] = useState(false);
   // T-505 (BKUP-511): the file-based backup workflows.
   const [checkpointing, setCheckpointing] = useState(false);
@@ -236,7 +185,7 @@ export function BackupTab() {
 
   const canManage = !!session && session.permissions.has(Permission.ManageBackups);
   // T-627 (C-25): the scheduler toggle's mode-aware gate.
-  const isTenantSettingsMode = isSupabaseConfigured();
+  const isTenantSettingsMode = useSupabase && isSupabaseConfigured();
   const canToggleScheduler = isTenantSettingsMode
     ? session?.role === Role.SuperAdmin
     : canManage;
@@ -275,6 +224,10 @@ export function BackupTab() {
       return;
     }
     setBackupPassphrase(trimmed);
+    if (!hasBackupPassphrase()) {
+      toast.showError("Impossible d’enregistrer la phrase secrète sur ce poste.");
+      return;
+    }
     setPassphraseReady(true);
     setPassphraseInput("");
     toast.showSuccess(
@@ -348,29 +301,21 @@ export function BackupTab() {
    * itself is gated below (super_admin in Supabase mode).
    */
   async function handleToggleScheduler(enabled: boolean) {
-    setSchedulerEnabled(enabled);
-    setSchedulerEnabledState(enabled);
-    const r = await repos.tenantSettings.saveSchedulerEnabled(enabled);
-    if (r.ok) {
-      if (enabled) {
-        toast.showSuccess(
-          "Planification activée",
-          `La sauvegarde automatique reprend — prochaine exécution ${formatDateTime(nextScheduledRunAt())}.`,
-        );
-      } else {
-        toast.showWarning(
-          "Planification désactivée",
-          "Aucune sauvegarde automatique ne s'exécutera. Les sauvegardes manuelles restent disponibles.",
-        );
+    if (!canToggleScheduler || schedulerBusy) return;
+    setSchedulerBusy(true);
+    try {
+      const result = await repos.tenantSettings.saveSchedulerEnabled(enabled);
+      if (!result.ok) {
+        toast.showError("Échec de l'enregistrement", result.error.userMessage);
+        return;
       }
-    } else {
-      // The tenant write failed — surface it honestly (the local toggle
-      // state stays as the device mirror; the daemon reads tenant-first, so
-      // the EFFECTIVE state follows the tenant row at the next read).
-      toast.showError(
-        "Échec de l'enregistrement",
-        `Le réglage n'a pas été enregistré pour l'établissement — ${r.error.userMessage}`,
-      );
+      setSchedulerEnabledState(enabled);
+      if (enabled) toast.showSuccess("Planification activée");
+      else toast.showWarning("Planification désactivée", "Les sauvegardes manuelles restent disponibles.");
+    } catch {
+      toast.showError("Échec de l'enregistrement", "Réessayez dans quelques instants.");
+    } finally {
+      setSchedulerBusy(false);
     }
   }
 
@@ -608,12 +553,12 @@ export function BackupTab() {
                 Dernière sauvegarde
               </CardTitle>
               <CardDescription>
-                Cycle {backupCfg.scheduleHours}h · chiffrement AES-256-GCM · rétention {backupCfg.retentionDays} jours (plan §13)
+                Chiffrement AES-256-GCM · conservation pendant {BACKUP_RETENTION_DAYS} jours
               </CardDescription>
             </div>
             <Button
               onClick={handleRunBackup}
-              disabled={!canManage || runningBackup}
+              disabled={!canManage || !passphraseReady || runningBackup}
               className="min-w-[180px]"
             >
               {runningBackup ? (
@@ -680,7 +625,9 @@ export function BackupTab() {
                 Planification automatique
               </CardTitle>
               <CardDescription>
-                Sauvegarde quotidienne à ~02:00 (coffre §13.01). Le réglage est persistant — la désactivation ne touche ni les sauvegardes manuelles ni les restaurations.
+                {import.meta.env.DEV
+                  ? "Mode développement · vérification toutes les 5 minutes."
+                  : `Heure de référence ${backupCfg.scheduleTime} · intervalle ${backupCfg.scheduleHours} h.`}
               </CardDescription>
             </div>
             {/* T-627 (C-25): the scheduler flag is TENANT-level — the write
@@ -691,6 +638,7 @@ export function BackupTab() {
             {canToggleScheduler ? (
               <Switch
                 checked={schedulerEnabled}
+                disabled={schedulerBusy}
                 onCheckedChange={handleToggleScheduler}
                 aria-label="Activer la planification automatique"
                 data-testid="backup-scheduler-toggle"
@@ -711,19 +659,19 @@ export function BackupTab() {
             <div className="flex items-center gap-3 text-sm text-muted-foreground">
               <Clock className="size-4" />
               <span>
-                Prochaine exécution planifiée :{" "}
+                Prochaine exécution estimée :{" "}
                 <span className="font-medium text-foreground">
-                  {schedulerEnabled ? formatDateTime(nextScheduledRunAt()) : "—"}
+                  {schedulerEnabled && passphraseReady ? formatDateTime(nextScheduledRunAt(new Date(), backupCfg)) : "—"}
                 </span>
               </span>
             </div>
-            <Badge variant={schedulerEnabled ? "success" : "neutral"} data-testid="backup-scheduler-state">
-              {schedulerEnabled ? "Active" : "Désactivée"}
+            <Badge variant={schedulerEnabled && passphraseReady ? "success" : "neutral"} data-testid="backup-scheduler-state">
+              {!schedulerEnabled ? "Désactivée" : passphraseReady ? "Active" : "Clé requise"}
             </Badge>
           </div>
           {!schedulerEnabled && (
             <p className="mt-2 text-xs text-muted-foreground">
-              Le planificateur est en veille — aucune sauvegarde automatique ne s'exécutera tant que le réglage reste désactivé. L'historique des exécutions et la restauration point-in-time restent opérationnels.
+              Le planificateur est en veille. Vous pouvez toujours lancer une sauvegarde manuelle avec la clé du coffre.
             </p>
           )}
         </CardContent>
@@ -739,8 +687,7 @@ export function BackupTab() {
             Clé de chiffrement (phrase secrète)
           </CardTitle>
           <CardDescription>
-            La clé AES-256 est dérivée de votre phrase secrète, stockée SÉPARÉMENT des archives —
-            jamais codée en dur (plan §13.02).
+            Conservez la phrase secrète en lieu sûr. Elle est indispensable pour restaurer vos archives.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -754,8 +701,9 @@ export function BackupTab() {
           ) : (
             <div className="space-y-2">
               <div className="rounded-md border border-status-warning/40 bg-status-warning/10 p-2.5 text-xs text-status-warning">
-                Aucune phrase secrète configurée — les sauvegardes sont désactivées jusqu'à
-                configuration de la clé. Saisissez une phrase secrète (min. 8 caractères).
+                {canManage
+                  ? "Saisissez au moins 8 caractères pour activer les sauvegardes sur ce poste."
+                  : "Demandez à un responsable des sauvegardes de configurer la clé sur ce poste."}
               </div>
               {canManage && (
                 <div className="flex gap-2">
@@ -766,7 +714,7 @@ export function BackupTab() {
                     placeholder="Phrase secrète de sauvegarde"
                     className="flex-1 h-9 rounded-md border border-border bg-background px-3 text-sm"
                   />
-                  <Button onClick={handleSavePassphrase} disabled={!passphraseInput.trim()}>
+                  <Button onClick={handleSavePassphrase} disabled={passphraseInput.trim().length < 8}>
                     Enregistrer la clé
                   </Button>
                 </div>
@@ -783,7 +731,7 @@ export function BackupTab() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <HardDrive className="size-5 text-primary" />
-            Coffre & journal du démon
+            Coffre et historique des sauvegardes
           </CardTitle>
           <CardDescription>
             Espace du coffre (alerte à 80%) · historique des exécutions planifiées et manuelles.
@@ -830,7 +778,7 @@ export function BackupTab() {
                       {formatDateTime(entry.at)}
                     </span>
                     <span className="text-muted-foreground">
-                      {entry.trigger === "scheduled" ? "planifiée (02:00)" : "manuelle"}
+                      {entry.trigger === "scheduled" ? "planifiée" : "manuelle"}
                     </span>
                     {entry.sizeBytes != null && (
                       <span className="text-muted-foreground font-mono">{formatBytes(entry.sizeBytes)}</span>
@@ -847,7 +795,7 @@ export function BackupTab() {
             </div>
           ) : (
             <p className="text-xs text-muted-foreground">
-              Aucune exécution enregistrée pour l'instant. La prochaine sauvegarde planifiée : {formatRelative(nextScheduledRun(backupCfg).toISOString())}.
+              Aucune exécution enregistrée pour l'instant.
             </p>
           )}
         </CardContent>
@@ -860,7 +808,7 @@ export function BackupTab() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <HardDriveDownload className="size-5 text-primary" />
-            Export / Synchronisation
+            Export des données
           </CardTitle>
           <CardDescription>
             Exportez le coffre hors de l'application : choisissez le format (archive complète ou
@@ -876,7 +824,7 @@ export function BackupTab() {
             data-testid="backup-export-button"
           >
             <FolderOpen className="size-4" />
-            Exporter l'archive…
+            Exporter en Excel ou en archive…
           </Button>
           <p className="mt-2 text-xs text-muted-foreground">
             Deux formats au choix : <strong>Archive complète</strong> (structure du coffre + tous
@@ -1121,24 +1069,14 @@ export function BackupTab() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <Shield className="size-5 text-primary" />
-            Purge automatique
+            Archives expirées
           </CardTitle>
           <CardDescription>
-            Rétention roulante {backupCfg.retentionDays} jours. Les archives expirées sont purgées automatiquement
-            chaque cycle de {backupCfg.scheduleHours}h à {backupCfg.scheduleTime}. Aucune intervention manuelle requise.
+            Seules les archives dont la période de conservation est écoulée peuvent être purgées.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3 text-sm text-muted-foreground">
-              <Clock className="size-4" />
-              <span>
-                Prochaine exécution :{" "}
-                <span className="font-medium text-foreground">
-                  {formatDateTime(nextScheduledRun(backupCfg))}
-                </span>
-              </span>
-            </div>
+          <div className="flex items-center justify-end gap-4">
             <Button
               variant="outline"
               onClick={handlePurge}
@@ -1270,7 +1208,6 @@ export function BackupTab() {
       <ExportDialog
         open={exportOpen}
         onOpenChange={setExportOpen}
-        origin="backups"
         defaultFormat="entire-archive"
       />
 

@@ -66,8 +66,15 @@ export function useSettingsSection<T>(
   const mountedRef = useRef(false);
 
   const refresh = useCallback(async () => {
+    const generation = ++loadGenerationRef.current;
     setIsLoading(true);
-    const result = await loadRef.current();
+    let result: Result<T> | { ok: false; error: { userMessage: string } };
+    try {
+      result = await loadRef.current();
+    } catch {
+      result = { ok: false, error: { userMessage: "Chargement impossible." } };
+    }
+    if (!mountedRef.current || generation !== loadGenerationRef.current) return;
     if (result.ok) {
       setRows(result.value);
       lastLoadErrorRef.current = null;
@@ -91,7 +98,6 @@ export function useSettingsSection<T>(
   // deliberately EMPTY.
   useEffect(() => {
     mountedRef.current = true;
-    loadGenerationRef.current += 1;
     void refresh();
     return () => {
       mountedRef.current = false;

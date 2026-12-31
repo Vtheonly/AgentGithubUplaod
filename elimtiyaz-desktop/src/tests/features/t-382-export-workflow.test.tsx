@@ -44,6 +44,8 @@ import {
 } from "../../infrastructure/export/archive-export";
 import { clearVault, storeArchive } from "../../infrastructure/backup/indexed-db-vault";
 import { ExportDialog } from "../../features/settings/export-dialog";
+import { BackupTab } from "../../features/settings/backup-tab";
+import { ConfigurationTab } from "../../features/settings/configuration-tab";
 import { Role } from "../../core/rbac/roles";
 import { Permission } from "../../core/rbac/permissions";
 import type { BackupArchive } from "../../domain/model/backup";
@@ -339,7 +341,7 @@ describe("T-382 C. archive-export — the two formats", () => {
 });
 
 /* ================================================================== */
-/* D. The UI wiring — both entry points + the shared dialog             */
+/* D. The UI wiring — single entry point and format selection             */
 /* ================================================================== */
 
 const toasts = {
@@ -420,7 +422,7 @@ function adminSession(): Record<string, unknown> {
   };
 }
 
-describe("T-382 D. The UI wiring — both entry points + the shared dialog", () => {
+describe("T-382 D. The UI wiring — single entry point and format selection", () => {
   beforeEach(async () => {
     await clearVault();
     toasts.showSuccess.mockReset();
@@ -449,7 +451,6 @@ describe("T-382 D. The UI wiring — both entry points + the shared dialog", () 
       <ExportDialog
         open
         onOpenChange={() => undefined}
-        origin="backend-archive"
         defaultFormat="entire-archive"
       />,
     );
@@ -480,7 +481,6 @@ describe("T-382 D. The UI wiring — both entry points + the shared dialog", () 
       <ExportDialog
         open
         onOpenChange={() => undefined}
-        origin="backups"
         defaultFormat="entire-archive"
       />,
     );
@@ -505,7 +505,6 @@ describe("T-382 D. The UI wiring — both entry points + the shared dialog", () 
       <ExportDialog
         open
         onOpenChange={() => undefined}
-        origin="backend-excel"
         defaultFormat="excel-zip"
       />,
     );
@@ -521,7 +520,6 @@ describe("T-382 D. The UI wiring — both entry points + the shared dialog", () 
   });
 
   it("the BackupTab hosts the Sync/Export area's export button (gated by ManageBackups)", async () => {
-    const { BackupTab } = await import("../../features/settings/backup-tab");
     mockSession = {
       ...adminSession(),
       permissions: { has: (p: Permission) => p === Permission.ManageBackups },
@@ -533,27 +531,15 @@ describe("T-382 D. The UI wiring — both entry points + the shared dialog", () 
     expect(screen.getByTestId("backup-export-button")).toBeTruthy();
   });
 
-  it("the ConfigurationTab (Backend) hosts the Excel + Archive export buttons (SuperAdmin)", async () => {
-    const { ConfigurationTab } = await import("../../features/settings/configuration-tab");
+  it("offers both formats from the single backup action and removes duplicate service buttons", async () => {
     const { act } = await import("react");
-    await act(async () => {
-      render(<ConfigurationTab />);
-    });
-    expect(screen.getByTestId("backend-export-excel")).toBeTruthy();
-    expect(screen.getByTestId("backend-export-archive")).toBeTruthy();
-
-    // The Archive button opens the shared dialog with the entire-archive preselected.
-    fireEvent.click(screen.getByTestId("backend-export-archive"));
-    expect(await screen.findByTestId("export-format-entire-archive")).toBeTruthy();
-    expect(
-      screen.getByTestId("export-format-entire-archive").getAttribute("aria-checked"),
-    ).toBe("true");
-
-    // The Excel button preselects the zipped-Excel format.
-    fireEvent.click(screen.getByTestId("backend-export-excel"));
-    expect(
-      screen.getByTestId("export-format-excel-zip").getAttribute("aria-checked"),
-    ).toBe("true");
+    await act(async () => { render(<><ConfigurationTab /><BackupTab /></>); });
+    expect(screen.queryByTestId("backend-export-excel")).toBeNull();
+    expect(screen.queryByTestId("backend-export-archive")).toBeNull();
+    fireEvent.click(screen.getByTestId("backup-export-button"));
+    expect((await screen.findByTestId("export-format-entire-archive")).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByTestId("export-format-excel-zip"));
+    expect(screen.getByTestId("export-format-excel-zip").getAttribute("aria-checked")).toBe("true");
   });
 });
 

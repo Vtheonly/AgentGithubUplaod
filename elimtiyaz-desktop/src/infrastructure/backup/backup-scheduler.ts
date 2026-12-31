@@ -19,6 +19,7 @@
  * vault alerts at 80% capacity (vault §13.06).
  */
 import type { Repositories } from "../../app/providers/repository-provider";
+import { validBackupTime, validBackupInterval } from "../../domain/model/backup";
 import { logger } from "../../core/logger";
 // T-581 (BUG-015): the tenant literal becomes INJECTED context — the
 // canonical single-tenant identity of record is imported ONCE (seed-data),
@@ -27,7 +28,7 @@ import { TENANT_ID } from "../mock/seed-data";
 // T-581 (BUG-051): the daemon reads the DB-CONFIGURED schedule (the same
 // system_settings keys the Settings → Sauvegarde tab displays), never a
 // hardcoded hour.
-import { isSupabaseConfigured, getSupabaseClient } from "../supabase/backend-access";
+import { isSupabaseConfigured, useSupabase, getSupabaseClient } from "../supabase/backend-access";
 import { getSystemConfigService } from "../system-config";
 
 export interface SchedulerActor {
@@ -89,7 +90,7 @@ export function setSchedulerEnabled(enabled: boolean): void {
  */
 export async function readSchedulerEnabledConfig(): Promise<boolean> {
   try {
-    if (!isSupabaseConfigured()) return isSchedulerEnabled();
+    if (!useSupabase || !isSupabaseConfigured()) return isSchedulerEnabled();
     const client = getSupabaseClient();
     const { data, error } = await client.rpc("read_public_settings");
     if (error || !data || typeof data !== "object") return isSchedulerEnabled();
@@ -101,15 +102,12 @@ export async function readSchedulerEnabledConfig(): Promise<boolean> {
   }
 }
 
-/** T-301: the next scheduled run moment (the toggle card's "prochaine exécution
- * à ~02:00" display; dev mode ticks every 5 minutes instead). T-581: the
- * DEFAULT schedule (the daemon itself re-reads the DB config at every
- * re-arm — the async readBackupScheduleConfig is the authoritative one). */
-export function nextScheduledRunAt(now: Date = new Date()): Date {
+/** Use the same schedule and development tick as the daemon. */
+export function nextScheduledRunAt(now: Date = new Date(), cfg: BackupScheduleConfig = DEFAULT_BACKUP_SCHEDULE): Date {
   const isDev = readDevFlag();
   return new Date(
     now.getTime() +
-      (isDev ? DEV_TICK_MS : msUntilNextScheduledRun(now, DEFAULT_BACKUP_SCHEDULE)),
+      (isDev ? DEV_TICK_MS : msUntilNextScheduledRun(now, cfg)),
   );
 }
 
@@ -139,7 +137,7 @@ export const DEFAULT_BACKUP_SCHEDULE: BackupScheduleConfig = {
 /** T-581 (BUG-051): read the DB-configured schedule (fail-open to the vault defaults). */
 export async function readBackupScheduleConfig(): Promise<BackupScheduleConfig> {
   try {
-    if (!isSupabaseConfigured()) return DEFAULT_BACKUP_SCHEDULE;
+    if (!useSupabase || !isSupabaseConfigured()) return DEFAULT_BACKUP_SCHEDULE;
     const service = getSystemConfigService(getSupabaseClient());
     const result = await service.listByCategory("backup");
     if (!result.ok) return DEFAULT_BACKUP_SCHEDULE;
@@ -147,9 +145,9 @@ export async function readBackupScheduleConfig(): Promise<BackupScheduleConfig> 
     let scheduleHours = DEFAULT_BACKUP_SCHEDULE.scheduleHours;
     for (const s of result.value) {
       if (s.key === "backup.schedule_hours" && typeof s.value === "number") {
-        scheduleHours = s.value;
+        if (validBackupInterval(s.value)) scheduleHours = s.value;
       } else if (s.key === "backup.schedule_time" && typeof s.value === "string") {
-        scheduleTime = s.value;
+        if (validBackupTime(s.value)) scheduleTime = s.value;
       }
     }
     return { scheduleTime, scheduleHours };

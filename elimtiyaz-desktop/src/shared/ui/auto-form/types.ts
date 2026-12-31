@@ -34,6 +34,8 @@ export interface AutoFormModalProps<T extends ZodType> {
   readonly fields: readonly AutoFormField[];
   readonly initialValues?: Partial<z.infer<T>>;
   readonly onSubmit: (data: z.infer<T>) => Promise<void> | void;
+  /** Disable when a Result-aware caller closes only after a successful save. */
+  readonly closeOnSubmit?: boolean;
   readonly submitLabel?: string;
   readonly cancelLabel?: string;
   readonly footer?: ReactNode;

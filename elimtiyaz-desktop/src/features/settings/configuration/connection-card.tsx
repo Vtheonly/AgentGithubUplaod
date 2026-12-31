@@ -21,6 +21,7 @@ export interface ConnectionCardProps {
   localConfig: LocalConfig;
   isLoading: boolean;
   isTesting: boolean;
+  saving?: boolean;
   testResult: ConnectionTestResult | null;
   onConfigChange: (config: LocalConfig) => void;
   onTest: () => void;
@@ -32,6 +33,7 @@ export function ConnectionCard({
   localConfig,
   isLoading,
   isTesting,
+  saving,
   testResult,
   onConfigChange,
   onTest,
@@ -52,10 +54,11 @@ export function ConnectionCard({
           Connexion Supabase
         </CardTitle>
         <CardDescription>
-          URL + clé publique (anon OU sb_publishable_) stockées localement (Electron userData). Nécessite un redémarrage pour appliquer.
+          Ce profil s’applique à ce poste après redémarrage.
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent>
+        <fieldset disabled={saving} className="min-w-0 space-y-4">
         <ConnectionHelpBox />
 
         <div className="space-y-1.5">
@@ -79,7 +82,7 @@ export function ConnectionCard({
             onChange={(e) => onConfigChange({ ...localConfig, supabase_anon_key: e.target.value })}
           />
           <p className="text-[11px] text-muted-foreground">
-            Les deux formats sont acceptés (T-107/MIG-KEYS-201) : l'ancienne clé anon (JWT) et la nouvelle clé publishable (sb_publishable_…) — toutes deux protégées par RLS. Ne JAMAIS utiliser la clé service_role (ou sb_secret_) côté client.
+            Ne JAMAIS utiliser la clé service_role (ou sb_secret_) côté client.
           </p>
         </div>
 
@@ -103,16 +106,17 @@ export function ConnectionCard({
           <Button
             size="sm"
             onClick={onSave}
-            disabled={!localConfig.supabase_url || !localConfig.supabase_anon_key}
+            disabled={isTesting || !localConfig.supabase_url?.trim() || !localConfig.supabase_anon_key?.trim()}
           >
             <Save className="h-4 w-4 mr-2" />
             Enregistrer &amp; Redémarrer
           </Button>
           <Button variant="ghost" size="sm" onClick={onReset} className="ml-auto">
             <RotateCcw className="h-4 w-4 mr-2" />
-            Réinitialiser (mock)
+            Réinitialiser
           </Button>
         </div>
+        </fieldset>
       </CardContent>
     </Card>
   );
@@ -164,7 +168,7 @@ function ConnectionTestBadge({ result }: { result: ConnectionTestResult }) {
         {ok ? "Connexion réussie" : "Échec de connexion"}
       </div>
       <p className="text-xs text-muted-foreground">
-        {ok ? `${result.tenantCount} tenant(s) trouvé(s)` : result.error}
+        {ok ? result.note ?? `${result.tenantCount ?? 0} établissement(s) visible(s)` : result.error}
       </p>
     </div>
   );

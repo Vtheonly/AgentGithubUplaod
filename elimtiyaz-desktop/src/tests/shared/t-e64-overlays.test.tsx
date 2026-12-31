@@ -154,7 +154,7 @@ describe("E6.4 — the copilot drawer is a real dialog (portal, role, Escape)", 
     await gate;
 
     // Closed → no dialog content anywhere (Radix unmounts on close).
-    expect(screen.queryByText("Copilot Éducatif")).toBeNull();
+    expect(screen.queryByText("Assistant IA")).toBeNull();
 
     await act(async () => {
       fireEvent.click(screen.getByTestId("toggle"));
@@ -164,20 +164,20 @@ describe("E6.4 — the copilot drawer is a real dialog (portal, role, Escape)", 
     // document.body, not inside the React tree position of the component.
     // The Radix focus guards ARE the focus-trap proof (ARCH-021's missing
     // focus trap on the hand-rolled skeleton).
-    const content = screen.getByText("Copilot Éducatif").closest("[role='dialog']");
+    const content = screen.getByText("Assistant IA").closest("[role='dialog']");
     expect(content).toBeTruthy();
     expect(document.body.querySelector("[data-radix-focus-guard]")).toBeTruthy();
     expect(document.body.getAttribute("data-scroll-locked")).toBe("1");
 
     // The a11y name comes from the REAL Radix Title (ARCH-021's aria gap).
-    expect(screen.getByText("Raisonnement & Analyse Système")).toBeTruthy();
+    expect(screen.getByText("El-Imtiyaz · Ctrl J")).toBeTruthy();
 
     // ESCAPE — the old skeleton ignored it entirely; the shell's Radix
     // root turns it into onOpenChange(false) → setIsOpen(false).
     await act(async () => {
       fireEvent.keyDown(document.body, { key: "Escape" });
     });
-    expect(screen.queryByText("Copilot Éducatif")).toBeNull();
+    expect(screen.queryByText("Assistant IA")).toBeNull();
   });
 
   it("the streaming surface is kept verbatim (input bar, model badge, starter suggestions)", async () => {
@@ -195,7 +195,7 @@ describe("E6.4 — the copilot drawer is a real dialog (portal, role, Escape)", 
     });
 
     expect(screen.getByPlaceholderText("Posez une question à l'assistant…")).toBeTruthy();
-    expect(screen.getByText("Comment puis-je vous assister ?")).toBeTruthy();
+    expect(screen.getByText("Que souhaitez-vous vérifier ?")).toBeTruthy();
     expect(
       screen.getByText("Analyse la tendance des revenus sur 12 mois"),
     ).toBeTruthy();

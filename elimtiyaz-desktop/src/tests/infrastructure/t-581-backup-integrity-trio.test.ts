@@ -203,10 +203,9 @@ describe("T-581 / BUG-051 — the DB-configured schedule governs the daemon", ()
   it("the tab's config keys and the daemon's config keys are the SAME set (the display never disagrees with the run)", () => {
     const tabSrc = read("../../features/settings/backup-tab.tsx");
     const daemonSrc = read("../../infrastructure/backup/backup-scheduler.ts");
-    for (const key of ["backup.schedule_time", "backup.schedule_hours"]) {
-      expect(tabSrc).toContain(`"${key}"`);
-      expect(daemonSrc).toContain(`"${key}"`);
-    }
+    expect(tabSrc).toContain("readBackupScheduleConfig()");
+    expect(tabSrc).toContain("nextScheduledRunAt(new Date(), backupCfg)");
+    expect(daemonSrc).toContain("await readBackupScheduleConfig()");
   });
 
   it("the schedule change TAKES EFFECT: a different config moves the next-run computation (the card's acceptance)", () => {

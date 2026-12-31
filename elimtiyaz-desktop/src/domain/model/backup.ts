@@ -61,6 +61,15 @@ export const BACKUP_VAULT_LABELS_FR: Record<BackupVaultLocation, string> = {
 /** Retention window in days — per plan §13.03. */
 export const BACKUP_RETENTION_DAYS = 365;
 
+// A browser/Electron timer accepts at most a signed 32-bit delay in ms.
+export const MAX_BACKUP_INTERVAL_HOURS = Math.floor(2_147_483_647 / 3_600_000);
+export function validBackupInterval(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 1 && value <= MAX_BACKUP_INTERVAL_HOURS;
+}
+export function validBackupTime(value: unknown): value is string {
+  return typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+}
+
 /** Backup schedule (24h cycle, 02:00 AM local per plan §13.01). */
 export const BACKUP_SCHEDULE_HOURS = 24;
 

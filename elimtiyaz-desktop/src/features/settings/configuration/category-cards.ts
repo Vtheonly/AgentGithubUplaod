@@ -5,9 +5,10 @@
  * and `onUpdateValue` callbacks 6 times — once per category. This module
  * builds them once, reducing duplication and the main file's LOC count.
  */
+import { validBackupTime, validBackupInterval, MAX_BACKUP_INTERVAL_HOURS } from "../../../domain/model/backup";
 import type { LucideIcon } from "lucide-react";
 import {
-  Bot, Mail, Bell, Database, HardDrive, ToggleLeft, Scale,
+  Bot, Mail, Database, HardDrive, Scale,
 } from "lucide-react";
 import type {
   SystemConfigService,
@@ -23,14 +24,16 @@ export interface CategoryCardConfig {
   description: string;
   icon: LucideIcon;
   readOnly?: boolean;
+  keys?: readonly string[];
 }
 
 /** The standard category cards rendered by ConfigurationTab. */
 export const CATEGORY_CARDS: readonly CategoryCardConfig[] = [
   {
     category: "ai",
-    title: "Fournisseurs IA",
-    description: "Clés API pour Groq et OpenRouter. Les clés sont stockées chiffrées et jamais envoyées au client.",
+    title: "Fournisseurs IA du serveur",
+    keys: ["groq.api_key", "openrouter.api_key"],
+    description: "Ces clés alimentent le relais IA du projet Supabase. L’assistant de bureau utilise ses propres clés.",
     icon: Bot,
   },
   {
@@ -45,34 +48,24 @@ export const CATEGORY_CARDS: readonly CategoryCardConfig[] = [
   },
   {
     category: "email",
-    title: "Service Email",
+    title: "Envoi de courriels",
+    keys: ["resend.api_key"],
     description: "Configuration Resend pour l'envoi d'emails (convocations, alertes, etc.)",
     icon: Mail,
   },
   {
-    category: "push",
-    title: "Notifications Push",
-    description: "Configuration Firebase Cloud Messaging pour l'app mobile Android",
-    icon: Bell,
-  },
-  {
     category: "backup",
-    title: "Sauvegardes",
-    description: "Phrase secrète + rétention + planification des sauvegardes AES-256",
+    title: "Horaires de sauvegarde",
+    keys: ["backup.schedule_hours", "backup.schedule_time"],
+    description: "Les horaires prennent effet à la prochaine programmation. Activez les sauvegardes automatiques dans Sauvegardes et exports.",
     icon: HardDrive,
   },
   {
     category: "storage",
-    title: "Buckets de Stockage",
+    title: "Espaces de stockage",
     description: "Noms des buckets Supabase Storage. Lecture seule — ne pas modifier après création.",
     icon: Database,
     readOnly: true,
-  },
-  {
-    category: "feature_flags",
-    title: "Indicateurs de Fonctionnalités",
-    description: "Activer/désactiver des fonctionnalités spécifiques.",
-    icon: ToggleLeft,
   },
 ] as const;
 
@@ -92,7 +85,7 @@ export function buildCardCallbacks(
   service: SystemConfigService,
   onSuccess: (message: string) => void,
   onError: (message: string) => void,
-  onReload: () => void,
+  onReload: () => void | Promise<void>,
   onSecretEdit: (state: SecretEditState) => void,
   allSettings: readonly SystemSetting[] = [],
 ): CardCallbacks {
@@ -103,10 +96,17 @@ export function buildCardCallbacks(
         envVarName: settingKeyToEnvVar(setting.key),
         label: setting.label_fr,
         value: "",
-        showValue: false,
       });
     },
     onUpdateValue: async (setting, value) => {
+      if (setting.key === "backup.schedule_time" && !validBackupTime(value)) {
+        onError("Indiquez une heure entre 00:00 et 23:59.");
+        return;
+      }
+      if (setting.key === "backup.schedule_hours" && !validBackupInterval(value)) {
+        onError(`Indiquez un intervalle entier de 1 à ${MAX_BACKUP_INTERVAL_HOURS} heures.`);
+        return;
+      }
       const violation = validateDebtThresholdUpdate(allSettings, setting, value);
       if (violation) {
         onError(violation);
@@ -115,7 +115,7 @@ export function buildCardCallbacks(
       const result = await service.updateValue(setting.id, value);
       if (result.ok) {
         onSuccess("Paramètre mis à jour");
-        onReload();
+        await onReload();
       } else {
         onError(result.error.userMessage);
       }
@@ -151,8 +151,8 @@ export function validateDebtThresholdUpdate(
 ): string | null {
   if (setting.category !== "debt") return null;
   const next = typeof value === "number" ? value : Number(value);
-  if (!Number.isFinite(next)) {
-    return `Valeur invalide — un nombre est attendu (${String(value)}).`;
+  if (!Number.isSafeInteger(next) || String(value).trim() === "") {
+    return `Valeur invalide — un nombre entier est attendu (${String(value)}).`;
   }
   // The row's own documented bounds (migration 0125's validation columns).
   if (setting.validation_min != null && next < setting.validation_min) {

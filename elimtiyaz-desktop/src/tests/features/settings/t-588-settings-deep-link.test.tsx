@@ -15,7 +15,7 @@
  *   npx vitest run src/tests/features/settings/t-588-settings-deep-link.test.tsx
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, cleanup, waitFor } from "@testing-library/react";
+import { render, screen, cleanup, waitFor, fireEvent } from "@testing-library/react";
 import React from "react";
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import "../../../i18n/i18n";
@@ -26,6 +26,7 @@ const stub = (id: string) => {
   const C = () => <div data-testid={`tab-content-${id}`} />;
   return C;
 };
+vi.mock("../../../features/settings/danger-zone-card", () => ({ DangerZoneCard: stub("maintenance") }));
 vi.mock("../../../features/settings/general-tab", () => ({ GeneralTab: stub("general") }));
 vi.mock("../../../features/settings/pricing-tab", () => ({ PricingTab: stub("pricing") }));
 vi.mock("../../../features/settings/audit-log-tab", () => ({
@@ -39,7 +40,7 @@ vi.mock("../../../features/settings/configuration-tab", () => ({ ConfigurationTa
 vi.mock("../../../features/settings/sync-tab", () => ({ SyncTab: stub("sync") }));
 vi.mock("../../../ai/ui/ai-config-tab", () => ({ AIConfigTab: stub("ai") }));
 vi.mock("../../../features/settings/backup-tab", () => ({ BackupTab: stub("backup") }));
-vi.mock("../../../features/settings/locked-features-tab", () => ({ LockedFeaturesTab: stub("locked") }));
+vi.mock("../../../infrastructure/supabase/backend-access", () => ({ useSupabase: true, isSupabaseConfigured: () => true }));
 vi.mock("../../../features/settings/experimental-tab", () => ({ ExperimentalTab: stub("experimental") }));
 vi.mock("../../../features/settings/supabase-diagnostics", () => ({
   SupabaseDiagnosticsTab: stub("diagnostics"),
@@ -165,10 +166,33 @@ describe("T-588 / BUG-031+043 — the Settings ?tab= deep-link", () => {
   });
 
   it("every deep-linkable tab id resolves (the VALID_TABS contract)", () => {
-    for (const tab of ["pricing", "audit", "rbac", "approvals", "accounts", "config", "diagnostics", "crud", "sync", "ai", "backup", "locked", "experimental"]) {
+    for (const tab of ["pricing", "audit", "rbac", "approvals", "accounts", "config", "diagnostics", "crud", "sync", "ai", "backup", "maintenance", "experimental"]) {
       cleanup();
       renderAt(`/settings?tab=${tab}`);
       expect(screen.getByTestId(`tab-content-${tab}`)).toBeTruthy();
     }
+  });
+
+  it("uses six primary tabs, updates links and preserves other parameters", async () => {
+    renderAt("/settings?tab=backup&year=2026");
+    expect(screen.getAllByRole("tab")).toHaveLength(6);
+    fireEvent.click(screen.getByRole("button", { name: "Synchronisation" }));
+    expect(await screen.findByTestId("tab-content-sync")).toBeTruthy();
+    expect(screen.getByTestId("current-url").textContent).toBe("?tab=sync&year=2026");
+    expect(screen.queryByTestId("tab-content-backup")).toBeNull();
+  });
+
+  it.each(["config", "diagnostics", "crud", "accounts", "maintenance", "experimental", "pricing", "audit", "ai", "proxy", "schedule", "debt", "locked"])(
+    "does not mount a restricted or retired destination (%s)", (tab) => {
+      mockSession = { ...adminSession(), role: Role.SupportStaff, permissions: new Set() };
+      renderAt("/settings?tab=" + tab);
+      expect(screen.getByTestId("tab-content-general")).toBeTruthy();
+      expect(screen.queryByText("Système")).toBeNull();
+    },
+  );
+
+  it.each(["debt", "schedule", "proxy"])("opens the scoped editor for %s", tab => {
+    renderAt("/settings?tab=" + tab);
+    expect(screen.getByTestId("tab-content-config")).toBeTruthy();
   });
 });

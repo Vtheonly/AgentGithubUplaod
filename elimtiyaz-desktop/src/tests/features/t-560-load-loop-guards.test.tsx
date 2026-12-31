@@ -89,6 +89,13 @@ vi.mock("../../infrastructure/supabase/supabase-client", () => ({
   normalizeSupabaseUrl: (v: string) => v,
 }));
 
+// Only the settings adapter sees an active connection. Repository providers
+// still use the mock graph and the counting service below never makes a request.
+vi.mock("../../infrastructure/supabase/backend-access", async () => ({
+  ...await import("../../infrastructure/supabase/supabase-client"),
+  useSupabase: true,
+}));
+
 vi.mock("../../infrastructure/system-config", () => ({
   // The configuration-tab's service boundary: a REAL failing Result with the
   // canonical AppError shape + the load counter (the loop's pulse).

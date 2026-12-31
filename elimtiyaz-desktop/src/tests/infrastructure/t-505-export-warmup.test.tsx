@@ -371,7 +371,7 @@ describe("T-505 D. the ExportDialog's warmed collection", () => {
 
     const { ExportDialog } = await import("../../features/settings/export-dialog");
     render(
-      <ExportDialog open onOpenChange={() => undefined} origin="backups" defaultFormat="excel-zip" />,
+      <ExportDialog open onOpenChange={() => undefined} defaultFormat="excel-zip" />,
     );
 
     fireEvent.click(await screen.findByRole("button", { name: /Choisir l'emplacement et exporter/ }));
