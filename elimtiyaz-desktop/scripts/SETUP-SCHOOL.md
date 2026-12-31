@@ -1,0 +1,26 @@
+# Start a fresh El-Imtiyaz school on Ubuntu
+
+This tool installs the repository schema and reference data into one active, empty Supabase project. It does not restore other projects, migrate existing school records or accounts, deploy Edge Functions or change website configuration. Keep all old projects and backups. A fresh school will not contain your previous students or payments.
+
+Use a project whose owner and billing status you have checked. An organization URL is not a database. Open the project and select **Connect → Session pooler** on port 5432. Use just the 20-letter suffix of the username after `postgres.` and just the hostname. The hidden password prompt expects the database password. Never paste a connection string or an account token. If your project requires a custom CA, use the verified certificate downloaded from Supabase with `NODE_EXTRA_CA_CERTS`. Do not disable TLS verification.
+
+Run from `elimtiyaz-desktop` with dependencies installed. Close other desktop instances first.
+
+```bash
+bash scripts/school.sh check
+bash scripts/school.sh setup
+```
+
+1. **Check** reads counts only. A new destination should have zero relations, routines outside extensions, users, buckets and migrations. If occupied, stop. The tool does not reset it.
+2. **Setup** verifies the project's publishable key from Settings → API Keys against Auth. Retype the project reference to approve installation. The tool applies the numbered SQL files in a transaction, checks RLS and records migration history. It skips unused pgjwt and on PostgreSQL 15–17 omits only duplicate PG18 named NOT NULL constraints with verified inline equivalents.
+3. Wait for **Schema committed**. In the same project open Authentication → Users → Add user → Create new user. Create your own account, with a strong unique password and Auto Confirm User enabled. Copy its User UID and email into the terminal. Confirm only your own account. The first administrator step requires exactly one confirmed identity, the matching pending profile, no role assignments and an unused setup marker. It checks role and permissions under the authenticated database role before committing.
+4. Run the exact start command printed at the end. It selects a separate Linux configuration directory per project. Keep using that command for this school. Ordinary `npm run electron:dev` still uses the original profile. Sign in with the new email and application password.
+5. Verify the new school and import only the intended dataset once. Before production use, validate the hosted Data API grants, backups, functions, secrets, quotas and connected clients. See the recovery documentation for separate data transfer procedures.
+
+If interrupted after committing the schema, rerun setup for the same project. It recognizes its own installation. Do not create another Auth user. If connectivity drops during commit, run check first. No project references or credentials are committed by this wizard. The isolated profile stores only the project URL and public key.
+
+Local regression test without Supabase credentials:
+
+```bash
+node scripts/schema-test/setup-school-db.mjs
+```

@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mode=${1:-check}
+case "$mode" in
+  start)
+    ref=${2:-}
+    [[ $ref =~ ^[a-z]{20}$ ]] || { echo "Usage: bash scripts/school.sh start PROJECT_REF"; exit 2; }
+    export XDG_CONFIG_HOME="$HOME/.config/el-imtiyaz-schools/$ref"
+    [[ -f "$XDG_CONFIG_HOME/el-imtiyaz-desktop/backend-profile.json" ]] || { echo "Run setup for this project first."; exit 2; }
+    exec npm run electron:dev ;;
+  check|setup) ;;
+  *) echo "Usage: bash scripts/school.sh [check|setup|start PROJECT_REF]"; exit 2 ;;
+esac
+echo "Use the destination project's Connect → Session pooler (port 5432). Never paste a connection string."
+read -r -p "Project reference (20 letters after postgres.): " ref
+read -r -p "Host only (such as aws-0-eu-west-1.pooler.supabase.com): " host
+IFS= read -r -s -p "Database password (hidden): " SCHOOL_DB_PASSWORD
+printf '\n'
+export SCHOOL_DB_PASSWORD
+exec node scripts/setup-school-db.mjs "$mode" "$ref" "$host"
