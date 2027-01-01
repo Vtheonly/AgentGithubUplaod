@@ -5,17 +5,29 @@ import { useAuth } from "../../app/providers/auth-provider";
 import { Button } from "../../shared/ui/button";
 import { Input } from "../../shared/ui/input";
 import { ConfirmModal, UnifiedModal } from "../../shared/ui/unified-modal";
+import { hasSchoolCopy } from "../../infrastructure/offline/directory";
 import { mergeSchool, type SchoolDatabase } from "../../infrastructure/offline/school-database";
 import { captureSchool, includeQueue, mayCapture } from "../../infrastructure/offline/school-cloud";
 import { hasSchool, MissingSchoolError, exportSchool, importSchool, maxFileBytes, openSchool, saveSchool, stationCode, stationKeys } from "../../infrastructure/offline/school-file";
 import { SchoolRecords, download } from "./school-records";
 
-export function OfflineSchool({ close }: { close: () => void }) {
+export function OfflineSchool({ close, createCopy = false }: { close: () => void; createCopy?: boolean }) {
   const { t } = useTranslation();
   const a = (key: string) => t("access." + key);
   const w = (key: string) => t("workstation." + key);
   const { session } = useAuth();
-  const [mode, setMode] = useState<Mode>("open");
+  const [mode, setMode] = useState<Mode>(() => createCopy && mayCapture(session) ? "capture" : "open");
+  const [firstUse, setFirstUse] = useState(false);
+  const touched = useRef(false);
+  useEffect(() => {
+    let active = true;
+    if (!createCopy) void hasSchoolCopy().then(exists => {
+      if (!active || exists || touched.current) return;
+      setFirstUse(true);
+      if (mayCapture(session) && navigator.onLine !== false) setMode("capture");
+    }).catch(() => { /* An explicit operation still reports storage errors. */ });
+    return () => { active = false; };
+  }, [createCopy, session]);
   const [alias, setAlias] = useState("");
   const [password, setPassword] = useState("");
   const [pair, setPair] = useState<CryptoKeyPair>();
@@ -116,10 +128,12 @@ export function OfflineSchool({ close }: { close: () => void }) {
       <p role="status" className="max-w-md text-sm">{busy ? a("wait") : message.startsWith("access.") ? t(message) : message && w(message)}</p>
       {data && <Button disabled={busy} variant="outline" onClick={lock}>{w("lock")}</Button>}
     </div>
-    <fieldset disabled={busy} className="min-w-0 space-y-4">
+    <fieldset onChangeCapture={() => { touched.current = true; }} disabled={busy} className="min-w-0 space-y-4">
       <p className="text-sm">{w("intro")}</p>
       {!data ? <>
+        {firstUse && <p className="text-sm">{w("firstCopy")}</p>}
         <OfflineSetup mode={mode} change={next => {
+          touched.current = true;
           if (mode !== next) {
             setMode(next); setMessage(""); setPassword(""); setAlias(""); setFile(undefined); setPeer(""); setCopyStatus("copy");
           }

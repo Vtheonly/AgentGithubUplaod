@@ -120,8 +120,14 @@ export function ExcelImportModal({
   const scope = session?.tenantId ? JSON.stringify([supabaseUrl, session.tenantId, session.userId]) : "";
   const [journal, setJournal] = useState<JournalRun>();
   const [confirmed, setConfirmed] = useState<Set<string>>(new Set());
+  const published = useRef(false);
   useEffect(() => {
-    if (open) return () => { window.dispatchEvent(new Event("workbook-closed")); };
+    if (open) {
+      published.current = false;
+      return () => {
+        window.dispatchEvent(new CustomEvent("workbook-closed", { detail: { published: published.current } }));
+      };
+    }
   }, [open]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const engineRef = useRef<ImportEngine | null>(null);
@@ -474,20 +480,23 @@ export function ExcelImportModal({
         description: "Aucune ligne importée. Rechargez le fichier après la fin de l’autre import." });
       return;
     }
-    let committed = false;
+    let result: boolean | undefined;
+    let released = false;
     try {
-      committed = (await executeImport(fileBytes, fileName, reservation, historicalPeriod)) === true;
+      result = await executeImport(fileBytes, fileName, reservation, historicalPeriod);
     } finally {
       try {
         await reservation.release();
+        released = true;
       } catch {
-        committed = false;
         toast.showWarning("Fin d’import non confirmée",
           "Vérifiez les données. Les modifications peuvent rester bloquées pendant 15 minutes.");
       }
     }
     // Ordinary queue entries must never inherit or contend with our reservation.
-    if (committed) await drainSyncQueue();
+    // Closing can lead to a renderer reload. Finish the reservation first.
+    if (result !== undefined) setStage("done");
+    if (result && released) await drainSyncQueue();
   }
 
   async function drainSyncQueue() {
@@ -504,7 +513,11 @@ export function ExcelImportModal({
     reservation?: WorkbookReservation,
     historicalPeriod?: string,
   ) {
-    if (!session || !previewCtx || !journal || journal.scope !== scope) return;
+    if (!session || !previewCtx || !journal || journal.scope !== scope) {
+      reset();
+      setAlert({ tone: "warning", title: "Aperçu expiré", description: "Vérifiez votre session et rechargez le fichier." });
+      return;
+    }
     if (reviewedVersion.current) {
       setCommitProgress({ phase: "importing", current: 0, total: 0, label: "Vérification des modifications récentes…" });
       const latest = await snapshot(historicalPeriod).catch(() => null);
@@ -665,11 +678,14 @@ export function ExcelImportModal({
       if (reservation && (ctx.errors.length || ctx.stats.rowsRejected)) {
         throw new Error("Des lignes n’ont pas été enregistrées. Rechargez le fichier et vérifiez l’aperçu.");
       }
-      if (reservation && !skipErrors.length) await reservation.complete();
+      if (reservation && !skipErrors.length) {
+        await reservation.complete();
+        published.current = true;
+      }
       await recordJournal({ ...journal, confirmed: [...confirmed], commitId: ctx.runId,
         status: skipErrors.length || ctx.errors.length || ctx.stats.rowsRejected ? "Partiel" : "Importé" });
       setCommitProgress({ phase: "done", current: ctx.stats.rowsRead, total: ctx.stats.rowsRead, label: "Import terminé" });
-      setStage("done");
+      if (!reservation) setStage("done");
 
       if (skipErrors.length > 0) {
         // Show a WARNING (not success) because rows were silently dropped.
@@ -691,6 +707,13 @@ export function ExcelImportModal({
       if (!reservation) await drainSyncQueue();
       return skipErrors.length === 0;
     } catch (e) {
+      if (published.current) {
+        // The server already committed. Do not classify a local journal failure
+        // as a failed import or encourage a second upload of the same workbook.
+        setAlert({ tone: "warning", title: "Import enregistré sur le serveur",
+          description: "La finalisation locale a échoué. Vérifiez le stockage de ce poste avant de créer une copie. Ne réimportez pas le fichier." });
+        return true;
+      }
       if (journal) await recordJournal({ ...journal, confirmed: [...confirmed], status: "Interrompu" }).catch(() => undefined);
       reset();
       setAlert({
@@ -1325,6 +1348,10 @@ export function ExcelImportModal({
               </p>
             )}
           </div>
+
+          {published.current && <p role="status" className="text-sm">
+            Import enregistré sur le serveur. Fermez cette fenêtre pour actualiser les dossiers ou créer une copie chiffrée sur ce poste. Ne réimportez pas le fichier.
+          </p>}
 
           {/* Skip errors — the actual reason rows were dropped */}
           {skipErrors.length > 0 && (

@@ -299,6 +299,32 @@ describeOrSkip("Real Excel import + re-import against the LOCAL OFFLINE PostgreS
     }
   }, 30_000);
 
+  it("reopens an encrypted offline copy of the imported workbook without network access", async () => {
+    const { IDBFactory, IDBKeyRange } = await import("fake-indexeddb");
+    const { webcrypto } = await import("node:crypto");
+    const { saveSchool, openSchool } = await import("../../infrastructure/offline/school-file");
+    const { hasSchoolCopy } = await import("../../infrastructure/offline/directory");
+    const base = (await client.query("select public.workstation_snapshot() as document")).rows[0].document;
+    const data = validateDatabase({ version: 2, project: "https://school.invalid", base, events: [], held: [] });
+    const secret = webcrypto.randomUUID();
+    try {
+      vi.stubGlobal("indexedDB", new IDBFactory());
+      vi.stubGlobal("IDBKeyRange", IDBKeyRange);
+      vi.stubGlobal("crypto", webcrypto);
+      vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+      expect(await hasSchoolCopy()).toBe(false);
+      const saved = await saveSchool("school", secret, null, data);
+      expect(await hasSchoolCopy()).toBe(true);
+      const reopened = await openSchool("school", secret);
+      expect(reopened.revision).toBe(saved.revision);
+      expect(reopened.data.base.families).toHaveLength(741);
+      expect(reopened.data.base.students).toHaveLength(1137);
+      expect(reopened.data.base.payments).toHaveLength(2198);
+      expect(JSON.stringify(reopened.data) === JSON.stringify(data)).toBe(true);
+      expect(fetch).not.toHaveBeenCalled();
+    } finally { vi.unstubAllGlobals(); }
+  }, IMPORT_TIMEOUT);
+
   it("T-661: five same-account connections admit one writer and fence a released attempt", async () => {
     const AUTH_UID = (await client.query("select auth.uid() uid")).rows[0].uid;
     const peers = Array.from({ length: 5 }, () => new Client(PG_URL));

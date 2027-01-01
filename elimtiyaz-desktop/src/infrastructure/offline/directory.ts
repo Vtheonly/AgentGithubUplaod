@@ -88,13 +88,30 @@ export async function openDirectory(file: string, password: string): Promise<Dir
 // the encrypted document and its revision commit in the same transaction.
 type Stored = { revision: string; file: string; checkpoint?: string };
 type Write = { expected: string | null; file: string; journalRevision?: string };
-export async function vault(slot: string, write?: Write): Promise<Stored | null> {
-  const db = await new Promise<IDBDatabase>((resolve, reject) => {
+function openVault() {
+  return new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open("ei-offline-directory", 1);
     request.onupgradeneeded = () => request.result.createObjectStore("vault");
     request.onerror = () => reject(request.error);
     request.onsuccess = () => resolve(request.result);
   });
+}
+
+// Probe a key range only. No names or encrypted school contents leave storage.
+export async function hasSchoolCopy(): Promise<boolean> {
+  const db = await openVault();
+  try {
+    return await new Promise<boolean>((resolve, reject) => {
+      const tx = db.transaction("vault", "readonly");
+      const key = tx.objectStore("vault").getKey(IDBKeyRange.bound("school-v2:", "school-v2;", true, true));
+      tx.oncomplete = () => resolve(key.result !== undefined);
+      tx.onabort = () => reject(tx.error);
+    });
+  } finally { db.close(); }
+}
+
+export async function vault(slot: string, write?: Write): Promise<Stored | null> {
+  const db = await openVault();
   try {
     return await new Promise<Stored | null>((resolve, reject) => {
       const tx = db.transaction("vault", write ? "readwrite" : "readonly", { durability: "strict" });

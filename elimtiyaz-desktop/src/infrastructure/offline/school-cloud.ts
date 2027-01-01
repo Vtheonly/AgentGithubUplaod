@@ -27,7 +27,9 @@ export async function includeQueue(data: SchoolDatabase, session: Session | null
     held.push({ id: entry.id, device, project: data.project, actor: entry.actorId, tenant: entry.tenantId,
       status: entry.status, entity: entry.entity, operation: entry.operation, original: JSON.stringify(entry) });
   }
-  return mergeSchool(data, { ...data, held });
+  // On first sync the queue is normally empty. Avoid parsing and comparing
+  // two identical full school snapshots when there is nothing to merge.
+  return held.length ? mergeSchool(data, { ...data, held }) : data;
 }
 
 export async function captureSchool(session: Session | null, current: () => boolean) {

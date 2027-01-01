@@ -62,6 +62,10 @@ export const fr = {
     ratio: "Garçons parmi les données renseignées",
   },
   workstation: {
+    checking: "Vérification des dossiers sur le serveur…",
+    readyHint: "Le serveur est prêt. Actualisez les dossiers pour continuer en ligne. Pour travailler hors ligne, créez une copie chiffrée distincte. L’import Excel ne remplace pas les copies existantes.",
+    pendingHint: "L’import n’est pas encore terminé. Attendez sa fin ou reprenez-le avec le même fichier sur le poste d’origine.",
+    firstCopy: "Première utilisation sur ce poste. Connectez-vous en tant que super-administrateur pour créer une copie ou installez un fichier .eibase fourni par votre établissement.",
     reviewCash: "Familles avec versements provisoires",
     conflicts: "Familles avec versements simultanés à contrôler",
     sharedPhone: "Préinscriptions avec un téléphone déjà utilisé. Vérifiez les dossiers avant validation.",

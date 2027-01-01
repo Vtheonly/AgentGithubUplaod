@@ -66,6 +66,10 @@ export const en = {
     ratio: "Boys among pupils with recorded gender",
   },
   workstation: {
+    checking: "Checking server records…",
+    readyHint: "The server is ready. Refresh records to continue online. For offline work, create a separate encrypted copy. Excel imports leave existing copies unchanged.",
+    pendingHint: "The import is still incomplete. Wait for it to finish or resume with the same workbook on the original computer.",
+    firstCopy: "First use on this computer. Sign in as a super administrator to create a copy or install a .eibase file provided by your school.",
     reviewCash: "Families with provisional payments",
     conflicts: "Families with concurrent payments to check",
     sharedPhone: "Preregistrations with a phone number already in use. Check the records before confirming.",

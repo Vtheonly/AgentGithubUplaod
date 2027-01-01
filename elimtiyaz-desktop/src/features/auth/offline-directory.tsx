@@ -18,13 +18,13 @@ type Opened = { data: Directory; revision: string };
 type DiscardAsk = { proceed: () => void };
 type ChangeAsk = { name: string; label: string; previous: string; proposed: string; resolve: (ok: boolean) => void };
 
-export function DirectoryButton({ compact = false }: { compact?: boolean } = {}) {
+export function DirectoryButton({ compact = false, onDialog }: { onDialog?: (open: boolean) => void; compact?: boolean } = {}) {
   const [visible, show] = useState(false);
   const { t } = useTranslation();
   const { session } = useAuth();
   return <>
-    <Button type="button" variant={compact ? "ghost" : "outline"} className={compact ? "text-xs px-2 text-muted-foreground hover:text-primary" : undefined} onClick={() => show(true)}>{compact && <ContactRound aria-hidden /> }{t("access.directory")}</Button>
-    {visible && <DirectoryDialog key={JSON.stringify([session?.tenantId, session?.userId])} close={() => show(false)} />}
+    <Button type="button" variant={compact ? "ghost" : "outline"} className={compact ? "text-xs px-2 text-muted-foreground hover:text-primary" : undefined} onClick={() => { show(true); onDialog?.(true); }}>{compact && <ContactRound aria-hidden /> }{t("access.directory")}</Button>
+    {visible && <DirectoryDialog key={JSON.stringify([session?.tenantId, session?.userId])} close={() => { show(false); onDialog?.(false); }} />}
   </>;
 }
 

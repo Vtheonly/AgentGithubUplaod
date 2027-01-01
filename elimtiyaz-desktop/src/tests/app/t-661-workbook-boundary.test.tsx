@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import "../../i18n/i18n";
 import { MemoryRouter } from "react-router-dom";
 import { WorkbookBoundary } from "../../app/workbook-boundary";
@@ -77,4 +77,60 @@ describe("T-661 ordinary workstation", () => {
     await screen.findByText("Actualiser les dossiers");
     hidden();
   });
+});
+
+describe("First import and reconnect", () => {
+  it("replaces a pre-import read on close and never accepts its late result", async () => {
+    render(view());
+    await screen.findByText(/cached reports/);
+    let settle!: (value: unknown) => void;
+    env.rpc.mockReturnValueOnce(new Promise(resolve => { settle = resolve; }));
+    fireEvent(window, new Event("focus"));
+    env.rpc.mockResolvedValue({ data: { ...ready, published: "2027-01-01T00:00:00Z" } });
+    fireEvent(window, new CustomEvent("workbook-closed", { detail: { published: true } }));
+    hidden();
+    await screen.findByText(/Le serveur est prêt/);
+    expect(screen.getByText("Créer une copie depuis le serveur")).toBeVisible();
+    expect(screen.queryByText(/sont indisponibles/)).toBeNull();
+    settle({ data: ready });
+    await waitFor(() => expect(screen.getByText("Actualiser les dossiers")).toBeVisible());
+    hidden();
+  });
+  it("still requires clean caches on confirmed completion with an unchanged timestamp", async () => {
+    render(view());
+    await screen.findByText(/cached reports/);
+    fireEvent(window, new CustomEvent("workbook-closed", { detail: { published: true } }));
+    await screen.findByText("Actualiser les dossiers");
+    hidden();
+  });
+  it("opens directly after an initial network failure without any warm caches", async () => {
+    env.rpc.mockRejectedValueOnce(Error("offline"));
+    render(view());
+    await screen.findByText("Vérification impossible");
+    fireEvent(window, new Event("online"));
+    await screen.findByText(/cached reports/);
+  });
+  it("keeps an unfinished import isolated and offers no capture to staff", async () => {
+    env.session.role = Role.FinancialOfficer;
+    env.rpc.mockResolvedValueOnce({ data: { ...ready, ready: false } });
+    render(view());
+    await screen.findByText("Import inachevé");
+    fireEvent(window, new Event("online"));
+    await screen.findByText("Actualiser les dossiers");
+    expect(screen.queryByText("Créer une copie depuis le serveur")).toBeNull();
+    hidden();
+  });
+});
+
+it("offers recovery even when authentication stalls before fetch can abort", async () => {
+  vi.useFakeTimers();
+  try {
+    env.rpc.mockReturnValueOnce(new Promise(() => {}));
+    render(view());
+    expect(screen.getByRole("status")).toHaveTextContent("Vérification des dossiers");
+    await act(async () => { await vi.advanceTimersByTimeAsync(12001); });
+    expect(screen.getByText("Vérification impossible")).toBeVisible();
+    await act(async () => { fireEvent(window, new Event("online")); });
+    expect(screen.getByText(/cached reports/)).toBeVisible();
+  } finally { vi.useRealTimers(); }
 });
