@@ -56,3 +56,9 @@ it("queues a retry for a provider quota error inside HTTP 200 before any output"
   await expect(response).resolves.toMatchObject({fullContent: "OK"});
   expect(post).toHaveBeenCalledTimes(2);
 });
+
+it("accepts a completed reasoning-only Qwen stream only for settings", async () => {
+  vi.stubGlobal("fetch", () => new Response('data: {"choices":[{"delta":{"reasoning_content":"thinking"}}]}\ndata: [DONE]\n'));
+  await expect(executeOpenAIStream("qwen", {}, {}, {probe:true})).resolves.toMatchObject({fullContent:""});
+  await expect(executeOpenAIStream("qwen", {}, {}, {})).rejects.toThrow("incomplète");
+});

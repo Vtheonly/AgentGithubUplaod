@@ -154,7 +154,7 @@ describe("T-586 / BUG-057 — the domain-calc operator strings render canonicall
 /* ================================================================== */
 
 describe("T-586 incr.2 — the stats-tips glossary sweep (96 entries × 3 locales)", () => {
-  const statsTips = read("i18n/stats-tips.ts");
+  const statsTips = ["fr", "en", "ar"].map(lang => read(`i18n/stats-tips-${lang}.ts`)).join("\n");
 
   it("I1: NO domain jargon in the VISIBLE dictionary strings (INV-x / ADR-xxx / PARITY-xxx / T-xxx / §xx)", () => {
     // Strip code comments, then scan the remaining string literals — the

@@ -106,7 +106,7 @@ describe("T-640 · protected transfer with a newer workstation queue", () => {
       await expect(includeQueue(initial, user, () => true)).rejects.toThrow();
     }
     let allowed = true;
-    vi.spyOn(store, "listAll").mockImplementationOnce(async () => { allowed = false; return []; });
+    vi.spyOn(store, "recoveryEntries").mockImplementationOnce(async () => { allowed = false; return []; });
     await expect(includeQueue(initial, admin, () => allowed)).rejects.toThrow();
     vi.spyOn(store, "isUsingFallback").mockReturnValueOnce(true);
     await expect(includeQueue(initial, admin, () => true)).rejects.toThrow();

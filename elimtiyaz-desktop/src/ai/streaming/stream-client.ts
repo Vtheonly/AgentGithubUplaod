@@ -299,6 +299,9 @@ async function runStream(
   } finally {
     void reader.cancel().catch(() => undefined);
   }
+  if (callbacks.probe && finished && reasoning && !malformed && !toolCallsMap.size) {
+    return { fullContent, toolCalls: [] };
+  }
   const calls = [...toolCallsMap.values()];
   if ((calls.length && (malformed || calls.some(c => !c.id || !c.name) ||
       new Set(calls.map(c => c.id)).size !== calls.length)) || (!calls.length && !fullContent.trim())) {

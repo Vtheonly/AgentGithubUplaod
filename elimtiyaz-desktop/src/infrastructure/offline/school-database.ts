@@ -244,16 +244,36 @@ function distribute(schedule: ReturnType<typeof mapInstallmentRow>[], value: num
   return result.allocations.map(a => ({ installment: a.installmentId, amount: Math.round(a.allocatedAmount * 100) / 100 }));
 }
 
+// Only a single validated local append can take the journal path. Keep the
+// prior snapshot by weak reference so a session doesn't retain every edit.
+const edits = new WeakMap<SchoolDatabase, WeakRef<SchoolDatabase>>();
+export function appendedTo(data: SchoolDatabase) { return edits.get(data)?.deref(); }
+
+function appendEvent(data: SchoolDatabase, event: Event) {
+  const checked = validateDatabase({ ...data, events: [...data.events, event] });
+  if (!Object.isFrozen(data) || !Object.isFrozen(data.events)) return checked;
+  const next = Object.freeze({ ...data, events: [...data.events, checked.events.at(-1)!] });
+  freezeSchool(next.events);
+  edits.set(next, new WeakRef(data));
+  return next;
+}
+
+export function freezeSchool(value: unknown): void {
+  if (!value || typeof value !== "object" || Object.isFrozen(value)) return;
+  for (const field of Object.values(value)) freezeSchool(field);
+  Object.freeze(value);
+}
+
 export function recordCash(data: SchoolDatabase, family: string, value: number, operator: string, device: string) {
   const current = account(data, family);
   if (current.conflict || money.parse(value) > current.provisional) throw refused();
   const at = new Date().toISOString();
   const event: Cash = { kind: "cash", family, id: crypto.randomUUID(), previous: current.previous,
     at, operator, device, amount: value, allocations: distribute(current.schedule, value, at) };
-  return validateDatabase({ ...data, events: [...data.events, event] });
+  return appendEvent(data, event);
 }
 
 export function draftRegistration(data: SchoolDatabase, input: Pick<z.infer<typeof registration>, "parent" | "phone" | "pupils" | "operator" | "device">) {
   const event = registration.parse({ ...input, kind: "registration", id: crypto.randomUUID(), at: new Date().toISOString() });
-  return validateDatabase({ ...data, events: [...data.events, event] });
+  return appendEvent(data, event);
 }

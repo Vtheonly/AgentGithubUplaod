@@ -244,3 +244,9 @@ export function buildWindowAnchoredBuckets(
   }
   return buckets;
 }
+
+/** Only used if the caller has no explicitly selected school year. */
+export function currentSchoolStartYear(now = new Date()): number {
+  const [year, month] = schoolLocalDateKey(now).split("-").map(Number);
+  return month >= 9 ? year : year - 1;
+}

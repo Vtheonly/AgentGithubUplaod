@@ -15,7 +15,7 @@
  *   2. exportToCsv(rows, filename)   — single-table CSV
  *   3. downloadBlob(bytes, filename, mime) — generic download helper
  */
-import ExcelJS from "exceljs";
+import { background } from "../../shared/background";
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                              */
@@ -35,13 +35,6 @@ export interface SheetSpec {
   /** Optional accent color for the header row (hex like "349BD4"). */
   accentColor?: string;
 }
-
-/* ------------------------------------------------------------------ */
-/*  Brand constants                                                    */
-/* ------------------------------------------------------------------ */
-
-const BRAND_BLUE_HEX = "349BD4";
-const BRAND_BLUE_DEEP_HEX = "2B7FB0";
 
 /* ------------------------------------------------------------------ */
 /*  XLSX export                                                        */
@@ -65,63 +58,11 @@ export async function exportToXlsx(sheets: SheetSpec[], filename: string): Promi
  * callers.
  */
 export async function buildXlsxBuffer(sheets: SheetSpec[]): Promise<Uint8Array> {
-  const wb = new ExcelJS.Workbook();
-  wb.creator = "El-Imtiyaz Desktop";
-  wb.created = new Date();
-  wb.modified = new Date();
-
-  for (const spec of sheets) {
-    const sheet = wb.addWorksheet(safeSheetName(spec.name), {
-      views: [{ state: "frozen", ySplit: 1 }],
-    });
-
-    sheet.columns = spec.columns.map((c) => ({
-      header: c.header,
-      key: c.key,
-      width: c.width ?? 22,
-    }));
-
-    // Style header row (brand color + white text)
-    const headerRow = sheet.getRow(1);
-    headerRow.height = 24;
-    headerRow.font = { bold: true, color: { argb: "FFFFFFFF" }, size: 11 };
-    headerRow.fill = {
-      type: "pattern",
-      pattern: "solid",
-      fgColor: { argb: `FF${spec.accentColor ?? BRAND_BLUE_HEX}` },
-    };
-    headerRow.alignment = { vertical: "middle", horizontal: "left", wrapText: true };
-    headerRow.border = {
-      bottom: { style: "thin", color: { argb: `FF${BRAND_BLUE_DEEP_HEX}` } },
-    };
-
-    // Add data rows
-    for (const row of spec.rows) {
-      const r = sheet.addRow(row);
-      r.alignment = { vertical: "middle", horizontal: "left" };
-    }
-
-    // Auto-filter on the header
-    sheet.autoFilter = {
-      from: { row: 1, column: 1 },
-      to: { row: 1, column: spec.columns.length },
-    };
-
-    // Zebra striping
-    for (let i = 2; i <= sheet.rowCount; i++) {
-      if (i % 2 === 0) {
-        const r = sheet.getRow(i);
-        r.fill = {
-          type: "pattern",
-          pattern: "solid",
-          fgColor: { argb: "FFF7F9FB" },
-        };
-      }
-    }
-  }
-
-  const buffer = await wb.xlsx.writeBuffer();
-  return new Uint8Array(buffer);
+  return background(
+    () => new Worker(new URL("./xlsx-writer.worker.ts", import.meta.url), { type: "module" }),
+    sheets,
+    async () => (await import("./xlsx-writer")).writeWorkbook(sheets),
+  );
 }
 
 /* ------------------------------------------------------------------ */
@@ -143,22 +84,25 @@ export function exportToCsv(
   };
 
   const header = columns.map((c) => escapeCell(c.header)).join(",");
-  const body = rows
-    .map((r) => columns.map((c) => escapeCell(r[c.key] ?? null)).join(","))
-    .join("\n");
-
-  // Prepend UTF-8 BOM so Excel reads accents correctly
-  const csv = "\ufeff" + `${header}\n${body}`;
-  downloadBlob(new TextEncoder().encode(csv), filename, "text/csv;charset=utf-8");
+  // Build bounded chunks instead of a second full CSV string and byte array.
+  const chunks: BlobPart[] = ["\ufeff", header, "\n"];
+  let lines: string[] = [];
+  for (let i = 0; i < rows.length; i++) {
+    lines.push(columns.map(c => escapeCell(rows[i][c.key] ?? null)).join(","));
+    if (lines.length === 512 || i === rows.length - 1) {
+      chunks.push(lines.join("\n"));
+      if (i !== rows.length - 1) chunks.push("\n");
+      lines = [];
+    }
+  }
+  download(new Blob(chunks, { type: "text/csv;charset=utf-8" }), filename);
 }
 
-/* ------------------------------------------------------------------ */
-/*  Download helper                                                    */
-/* ------------------------------------------------------------------ */
-
 export function downloadBlob(bytes: Uint8Array, filename: string, mime: string) {
-  // Cast to ArrayBufferView for compatibility with TS 5.7+ Blob typing
-  const blob = new Blob([bytes as BlobPart], { type: mime });
+  download(new Blob([bytes as BlobPart], { type: mime }), filename);
+}
+
+function download(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -167,14 +111,4 @@ export function downloadBlob(bytes: Uint8Array, filename: string, mime: string) 
   a.click();
   document.body.removeChild(a);
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-/* ------------------------------------------------------------------ */
-/*  Internal helpers                                                   */
-/* ------------------------------------------------------------------ */
-
-function safeSheetName(name: string): string {
-  // Excel sheet names: max 31 chars, no : \ / ? * [ ]
-  const cleaned = name.replace(/[:\\/?*[\]]/g, "").trim();
-  return cleaned.slice(0, 31) || "Sheet";
 }

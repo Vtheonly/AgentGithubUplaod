@@ -21,7 +21,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { SupabasePaymentRepository } from "../../infrastructure/supabase/repositories/supabase-shared-repositories";
-import { CacheFreshness } from "../../infrastructure/supabase/cache-freshness";
+import { CacheFreshness, invalidateFinanceCaches } from "../../infrastructure/supabase/cache-freshness";
 
 /** The seed runs async (void this.seed()) — flush microtasks before reading the cache. */
 async function flush(): Promise<void> {
@@ -228,4 +228,16 @@ describe("T-034 — CacheFreshness unit semantics", () => {
     listeners.forEach((l) => l());
     expect(f.shouldReseed()).toBe(true);
   });
+});
+
+it("invalidates only financial caches on a financial tick", () => {
+  const finance = new CacheFreshness().forFinance();
+  const other = new CacheFreshness();
+  finance.markSeeded();
+  other.markSeeded();
+  invalidateFinanceCaches();
+  expect(finance.shouldReseed()).toBe(true);
+  expect(other.shouldReseed()).toBe(false);
+  finance.markSeeded();
+  expect(finance.shouldReseed()).toBe(false);
 });

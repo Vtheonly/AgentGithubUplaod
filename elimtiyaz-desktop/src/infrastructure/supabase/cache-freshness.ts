@@ -31,7 +31,19 @@
 
 export const CACHE_TTL_MS = 30_000;
 
+let financeGeneration = 0;
+export function invalidateFinanceCaches(): void {
+  financeGeneration++;
+}
+
 export class CacheFreshness {
+  private financeVersion?: number;
+
+  forFinance(): this {
+    this.financeVersion = financeGeneration;
+    return this;
+  }
+
   private seededAt = Number.NEGATIVE_INFINITY;
   private forced = false;
   private readonly onFocus: () => void;
@@ -63,11 +75,13 @@ export class CacheFreshness {
 
   /** True when the cache is new enough. */
   shouldReseed(): boolean {
+    if (this.financeVersion !== undefined && this.financeVersion !== financeGeneration) return true;
     if (this.forced) return true;
     return this.now() - this.seededAt > this.ttlMs;
   }
 
   markSeeded(): void {
+    if (this.financeVersion !== undefined) this.financeVersion = financeGeneration;
     this.seededAt = this.now();
     this.forced = false;
   }

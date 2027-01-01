@@ -109,6 +109,11 @@ export function ParticleCanvas({
 
     const engine = new ParticleEngine();
     let rafId = 0;
+    let wake: ReturnType<typeof setTimeout> | undefined;
+    const cancelFrame = () => {
+      cancelAnimationFrame(rafId);
+      clearTimeout(wake);
+    };
     let disposed = false;
     let readyFired = false;
 
@@ -133,8 +138,15 @@ export function ParticleCanvas({
       const rgb: number[] = [];
       const loop = (time: number) => {
         if (disposed || (!visible && readyFired)) return;
-        if (visible) rafId = requestAnimationFrame(loop);
-        if (school && time - lastFrame < interval - 1) return;
+        if (visible) {
+          // Don't wake on every display refresh just to discard most frames.
+          if (school) {
+            wake = setTimeout(() => {
+              if (!disposed && visible) rafId = requestAnimationFrame(loop);
+            }, Math.max(0, interval - 8));
+          } else rafId = requestAnimationFrame(loop);
+        }
+        if (school && time - lastFrame < interval - 9) return;
         lastFrame = time;
         const frame = engine.step(school && mode === "logo" ? time : undefined);
         if (frame) {
@@ -162,7 +174,7 @@ export function ParticleCanvas({
           }
         }
       };
-      resume = () => { cancelAnimationFrame(rafId); rafId = requestAnimationFrame(loop); };
+      resume = () => { cancelFrame(); rafId = requestAnimationFrame(loop); };
       resume();
     };
 
@@ -206,7 +218,7 @@ export function ParticleCanvas({
       if (next === visible || disposed) return;
       visible = next;
       if (visible) resume?.();
-      else cancelAnimationFrame(rafId);
+      else cancelFrame();
     };
     const focus = () => { focused = document.hasFocus(); update(); };
     const blur = () => { focused = false; update(); };
@@ -254,7 +266,7 @@ export function ParticleCanvas({
       canvas.addEventListener("mouseleave", onMouseLeave);
       return () => {
         disposed = true;
-        cancelAnimationFrame(rafId);
+        cancelFrame();
         canvas.removeEventListener("mousemove", onMouseMove);
         canvas.removeEventListener("mouseleave", onMouseLeave);
         detach();
@@ -264,7 +276,7 @@ export function ParticleCanvas({
 
     return () => {
       disposed = true;
-      cancelAnimationFrame(rafId);
+      cancelFrame();
       detach();
       engine.destroy();
     };

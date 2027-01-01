@@ -17,7 +17,7 @@ export async function includeQueue(data: SchoolDatabase, session: Session | null
   const store = getSyncQueueStore();
   await store.init();
   if (store.isUsingFallback() || !current()) throw denied();
-  const entries = await store.listAll();
+  const entries = await store.recoveryEntries(data.project, device, data.base.school, data.base.actor);
   if (!current() || deviceId() !== device || data.project !== describeSupabaseConnection().url) throw denied();
   const held: SchoolDatabase["held"] = [];
   for (const entry of entries) {

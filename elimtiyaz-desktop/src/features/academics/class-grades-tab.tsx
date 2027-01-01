@@ -103,7 +103,7 @@ export function GradeBook({register, user, studentId, initialTerm, initialCourse
     </>}
     {user && !current && model && <details className="text-sm">
       <summary className="cursor-pointer font-medium text-primary">{t("Comparer au programme de référence","مقارنة بالبرنامج المرجعي")}</summary>
-      <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{model.subjects.map(d => {
+      <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">{model.subjects.map(d => {
         const matches = courses.filter(c => matchesDiscipline(c,d));
         const status = model.warning || d==="ESP" || matches.length>1 ? t("À vérifier","للمراجعة") :
           matches.length ? t("Présente","موجودة") : t("À rapprocher","للمطابقة");
@@ -142,7 +142,7 @@ export function GradeBook({register, user, studentId, initialTerm, initialCourse
         <button className="flex items-center gap-2 text-primary" onClick={() => choose(null)}>
           {ar?<ArrowRight className="size-4"/>:<ArrowLeft className="size-4"/>}{back}</button>
         <h3 className="break-words text-lg font-semibold"><bdi>{current.name}</bdi> <small className="font-normal text-muted-foreground"><bdi>{current.code}</bdi></small></h3>
-        <div className="grid gap-2 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           {current.results.map((r,i) => <button key={r.term} onClick={() => changeTerm(i)}
             className={"rounded-xl p-3 text-start "+(term===i?"bg-primary/10 text-primary":"bg-muted/50")}>
             <div className="flex flex-wrap items-center justify-between gap-1">{termName(i)}<strong className="text-lg">{mark(r.marks.get(course.id))}</strong></div>
@@ -156,7 +156,7 @@ export function GradeBook({register, user, studentId, initialTerm, initialCourse
               <dd className="font-semibold">{mark([a?.devoir1,a?.devoir2,a?.cc,a?.examen][i])}</dd></div>;
           })}
         </dl>
-        {user && <fieldset disabled={!ready || failed} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {user && <fieldset disabled={!ready || failed} className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <legend className="mb-3 font-semibold">{local}</legend>
           {labels.map((name,i) => {
             const key = cellKey(current.id,course.id,i);

@@ -92,9 +92,9 @@ begin
         null, 'T115FIX');
     select parent_code into v_code_a from public.parents where id = v_pid;
     insert into t115_results values ('C3b deterministic parent code',
-        v_code_a = public.fn_deterministic_parent_code(2026, '0999888777', 'T115-TEST-A', '', ''),
+        v_code_a = public.fn_deterministic_parent_code(extract(year from now())::int, '0999888777', 'T115-TEST-A', '', ''),
         'created=' || coalesce(v_code_a, 'NULL') || ' expected=' ||
-        public.fn_deterministic_parent_code(2026, '0999888777', 'T115-TEST-A', '', ''));
+        public.fn_deterministic_parent_code(extract(year from now())::int, '0999888777', 'T115-TEST-A', '', ''));
     select code into v_act from public.activation_codes where parent_id = v_pid;
     insert into t115_results values ('C3b explicit activation code honored',
         v_act = 'T115FIX', 'issued=' || coalesce(v_act, 'NULL'));

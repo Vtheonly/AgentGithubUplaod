@@ -25,7 +25,13 @@ export function serveJob<T>(compute: (value: T) => Promise<unknown>) {
   self.onmessage = async (event: MessageEvent<T>) => {
     try {
       const result = await compute(event.data);
-      self.postMessage({ result });
+      // Only detach complete, exclusively owned output buffers.
+      if (result instanceof Uint8Array && result.buffer instanceof ArrayBuffer &&
+          result.byteOffset === 0 && result.byteLength === result.buffer.byteLength) {
+        self.postMessage({ result }, { transfer: [result.buffer] });
+      } else {
+        self.postMessage({ result });
+      }
     } catch (error) {
       if (error instanceof DOMException && error.name === "DataCloneError") self.postMessage(null);
       else self.postMessage({ error: error instanceof Error ? error.message : "Traitement impossible." });

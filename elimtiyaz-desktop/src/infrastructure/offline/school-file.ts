@@ -1,7 +1,9 @@
 import { background } from "../../shared/background";
+import { decrypt, encrypt, encodeUtf8, decodeUtf8, generateKey, sha256 } from "../backup/aes-256";
+import { encode, decode, maxFileBytes } from "./school-codec";
 import { vault } from "./directory";
-import type { SchoolDatabase } from "./school-database";
-import { exportSchool as seal, importSchool as open, invalid, type Access } from "./school-codec";
+import { appendedTo, freezeSchool, validateDatabase, type SchoolDatabase } from "./school-database";
+import { packSchool, exportSchool as seal, importSchool as open, invalid, type Access } from "./school-codec";
 export { maxFileBytes, stationCode } from "./school-codec";
 
 // Each PC retains its own non-exportable private key. Both operators must
@@ -49,17 +51,79 @@ export async function hasSchool(alias: string) {
   return !!(await vault(slot(alias)));
 }
 
+// EI2L is still the standalone local document. EI2J is a bounded local
+// journal over one EI2L checkpoint. Transfer files always use full EI2.
+const checkpointEvery = 32;
+type Anchor = {
+  slot: string; revision: string; digest: string; size: number; start: number;
+  password: string; salt: Uint8Array; key?: CryptoKey;
+};
+const anchors = new WeakMap<SchoolDatabase, Anchor>();
+
+function remember(data: SchoolDatabase, anchor: Anchor) {
+  freezeSchool(data);
+  anchors.set(data, anchor);
+  return { revision: anchor.revision, data };
+}
+
 export async function saveSchool(alias: string, passphrase: string, expected: string | null, data: SchoolDatabase) {
-  const file = await exportSchool(data, { passphrase });
-  const saved = await vault(slot(alias), { expected, file });
+  const name = slot(alias);
+  const previous = appendedTo(data);
+  const base = previous && anchors.get(previous);
+  if (base && base.slot === name && base.revision === expected && base.password === passphrase &&
+      data.events.length - base.start < checkpointEvery) {
+    const revision = crypto.randomUUID();
+    const events = data.events.slice(base.start);
+    const bytes = encodeUtf8(JSON.stringify({ slot: name, revision, digest: base.digest, events }));
+    // Leave room for base64 overhead and the standalone export envelope.
+    if (base.size + bytes.length * 4 / 3 + 256 <= maxFileBytes) {
+      const key = base.key ?? await generateKey(passphrase, base.salt);
+      const { iv, ciphertext } = await encrypt(bytes, key);
+      const file = ["EI2J", encode(base.salt), encode(iv), encode(ciphertext)].join(".");
+      const saved = await vault(name, { expected, file, journalRevision: revision });
+      if (!saved) throw invalid();
+      return remember(data, { ...base, revision, key });
+    }
+  }
+
+  // Capture, merge, new passphrase and periodic compaction write a complete
+  // checkpoint. Never acknowledge a save before the strict transaction commits.
+  const { data: snapshot, file } = await background(
+    () => new Worker(new URL("./school.worker.ts", import.meta.url), { type: "module" }),
+    { data, access: { passphrase }, snapshot: true },
+    () => packSchool(data, { passphrase }),
+  );
+  const digest = await sha256(encodeUtf8(file));
+  const saved = await vault(name, { expected, file });
   if (!saved) throw invalid();
-  return { revision: saved.revision, data };
+  return remember(snapshot, {
+    slot: name, revision: saved.revision, digest, size: file.length, start: snapshot.events.length,
+    password: passphrase, salt: crypto.getRandomValues(new Uint8Array(16)),
+  });
 }
 
 export class MissingSchoolError extends Error {}
 
 export async function openSchool(alias: string, passphrase: string) {
-  const saved = await vault(slot(alias));
+  const name = slot(alias);
+  const saved = await vault(name);
   if (!saved) throw new MissingSchoolError();
-  return { revision: saved.revision, data: await importSchool(saved.file, { passphrase }) };
+  const checkpoint = saved.checkpoint ?? saved.file;
+  const data = await importSchool(checkpoint, { passphrase });
+  const digest = await sha256(encodeUtf8(checkpoint));
+  const anchor: Anchor = {
+    slot: name, revision: saved.revision, digest, size: checkpoint.length,
+    start: data.events.length, password: passphrase, salt: crypto.getRandomValues(new Uint8Array(16)),
+  };
+  if (!saved.checkpoint) return remember(data, anchor);
+  const [tag, salt, iv, body, extra] = saved.file.split(".", 5);
+  if (tag !== "EI2J" || saved.file.length > maxFileBytes || salt?.length !== 24 ||
+      iv?.length !== 16 || !body || extra !== undefined) throw invalid();
+  anchor.salt = decode(salt);
+  if (anchor.salt.length !== 16) throw invalid();
+  anchor.key = await generateKey(passphrase, anchor.salt);
+  const journal = JSON.parse(decodeUtf8(await decrypt(decode(body), decode(iv), anchor.key)));
+  if (journal.slot !== name || journal.revision !== saved.revision || journal.digest !== digest ||
+      !Array.isArray(journal.events) || !journal.events.length || journal.events.length >= checkpointEvery) throw invalid();
+  return remember(validateDatabase({ ...data, events: [...data.events, ...journal.events] }), anchor);
 }

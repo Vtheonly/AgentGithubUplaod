@@ -15,7 +15,7 @@
  * importer AND both demographics implementations — pinned by test so a
  * future importer change fails loudly.
  */
-import { describe, it, expect, beforeAll } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -96,6 +96,8 @@ function studentRow(birth: string | null, gender: string | null = null): Row {
 }
 
 describe("T-357 — SupabaseDashboardRepository.demographics (the honest age derivation)", () => {
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-11-20T12:00:00Z")); });
+  afterEach(() => { vi.useRealTimers(); });
   it("the import placeholder routes to 'Non renseigné' — NEVER a computed age", async () => {
     // The live-data shape: 3 placeholder children + 1 real 2012-born.
     const client = makeClient([

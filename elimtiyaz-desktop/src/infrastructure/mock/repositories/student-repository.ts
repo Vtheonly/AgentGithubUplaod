@@ -1,3 +1,4 @@
+import { currentSchoolStartYear } from "../../../domain/calc/shared/dates";
 /**
  * Mock StudentRepository — in-memory CRUD for students with reactive
  * observation, batch registration (atomic with rollback), and promotion.
@@ -270,7 +271,7 @@ export class MockStudentRepository implements StudentRepository {
     const installmentsSnapshot = [...store.installments];
 
     try {
-      const year = input.academicYearStartYear ?? new Date().getFullYear();
+      const year = input.academicYearStartYear ?? currentSchoolStartYear();
       // Step 3a: the parent — T-437 (STUDENT-501 / ADR-031 §7): an EXISTING
       // parent binds by its ACTUAL code (never a duplicate); the creation
       // path stays the new-parent default. Mock/production parity with the

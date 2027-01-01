@@ -49,12 +49,23 @@ export function SchoolRecords({ data, save, run, setDirty }: {
   const conflicts = payments.filter(p => p.conflict).length;
   const family = people.get(selected);
   const info = useMemo(() => family ? account(data, family.id) : null, [data, family]);
-  const matches = base.families.filter(p => !p.deleted_at && [label(p), p.primary_phone, ...(names.get(p.id) ?? [])]
-    .join(" ").toLowerCase().includes(query.trim().toLowerCase())).slice(0, 50);
+  const index = useMemo(() => Array.from(people.values(), person => ({
+    person, text: [label(person), person.primary_phone, ...(names.get(person.id) ?? [])].join(" ").toLowerCase(),
+  })), [people, names]);
+  const studentCount = useMemo(() => base.students.filter(s => !s.deleted_at).length, [base]);
+  const matches = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    const hits = [];
+    for (const row of index) {
+      if (row.text.includes(needle)) hits.push(row.person);
+      if (hits.length === 50) break;
+    }
+    return hits;
+  }, [index, query]);
   return <>
     <div className="rounded-lg border p-3 text-sm">
-      {w("date")} {when(base.captured)} · {w("families")} {base.families.filter(p => !p.deleted_at).length}
-      {" · "}{w("students")} {base.students.filter(s => !s.deleted_at).length} · {w("operations")} {data.events.length}
+      {w("date")} {when(base.captured)} · {w("families")} {people.size}
+      {" · "}{w("students")} {studentCount} · {w("operations")} {data.events.length}
     </div>
     {conflicts > 0 && <p role="alert" className="font-semibold text-status-danger">{w("conflicts")} · {conflicts}</p>}
     {sharedPhone.size > 0 && <p role="status" className="text-sm">{w("sharedPhone")} · {sharedPhone.size}</p>}
@@ -141,7 +152,7 @@ export function SchoolRecords({ data, save, run, setDirty }: {
           <label>{w("birth")}<Input type="date" name={"birth"+i} required /></label>
           <label>{w("group")}<select className="block h-10 w-full rounded border bg-background" name={"group"+i} required>
             <option value="">—</option>
-            {base.classes.map(g => <option key={g.id} value={g.id}>{base.years.find(y => y.id === g.academic_year_id)?.code} · {g.name}</option>)}
+            {base.classes.map(g => <option key={g.id} value={g.id}>{years.get(g.academic_year_id)} · {g.name}</option>)}
           </select></label>
         </div>)}
         <div className="flex flex-wrap gap-2">

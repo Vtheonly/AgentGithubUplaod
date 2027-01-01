@@ -303,6 +303,25 @@ describe("T-592 — C. The payments cache's delta lane (the volley death)", () =
     return PAYMENT_WORLD.map((r) => ({ ...r }));
   }
 
+  it("preserves the payment snapshot when a warm pull has no changes", async () => {
+    const { client, rpcCalls } = makePullClient({ payments: freshWorld() });
+    const repo = new SupabasePaymentRepository(client as unknown as SupabaseClient);
+    const obs = repo.observe();
+    await new Promise(r => setTimeout(r, 20));
+    const original = obs.get();
+    expect(original).toHaveLength(2);
+    const notify = vi.fn();
+    const stop = obs.subscribe(notify);
+    notify.mockClear();
+    vi.setSystemTime(new Date("2026-11-21T12:00:31Z"));
+    repo.observe();
+    await new Promise(r => setTimeout(r, 20));
+    expect(rpcCalls).toHaveLength(2);
+    expect(obs.get()).toBe(original);
+    expect(notify).not.toHaveBeenCalled();
+    stop();
+  });
+
   it("the FIRST observe cold-walks through the pull primitive (NOT the collection RPC; NOT .from)", async () => {
     const world = freshWorld();
     const { client, rpcCalls } = makePullClient({ payments: world });

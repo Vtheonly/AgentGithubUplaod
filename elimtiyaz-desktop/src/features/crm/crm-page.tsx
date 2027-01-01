@@ -392,7 +392,7 @@ function BatchTab({ onBatch, onImport, onReturning, onReview }: {
   ];
   return <section className="space-y-5">
     <h2 className="text-lg font-semibold">Préparer les inscriptions</h2>
-    <div className="grid gap-4 md:grid-cols-3">
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
       {actions.map(({title,icon:Icon,open,detail}) =>
         <button key={title} onClick={open} className="rounded-2xl bg-card p-5 text-start shadow-sm transition-shadow hover:shadow-md focus-visible:ring-2 focus-visible:ring-primary">
           <Icon className="mb-4 size-6 text-primary"/><span className="block font-semibold">{title}</span>

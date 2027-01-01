@@ -1,3 +1,4 @@
+import { currentSchoolStartYear } from "../shared/dates";
 /**
  * Devis service — THE billing preview engine with a per-year pricingBasis
  * (E2.4 / ROADMAP 1.4–1.7; DUP-001's consolidation: the ONE domain engine the
@@ -409,7 +410,7 @@ export function computeFamilyDevis(input: {
   readonly priorCredit?: number;
   readonly basis?: DevisPricingBasis;
 }): FamilyDevisResult {
-  const academicYearStartYear = input.academicYearStartYear ?? new Date().getFullYear();
+  const academicYearStartYear = input.academicYearStartYear ?? currentSchoolStartYear();
   const paymentDate = input.paymentDate ?? new Date().toISOString();
   const priorCredit = input.priorCredit ?? 0;
   const basis = input.basis ?? resolveDevisPricingBasis(academicYearStartYear);

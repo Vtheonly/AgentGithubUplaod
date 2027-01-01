@@ -259,7 +259,7 @@ function mapAttachmentRow(row: ExpenseAttachmentRow): ExpenseAttachment {
 export class SupabaseExpenseRepository implements ExpenseRepository {
   private readonly cache = new SubjectBehavior<Expense[]>([]);
   // T-034/CROSS-104: TTL + focus freshness policy (replaces the one-shot seeded flag)
-  private readonly freshness = new CacheFreshness();
+  private readonly freshness = new CacheFreshness().forFinance();
   /** T-521: per-expense attachment caches (lazily created, TTL-fresh). */
   private readonly attachmentCaches = new Map<
     string,

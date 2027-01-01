@@ -258,7 +258,7 @@ export function HistoryExport({ parent }: { parent: Parent }) {
         Sans sélection, tout est inclus. Les filtres se cumulent et ne
         retiennent que les parts correspondantes.
       </p>
-      <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
         {(Object.keys(labels) as (keyof typeof labels)[]).map((key) => (
           <Choices
             key={key}

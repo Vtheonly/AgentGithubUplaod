@@ -30,7 +30,7 @@ describe("T-056 / WEAK-003 — mapLedgerRow never falls back to actor_id", () =>
     const source = readFileSync(
       join(
         DESKTOP_ROOT,
-        "src/infrastructure/supabase/repositories/supabase-shared-repositories.ts",
+        "src/infrastructure/supabase/financial-rows.ts",
       ),
       "utf-8",
     );

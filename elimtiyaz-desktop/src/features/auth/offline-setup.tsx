@@ -25,7 +25,7 @@ export function OfflineSetup({ mode, change, capture, alias, setAlias, password,
       {mode === "capture" && <p>{t("access.online")}</p>}
       <p>{t(mode === "open" ? "access.existing" : "access.new")}</p>
     </div>
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <label className="text-sm">{t(directory ? "access.alias" : "workstation.alias")}
         <Input name="local-alias" maxLength={80} value={alias} onChange={e => setAlias(e.target.value)} />
       </label>

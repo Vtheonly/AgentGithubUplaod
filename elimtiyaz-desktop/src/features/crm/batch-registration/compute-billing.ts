@@ -1,3 +1,4 @@
+import { currentSchoolStartYear } from "../../../domain/calc/shared/dates";
 /**
  * `computeBilling` — the BatchRegistrationModal's billing preview (steps 3/4).
  *
@@ -28,7 +29,7 @@ import {
 
 export function computeBilling(input: BillingInput): Billing {
   const { students, pricing, includeRegistration, includeTransport } = input;
-  const academicYearStartYear = input.academicYearStartYear ?? new Date().getFullYear();
+  const academicYearStartYear = input.academicYearStartYear ?? currentSchoolStartYear();
   const paymentDate = input.paymentDate ?? new Date().toISOString();
   const priorCredit = input.priorCredit ?? 0;
   const priorDebt = input.priorDebt ?? 0;

@@ -58,7 +58,7 @@ export function BatchConditions(p: Props) {
     <summary className="cursor-pointer font-medium">Conditions du lot · niveaux, classes et matières</summary>
     <p className="my-3 text-muted-foreground">Enregistrez chaque règle avant de générer l’école entière.
       Les changements restent actifs pour cette année et les prochains essais. Les horaires déjà générés restent inchangés.</p>
-    <fieldset disabled={p.busy} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <fieldset disabled={p.busy} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <legend className="mb-2 font-medium">Temps libre obligatoire</legend>
       <label>Niveau ou classe<select className={field} value={scope} onChange={e => setScope(e.target.value)}>
         <option value="">Choisir…</option>
@@ -80,7 +80,7 @@ export function BatchConditions(p: Props) {
           {plan.rows.length ? " · " + plan.rows.length + " règle(s) à ajouter" : " · Déjà libre"}</>}
       </p>}
     </fieldset>
-    {p.canAssign && <fieldset disabled={p.busy} className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    {p.canAssign && <fieldset disabled={p.busy} className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <legend className="mb-2 font-medium">Affectation obligatoire pour une seule classe</legend>
       <label>Classe<select className={field} value={classId} onChange={e => { setClassId(e.target.value); setAssignmentId(""); }}>
         <option value="">Choisir…</option>{options}

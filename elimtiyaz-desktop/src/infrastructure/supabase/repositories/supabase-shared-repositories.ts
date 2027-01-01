@@ -1,3 +1,4 @@
+import { currentSchoolStartYear } from "../../../domain/calc/shared/dates";
 import { mapLedgerRow, mapInstallmentRow } from "../financial-rows";
 export { mapLedgerRow, mapInstallmentRow } from "../financial-rows";
 import { etatKey } from "../../../domain/calc/payment/etat-key";
@@ -1218,7 +1219,7 @@ export class SupabaseParentRepository implements ParentRepository {
   private readonly cache = new SubjectBehavior<Parent[]>([]);
   private readonly byIdCache = new Map<string, SubjectBehavior<Parent | null>>();
   // T-034/CROSS-104: TTL + focus freshness policy (replaces the one-shot seeded flag)
-  private readonly freshness = new CacheFreshness();
+  private readonly freshness = new CacheFreshness().forFinance();
   // T-592 (E7A-3): the incremental delta cursor — lives with the cache.
   private readonly deltaCursor = new TableDeltaCursor("parents");
 
@@ -1242,6 +1243,8 @@ export class SupabaseParentRepository implements ParentRepository {
         cursor: this.deltaCursor.get(),
       });
       if (delta) {
+        // No new rows means no copy, sort or downstream notification.
+        if (!delta.isColdStart && !delta.rows.length) return;
         if (delta.isColdStart) {
           this.deltaCursor.set(delta.cursor);
           this.cache.set(sortByRawColumn(delta.rows as unknown as ParentRow[], "last_name", true).map(mapParentRow));
@@ -1571,7 +1574,7 @@ function getBillingRepos(client: SupabaseClient): {
 export class SupabaseStudentRepository implements StudentRepository {
   private readonly cache = new SubjectBehavior<Student[]>([]);
   // T-034/CROSS-104: TTL + focus freshness policy (replaces the one-shot seeded flag)
-  private readonly freshness = new CacheFreshness();
+  private readonly freshness = new CacheFreshness().forFinance();
   /** SYNC-110/T-372 — display-name cache for `uploaded_by` profile ids. */
   private readonly uploaderNameCache = new Map<string, string>();
 
@@ -1623,21 +1626,18 @@ export class SupabaseStudentRepository implements StudentRepository {
       // rendered empty and provenance fell back to grade-adjacency). A
       // history-fetch failure degrades to "no history" (the pre-T-402
       // state) rather than blanking the student list.
-      try {
-        const docRows = await this.fetchDocumentRows(tenantId);
-        const names = await this.resolveUploaderNames(docRows);
-        const withDocs = embedStudentDocuments(students, docRows, names);
-        try {
-          const historyRows = await this.fetchAcademicHistoryRows(tenantId);
-          this.cache.set(embedAcademicHistories(withDocs, historyRows));
-        } catch (histErr) {
-          console.warn("[SupabaseStudent] academic-history fetch failed — history degraded to empty:", histErr);
-          this.cache.set(withDocs);
-        }
-      } catch (docErr) {
-        console.warn("[SupabaseStudent] document fetch failed — documents degraded to empty:", docErr);
-        this.cache.set(students);
-      }
+      // The two enrichments are independent. A missing document grant must
+      // not drop academic history, or vice versa.
+      const [documents, histories] = await Promise.allSettled([
+        this.fetchDocumentRows(tenantId).then(async rows =>
+          embedStudentDocuments(students, rows, await this.resolveUploaderNames(rows))),
+        this.fetchAcademicHistoryRows(tenantId),
+      ]);
+      if (tenantId !== getTenantId()) return;
+      if (documents.status === "rejected") console.warn("[SupabaseStudent] document fetch failed:", documents.reason);
+      if (histories.status === "rejected") console.warn("[SupabaseStudent] academic-history fetch failed:", histories.reason);
+      const withDocs = documents.status === "fulfilled" ? documents.value : students;
+      this.cache.set(histories.status === "fulfilled" ? embedAcademicHistories(withDocs, histories.value) : withDocs);
     } catch (e) {
       // OPS-317 (T-392): the students seed's honest-empty degradation now
       // records the classified reason (auth vs RLS vs network) + logs it —
@@ -2149,7 +2149,7 @@ export class SupabaseStudentRepository implements StudentRepository {
     // retry can never duplicate anything (live-proven: verify_t-398 C7/C12).
     try {
       const tenantId = requireTenantId();
-      const year = input.academicYearStartYear ?? new Date().getFullYear();
+      const year = input.academicYearStartYear ?? currentSchoolStartYear();
       const includeTransport = input.includeTransport ?? true;
       const includeRegistration = input.includeRegistration ?? true;
       const at = new Date().toISOString();
@@ -2428,12 +2428,12 @@ export class SupabaseStudentRepository implements StudentRepository {
 export class SupabasePaymentRepository implements PaymentRepository {
   private readonly cache = new SubjectBehavior<Payment[]>([]);
   // T-034/CROSS-104: TTL + focus freshness policy (replaces the one-shot seeded flag)
-  private readonly freshness = new CacheFreshness();
+  private readonly freshness = new CacheFreshness().forFinance();
   // T-592 (E7A-3): the incremental delta cursor — lives with the cache.
   private readonly deltaCursor = new TableDeltaCursor("payments");
   // T-411 (DATA-029): the allocations stream state.
   private readonly allocationsCache = new SubjectBehavior<readonly PaymentAllocation[]>([]);
-  private readonly allocationsFreshness = new CacheFreshness();
+  private readonly allocationsFreshness = new CacheFreshness().forFinance();
 
   constructor(
     private readonly client: SupabaseClient,
@@ -2463,6 +2463,8 @@ export class SupabasePaymentRepository implements PaymentRepository {
         cursor: this.deltaCursor.get(),
       });
       if (delta) {
+        // No new rows means no copy, sort or downstream notification.
+        if (!delta.isColdStart && !delta.rows.length) return this.cache.get();
         if (delta.isColdStart) {
           this.deltaCursor.set(delta.cursor);
           return sortByRawColumn(delta.rows as unknown as PaymentRow[], "collected_at", false).map(mapPaymentRow);
@@ -3240,7 +3242,7 @@ export class SupabasePaymentRepository implements PaymentRepository {
 export class SupabaseLedgerRepository implements LedgerRepository {
   private readonly cache = new SubjectBehavior<LedgerEntry[]>([]);
   // T-034/CROSS-104: TTL + focus freshness policy (replaces the one-shot seeded flag)
-  private readonly freshness = new CacheFreshness();
+  private readonly freshness = new CacheFreshness().forFinance();
   // T-592 (E7A-3): the incremental delta cursor — lives with the cache.
   private readonly deltaCursor = new TableDeltaCursor("ledger_entries");
 
@@ -3269,6 +3271,8 @@ export class SupabaseLedgerRepository implements LedgerRepository {
         cursor: this.deltaCursor.get(),
       });
       if (delta) {
+        // No new rows means no copy, sort or downstream notification.
+        if (!delta.isColdStart && !delta.rows.length) return this.cache.get();
         if (delta.isColdStart) {
           this.deltaCursor.set(delta.cursor);
           return sortByRawColumn(delta.rows as unknown as LedgerEntryRow[], "entry_date", false).map(mapLedgerRow);
@@ -3305,7 +3309,7 @@ export class SupabaseLedgerRepository implements LedgerRepository {
       });
       return sortByRawColumn(rows, "entry_date", false).map(mapLedgerRow);
     });
-    finishSeed("ledger", this.cache, outcome.ok
+    finishSeed("ledger", this.cache, outcome.ok && outcome.rows !== this.cache.get()
       ? { ...outcome, rows: resolveLedgerReferences(outcome.rows) } : outcome, this.isolatedHealth);
   }
 
@@ -3934,7 +3938,7 @@ export class SupabaseLedgerRepository implements LedgerRepository {
 export class SupabaseInstallmentRepository implements InstallmentRepository {
   private readonly cache = new SubjectBehavior<Installment[]>([]);
   // T-034/CROSS-104: TTL + focus freshness policy (replaces the one-shot seeded flag)
-  private readonly freshness = new CacheFreshness();
+  private readonly freshness = new CacheFreshness().forFinance();
   // T-592 (E7A-3): the incremental delta cursor — lives with the cache.
   private readonly deltaCursor = new TableDeltaCursor("installments");
   /**
@@ -4019,6 +4023,8 @@ export class SupabaseInstallmentRepository implements InstallmentRepository {
         cursor: this.deltaCursor.get(),
       });
       if (delta) {
+        // No new rows means no copy, sort or downstream notification.
+        if (!delta.isColdStart && !delta.rows.length) return this.cache.get();
         if (delta.isColdStart) {
           this.deltaCursor.set(delta.cursor);
           return sortByRawColumn(delta.rows as unknown as InstallmentRow[], "due_date", true).map(mapInstallmentRow);
@@ -5093,7 +5099,7 @@ export class SupabaseDebtRepository implements DebtRepository {
   private readonly summarySubject = new SubjectBehavior<import("../../../domain/model/payment").DebtSummary[]>([]);
   // DATA-026 (T-411): the one-shot `summarySeeded` flag is replaced by the
   // TTL + focus freshness policy (the payments-cache pattern, T-034).
-  private readonly summaryFreshness = new CacheFreshness();
+  private readonly summaryFreshness = new CacheFreshness().forFinance();
   private readonly profiles = new Map<string, SubjectBehavior<ParentFinancialProfile | null>>();
   // T-405 — cross-year debt aging (financial-rules §15; migration 0111 RPC).
   private readonly agingSubject = new SubjectBehavior<DebtAgingAnalysis[]>([]);
@@ -5102,7 +5108,7 @@ export class SupabaseDebtRepository implements DebtRepository {
   // edit in Settings → Configuration surfaces on the next tab mount / window
   // focus without an app restart (previously a one-shot `agingSeeded` flag
   // froze the statuses until an unrelated financial mutation).
-  private readonly agingFreshness = new CacheFreshness();
+  private readonly agingFreshness = new CacheFreshness().forFinance();
   // T-443 (DEBT-101): the tenant's ACTIVE thresholds — seeded from the
   // `read_debt_aging_thresholds` light RPC (migration 0133) and re-synced
   // from every successful aging seed's `applied_thresholds` (the values

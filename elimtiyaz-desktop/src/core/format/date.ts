@@ -1,3 +1,4 @@
+import { currentSchoolStartYear } from "../../domain/calc/shared/dates";
 /**
  * Date formatters — ISO 8601 in, localized FR out.
  */
@@ -127,6 +128,6 @@ export function toIsoDay(d: Date = new Date()): string {
  * starts a new academic year. (Mirrors Android AcademicYear computation.)
  */
 export function currentAcademicYear(now: Date = new Date()): string {
-  const year = now.getMonth() >= 8 /* 0-indexed Sept */ ? now.getFullYear() : now.getFullYear() - 1;
+  const year = currentSchoolStartYear(now);
   return `${year}-${year + 1}`;
 }

@@ -1,3 +1,4 @@
+import { invalidateFinanceCaches } from "./cache-freshness";
 import { heartbeat } from "../../shared/heartbeat";
 /**
  * Desktop financial freshness + realtime bridge.
@@ -478,7 +479,11 @@ export async function startFinancialRealtime(): Promise<void> {
     let lastEvent = -Infinity;
     let current: Promise<void> | undefined;
     let dirty = false;
-    const refreshAll = (): Promise<void> => {
+    const refreshAll = async () => {
+      if (realtimePaused) {
+        refreshPendingWhilePaused = true;
+        return;
+      }
       if (current) {
         dirty = true;
         return current;
@@ -499,12 +504,8 @@ export async function startFinancialRealtime(): Promise<void> {
         return;
       }
       if (!getTenantId()) return;
-      // Reuse the existing repository freshness contract. Every financial
-      // repository already listens for window focus; this forces its NEXT
-      // observe() call to hit Supabase rather than its old cache timestamp.
-      if (typeof window !== "undefined") {
-        window.dispatchEvent(new Event("focus"));
-      }
+      // A finance tick must not wake unrelated focus handlers or workbook checks.
+      invalidateFinanceCaches();
 
       // Calling observe() is intentional: useObservable subscribes once and
       // does not know about the cache freshness TTL, so the invalidation event

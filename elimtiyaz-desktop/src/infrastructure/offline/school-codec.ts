@@ -3,12 +3,12 @@ import { type SchoolDatabase, validateDatabase } from "./school-database";
 
 export const maxFileBytes = 64 * 1024 * 1024;
 export const invalid = () => new Error("Base ou code de poste incompatible.");
-function encode(bytes: Uint8Array) {
+export function encode(bytes: Uint8Array) {
   let text = "";
   for (let i = 0; i < bytes.length; i += 32768) text += String.fromCharCode(...bytes.subarray(i, i + 32768));
   return btoa(text);
 }
-function decode(value: string) {
+export function decode(value: string) {
   const bytes = Uint8Array.from(atob(value), ch => ch.charCodeAt(0));
   if (encode(bytes) !== value) throw invalid();
   return bytes;
@@ -36,11 +36,17 @@ async function key(access: Access, salt: Uint8Array, sending: boolean) {
 }
 
 export async function exportSchool(data: SchoolDatabase, access: Access): Promise<string> {
-  const bytes = encodeUtf8(JSON.stringify(validateDatabase(data)));
+  return (await packSchool(data, access)).file;
+}
+
+export async function packSchool(input: SchoolDatabase, access: Access) {
+  const data = validateDatabase(input);
+  const bytes = encodeUtf8(JSON.stringify(data));
   if (bytes.length * 4 / 3 + 256 > maxFileBytes) throw invalid();
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const { iv, ciphertext } = await encrypt(bytes, await key(access, salt, true));
-  return ["peer" in access ? "EI2" : "EI2L", encode(salt), encode(iv), encode(ciphertext)].join(".");
+  const file = ["peer" in access ? "EI2" : "EI2L", encode(salt), encode(iv), encode(ciphertext)].join(".");
+  return { data, file };
 }
 
 export async function importSchool(file: string, access: Access): Promise<SchoolDatabase> {

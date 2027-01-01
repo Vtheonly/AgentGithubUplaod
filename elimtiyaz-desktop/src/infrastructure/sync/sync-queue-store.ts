@@ -141,6 +141,19 @@ class IndexedDBQueueStore {
     });
   }
 
+  /** Capture unsent operations in one transaction, without cloning any synced history. */
+  async recoveryEntries(project: string, device: string, tenant: string, actor: string) {
+    if (!this.db || this.usingFallback) throw Error("Stockage hors ligne indisponible.");
+    const tx = this.db.transaction(STORE_NAME, "readonly");
+    const index = tx.objectStore(STORE_NAME).index("ownerStatus");
+    const requests = ["pending", "failed", "conflict"].map(status =>
+      index.getAll([project, device, tenant, actor, status]));
+    return new Promise<SyncQueueEntry[]>((resolve, reject) => {
+      tx.oncomplete = () => resolve(requests.flatMap(request => request.result));
+      tx.onabort = () => reject(tx.error);
+    });
+  }
+
   async listAll(): Promise<SyncQueueEntry[]> {
     if (this.usingFallback) return Array.from(this.memFallback.values());
     return new Promise((resolve, reject) => {

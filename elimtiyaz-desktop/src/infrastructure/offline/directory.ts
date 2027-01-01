@@ -86,8 +86,9 @@ export async function openDirectory(file: string, password: string): Promise<Dir
 
 // No localStorage or in-memory fallback. A save is acknowledged only after
 // the encrypted document and its revision commit in the same transaction.
-type Stored = { revision: string; file: string };
-export async function vault(slot: string, write?: { expected: string | null; file: string }): Promise<Stored | null> {
+type Stored = { revision: string; file: string; checkpoint?: string };
+type Write = { expected: string | null; file: string; journalRevision?: string };
+export async function vault(slot: string, write?: Write): Promise<Stored | null> {
   const db = await new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open("ei-offline-directory", 1);
     request.onupgradeneeded = () => request.result.createObjectStore("vault");
@@ -104,9 +105,32 @@ export async function vault(slot: string, write?: { expected: string | null; fil
       tx.oncomplete = () => resolve(result);
       read.onsuccess = () => {
         result = read.result ?? null;
-        if (!write) return;
+        // The checkpoint and journal head are read/written atomically.
+        // Array keys cannot collide with legacy string aliases.
+        const key = [slot, "checkpoint"];
+        const journal = result?.file.startsWith("EI2J.");
+        if (!write) {
+          if (journal) {
+            const checkpoint = store.get(key);
+            checkpoint.onsuccess = () => {
+              if (typeof checkpoint.result !== "string" || !result) return tx.abort();
+              result.checkpoint = checkpoint.result;
+            };
+          }
+          return;
+        }
         if ((result?.revision ?? null) !== write.expected) return tx.abort();
-        result = { revision: crypto.randomUUID(), file: write.file };
+        if (write.journalRevision) {
+          if (!result || !write.file.startsWith("EI2J.")) return tx.abort();
+          if (!journal) store.put(result.file, key);
+          else {
+            const exists = store.getKey(key);
+            exists.onsuccess = () => { if (!exists.result) tx.abort(); };
+          }
+        } else if (journal) {
+          store.delete(key);
+        }
+        result = { revision: write.journalRevision ?? crypto.randomUUID(), file: write.file };
         store.put(result, slot);
       };
     });

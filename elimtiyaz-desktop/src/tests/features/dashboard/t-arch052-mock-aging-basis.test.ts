@@ -19,7 +19,7 @@
  * Run:
  *   npx vitest run src/tests/features/dashboard/t-arch052-mock-aging-basis.test.ts
  */
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 import { store } from "../../../infrastructure/mock/repositories/mock-store";
 import { MockDashboardRepository } from "../../../infrastructure/mock/repositories/dashboard-repository";
@@ -52,7 +52,7 @@ function charge(
   } as unknown as LedgerEntry;
 }
 
-const NOW = new Date();
+const NOW = new Date("2026-12-15T12:00:00Z");
 const daysAgo = (n: number) => new Date(NOW.getTime() - n * 86_400_000);
 const daysAhead = (n: number) => new Date(NOW.getTime() + n * 86_400_000);
 
@@ -62,6 +62,8 @@ let ledgerBefore: LedgerEntry[];
 let parentsBefore: typeof store.parents;
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(NOW);
   ledgerBefore = [...store.ledger];
   parentsBefore = [...store.parents];
   // The isolated fixture ledger: exactly two parents, nothing else.
@@ -110,6 +112,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   store.ledger = ledgerBefore;
   store.parents = parentsBefore;
 });
